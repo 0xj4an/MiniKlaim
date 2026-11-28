@@ -10,7 +10,7 @@ All notable user-facing changes to MiniKlaim. Format loosely based on [Keep a Ch
 
 ### Changed
 
-- **The weekly challenge closes on its own.** A few minutes after the close the draw runs, the prizes become claimable from the card and the next challenge is already open. Until now each of those steps was run by hand.
+- **The weekly challenge closes on its own.** About a minute after the close the draw has run, the prizes become claimable from the card and the next challenge is already open. Until now each of those steps was run by hand.
 
 - **Last week's result is not offered before the draw has run.** For the few minutes between the close and the draw the card says the draw is coming, where it used to offer a chest with nothing in it.
 
