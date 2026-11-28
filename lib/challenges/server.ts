@@ -5,6 +5,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { challengeEntries, challenges, type Challenge } from "@/lib/db/schema";
 import { CHALLENGE_ABI, challengeKey, entryEventsIn } from "@/lib/challenges/allowance";
 import { poolAmount } from "@/lib/challenges/math";
+import { type Mission, parseMissions } from "@/lib/challenges/missions";
 import { dropsPublicClient } from "@/lib/drops/claim";
 import { dropsAddress } from "@/lib/drops/config";
 import { createLogger } from "@/lib/logger";
@@ -49,6 +50,8 @@ export type ChallengeView = {
   id: string;
   title: { en: string; es: string };
   badgeIds: number[];
+  /** What to do during the week, beside holding the badges. Empty: badges only. */
+  missions: Mission[];
   token: string;
   entryAmount: string;
   winners: number;
@@ -88,6 +91,7 @@ export async function viewOf(database: Db, c: Challenge): Promise<ChallengeView>
     id: c.id,
     title: { en: c.titleEn, es: c.titleEs },
     badgeIds: c.badgeIds,
+    missions: parseMissions(c.missions) ?? [],
     token: c.token,
     entryAmount: c.entryAmount,
     winners: c.winners,

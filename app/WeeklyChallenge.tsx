@@ -28,6 +28,8 @@ type View = {
   id: string;
   title: { en: string; es: string };
   badgeIds: number[];
+  /** Conditions counted from the runs of the week. Empty or absent: badges only. */
+  missions?: MissionDef[];
   token: Address;
   entryAmount: string;
   winners: number;
@@ -42,6 +44,14 @@ type View = {
 };
 
 type Progress = { id: number; have: number; need: number; metric: string };
+
+type MissionDef =
+  | { kind: "runs"; count: number; minBlocks: number }
+  | { kind: "bestRun"; blocks: number }
+  | { kind: "days"; count: number }
+  | { kind: "blocks"; total: number };
+
+type MissionState = { kind: string; have: number; need: number; done: boolean };
 
 type Previous = View & {
   winnerNames?: { address: string; name: string | null }[];
@@ -65,10 +75,14 @@ type Payload = {
     heldKnown?: boolean;
     claimable: number[];
     progress?: Progress[];
+    /** Where the player stands on each mission, in order. Null: could not be read. */
+    missions?: MissionState[] | null;
     previous?: {
       entered: boolean;
       won: boolean;
       prize: "unpaid" | "claimable" | "pending" | "claimed" | null;
+      /** False between the close and the draw: no result to show yet. */
+      drawn?: boolean;
     } | null;
     allowance: string | null;
     balance: string | null;
@@ -179,9 +193,19 @@ export function WeeklyChallenge() {
     !!address && (c.result?.winners ?? []).includes(address.toLowerCase());
   // Paid is not in the draw. Only said when the server told us where the
   // player stands (`data.player`), never from an entry made this second.
+  const missionDefs = c.missions ?? [];
+  const hasMissions = missionDefs.length > 0;
+  const missionState = data?.player?.missions ?? null;
+  const missionsLeft = missionState
+    ? missionState.filter((m) => !m.done).length
+    : missionDefs.length;
+  const totalMissions = c.badgeIds.length + missionDefs.length;
   const standing =
-    entered && data?.player && data.player.heldKnown !== false
-      ? entryStanding({ badgeIds: c.badgeIds, held, claimable })
+    entered &&
+    data?.player &&
+    data.player.heldKnown !== false &&
+    (!hasMissions || missionState !== null)
+      ? entryStanding({ badgeIds: c.badgeIds, held, claimable, missionsLeft })
       : null;
   const perWinner = c.result?.perWinner
     ? formatPrize(c.token, c.result.perWinner, locale)
@@ -226,10 +250,45 @@ export function WeeklyChallenge() {
               : "0",
     };
   });
-  const heldCount = c.badgeIds.filter((id) => held.has(id)).length;
+  const runMissions: HexMissionData[] = missionDefs.map((m, i) => {
+    const p = missionState?.[i];
+    const need =
+      m.kind === "runs" || m.kind === "days"
+        ? m.count
+        : m.kind === "bestRun"
+          ? m.blocks
+          : m.total;
+    const name =
+      m.kind === "runs"
+        ? t("challenge.m.runs")
+            .replace("{n}", String(m.count))
+            .replace("{b}", String(m.minBlocks))
+        : m.kind === "bestRun"
+          ? t("challenge.m.bestRun").replace("{b}", String(m.blocks))
+          : m.kind === "days"
+            ? t("challenge.m.days").replace("{n}", String(m.count))
+            : t("challenge.m.blocks").replace("{n}", String(m.total));
+    return {
+      // Negative: never a badge id, so the row key cannot clash with one.
+      id: -(i + 1),
+      icon: "run" as const,
+      name,
+      status: p?.done ? ("held" as const) : ("missing" as const),
+      fraction: p ? p.have / need : 0,
+      short: p?.done
+        ? t("challenge.mission.done")
+        : `${p?.have ?? 0}/${need}`,
+    };
+  });
+  const heldCount =
+    c.badgeIds.filter((id) => held.has(id)).length +
+    (missionState?.filter((m) => m.done).length ?? 0);
+  // Between the close and the draw there is nothing to open yet.
+  const prevDrawn = prevMine?.drawn !== false;
   const resultPending =
     !!prev &&
     !!prevMine?.entered &&
+    prevDrawn &&
     ((!revealed && prevMine.prize !== "claimed") ||
       (prevMine.won && prevMine.prize === "claimable"));
 
@@ -255,14 +314,14 @@ export function WeeklyChallenge() {
           </span>
           <span className="flex items-center gap-2">
             <Pips
-              n={c.badgeIds.length}
+              n={totalMissions}
               on={heldCount}
               className="text-reto"
             />
             <span className="truncate text-[13px] leading-none text-zinc-500">
               {t("challenge.teaser.count")
                 .replace("{n}", String(heldCount))
-                .replace("{m}", String(c.badgeIds.length))}
+                .replace("{m}", String(totalMissions))}
             </span>
           </span>
         </span>
@@ -304,7 +363,9 @@ export function WeeklyChallenge() {
                   locale === "es" ? prev.title.es : prev.title.en,
                 )}
               </p>
-              {!revealed && prevMine.prize !== "claimed" ? (
+              {!prevDrawn ? (
+                <p className="text-sm">{t("challenge.result.pending")}</p>
+              ) : !revealed && prevMine.prize !== "claimed" ? (
                 <Chest
                   label={t("challenge.reveal.tap")}
                   onOpen={() => {
@@ -435,7 +496,7 @@ export function WeeklyChallenge() {
           </div>
           {typeof c.qualified === "number" && c.entrants > 0 && (
             <p className="text-center text-xs text-zinc-600">
-              {t("challenge.qualified")
+              {t(hasMissions ? "challenge.qualifiedMissions" : "challenge.qualified")
                 .replace("{n}", String(c.qualified))
                 .replace("{m}", String(c.entrants))}
             </p>
@@ -467,11 +528,11 @@ export function WeeklyChallenge() {
           )}
           <div className="flex flex-col gap-2">
             <MissionRows
-              items={missions}
+              items={[...missions, ...runMissions]}
               claimLabel={t("challenge.reminder.ctaClaim")}
             />
             <p className="text-center text-xs text-zinc-500">
-              {t("challenge.rule")}
+              {t(hasMissions ? "challenge.ruleMissions" : "challenge.rule")}
             </p>
           </div>
 
@@ -491,7 +552,9 @@ export function WeeklyChallenge() {
             <div className="flex flex-col items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2">
               <p className="text-center text-sm font-semibold text-amber-900">
                 ⚠️{" "}
-                {t("challenge.notInYet").replace(
+                {t(
+                  hasMissions ? "challenge.notInYetMissions" : "challenge.notInYet",
+                ).replace(
                   "{n}",
                   String(standing.missing),
                 )}
@@ -500,7 +563,9 @@ export function WeeklyChallenge() {
                 {t(
                   standing.state === "claim"
                     ? "challenge.reminder.claim"
-                    : "challenge.reminder.run",
+                    : hasMissions
+                      ? "challenge.reminder.runMissions"
+                      : "challenge.reminder.run",
                 )}
               </p>
               <Link
@@ -516,13 +581,22 @@ export function WeeklyChallenge() {
               <ChallengeReminder
                 challengeId={c.id}
                 standing={standing}
-                total={c.badgeIds.length}
+                missions={hasMissions}
+                total={totalMissions}
                 closesLabel={fmtDate(c.closesAt)}
               />
             </div>
           ) : entered ? (
             <p className="rounded-xl bg-violet-100 px-3 py-2.5 text-center text-[15px] font-semibold text-violet-800">
-              {t(standing ? "challenge.inDraw" : "challenge.entered")}
+              {t(
+                standing
+                  ? hasMissions
+                    ? "challenge.inDrawMissions"
+                    : "challenge.inDraw"
+                  : hasMissions
+                    ? "challenge.enteredMissions"
+                    : "challenge.entered",
+              )}
             </p>
           ) : entriesOpen ? (
             <>

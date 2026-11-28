@@ -8,7 +8,8 @@
  *
  * - "in":      holds them all. Nothing to do.
  * - "claim":   has earned what is missing; it only counts once claimed.
- * - "missing": at least one badge is not earned yet: needs a run.
+ * - "missing": at least one badge is not earned yet, or a mission of the
+ *                week (lib/challenges/missions) is not done: needs a run.
  */
 export type EntryStanding =
   | { state: "in" }
@@ -19,8 +20,12 @@ export function entryStanding(p: {
   badgeIds: readonly number[];
   held: ReadonlySet<number>;
   claimable: ReadonlySet<number>;
+  /** Missions of the week not done yet. They count as missing like a badge. */
+  missionsLeft?: number;
 }): EntryStanding {
   const notHeld = p.badgeIds.filter((id) => !p.held.has(id));
+  const missionsLeft = p.missionsLeft ?? 0;
+  if (missionsLeft > 0) return { state: "missing", missing: notHeld.length + missionsLeft };
   if (notHeld.length === 0) return { state: "in" };
   const notEarned = notHeld.filter((id) => !p.claimable.has(id));
   return notEarned.length > 0

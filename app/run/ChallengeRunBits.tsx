@@ -16,12 +16,18 @@ import { useUserStats } from "@/lib/wallet/useUserStats";
 
 type Progress = { id: number; have: number; need: number; metric: string };
 type Payload = {
-  challenge: { id: string; badgeIds: number[]; status: string } | null;
+  challenge: {
+    id: string;
+    badgeIds: number[];
+    missions?: unknown[];
+    status: string;
+  } | null;
   entriesPaused?: boolean;
   player?: {
     held?: number[];
     claimable?: number[];
     progress?: Progress[];
+    missions?: { done: boolean }[] | null;
   } | null;
 };
 
@@ -146,13 +152,16 @@ export function ChallengeMovedNote({ address }: { address: string | null }) {
   // The finish settles the run's stats first; ask a moment later.
   const data = useChallenge(address, 1500);
   if (!data?.challenge || !data.player) return null;
-  const total = data.challenge.badgeIds.length;
+  const total =
+    data.challenge.badgeIds.length + (data.challenge.missions?.length ?? 0);
   if (total === 0) return null;
   const earned = new Set([
     ...(data.player.held ?? []),
     ...(data.player.claimable ?? []),
   ]);
-  const n = data.challenge.badgeIds.filter((id) => earned.has(id)).length;
+  const n =
+    data.challenge.badgeIds.filter((id) => earned.has(id)).length +
+    (data.player.missions?.filter((m) => m.done).length ?? 0);
   return (
     // Not a link: the claim for this run may still be open in the wallet, and
     // leaving the card mid-claim would strand it.
