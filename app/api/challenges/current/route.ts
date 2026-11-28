@@ -18,6 +18,8 @@ import {
   dropsAddress,
   dropTokenByAddress,
 } from "@/lib/drops/config";
+import { missionRunsOf } from "@/lib/challenges/missionRuns";
+import { missionProgress, parseMissions } from "@/lib/challenges/missions";
 import { createLogger } from "@/lib/logger";
 import {
   badgeProgress,
@@ -132,10 +134,21 @@ export async function GET(request: Request) {
           entered: enteredPrev,
           won: wonPrev,
           prize: wonPrev ? await prizeState(prev.dropId, linked) : null,
+          // False between the close and the draw: there is no result to
+          // open yet, and "you did not win" would be a guess.
+          drawn: prev.status !== "open",
         };
       }
+      // Missions are counted from the runs of the week. Null when the read
+      // failed: the card then says nothing, instead of showing zero progress.
+      const missions = parseMissions(c.missions) ?? [];
+      const missionRuns =
+        missions.length > 0
+          ? await missionRunsOf(db, linked, c).catch(() => null)
+          : [];
       body.player = {
         entered: await hasEntered(db, c.id, linked),
+        missions: missionRuns ? missionProgress(missions, missionRuns) : null,
         // How far along each badge of this challenge the player is.
         progress: stats ? badgeProgress(stats, c.badgeIds) : [],
         previous,

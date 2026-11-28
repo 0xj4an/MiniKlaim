@@ -21,6 +21,23 @@ describe("resolveQualified", () => {
     ]);
   });
 
+  it("needs the missions of the week too, counted over the linked wallets", async () => {
+    const seen: string[][] = [];
+    const out = await resolveQualified(["0xa", "0xb"], [1], {
+      ...deps({ "0xa": ["0xa", "0xz"] }, { "0xa": [1], "0xb": [1] }),
+      missionsMet: async (wallets) => {
+        seen.push(wallets);
+        return wallets.includes("0xz");
+      },
+    });
+    expect(out.qualified).toEqual(["0xa"]);
+    expect(out.detail).toEqual([
+      { player: "0xa", held: [1], missions: true },
+      { player: "0xb", held: [1], missions: false },
+    ]);
+    expect(seen).toEqual([["0xa", "0xz"], ["0xb"]]);
+  });
+
   it("adds up the badges across a player's linked wallets", async () => {
     const out = await resolveQualified(
       ["0xa"],

@@ -1,6 +1,6 @@
 "use client";
 
-import { HexCheck } from "@/app/Hex";
+import { HexCheck, HexRing } from "@/app/Hex";
 import { useEffect, useState } from "react";
 import { BadgeArt } from "@/app/BadgeGroups";
 
@@ -170,6 +170,8 @@ export type HexMissionData = {
   id: number;
   name: string;
   status: "held" | "claim" | "missing";
+  /** A mission of the week has no badge art: it shows the challenge mark. */
+  icon?: "run";
   /** 0..1 */
   fraction: number;
   short: string;
@@ -200,6 +202,8 @@ export function MissionRows({
           >
             {m.status === "held" ? (
               <HexCheck className="h-6 w-[22px] shrink-0 text-reto" />
+            ) : m.icon === "run" ? (
+              <HexRing className="h-6 w-[22px] shrink-0 text-zinc-400" />
             ) : (
               <BadgeArt id={m.id} unlocked={m.status !== "missing"} size={24} />
             )}

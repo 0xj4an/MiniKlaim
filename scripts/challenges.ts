@@ -2,19 +2,22 @@ import { config as loadEnv } from "dotenv";
 loadEnv({ path: ".env.local" });
 loadEnv();
 import { randomUUID } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import * as Sentry from "@sentry/nextjs";
+import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { type Address, encodeFunctionData, type Hex, keccak256, parseUnits, toBytes } from "viem";
-import { challengeEntries, challenges, dropFinds, drops } from "../lib/db/schema";
+import { type Address, encodeFunctionData, type Hex, keccak256, parseAbi, parseUnits, toBytes } from "viem";
+import { type Challenge, challengeEntries, challenges, dropFinds, drops } from "../lib/db/schema";
 import { blockAfter, drawWinners, prizePerWinner } from "../lib/challenges/math";
+import { missionRunsOf, missionsOf } from "../lib/challenges/missionRuns";
+import { missionsDone, parseMissionSpec } from "../lib/challenges/missions";
 import { resolveQualified } from "../lib/challenges/qualified";
 import { challengeDepositAddress, challengePool, entriesTotal, syncEntries } from "../lib/challenges/server";
 import { CHALLENGE_ABI, challengeKey } from "../lib/challenges/allowance";
 import { DROPS_ABI, DROPS_READ_ABI, dropsPublicClient, sendDropsTx, sendRelayerTokenTransfer } from "../lib/drops/claim";
 import { DROP_TOKENS, type DropTokenSymbol, dropsAddress, dropTokenByAddress } from "../lib/drops/config";
 import { dropIdToUint } from "../lib/drops/ids";
-import { onchainBadgeIdsHeld } from "../lib/onchain/badges";
+import { onchainBadgeIdsHeldOrThrow } from "../lib/onchain/badges";
 import { addressesForPlayer } from "../lib/players";
 
 /**
@@ -23,13 +26,25 @@ import { addressesForPlayer } from "../lib/players";
  *   npx tsx scripts/challenges.ts create --id 2026-w46 --title-en "First badges" --title-es "Primeras badges" \
  *        --badges 10,1,34,48 --token USDT --entry 1 --seed 1 --winners 10 \
  *        --opens 2026-11-09T00:00:00Z --entry-closes 2026-11-11T23:59:59Z --closes 2026-11-16T00:00:00Z \
- *        [--carry 0] [--pool-bps 8000] --execute
+ *        [--carry 0] [--pool-bps 8000] [--missions runs:5x10,best:100,days:3] --execute
  *   npx tsx scripts/challenges.ts list
  *   npx tsx scripts/challenges.ts register <id> --execute   # entry terms onchain (create does it too)
  *   npx tsx scripts/challenges.ts fee-recipient <address> --execute   # where the non-pool share goes
  *   npx tsx scripts/challenges.ts sync   <id> --execute     # register entries from the chain
  *   npx tsx scripts/challenges.ts draw   <id> --execute     # snapshot at the close + draw
  *   npx tsx scripts/challenges.ts payout <id> --execute     # one drop slot per winner
+ *   npx tsx scripts/challenges.ts draw   <id> --preview     # who would qualify if it closed now
+ *   npx tsx scripts/challenges.ts settle --execute          # draw and pay whatever is due
+ *
+ * `settle` is what closes the week with nobody at the keyboard: the
+ * `miniklaim-challenges` service runs it every five minutes (ops/README.md).
+ * It draws every challenge whose draw block is mined, pays it, and carries a
+ * pool with no qualifier into the next challenge. Each step can be repeated
+ * safely, so a run that dies halfway is finished by the next one.
+ *
+ * `--missions` adds conditions counted from the runs of the week
+ * (lib/challenges/missions): `runs:5x10` is five runs of 10 blocks, `best:100`
+ * one run of 100, `days:3` three days played, `blocks:200` 200 blocks in all.
  *
  * Entries: the player approves the drops contract once (bounded, MiniPay caps
  * approvals at $10) and each entry is a tap that the relayer turns into
@@ -43,7 +58,8 @@ import { addressesForPlayer } from "../lib/players";
  * The draw block is fixed at create time (about 10 minutes after the close)
  * and its hash seeds the draw, so the result is reproducible by anyone:
  * qualified = entrants whose linked wallets hold every challenge badge when the
- * draw runs, whenever they were minted; winners = drawWinners(qualified,
+ * draw runs, whenever they were minted, and who met its missions with runs
+ * started and finished inside the week; winners = drawWinners(qualified,
  * hash(drawBlock), id, winners).
  */
 
@@ -96,6 +112,8 @@ async function create() {
   if (!(opensAt < entryClosesAt && entryClosesAt <= closesAt)) throw new Error("need opens < entry-closes <= closes");
   const winners = Number(need("--winners"));
   const poolBps = Number(flag("--pool-bps") ?? "8000");
+  const missionSpec = flag("--missions");
+  const missions = missionSpec ? parseMissionSpec(missionSpec) : null;
   if (!Number.isInteger(poolBps) || poolBps < 0 || poolBps > 10_000) throw new Error("--pool-bps must be 0..10000");
   const latest = await pub.getBlockNumber();
   const drawBlock = blockAfter(latest, (closesAt.getTime() - Date.now()) / 1000);
@@ -114,6 +132,7 @@ async function create() {
     entryClosesAt,
     closesAt,
     drawBlock: Number(drawBlock),
+    missions,
   };
   console.log(JSON.stringify(row, null, 2));
   console.log(`draw block ${drawBlock} (now ${latest}): its hash will seed the draw`);
@@ -186,12 +205,42 @@ async function sync(id: string) {
   console.log(JSON.stringify(await syncEntries(db, c, deposit, from, to)));
 }
 
+/**
+ * Who is in the draw right now, by the rule the card counts with
+ * (lib/challenges/qualified).
+ *
+ * A badge read that fails stops everything here. `onchainBadgeIdsHeld`
+ * answers "holds none" when the RPC fails, which is the right thing to show
+ * on a card and the wrong thing to draw with: nobody is watching an automatic
+ * draw, and one bad read would leave a player who qualified out of it for
+ * good. Throwing leaves the challenge open, and the next run tries again.
+ */
+async function qualifiedNow(c: Challenge, players: string[]) {
+  const missions = missionsOf(c);
+  return resolveQualified(players, c.badgeIds, {
+    walletsOf: (a) => addressesForPlayer(a),
+    heldOf: (w) => onchainBadgeIdsHeldOrThrow(w as Address),
+    ...(missions.length > 0
+      ? {
+          missionsMet: async (wallets: string[]) =>
+            missionsDone(missions, await missionRunsOf(db, wallets, c)),
+        }
+      : {}),
+  });
+}
+
 async function draw(id: string) {
   const c = await load(id);
   if (c.status !== "open") throw new Error(`status is ${c.status}`);
-  if (new Date() < c.closesAt) throw new Error("the challenge has not closed yet");
   const latest = await pub.getBlockNumber();
-  if (latest < BigInt(c.drawBlock)) throw new Error(`draw block ${c.drawBlock} not mined yet (now ${latest})`);
+  const due = new Date() >= c.closesAt && latest >= BigInt(c.drawBlock);
+  // --preview: who would qualify if the week closed now. Never writes, and
+  // its winners mean nothing: the real seed is a block not mined yet.
+  const preview = args.includes("--preview") && !execute && !due;
+  if (!preview) {
+    if (new Date() < c.closesAt) throw new Error("the challenge has not closed yet");
+    if (latest < BigInt(c.drawBlock)) throw new Error(`draw block ${c.drawBlock} not mined yet (now ${latest})`);
+  }
   const deposit = challengeDepositAddress();
   if (!deposit) throw new Error("NEXT_PUBLIC_CELO_DROPS_ADDRESS not set");
 
@@ -201,18 +250,13 @@ async function draw(id: string) {
     const to = await blockAtTime(c.entryClosesAt);
     console.log("sync", JSON.stringify(await syncEntries(db, c, deposit, from, to)));
   }
-  const closeBlock = await blockAtTime(c.closesAt);
-  const seed = (await pub.getBlock({ blockNumber: BigInt(c.drawBlock) })).hash as Hex;
+  const closeBlock = preview ? latest : await blockAtTime(c.closesAt);
+  const seed = (await pub.getBlock({ blockNumber: preview ? latest : BigInt(c.drawBlock) })).hash as Hex;
   const entries = await db.select().from(challengeEntries).where(eq(challengeEntries.challengeId, c.id));
 
-  // The same rule the challenge card counts with (lib/challenges/qualified).
-  const { qualified, detail } = await resolveQualified(
+  const { qualified, detail } = await qualifiedNow(
+    c,
     entries.map((e) => e.player),
-    c.badgeIds,
-    {
-      walletsOf: (a) => addressesForPlayer(a),
-      heldOf: (w) => onchainBadgeIdsHeld(w as Address),
-    },
   );
   const { total } = await entriesTotal(db, c.id);
   const pool = challengePool(c, total);
@@ -230,13 +274,22 @@ async function draw(id: string) {
     detail,
   };
   console.log(JSON.stringify(result, null, 2));
+  if (preview) return console.log("preview: not closed yet. The seed is the latest block, so these winners are not the real ones.");
   if (!execute) return console.log("dry run: pass --execute");
-  await db
+  // Only an open challenge is drawn: two runs at once must not draw twice.
+  const done = await db
     .update(challenges)
     .set({ status: winners.length > 0 ? "closed" : "rolled", result })
-    .where(eq(challenges.id, c.id));
+    .where(and(eq(challenges.id, c.id), eq(challenges.status, "open")))
+    .returning({ id: challenges.id });
+  if (done.length === 0) throw new Error("another run drew this challenge first");
   console.log(winners.length > 0 ? "drawn" : "no qualifier: rolled; pass the pool to the next one with --carry");
 }
+
+const DROP_STATE_ABI = parseAbi([
+  "struct Drop { address token; uint128 amount; uint32 maxWinners; uint32 winners; uint8 status; bytes32 commitment; }",
+  "function getDrop(uint256 dropId) view returns (Drop)",
+]);
 
 async function payout(id: string) {
   const c = await load(id);
@@ -245,10 +298,23 @@ async function payout(id: string) {
   const winners = result.winners;
   const amount = BigInt(result.perWinner);
   if (winners.length === 0 || amount <= 0n) throw new Error("nothing to pay");
-  const dropId = randomUUID();
   const commitment = keccak256(toBytes(`challenge:${c.id}`));
   const contract = dropsAddress();
   if (!contract) throw new Error("NEXT_PUBLIC_CELO_DROPS_ADDRESS not set");
+  // The drop id is written on the challenge before the transaction goes out,
+  // and a payout that finds one there asks the contract whether that drop
+  // exists. A run that died between the transaction and the database (or two
+  // runs at once) would otherwise create a second drop and reserve the pool
+  // twice. The contract refuses a repeated id (DropExists) on its side too.
+  const dropId = c.dropId ?? randomUUID();
+  const onchain = (await pub.readContract({
+    address: contract,
+    abi: DROP_STATE_ABI,
+    functionName: "getDrop",
+    args: [dropIdToUint(dropId)],
+    authorizationList: undefined,
+  })) as { status: number };
+  const exists = onchain.status !== 0;
   const total = amount * BigInt(winners.length);
   const free = (await pub.readContract({
     address: contract,
@@ -257,58 +323,186 @@ async function payout(id: string) {
     args: [c.token as Address],
     authorizationList: undefined,
   })) as bigint;
-  const shortfall = total > free ? total - free : 0n;
+  const shortfall = !exists && total > free ? total - free : 0n;
   console.log(`payout ${c.id}: ${winners.length} x ${amount} to ${winners.join(", ")}`);
-  console.log(`contract free ${free}, needs ${total}, top-up from deposit wallet ${shortfall}`);
+  console.log(
+    exists
+      ? `drop ${dropId} is already onchain: only the records are missing`
+      : `contract free ${free}, needs ${total}, top-up from deposit wallet ${shortfall}`,
+  );
   if (!execute) return console.log("dry run: pass --execute");
-  if (shortfall > 0n) {
-    const topUp = await sendRelayerTokenTransfer(c.token as Address, contract, shortfall);
-    const r = await pub.waitForTransactionReceipt({ hash: topUp, timeout: 90_000 });
-    if (r.status !== "success") throw new Error(`top-up reverted: ${topUp}`);
-    console.log(`topped up ${shortfall}: ${topUp}`);
+  let tx: Hex | null = null;
+  if (!exists) {
+    if (!c.dropId) await db.update(challenges).set({ dropId }).where(eq(challenges.id, c.id));
+    if (shortfall > 0n) {
+      const topUp = await sendRelayerTokenTransfer(c.token as Address, contract, shortfall);
+      const r = await pub.waitForTransactionReceipt({ hash: topUp, timeout: 90_000 });
+      if (r.status !== "success") throw new Error(`top-up reverted: ${topUp}`);
+      console.log(`topped up ${shortfall}: ${topUp}`);
+    }
+    tx = await sendDropsTx(
+      encodeFunctionData({
+        abi: DROPS_ABI,
+        functionName: "createDrop",
+        args: [dropIdToUint(dropId), c.token as Address, amount, BigInt(winners.length), commitment],
+      }),
+    );
+    const receipt = await pub.waitForTransactionReceipt({ hash: tx, timeout: 90_000 });
+    if (receipt.status !== "success") throw new Error(`createDrop reverted: ${tx}`);
   }
-  const tx = await sendDropsTx(
-    encodeFunctionData({
-      abi: DROPS_ABI,
-      functionName: "createDrop",
-      args: [dropIdToUint(dropId), c.token as Address, amount, BigInt(winners.length), commitment],
-    }),
-  );
-  const receipt = await pub.waitForTransactionReceipt({ hash: tx, timeout: 90_000 });
-  if (receipt.status !== "success") throw new Error(`createDrop reverted: ${tx}`);
   const now = new Date();
-  // Not a map treasure: status found keeps it out of detection, hints and heat.
-  await db.insert(drops).values({
-    id: dropId,
-    h3: `challenge:${c.id}`,
-    hintH3: `challenge:${c.id}`,
-    label: `🏆 ${c.titleEn}`,
-    token: c.token,
-    amount: amount.toString(),
-    maxWinners: winners.length,
-    startsAt: c.closesAt,
-    endsAt: new Date(now.getTime() + 90 * 86_400_000),
-    salt: "0x",
-    commitment,
-    status: "found",
-    sponsor: "challenge",
-    batch: c.id,
-    createTx: tx,
+  // One transaction: winners with a drop and no find, or a paid challenge
+  // with no drop, are both states a player would see as a missing prize.
+  await db.transaction(async (trx) => {
+    // Not a map treasure: status found keeps it out of detection, hints and heat.
+    await trx
+      .insert(drops)
+      .values({
+        id: dropId,
+        h3: `challenge:${c.id}`,
+        hintH3: `challenge:${c.id}`,
+        label: `🏆 ${c.titleEn}`,
+        token: c.token,
+        amount: amount.toString(),
+        maxWinners: winners.length,
+        startsAt: c.closesAt,
+        endsAt: new Date(now.getTime() + 90 * 86_400_000),
+        salt: "0x",
+        commitment,
+        status: "found",
+        sponsor: "challenge",
+        batch: c.id,
+        createTx: tx,
+      })
+      .onConflictDoNothing();
+    await trx
+      .insert(dropFinds)
+      .values(
+        winners.map((player) => ({
+          dropId,
+          player,
+          runId: randomUUID(),
+          firstNearAt: now,
+          lastNearAt: now,
+          review: "ok",
+          reviewReason: `challenge:${c.id}`,
+          foundAt: now,
+        })),
+      )
+      .onConflictDoNothing();
+    await trx.update(challenges).set({ status: "paid", dropId }).where(eq(challenges.id, c.id));
   });
-  await db.insert(dropFinds).values(
-    winners.map((player) => ({
-      dropId,
-      player,
-      runId: randomUUID(),
-      firstNearAt: now,
-      lastNearAt: now,
-      review: "ok",
-      reviewReason: `challenge:${c.id}`,
-      foundAt: now,
-    })),
-  );
-  await db.update(challenges).set({ status: "paid", dropId }).where(eq(challenges.id, c.id));
-  console.log(`paid: drop ${dropId}, tx ${tx}. Winners claim from their profile.`);
+  console.log(`paid: drop ${dropId}, tx ${tx ?? "sent by an earlier run"}. Winners claim from the challenge card.`);
+}
+
+/**
+ * A challenge nobody qualified for hands its pool to the next one: the
+ * earliest challenge in the same token that closes after it. Nothing moves
+ * onchain, the money never left the contract; the next pool just counts it.
+ * Waits (and says so) when there is no next challenge yet.
+ */
+async function carryForward(c: Challenge) {
+  if (c.rolledInto) return;
+  const pool = BigInt((c.result as { pool?: string } | null)?.pool ?? "0");
+  const [next] = await db
+    .select()
+    .from(challenges)
+    .where(
+      and(
+        ne(challenges.id, c.id),
+        eq(challenges.status, "open"),
+        gte(challenges.closesAt, c.closesAt),
+        sql`lower(${challenges.token}) = ${c.token.toLowerCase()}`,
+      ),
+    )
+    .orderBy(asc(challenges.closesAt))
+    .limit(1);
+  if (!next) return console.log(`${c.id}: rolled, no next challenge to carry ${pool} into yet`);
+  console.log(`${c.id}: carry ${pool} into ${next.id}`);
+  if (!execute || pool <= 0n) return;
+  await db.transaction(async (trx) => {
+    const marked = await trx
+      .update(challenges)
+      .set({ rolledInto: next.id })
+      .where(and(eq(challenges.id, c.id), sql`${challenges.rolledInto} is null`))
+      .returning({ id: challenges.id });
+    if (marked.length === 0) return;
+    await trx
+      .update(challenges)
+      .set({ carryAmount: sql`${challenges.carryAmount} + ${pool.toString()}::numeric` })
+      .where(eq(challenges.id, next.id));
+  });
+  await report("challenge_rolled", { challenge: c.id, into: next.id, pool: pool.toString() });
+}
+
+/** One line in the log and one event in PostHog, so a close can be checked without the VPS. */
+async function report(event: string, props: Record<string, unknown>) {
+  console.log(new Date().toISOString(), event, JSON.stringify(props));
+  const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
+  if (!key || !execute) return;
+  await fetch("https://us.i.posthog.com/capture/", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      api_key: key,
+      event,
+      distinct_id: "challenge-settle",
+      properties: { ...props, $process_person_profile: false },
+    }),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => undefined);
+}
+
+/**
+ * Close whatever is due, with nobody at the keyboard: draw each challenge
+ * whose draw block is mined, pay it, carry a pool nobody won. One challenge
+ * failing does not stop the others, and every failure reaches Sentry: this
+ * runs unattended, and a draw that keeps failing is players waiting on a
+ * prize with no one aware of it.
+ */
+async function settle() {
+  Sentry.init({ dsn: process.env.NEXT_PUBLIC_SENTRY_DSN, enabled: Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN) && execute });
+  const pending = await db
+    .select()
+    .from(challenges)
+    .where(inArray(challenges.status, ["open", "closed", "rolled"]))
+    .orderBy(asc(challenges.closesAt));
+  const latest = await pub.getBlockNumber();
+  let failed = false;
+  for (const c of pending) {
+    let step = "draw";
+    try {
+      if (c.status === "open") {
+        if (new Date() < c.closesAt || latest < BigInt(c.drawBlock)) continue;
+        await draw(c.id);
+        if (!execute) continue;
+        const r = (await load(c.id)).result as { entrants: number; qualified: string[]; winners: string[]; perWinner: string };
+        await report("challenge_drawn", {
+          challenge: c.id,
+          entrants: r.entrants,
+          qualified: r.qualified.length,
+          winners: r.winners.length,
+          per_winner: r.perWinner,
+        });
+      }
+      const now = await load(c.id);
+      if (now.status === "closed") {
+        step = "payout";
+        await payout(c.id);
+        if (execute) await report("challenge_paid", { challenge: c.id, drop: (await load(c.id)).dropId });
+      } else if (now.status === "rolled") {
+        step = "carry";
+        await carryForward(now);
+      }
+    } catch (e) {
+      failed = true;
+      const message = e instanceof Error ? e.message : String(e);
+      await report("challenge_settle_failed", { challenge: c.id, step, error: message.slice(0, 300) });
+      Sentry.captureException(e, { tags: { area: "challenge-settle", challenge: c.id, step } });
+    }
+  }
+  await Sentry.flush(5000);
+  if (failed) process.exitCode = 1;
 }
 
 async function main() {
@@ -327,8 +521,10 @@ async function main() {
       return draw(arg);
     case "payout":
       return payout(arg);
+    case "settle":
+      return settle();
     default:
-      console.log("usage: create ... | list | sync <id> | draw <id> | payout <id>  [--execute]");
+      console.log("usage: create ... | list | sync <id> | draw <id> [--preview] | payout <id> | settle  [--execute]");
   }
 }
 

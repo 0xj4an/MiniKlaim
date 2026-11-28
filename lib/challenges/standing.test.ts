@@ -26,6 +26,25 @@ describe("entryStanding", () => {
   });
 });
 
+describe("entryStanding with missions", () => {
+  const badgeIds = [3];
+  it("is not in the draw while a mission is left, even with every badge", () => {
+    expect(entryStanding({ badgeIds, held: set(3), claimable: set(), missionsLeft: 2 })).toEqual({
+      state: "missing",
+      missing: 2,
+    });
+  });
+  it("asks for a run, not a claim, when a mission is left and the badge is only earned", () => {
+    expect(entryStanding({ badgeIds, held: set(), claimable: set(3), missionsLeft: 1 })).toEqual({
+      state: "missing",
+      missing: 2,
+    });
+  });
+  it("is in the draw with every badge and no mission left", () => {
+    expect(entryStanding({ badgeIds, held: set(3), claimable: set(), missionsLeft: 0 })).toEqual({ state: "in" });
+  });
+});
+
 describe("reminderDue", () => {
   const now = 1_800_000_000_000;
   it("is due the first time and with a broken stored value", () => {
