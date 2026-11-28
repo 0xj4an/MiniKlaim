@@ -30,7 +30,7 @@ export function prizePerWinner(pool: bigint, winners: number): bigint {
  * Draw `count` distinct winners from `qualified`, reproducible by anyone from
  * public data: the list is sorted, and pick `i` is
  * keccak256(seed, challengeId, i) modulo what is left. `seed` is the hash of
- * the draw block fixed when the challenge was created.
+ * the first block at or after the close.
  */
 export function drawWinners(qualified: readonly string[], seed: Hex, challengeId: string, count: number): string[] {
   const pool = Array.from(new Set(qualified.map((a) => a.toLowerCase()))).sort();

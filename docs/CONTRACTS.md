@@ -71,7 +71,7 @@ Challenge entries (v2, 2026-11-07). MiniPay cannot sign messages, refuses unlimi
 - `setFeeRecipient(address)` (`DEFAULT_ADMIN_ROLE`): where the non-pool share goes. Starts as the relayer; can change any time.
 - Views: `getChallenge(challengeId)`, `entered(challengeId, player)`, `pooled(challengeId)`, `feeRecipient()`.
 
-Who qualifies and the draw stay offchain and reproducible: entrants whose linked wallets hold every challenge badge when the draw runs, drawn with the hash of a block fixed at create time (`scripts/challenges.ts`). One ticket per player across linked wallets.
+Who qualifies and the draw stay offchain and reproducible: entrants whose linked wallets hold every challenge badge when the draw runs, drawn with the hash of the first block at or after the close (`scripts/challenges.ts`). One ticket per player across linked wallets.
 
 Roles, split at `initialize(admin, rewarder, tokens)` so the server key cannot upgrade or withdraw:
 - `DEFAULT_ADMIN_ROLE`: upgrade, allowlist, withdraw, pause, roles, fee recipient.

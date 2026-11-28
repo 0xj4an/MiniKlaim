@@ -2,6 +2,9 @@ import { config as loadEnv } from "dotenv";
 loadEnv({ path: ".env.local" });
 loadEnv();
 import { randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as Sentry from "@sentry/nextjs";
 import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -37,8 +40,8 @@ import { addressesForPlayer } from "../lib/players";
  *   npx tsx scripts/challenges.ts settle --execute          # draw and pay whatever is due
  *
  * `settle` is what closes the week with nobody at the keyboard: the
- * `miniklaim-challenges` service runs it every five minutes (ops/README.md).
- * It draws every challenge whose draw block is mined, pays it, and carries a
+ * `miniklaim-challenges` service runs it every 30 seconds (ops/README.md).
+ * It draws every challenge that has closed, pays it, and carries a
  * pool with no qualifier into the next challenge. Each step can be repeated
  * safely, so a run that dies halfway is finished by the next one.
  *
@@ -55,12 +58,19 @@ import { addressesForPlayer } from "../lib/players";
  * from that wallet with whatever the pool is short. Fund the seed into the
  * drops contract with any amount.
  *
- * The draw block is fixed at create time (about 10 minutes after the close)
- * and its hash seeds the draw, so the result is reproducible by anyone:
+ * The draw is seeded by the hash of the first block at or after the close,
+ * so the result is reproducible by anyone and the draw can run the moment the
+ * week ends. That block does not exist while runs still count, so nobody can
+ * know the seed in time to act on it. Until 28 Nov 2026 the seed was a block
+ * number estimated at create time with a ten minute margin: winners waited
+ * those ten minutes for nothing, and an estimate made a week ahead can as
+ * easily land before the close, with the seed known while the week is open.
+ * `draw_block` still holds that estimate; the block actually used is in the
+ * result. So:
  * qualified = entrants whose linked wallets hold every challenge badge when the
  * draw runs, whenever they were minted, and who met its missions with runs
  * started and finished inside the week; winners = drawWinners(qualified,
- * hash(drawBlock), id, winners).
+ * hash(first block at or after the close), id, winners).
  */
 
 const url = process.env.DATABASE_URL;
@@ -135,7 +145,7 @@ async function create() {
     missions,
   };
   console.log(JSON.stringify(row, null, 2));
-  console.log(`draw block ${drawBlock} (now ${latest}): its hash will seed the draw`);
+  console.log(`about block ${drawBlock} at the close (now ${latest}): the first block at or after the close seeds the draw`);
   if (!execute) return console.log("dry run: pass --execute");
   await db.insert(challenges).values(row);
   console.log("created");
@@ -229,29 +239,63 @@ async function qualifiedNow(c: Challenge, players: string[]) {
   });
 }
 
+/**
+ * Registering late entries means reading a week of logs, 5,000 blocks at a
+ * time: minutes of work, measured on 28 Nov 2026. Done at the draw, that was
+ * minutes between the close and the winners. So `settle` does it in the last
+ * hour and a half before the close and notes the block it read up to; the
+ * draw then only reads from there. The note is a file in the temp folder: if
+ * the container restarts it is gone and the draw reads the whole week again,
+ * which is slower and gives the same result.
+ */
+const SYNC_AHEAD_MS = 90 * 60_000;
+const syncMark = (id: string) => join(tmpdir(), `miniklaim-challenge-sync-${id.replace(/[^a-z0-9-]/gi, "_")}`);
+function syncedTo(id: string): bigint | null {
+  try {
+    return BigInt(readFileSync(syncMark(id), "utf8").trim());
+  } catch {
+    return null;
+  }
+}
+
+async function presync(c: Challenge, now: Date) {
+  const left = c.closesAt.getTime() - now.getTime();
+  if (left <= 0 || left > SYNC_AHEAD_MS || syncedTo(c.id) !== null) return;
+  const deposit = challengeDepositAddress();
+  if (!deposit) return;
+  const to = await pub.getBlockNumber();
+  const from = await blockAtTime(c.opensAt);
+  console.log(new Date().toISOString(), "presync", c.id, JSON.stringify(await syncEntries(db, c, deposit, from, to)));
+  writeFileSync(syncMark(c.id), to.toString());
+}
+
 async function draw(id: string) {
   const c = await load(id);
   if (c.status !== "open") throw new Error(`status is ${c.status}`);
-  const latest = await pub.getBlockNumber();
-  const due = new Date() >= c.closesAt && latest >= BigInt(c.drawBlock);
+  const head = await pub.getBlock();
+  const latest = head.number;
+  // Due once the chain itself is past the close: the seed is the first block
+  // at or after it, and that block has to exist.
+  const due = head.timestamp >= BigInt(Math.ceil(c.closesAt.getTime() / 1000));
   // --preview: who would qualify if the week closed now. Never writes, and
   // its winners mean nothing: the real seed is a block not mined yet.
   const preview = args.includes("--preview") && !execute && !due;
   if (!preview) {
-    if (new Date() < c.closesAt) throw new Error("the challenge has not closed yet");
-    if (latest < BigInt(c.drawBlock)) throw new Error(`draw block ${c.drawBlock} not mined yet (now ${latest})`);
+    if (!due) throw new Error("the challenge has not closed yet");
   }
   const deposit = challengeDepositAddress();
   if (!deposit) throw new Error("NEXT_PUBLIC_CELO_DROPS_ADDRESS not set");
 
   // Late registrations first, so nobody who paid in time is left out.
   if (execute) {
-    const from = await blockAtTime(c.opensAt);
+    // From where `presync` got to (with some overlap), or the whole week.
+    const mark = syncedTo(c.id);
+    const from = mark !== null ? mark - 600n : await blockAtTime(c.opensAt);
     const to = await blockAtTime(c.entryClosesAt);
     console.log("sync", JSON.stringify(await syncEntries(db, c, deposit, from, to)));
   }
   const closeBlock = preview ? latest : await blockAtTime(c.closesAt);
-  const seed = (await pub.getBlock({ blockNumber: preview ? latest : BigInt(c.drawBlock) })).hash as Hex;
+  const seed = (await pub.getBlock({ blockNumber: closeBlock })).hash as Hex;
   const entries = await db.select().from(challengeEntries).where(eq(challengeEntries.challengeId, c.id));
 
   const { qualified, detail } = await qualifiedNow(
@@ -264,7 +308,8 @@ async function draw(id: string) {
   const perWinner = prizePerWinner(pool, winners.length);
   const result = {
     closeBlock: closeBlock.toString(),
-    drawBlock: c.drawBlock,
+    // The block whose hash is the seed: the first one at or after the close.
+    drawBlock: Number(closeBlock),
     seed,
     entrants: entries.length,
     qualified,
@@ -455,7 +500,7 @@ async function report(event: string, props: Record<string, unknown>) {
 
 /**
  * Close whatever is due, with nobody at the keyboard: draw each challenge
- * whose draw block is mined, pay it, carry a pool nobody won. One challenge
+ * that has closed, pay it, carry a pool nobody won. One challenge
  * failing does not stop the others, and every failure reaches Sentry: this
  * runs unattended, and a draw that keeps failing is players waiting on a
  * prize with no one aware of it.
@@ -467,13 +512,25 @@ async function settle() {
     .from(challenges)
     .where(inArray(challenges.status, ["open", "closed", "rolled"]))
     .orderBy(asc(challenges.closesAt));
-  const latest = await pub.getBlockNumber();
+  // Runs every 30 seconds: with nothing closed it must cost one query and no RPC.
+  const now = new Date();
+  if (execute) {
+    for (const c of pending) {
+      if (c.status !== "open") continue;
+      // Never fatal: without it the draw reads the whole week itself.
+      await presync(c, now).catch((e) => console.log("presync failed", c.id, e instanceof Error ? e.message : e));
+    }
+  }
+  const due = pending.filter((c) => c.status !== "open" || now >= c.closesAt);
+  if (due.length === 0) return;
+  const head = await pub.getBlock();
   let failed = false;
-  for (const c of pending) {
+  for (const c of due) {
     let step = "draw";
     try {
       if (c.status === "open") {
-        if (new Date() < c.closesAt || latest < BigInt(c.drawBlock)) continue;
+        // The chain's clock, not ours: the seed block has to be mined.
+        if (head.timestamp < BigInt(Math.ceil(c.closesAt.getTime() / 1000))) continue;
         await draw(c.id);
         if (!execute) continue;
         const r = (await load(c.id)).result as { entrants: number; qualified: string[]; winners: string[]; perWinner: string };
