@@ -1,5 +1,5 @@
 import { cellToLatLng, isValidCell } from "h3-js";
-import { toWorld } from "@/lib/map/mercator";
+import { toUnitWorld, worldSize } from "@/lib/map/mercator";
 
 /**
  * Below this zoom the run map draws dots instead of blocks.
@@ -39,10 +39,16 @@ type DotRow = { h3: string; lat?: number; lng?: number };
  * the phone cut the same bins.
  */
 export function dotBinKey(lat: number, lng: number, zoom: number): number {
+  const u = toUnitWorld([lng, lat]);
+  return dotBinKeyUnit(u.x, u.y, zoom);
+}
+
+/** The same bin from a position already in world shares (`toUnitWorld`). */
+export function dotBinKeyUnit(ux: number, uy: number, zoom: number): number {
   const binZoom = Math.max(0, Math.round(zoom));
-  const across = Math.ceil((512 * Math.pow(2, binZoom)) / BIN_PX) + 1;
-  const p = toWorld([lng, lat], binZoom);
-  return Math.floor(p.y / BIN_PX) * across + Math.floor(p.x / BIN_PX);
+  const size = worldSize(binZoom);
+  const across = Math.ceil(size / BIN_PX) + 1;
+  return Math.floor((uy * size) / BIN_PX) * across + Math.floor((ux * size) / BIN_PX);
 }
 
 export function thinForDots<T extends DotRow>(

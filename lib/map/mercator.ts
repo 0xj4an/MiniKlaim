@@ -27,14 +27,24 @@ export function clampLatitude(lat: number): number {
   return Math.min(MAX_LATITUDE, Math.max(-MAX_LATITUDE, lat));
 }
 
-/** A position in world pixels, origin at the top left of the world. */
-export function toWorld([lng, lat]: LngLat, zoom: number): Point {
-  const size = worldSize(zoom);
-  const x = ((lng + 180) / 360) * size;
+/**
+ * A position as a share of the world, 0 to 1 from the top left. `toWorld`
+ * is this times the world size, so a position worked out once here gives
+ * the same pixel at any zoom with one multiplication (the server's view
+ * index keeps these, see lib/map/worldState).
+ */
+export function toUnitWorld([lng, lat]: LngLat): Point {
+  const x = (lng + 180) / 360;
   const phi = (clampLatitude(lat) * Math.PI) / 180;
-  const y =
-    ((1 - Math.log(Math.tan(phi) + 1 / Math.cos(phi)) / Math.PI) / 2) * size;
+  const y = (1 - Math.log(Math.tan(phi) + 1 / Math.cos(phi)) / Math.PI) / 2;
   return { x, y };
+}
+
+/** A position in world pixels, origin at the top left of the world. */
+export function toWorld(lngLat: LngLat, zoom: number): Point {
+  const size = worldSize(zoom);
+  const unit = toUnitWorld(lngLat);
+  return { x: unit.x * size, y: unit.y * size };
 }
 
 /**
