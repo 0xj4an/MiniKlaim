@@ -579,6 +579,23 @@ export const dictionaries = {
     "challenge.reminder.ctaClaim": "Claim my badges",
     "challenge.reminder.ctaRun": "Start a run",
     "challenge.reminder.later": "Later",
+    "challenge.m.runs": "{n} runs of {b}+ blocks",
+    "challenge.m.bestRun": "One run of {b}+ blocks",
+    "challenge.m.days": "Play on {n} different days",
+    "challenge.m.blocks": "{n} blocks this week",
+    "challenge.ruleMissions":
+      "Complete every mission before the week ends to enter the draw. Runs count from the moment the challenge opens; blocks captured or reinforced both count.",
+    "challenge.qualifiedMissions":
+      "{n} of {m} entrants have completed every mission so far.",
+    "challenge.notInYetMissions":
+      "You paid the entry, but you are not in the draw yet: {n} missions to go.",
+    "challenge.inDrawMissions": "You are in the draw: every mission is done.",
+    "challenge.enteredMissions":
+      "You are in the draw if every mission is done at the close.",
+    "challenge.reminder.bodyMissions":
+      "You paid the entry for the weekly challenge, but {n} of its {m} missions are still open. Only players who complete all of them enter the draw.",
+    "challenge.reminder.runMissions":
+      "Keep playing: every run this week moves them.",
     "challenge.noFunds": "You need {amount} in your wallet to enter.",
     "challenge.addCash": "Add {amount} in MiniPay",
     "challenge.addCashThen": "Then come back and tap Enter.",
@@ -1465,6 +1482,23 @@ export const dictionaries = {
     "challenge.reminder.ctaClaim": "Reclamar mis insignias",
     "challenge.reminder.ctaRun": "Empezar una ruta",
     "challenge.reminder.later": "Después",
+    "challenge.m.runs": "{n} rutas de {b}+ cuadras",
+    "challenge.m.bestRun": "Una ruta de {b}+ cuadras",
+    "challenge.m.days": "Juega {n} días distintos",
+    "challenge.m.blocks": "{n} cuadras esta semana",
+    "challenge.ruleMissions":
+      "Completa todas las misiones antes del cierre de la semana para entrar al sorteo. Las rutas cuentan desde que abre el reto; valen las cuadras capturadas y las reforzadas.",
+    "challenge.qualifiedMissions":
+      "{n} de {m} inscritos ya completaron todas las misiones.",
+    "challenge.notInYetMissions":
+      "Pagaste la entrada, pero aún no estás en el sorteo: te faltan {n} misiones.",
+    "challenge.inDrawMissions": "Ya estás en el sorteo: completaste todas las misiones.",
+    "challenge.enteredMissions":
+      "Estás en el sorteo si completas todas las misiones antes del cierre.",
+    "challenge.reminder.bodyMissions":
+      "Pagaste la entrada del reto semanal, pero te faltan {n} de sus {m} misiones. Solo entra al sorteo quien las completa todas.",
+    "challenge.reminder.runMissions":
+      "Sigue jugando: cada ruta de esta semana las mueve.",
     "challenge.noFunds": "Necesitas {amount} en tu wallet para entrar.",
     "challenge.addCash": "Cargar {amount} en MiniPay",
     "challenge.addCashThen": "Luego vuelve y toca Entrar.",

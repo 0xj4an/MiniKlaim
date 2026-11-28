@@ -1,6 +1,6 @@
 # Running MiniKlaim's scheduled work on the VPS
 
-The three maintenance jobs used to be Railway cron services. The app and the
+The maintenance jobs used to be Railway cron services. The app and the
 database now live on the VPS, Railway's services are asleep, and their
 `DATABASE_URL` points at a database that is gone, so nothing was running them.
 
@@ -31,8 +31,9 @@ So each job is an ordinary always-on service that sleeps between runs:
 `Persistent=true` did. `|| true` keeps a failed run from killing the loop:
 without it one bad run would stop the schedule until someone noticed.
 
-Both jobs run once at startup. That is fine: `finalize-orphans` is
-idempotent, and `retry-unminted` only mints runs that genuinely need it.
+Every job runs once at startup. That is fine: `finalize-orphans` is
+idempotent, `retry-unminted` only mints runs that genuinely need it, and
+`challenges:settle` does nothing until a challenge is due.
 
 ## The jobs
 
@@ -40,6 +41,7 @@ idempotent, and `retry-unminted` only mints runs that genuinely need it.
 |---|---|---|
 | `runs:retry-unminted` | every 4 hours | Relayer-mints runs the player could not pay for, then settles the backlog: blocks of runs that ended over a day ago and were never recorded on-chain. **Spends from the relayer.** |
 | `runs:finalize-orphans` | hourly | Closes runs with no `ended_at` started over 6 hours ago. A dropped session (app killed, phone died) otherwise blocks the player's pending-claim prompt and skews their run count. Idempotent, spends nothing. |
+| `challenges:settle` | every 5 minutes | Closes the weekly challenge with nobody at the keyboard: once the draw block is mined it registers late entries, draws, creates the prize drop and marks the challenge paid, so winners can claim from the card. A pool nobody qualified for is carried into the next challenge. Every step can be repeated safely. **Spends from the relayer** (one `createDrop`, and a top-up when the contract is short). Failures go to Sentry tagged `area:challenge-settle`, and each step is a PostHog event (`challenge_drawn`, `challenge_paid`, `challenge_rolled`, `challenge_settle_failed`). |
 | `runs:settle-backlog` | manual | A catch-up for the same settlement, run by hand. Needs `-- --send` to do anything; without it, it prints the plan. |
 
 Settlement is what makes a block survive: until a run is recorded on-chain,
@@ -49,9 +51,10 @@ its blocks exist only in the database. That is exactly what was lost on
 ## Checking on them
 
 ```sh
-docker compose -f <compose> up -d miniklaim-retry-unminted miniklaim-finalize-orphans
+docker compose -f <compose> up -d miniklaim-retry-unminted miniklaim-finalize-orphans miniklaim-challenges
 docker logs -t --tail 50 miniklaim-finalize-orphans
 docker logs -t --tail 50 miniklaim-retry-unminted
+docker logs -t --tail 50 miniklaim-challenges
 ```
 
 `-t` is what gives each line a timestamp, so the log shows the cadence.
@@ -60,6 +63,8 @@ Run either one by hand, outside its loop:
 
 ```sh
 docker exec miniklaim npm run runs:finalize-orphans
+docker exec miniklaim npx tsx scripts/challenges.ts settle            # plan only
+docker exec miniklaim npx tsx scripts/challenges.ts draw <id> --preview  # who would qualify now
 docker exec miniklaim npm run runs:settle-backlog          # plan only
 docker exec miniklaim npm run runs:settle-backlog -- --send
 ```

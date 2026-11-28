@@ -98,7 +98,7 @@ LOGDIR="$COMPOSE_DIR/logs/miniklaim"
 mkdir -p "$LOGDIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 echo "==> keeping logs in $LOGDIR"
-for c in miniklaim miniklaim-standby miniklaim-retry-unminted miniklaim-finalize-orphans; do
+for c in miniklaim miniklaim-standby miniklaim-retry-unminted miniklaim-finalize-orphans miniklaim-challenges; do
   if docker inspect "$c" >/dev/null 2>&1; then
     # || true: a container that never started has no log, and losing a log is
     # not a reason to abandon a deploy that is otherwise fine.
@@ -252,7 +252,7 @@ drain miniklaim
 docker compose up -d --no-deps miniklaim
 wait_serving miniklaim
 warm miniklaim
-docker compose up -d --no-deps miniklaim-retry-unminted miniklaim-finalize-orphans
+docker compose up -d --no-deps miniklaim-retry-unminted miniklaim-finalize-orphans miniklaim-challenges
 
 # A NEXT_PUBLIC_* that reached the container but not the build is silent and
 # costs a day (29 Oct 2026, hex strength). lib/envSkew.ts logs it at startup;

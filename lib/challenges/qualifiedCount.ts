@@ -1,6 +1,8 @@
 import { count, eq } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { Address } from "viem";
+import { missionRunsOf, missionsOf } from "@/lib/challenges/missionRuns";
+import { missionsDone } from "@/lib/challenges/missions";
 import { resolveQualified } from "@/lib/challenges/qualified";
 import { challengeEntries, type Challenge } from "@/lib/db/schema";
 import { createLogger } from "@/lib/logger";
@@ -69,11 +71,18 @@ async function compute(database: Db, c: Challenge): Promise<number | null> {
       .from(challengeEntries)
       .where(eq(challengeEntries.challengeId, c.id));
     let failed = false;
+    const missions = missionsOf(c);
     const { qualified } = await resolveQualified(
       entries.map((e) => e.player),
       c.badgeIds,
       {
         walletsOf: (a) => addressesForPlayer(a),
+        ...(missions.length > 0
+          ? {
+              missionsMet: async (wallets: string[]) =>
+                missionsDone(missions, await missionRunsOf(database, wallets, c)),
+            }
+          : {}),
         heldOf: async (w) => {
           const held = await onchainBadgeIdsHeld(w as Address);
           // Every entrant ran at least once, so "no badge at all" from a

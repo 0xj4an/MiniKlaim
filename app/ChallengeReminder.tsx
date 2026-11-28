@@ -24,11 +24,14 @@ export function ChallengeReminder({
   standing,
   total,
   closesLabel,
+  missions = false,
 }: {
   challengeId: string;
   standing: Exclude<EntryStanding, { state: "in" }>;
   total: number;
   closesLabel: string;
+  /** The challenge has missions of the week, not only badges: other words. */
+  missions?: boolean;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -78,12 +81,18 @@ export function ChallengeReminder({
           🏆 {t("challenge.reminder.title")}
         </p>
         <p className="mt-2 text-center text-sm text-zinc-600">
-          {t("challenge.reminder.body")
+          {t(missions ? "challenge.reminder.bodyMissions" : "challenge.reminder.body")
             .replace("{n}", String(standing.missing))
             .replace("{m}", String(total))}
         </p>
         <p className="mt-2 text-center text-sm font-medium text-zinc-900">
-          {t(claim ? "challenge.reminder.claim" : "challenge.reminder.run")}
+          {t(
+            claim
+              ? "challenge.reminder.claim"
+              : missions
+                ? "challenge.reminder.runMissions"
+                : "challenge.reminder.run",
+          )}
         </p>
         <p className="mt-1 text-center text-xs text-zinc-500">
           {t("challenge.endsAt").replace("{date}", closesLabel)}

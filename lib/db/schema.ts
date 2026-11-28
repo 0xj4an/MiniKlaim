@@ -420,6 +420,8 @@ export const challenges = pgTable("challenges", {
   dropId: uuid("drop_id"),
   rolledInto: text("rolled_into"),
   result: jsonb("result"),
+  // Conditions counted from the runs of the week (lib/challenges/missions). Null: badges only.
+  missions: jsonb("missions"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -2,6 +2,22 @@
 
 All notable user-facing changes to MiniKlaim. Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project does not use SemVer tags today, so entries are dated instead.
 
+## 2026-11-28
+
+### Added
+
+- **Weekly challenges can ask for missions done during the week**, beside the badges: a number of runs of a minimum size, one big run, days played, or blocks added up. The card shows each one with its progress. Runs count from the moment the challenge opens, and blocks captured or reinforced both count.
+
+### Changed
+
+- **The weekly challenge closes on its own.** A few minutes after the close the draw runs, the prizes become claimable from the card and the next challenge is already open. Until now each of those steps was run by hand.
+
+- **Last week's result is not offered before the draw has run.** For the few minutes between the close and the draw the card says the draw is coming, where it used to offer a chest with nothing in it.
+
+### Fixed
+
+- **The draw stops when a badge cannot be read**, and tries again, where a failed read used to count as holding no badge.
+
 ## 2026-11-26
 
 ### Changed

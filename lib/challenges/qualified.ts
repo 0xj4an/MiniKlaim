@@ -1,11 +1,12 @@
 /**
- * Who, of the players that entered, holds every badge the challenge asks
+ * Who, of the players that entered, meets everything the challenge asks
  * for. One rule, used by the draw (scripts/challenges.ts) and by the count
  * the challenge card shows, so the number a player sees during the week is
  * the number the draw would use if it ran now.
  *
  * - Holding the badge is what counts, on any of the player's linked wallets,
  *   whenever it was minted.
+ * - Missions (lib/challenges/missions) are counted over the same wallets.
  * - One ticket per person: linked wallets that each entered count once.
  */
 export type QualifiedDeps = {
@@ -13,11 +14,17 @@ export type QualifiedDeps = {
   walletsOf: (address: string) => Promise<string[]>;
   /** Badge ids `wallet` holds onchain. */
   heldOf: (wallet: string) => Promise<number[]>;
+  /**
+   * Whether the player behind `wallets` met every mission of the challenge.
+   * Left out for a challenge that has none.
+   */
+  missionsMet?: (wallets: string[]) => Promise<boolean>;
 };
 
 export type QualifiedResult = {
   qualified: string[];
-  detail: Array<{ player: string; held: number[] }>;
+  /** `missions` is only present when the challenge has missions. */
+  detail: Array<{ player: string; held: number[]; missions?: boolean }>;
 };
 
 export async function resolveQualified(
@@ -32,15 +39,16 @@ export async function resolveQualified(
     const wallets = await deps.walletsOf(player);
     const person = [player, ...wallets].map((w) => w.toLowerCase()).sort()[0];
     if (seenPlayers.has(person)) {
-      detail.push({ player, held: [] });
+      detail.push(deps.missionsMet ? { player, held: [], missions: false } : { player, held: [] });
       continue;
     }
     seenPlayers.add(person);
     const owned = new Set<number>();
     for (const w of wallets) for (const b of await deps.heldOf(w)) owned.add(b);
     const held = badgeIds.filter((b) => owned.has(b));
-    detail.push({ player, held });
-    if (held.length === badgeIds.length) qualified.push(player);
+    const missions = deps.missionsMet ? await deps.missionsMet(wallets) : undefined;
+    detail.push(missions === undefined ? { player, held } : { player, held, missions });
+    if (held.length === badgeIds.length && missions !== false) qualified.push(player);
   }
   return { qualified, detail };
 }
