@@ -66,7 +66,13 @@ export default async function OgImage({
       streak:
         profile.streak === 1 ? t("p.stat.dayStreak") : t("p.stat.daysStreak"),
     }),
-    { ...size },
+    {
+      ...size,
+      // A crawler asks for the same card hundreds of times in minutes
+      // (P189). Ten minutes in its cache and an hour at the edge is fresh
+      // enough for a preview and saves the render.
+      headers: { "Cache-Control": "public, max-age=600, s-maxage=3600" },
+    },
   );
 }
 
