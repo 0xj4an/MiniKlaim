@@ -1,5 +1,6 @@
 import { cellToLatLng, cellToParent } from "h3-js";
-import { dotBinKey } from "@/lib/map/runDots";
+import { toUnitWorld } from "@/lib/map/mercator";
+import { dotBinKeyUnit } from "@/lib/map/runDots";
 import { CELL_PICK_BELOW_ZOOM } from "@/lib/map/viewBox";
 import type { ClaimedHexRow } from "@/lib/map/claimedView";
 import type { WorldOwnerGroup } from "@/lib/map/worldHexes";
@@ -52,6 +53,9 @@ export type SpatialCell = {
   h3: string[];
   lats: number[];
   lngs: number[];
+  /** Web Mercator position as a share of the world, for cutting dots. */
+  xs: number[];
+  ys: number[];
 };
 
 export function createWorldState(res: WorldThinRes): WorldState {
@@ -71,12 +75,15 @@ function fileSpatially(state: WorldState, h3: string, parent: string): void {
   let cell = state.spatial.get(key);
   if (!cell) {
     const [clat, clng] = cellToLatLng(key);
-    cell = { parent, lat: clat, lng: clng, h3: [], lats: [], lngs: [] };
+    cell = { parent, lat: clat, lng: clng, h3: [], lats: [], lngs: [], xs: [], ys: [] };
     state.spatial.set(key, cell);
   }
+  const unit = toUnitWorld([lng, lat]);
   cell.h3.push(h3);
   cell.lats.push(lat);
   cell.lngs.push(lng);
+  cell.xs.push(unit.x);
+  cell.ys.push(unit.y);
 }
 
 function parentOf(h3: string, res: WorldThinRes): string {
@@ -239,8 +246,8 @@ export function blocksInBox(
     }
     return score;
   };
-  const offer = (h3: string, owner: string, lat: number, lng: number, score: number) => {
-    const key = dotBinKey(lat, lng, q.dotZoom as number);
+  const offer = (h3: string, owner: string, ux: number, uy: number, score: number) => {
+    const key = dotBinKeyUnit(ux, uy, q.dotZoom as number);
     const prev = best.get(key);
     if (prev && (score < prev.rank || (score === prev.rank && h3 >= prev.h3))) return;
     best.set(key, { h3, owner, rank: score });
@@ -273,7 +280,7 @@ export function blocksInBox(
           pickRank = score;
         }
       }
-      if (pick >= 0) offer(cell.h3[pick], pickOwner, cell.lats[pick], cell.lngs[pick], pickRank);
+      if (pick >= 0) offer(cell.h3[pick], pickOwner, cell.xs[pick], cell.ys[pick], pickRank);
       continue;
     }
     for (let i = 0; i < cell.h3.length; i++) {
@@ -292,7 +299,7 @@ export function blocksInBox(
         rows.push({ h3, owner });
         continue;
       }
-      offer(h3, owner, lat, lng, rankOf(owner));
+      offer(h3, owner, cell.xs[i], cell.ys[i], rankOf(owner));
     }
   }
   if (q.dotZoom !== null) {

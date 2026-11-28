@@ -395,7 +395,9 @@ export async function blocksInView(
   const live = shared.live;
   if (!live) throw new Error("world state not built");
   const started = Date.now();
-  const top = await topOwners();
+  // Ranks only pick between blocks sharing a dot; a view of blocks sends
+  // them all, and the ranking costs seconds when its cache is cold.
+  const top = dotZoom === null ? new Set<string>() : await topOwners();
   const mine = new Set(viewer.map((a) => a.toLowerCase()));
   const rank = (owner: string) => {
     const o = owner.toLowerCase();
