@@ -1,9 +1,10 @@
-import { latLngToCell } from "h3-js";
+import { cellToLatLng, latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
 import type { ClaimedHexRow } from "@/lib/map/claimedView";
 import { groupByOwner } from "@/lib/map/worldHexes";
 import { thinToParents } from "@/lib/map/worldThin";
-import { applyRows, createWorldState, viewOf } from "./worldState";
+import { thinForDots } from "@/lib/map/runDots";
+import { applyRows, blocksInBox, createWorldState, viewOf } from "./worldState";
 
 const A = "0x00000000000000000000000000000000000000a1";
 const B = "0x00000000000000000000000000000000000000b2";
@@ -92,5 +93,89 @@ describe("world state", () => {
       breaths += 1;
     });
     expect(breaths).toBeGreaterThan(0);
+  });
+});
+
+describe("blocks in a box", () => {
+  // Blocks over Medellin, and over Fiji either side of 180.
+  const medellin = world(400);
+  const shifted = (lat: number, lng: number, i: number) =>
+    latLngToCell(lat + (i % 20) * 0.01, lng + Math.floor(i / 20) * 0.01, 12);
+  const fiji: ClaimedHexRow[] = [];
+  for (let i = 0; i < 60; i++) {
+    fiji.push({ h3: shifted(-17.5, i < 30 ? 179.8 : -179.9, i % 30), owner: A, ownerUsername: null });
+  }
+  const unique = (rows: ClaimedHexRow[]) => [...new Map(rows.map((r) => [r.h3, r])).values()];
+  const all = unique([...medellin, ...fiji]);
+  const state = createWorldState(4);
+  applyRows(state, all);
+  const rank = (o: string) => (o === B ? 1 : 0);
+  const centre = (h3: string) => cellToLatLng(h3);
+
+  it("files every block once, with its position", () => {
+    let n = 0;
+    for (const c of state.spatial.values()) n += c.h3.length;
+    expect(n).toBe(all.length);
+    // A steal moves no block.
+    applyRows(state, [{ h3: all[0].h3, owner: C }]);
+    let m = 0;
+    for (const c of state.spatial.values()) m += c.h3.length;
+    expect(m).toBe(all.length);
+    applyRows(state, [{ h3: all[0].h3, owner: all[0].owner }]);
+  });
+
+  it("returns exactly the blocks inside the box, with their owner now", () => {
+    const box = { west: -75.6, south: 6.2, east: -75.3, north: 6.5 };
+    const { rows, truncated } = blocksInBox(state, { ...box, dotZoom: null, rank, limit: 1e6 });
+    const expected = all.filter((r) => {
+      const [lat, lng] = centre(r.h3);
+      return lat >= box.south && lat <= box.north && lng >= box.west && lng <= box.east;
+    });
+    expect(truncated).toBe(false);
+    expect(expected.length).toBeGreaterThan(10);
+    expect(byId(rows.map((r) => ({ ...r, ownerUsername: null })))).toEqual(byId(expected));
+  });
+
+  it("thins to the same dots the phone would", () => {
+    const box = { west: -76, south: 6, east: -74, north: 8 };
+    const zoom = 11.3;
+    const { rows } = blocksInBox(state, { ...box, dotZoom: zoom, rank, limit: 1e6 });
+    const inBox = all.filter((r) => {
+      const [lat, lng] = centre(r.h3);
+      return lat >= box.south && lat <= box.north && lng >= box.west && lng <= box.east;
+    });
+    const phone = thinForDots(inBox, zoom, (r) => rank(r.owner));
+    expect(byId(rows.map((r) => ({ ...r, ownerUsername: null })))).toEqual(byId(phone));
+  });
+
+  it("keeps one candidate per cell for a view of the world", () => {
+    const { rows } = blocksInBox(state, {
+      west: -180, south: -90, east: 180, north: 90, dotZoom: 2, rank, limit: 1e6,
+    });
+    // Two places far apart: at least a dot for each, never more than cells.
+    expect(rows.length).toBeGreaterThanOrEqual(2);
+    expect(rows.length).toBeLessThanOrEqual(state.spatial.size);
+    const owners = new Map(all.map((r) => [r.h3, r.owner]));
+    for (const r of rows) expect(owners.get(r.h3)).toBe(r.owner);
+    // A top-ten block wins its cell when one is there.
+    const fijiOnly = blocksInBox(state, {
+      west: 179, south: -18, east: 181, north: -16, dotZoom: 2, rank: (o) => (o === A ? 1 : 0), limit: 1e6,
+    });
+    for (const r of fijiOnly.rows) expect(r.owner).toBe(A);
+  });
+
+  it("covers a view across the antimeridian", () => {
+    const { rows } = blocksInBox(state, {
+      west: 179, south: -18, east: 181, north: -16, dotZoom: null, rank, limit: 1e6,
+    });
+    expect(rows.length).toBe(unique(fiji).length);
+  });
+
+  it("clips a view that holds too many blocks", () => {
+    const { rows, truncated } = blocksInBox(state, {
+      west: -180, south: -90, east: 180, north: 90, dotZoom: null, rank, limit: 50,
+    });
+    expect(rows.length).toBe(50);
+    expect(truncated).toBe(true);
   });
 });

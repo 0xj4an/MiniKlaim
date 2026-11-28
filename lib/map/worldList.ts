@@ -7,8 +7,10 @@ import { breathe } from "@/lib/breathe";
 import { groupByOwner, ownersJson } from "@/lib/map/worldHexes";
 import {
   applyRows,
+  blocksInBox,
   createWorldState,
   viewOf,
+  type Box,
   type WorldState,
 } from "@/lib/map/worldState";
 import {
@@ -366,6 +368,53 @@ function logBuild(started: number, data: Record<string, unknown>): void {
   const ms = Date.now() - started;
   if (ms >= SLOW_BUILD_MS) log.warn("world list built slowly", { ms, ...data });
   else log.info("world list built", { ms, ...data });
+}
+
+/** Blocks sent for a view drawn as blocks; past this the view is clipped. */
+export const VIEW_BLOCK_LIMIT = 60_000;
+
+/**
+ * What the run map shows for a far view: the blocks in its box, from the
+ * world state already in memory, instead of the whole world list.
+ *
+ * The run screen used to download every claimed block (2.1 MB compressed,
+ * 685k blocks) whenever the player zoomed out past about 1 km, then threw
+ * away what was off screen: 265 downloads and 497 MB in 3.2 days, 26 of them
+ * over 20 s on mobile data (Caddy, 25 to 28 Nov 2026, P184).
+ *
+ * Below the dot zoom it keeps one block per dot, ranked like the phone does
+ * as far as the server can know: the viewer's own wallets, then the top
+ * ten, then the lowest id. The phone still adds its pending captures.
+ */
+export async function blocksInView(
+  box: Box,
+  dotZoom: number | null,
+  viewer: readonly string[],
+): Promise<{ rows: ClaimedHexRow[]; scanned: number; truncated: boolean; ms: number }> {
+  await worldScan();
+  const live = shared.live;
+  if (!live) throw new Error("world state not built");
+  const started = Date.now();
+  const top = await topOwners();
+  const mine = new Set(viewer.map((a) => a.toLowerCase()));
+  const rank = (owner: string) => {
+    const o = owner.toLowerCase();
+    return mine.has(o) ? 2 : top.has(o) ? 1 : 0;
+  };
+  const found = blocksInBox(live.state, {
+    ...box,
+    dotZoom,
+    rank,
+    limit: VIEW_BLOCK_LIMIT,
+  });
+  const ms = Date.now() - started;
+  const names = await ownerNameMap(new Set(found.rows.map((r) => r.owner)));
+  const rows: ClaimedHexRow[] = found.rows.map((r) => ({
+    h3: r.h3,
+    owner: r.owner,
+    ownerUsername: names.get(r.owner) ?? null,
+  }));
+  return { rows, scanned: found.scanned, truncated: found.truncated, ms };
 }
 
 /** The ten owners the world map colours, lowercased. */

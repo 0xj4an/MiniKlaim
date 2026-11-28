@@ -10,10 +10,12 @@ import { addressesForPlayer } from "@/lib/players";
 import { isHexStrengthEnabled, strengthSql } from "@/lib/runs/hexStrength";
 import { parseThinRes } from "@/lib/map/worldThin";
 import {
+  blocksInView,
   thinnedWorldList,
   worldList,
   type WorldShape,
 } from "@/lib/map/worldList";
+import { parseViewBox } from "@/lib/map/viewBox";
 
 const log = createLogger("api:hexes");
 
@@ -106,6 +108,30 @@ export async function GET(request: Request) {
   const thinRes = parseThinRes(url.searchParams.get("res"));
   if (!near && thinRes !== null) {
     return jsonBody(request, await thinnedWorldList(thinRes), WORLD_CACHE);
+  }
+
+  // A far view of the run map: the blocks in its box, from memory. See
+  // blocksInView in lib/map/worldList.
+  const boxParam = url.searchParams.get("bbox");
+  if (!near && boxParam !== null) {
+    const view = parseViewBox(boxParam, url.searchParams.get("z"));
+    if (!view) {
+      return NextResponse.json({ error: "invalid bbox" }, { status: 400 });
+    }
+    let viewer: string[] = [];
+    const me = url.searchParams.get("me");
+    if (me && /^0x[0-9a-fA-F]{40}$/.test(me)) viewer = await addressesForPlayer(me);
+    const found = await blocksInView(view.box, view.dotZoom, viewer);
+    if (found.ms > 200 || found.truncated) {
+      log.warn("view box slow or clipped", {
+        ms: found.ms,
+        scanned: found.scanned,
+        rows: found.rows.length,
+        truncated: found.truncated,
+        dotZoom: view.dotZoom,
+      });
+    }
+    return jsonBody(request, packJson({ hexes: found.rows }), SCOPED_CACHE);
   }
 
   // No `near`: the world map needs every claim. The run screen passes a
