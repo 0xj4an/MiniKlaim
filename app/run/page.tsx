@@ -33,19 +33,13 @@ import {
   diskCoversView,
   diskKForRadius,
   diskRadiusMeters,
-  hexesInBounds,
-  mergeHexes,
   patchRows,
-  placeHexes,
   viewportNeedsWorld,
   rememberOwners,
-  shouldFetchOwnList,
-  RUN_WORLD_MAX_AGE_MS,
   type RefreshReason,
   type RowChange,
   type ClaimedHexRow,
   type LngLatBounds,
-  type PlacedHex,
 } from "@/lib/map/claimedView";
 import { withOwnFloor, type PaintRow } from "@/lib/map/ownFloor";
 import { RUN_DOT_ZOOM, thinForDots, toPointCollection } from "@/lib/map/runDots";
@@ -143,6 +137,16 @@ import {
   parseWorldBody,
   readCachedWorld,
 } from "@/lib/map/worldCache";
+import { worldPointParentRes } from "@/lib/map/worldPaint";
+import {
+  boundsInside,
+  CELL_PICK_BELOW_ZOOM,
+  growBounds,
+  WHOLE_WORLD,
+  VIEW_BOX_GROW,
+  VIEW_BOX_MAX_AGE_MS,
+  viewBoxUrl,
+} from "@/lib/map/viewBox";
 import { RunSummaryModal } from "./RunSummaryModal";
 import { type LevelRange, levelRange } from "@/lib/runs/levelRange";
 import { ChallengeRunChip } from "./ChallengeRunBits";
@@ -677,16 +681,18 @@ export default function RunPage() {
       });
   }, [activeRun, isActiveLoading, runId]);
 
-  const worldRef = useRef<{ rows: PlacedHex[]; at: number } | null>(null);
-  // When the player's own block list last arrived. See shouldFetchOwnList.
-  const ownListAtRef = useRef(0);
+  // The box the last far-view request covered. See refreshClaimed.
+  const boxCoverRef = useRef<{
+    key: string;
+    bounds: LngLatBounds;
+    at: number;
+  } | null>(null);
   const diskCoverRef = useRef<{
     lat: number;
     lng: number;
     radiusM: number;
   } | null>(null);
   const paintGen = useRef(0);
-  const worldInflight = useRef<Promise<ClaimedHexRow[] | null> | null>(null);
 
   /**
    * Which block a dot shows when several share a patch of screen: this
@@ -992,112 +998,55 @@ export default function RunPage() {
       }
 
       diskCoverRef.current = null;
-      // Read the saved world list only when this screen has none yet. It is
-      // 1.2 MB of JSON; reading and placing it again on every pan and every
-      // batch also threw away the player's own blocks merged into it, which
-      // was harmless only while those were downloaded again each time.
-      let cached: Awaited<ReturnType<typeof readCachedWorld>> = null;
-      let cachedRows: ClaimedHexRow[] | null = null;
-      if (!worldRef.current) {
-        cached = await readCachedWorld();
-        if (stale()) return;
-        cachedRows = cached ? parseWorldBody(cached.body) : null;
+      // A far view: the blocks in a box around the screen, from the
+      // server's memory (P184). This used to download the whole world list,
+      // 2.1 MB, and clip it here. The box is the view grown on every side,
+      // so a pan inside it is a repaint and not a request.
+      const viewZoom = map ? map.getZoom() : getGridData().zoom;
+      const boxKey = viewZoom < RUN_DOT_ZOOM ? String(Math.round(viewZoom)) : "blocks";
+      const cover = boxCoverRef.current;
+      const covered =
+        cover !== null &&
+        cover.key === boxKey &&
+        boundsInside(bounds, cover.bounds) &&
+        Date.now() - cover.at < VIEW_BOX_MAX_AGE_MS;
+      if (reason === "move" && covered) return;
+      if (
+        reason === "claimed" &&
+        covered &&
+        Date.now() - lastDiskFetchAt.current < CLAIMED_REFRESH_MIN_MS
+      ) {
+        mapStatsRef.current.skipped += 1;
+        drawClaimed(lastServerRowsRef.current);
+        return;
       }
-      // The player's own blocks, started now and awaited later. This used to
-      // run after the world list, which was fine while /community kept the
-      // full list warm in IndexedDB. Since 3 Nov /community caches the
-      // thinned list under its own key instead, so this branch finds nothing
-      // cached and the player watched their own territory disappear for the
-      // seconds the 1 MB world list took to arrive. Their own blocks are
-      // 56 KB and are the thing they notice missing, so they go first.
+      lastDiskFetchAt.current = Date.now();
+      if (viewZoom < CELL_PICK_BELOW_ZOOM) {
+        // A country or the world: the thinned world list /community uses,
+        // a few KB, kept on the phone and revalidated by ETag.
+        const res = worldPointParentRes(viewZoom) ?? 4;
+        const cached = await readCachedWorld(res);
+        if (stale()) return;
+        const saved = cached ? parseWorldBody(cached.body) : null;
+        if (saved) paint(saved);
+        const result = await fetchWorldRows(cached, res);
+        if (stale()) return;
+        if (result && (result.changed || !saved)) paint(result.rows);
+        if (result || saved) {
+          boxCoverRef.current = { key: boxKey, bounds: WHOLE_WORLD, at: Date.now() };
+        }
+        return;
+      }
+      const grown = growBounds(bounds, VIEW_BOX_GROW);
       const ownAddr = addressRef.current;
-      const fetchMine = async () => {
-        const mine = await fetchRows(
-          `/api/hexes?owner=${encodeURIComponent(ownAddr ?? "")}`,
-        );
-        if (mine) ownListAtRef.current = Date.now();
-        return mine;
-      };
-      const mergeMine = (mine: ClaimedHexRow[]) => {
-        const placed = placeHexes(mine);
-        worldRef.current = worldRef.current
-          ? {
-              rows: mergeHexes(worldRef.current.rows, placed),
-              at: worldRef.current.at,
-            }
-          : { rows: placed, at: 0 };
-      };
-      // See shouldFetchOwnList: not after every batch, and not on every pan.
-      const minePending =
-        ownAddr &&
-        shouldFetchOwnList({
-          reason,
-          haveWorld: !!cachedRows || !!worldRef.current,
-          ownAgeMs: Date.now() - ownListAtRef.current,
-        })
-          ? fetchMine()
-          : null;
-      if (cachedRows && cached) {
-        worldRef.current = { rows: placeHexes(cachedRows), at: cached.savedAt };
-        paint(hexesInBounds(worldRef.current.rows, bounds));
-      } else if (worldRef.current) {
-        paint(hexesInBounds(worldRef.current.rows, bounds));
-      } else {
-        // Cold phone: show the blocks around the player while the world list
-        // downloads, instead of a blank map.
-        const near = latLngToCell(centerLat, centerLng, HEX_RESOLUTION);
-        const nearby = await fetchRows(
-          `/api/hexes?near=${near}&k=${diskKForRadius(radius)}`,
-        );
-        if (stale()) return;
-        if (nearby && !worldRef.current) paint(nearby);
+      const rows = await fetchRows(viewBoxUrl(grown, viewZoom, ownAddr));
+      if (stale()) return;
+      if (!rows) {
+        drawClaimed(lastServerRowsRef.current);
+        return;
       }
-      // Paint the player's own territory as soon as it lands, without waiting
-      // for the world.
-      if (minePending) {
-        const mineFirst = await minePending;
-        if (stale()) return;
-        if (mineFirst) {
-          mergeMine(mineFirst);
-          if (worldRef.current)
-            paint(hexesInBounds(worldRef.current.rows, bounds));
-        }
-      }
-      const worldStale =
-        !worldRef.current ||
-        Date.now() - worldRef.current.at > RUN_WORLD_MAX_AGE_MS;
-      if (worldStale) {
-        // The saved copy carries the ETag. Read before the in-flight check,
-        // not inside it: an await between the check and the assignment lets
-        // two refreshes both start the 1.2 MB download.
-        const saved =
-          cached ?? (worldInflight.current ? null : await readCachedWorld());
-        if (stale()) return;
-        if (!worldInflight.current) {
-          const pending = fetchWorldRows(saved).then(
-            (result) => result?.rows ?? null,
-          );
-          worldInflight.current = pending;
-          void pending.finally(() => {
-            if (worldInflight.current === pending) worldInflight.current = null;
-          });
-        }
-        const all = await worldInflight.current;
-        if (stale()) return;
-        if (all) {
-          worldRef.current = { rows: placeHexes(all), at: Date.now() };
-          // The new world list replaced the one the player's blocks were
-          // merged into, and it can be a minute behind (the server caches
-          // it). Put the player's blocks back from a download made now,
-          // after it: an earlier copy would miss a block stolen while the
-          // world list was on its way, and the map would hand it back.
-          const mine = ownAddr ? await fetchMine() : null;
-          if (stale()) return;
-          if (mine) mergeMine(mine);
-        }
-      }
-      if (!worldRef.current) return;
-      paint(hexesInBounds(worldRef.current.rows, bounds));
+      paint(rows);
+      boxCoverRef.current = { key: boxKey, bounds: grown, at: Date.now() };
     },
     [drawClaimed, dotRank],
   );
@@ -1289,16 +1238,6 @@ export default function RunPage() {
             changes,
             (row) => row,
           );
-          if (worldRef.current) {
-            worldRef.current = {
-              rows: patchRows(
-                worldRef.current.rows,
-                changes,
-                (row) => placeHexes([row])[0],
-              ),
-              at: worldRef.current.at,
-            };
-          }
         }
         if (modeRejected > 0 && !modeWarnedRef.current) {
           // A vehicle over its realistic ceiling is almost always a GPS

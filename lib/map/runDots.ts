@@ -33,15 +33,24 @@ type DotRow = { h3: string; lat?: number; lng?: number };
  * Plain arithmetic per row, no H3 call for rows that carry their position:
  * the world list is half a million rows and this runs on every pan.
  */
+/**
+ * The patch of screen a position falls in at this zoom. Shared with the
+ * server's view query (lib/map/worldState `blocksInBox`), so the server and
+ * the phone cut the same bins.
+ */
+export function dotBinKey(lat: number, lng: number, zoom: number): number {
+  const binZoom = Math.max(0, Math.round(zoom));
+  const across = Math.ceil((512 * Math.pow(2, binZoom)) / BIN_PX) + 1;
+  const p = toWorld([lng, lat], binZoom);
+  return Math.floor(p.y / BIN_PX) * across + Math.floor(p.x / BIN_PX);
+}
+
 export function thinForDots<T extends DotRow>(
   rows: readonly T[],
   zoom: number,
   rank: (row: T) => number,
 ): T[] {
-  const binZoom = Math.max(0, Math.round(zoom));
   const best = new Map<number, { row: T; rank: number }>();
-  // Bins across the world at this zoom, to fold x and y into one key.
-  const across = Math.ceil((512 * Math.pow(2, binZoom)) / BIN_PX) + 1;
   for (const row of rows) {
     let lat = row.lat;
     let lng = row.lng;
@@ -51,8 +60,7 @@ export function thinForDots<T extends DotRow>(
       if (!isValidCell(row.h3)) continue;
       [lat, lng] = cellToLatLng(row.h3);
     }
-    const p = toWorld([lng, lat], binZoom);
-    const key = Math.floor(p.y / BIN_PX) * across + Math.floor(p.x / BIN_PX);
+    const key = dotBinKey(lat, lng, zoom);
     const score = rank(row);
     const prev = best.get(key);
     if (prev) {
