@@ -730,6 +730,22 @@ export function identify(
   posthog.identify(id, props);
 }
 
+/**
+ * The wallet this browser was last identified as, or null. For the support
+ * form when no wallet is connected on that page: on 2 Dec 2026 a player sent
+ * three tickets from /about and all three said "Wallet: not connected",
+ * though this browser had been identified as their wallet all along.
+ */
+export function knownWalletAddress(): `0x${string}` | null {
+  if (!initialized) return null;
+  return walletFromDistinctId(posthog.get_distinct_id());
+}
+
+/** A PostHog distinct id that is a wallet (identify() lowercases it), or null. */
+export function walletFromDistinctId(id: unknown): `0x${string}` | null {
+  return typeof id === "string" && /^0x[0-9a-f]{40}$/.test(id) ? (id as `0x${string}`) : null;
+}
+
 /** Clear identity on disconnect so subsequent events are anonymous again. */
 export function resetIdentity(): void {
   if (!initialized) return;

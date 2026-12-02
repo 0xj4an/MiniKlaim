@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CloseButton } from "@/app/CloseButton";
-import { track } from "@/lib/analytics";
+import { knownWalletAddress, track } from "@/lib/analytics";
 import { useLocale } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18nDict";
 import {
@@ -87,7 +87,10 @@ type Status = "idle" | "sending" | "sent" | "error" | "rate_limited";
 
 function SupportForm({ onClose }: { onClose: () => void }) {
   const { t, locale } = useLocale();
-  const { address } = useWallet();
+  const { address: connected } = useWallet();
+  // Not connected on this page is common (the form opens from /about); the
+  // wallet this browser was identified as is still the player's.
+  const address = connected ?? knownWalletAddress();
   const [topic, setTopic] = useState<SupportTopic | null>(null);
   const [text, setText] = useState("");
   const [email, setEmail] = useState("");
