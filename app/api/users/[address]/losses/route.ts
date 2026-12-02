@@ -1,4 +1,4 @@
-import { and, gt, inArray, notInArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, notInArray, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hexLosses, users } from "@/lib/db/schema";
@@ -15,7 +15,8 @@ const MAX_ACTORS = 5;
 
 /**
  * What other players did to this player's blocks since a moment in time:
- * blocks taken and levels knocked off, and who did it.
+ * blocks taken, blocks knocked down a level, and who did it. Both counts
+ * are distinct blocks.
  *
  * `since` is epoch milliseconds, the last time the player saw this notice.
  * Every wallet linked to the player counts as theirs, and what one of their
@@ -40,36 +41,51 @@ export async function GET(
   );
 
   const mine = await addressesForPlayer(lower);
-  const rows = await db
-    .select({
-      actor: hexLosses.actor,
-      kind: hexLosses.kind,
-      n: sql<number>`count(*)::int`,
-    })
+  const inWindow = and(
+    inArray(hexLosses.victim, mine),
+    notInArray(hexLosses.actor, mine),
+    gt(hexLosses.createdAt, since),
+  );
+  // Counted in blocks, so "levels" reads as blocks that went down a level
+  // (0xj4an, 2 Dec 2026: "You lost 82 levels" read as 82 levels off one
+  // total). A block knocked down and then taken in the same window is only
+  // in the taken count; a block knocked down twice counts once.
+  const taken = db
+    .select({ h3: hexLosses.h3Id })
     .from(hexLosses)
-    .where(
-      and(
-        inArray(hexLosses.victim, mine),
-        notInArray(hexLosses.actor, mine),
-        gt(hexLosses.createdAt, since),
-      ),
-    )
-    .groupBy(hexLosses.actor, hexLosses.kind);
+    .where(and(inWindow, eq(hexLosses.kind, "capture")));
+  const counted = and(
+    inWindow,
+    or(eq(hexLosses.kind, "capture"), notInArray(hexLosses.h3Id, taken)),
+  );
+  const [rows, totals] = await Promise.all([
+    db
+      .select({
+        actor: hexLosses.actor,
+        kind: hexLosses.kind,
+        n: sql<number>`count(distinct ${hexLosses.h3Id})::int`,
+      })
+      .from(hexLosses)
+      .where(counted)
+      .groupBy(hexLosses.actor, hexLosses.kind),
+    db
+      .select({
+        captured: sql<number>`count(distinct ${hexLosses.h3Id}) filter (where ${hexLosses.kind} = 'capture')::int`,
+        attacked: sql<number>`count(distinct ${hexLosses.h3Id}) filter (where ${hexLosses.kind} <> 'capture')::int`,
+      })
+      .from(hexLosses)
+      .where(counted),
+  ]);
 
   const byActor = new Map<string, { captured: number; attacked: number }>();
-  let captured = 0;
-  let attacked = 0;
   for (const row of rows) {
     const entry = byActor.get(row.actor) ?? { captured: 0, attacked: 0 };
-    if (row.kind === "capture") {
-      entry.captured += row.n;
-      captured += row.n;
-    } else {
-      entry.attacked += row.n;
-      attacked += row.n;
-    }
+    if (row.kind === "capture") entry.captured += row.n;
+    else entry.attacked += row.n;
     byActor.set(row.actor, entry);
   }
+  const captured = totals[0]?.captured ?? 0;
+  const attacked = totals[0]?.attacked ?? 0;
 
   const top = [...byActor.entries()]
     .sort(
