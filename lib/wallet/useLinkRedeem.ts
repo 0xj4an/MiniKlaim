@@ -27,6 +27,14 @@ export type LinkRedeemState =
   "idle" | "sending" | "confirming" | "linked" | "error";
 
 /**
+ * Why the last redeem failed, so the screen says the right thing. Before
+ * this every failure read "That code did not work", including a wallet that
+ * refused the verification tx with a valid code (0xj4an, 3 Dec 2026:
+ * MetaMask's Celo RPC returned an HTTP error, the code was fine).
+ */
+export type LinkRedeemError = "code" | "cancelled" | "wallet";
+
+/**
  * Redeem a link code from the current wallet by sending a 0-value tx to the
  * chain's link-verifier address with `keccak256(code)` as calldata. Backend
  * reads the tx receipt to derive the redeemer and links it to the code's
@@ -41,11 +49,13 @@ export function useLinkRedeem(address: `0x${string}` | null) {
   const chainKey = useActiveChainKey();
   const balances = useBalances(address, !!address);
   const [state, setState] = useState<LinkRedeemState>("idle");
+  const [error, setError] = useState<LinkRedeemError>("code");
 
   const redeem = useCallback(
     async (rawCode: string): Promise<boolean> => {
       const code = rawCode.trim().toUpperCase();
       if (!code || !walletClient || !address) {
+        setError(code ? "wallet" : "code");
         setState("error");
         return false;
       }
@@ -85,6 +95,7 @@ export function useLinkRedeem(address: `0x${string}` | null) {
           e && typeof e === "object" && "code" in e
             ? String((e as { code?: unknown }).code)
             : undefined;
+        setError(isUserRejection(e) ? "cancelled" : "wallet");
         track("link_redeem_failed", {
           reason: isUserRejection(e)
             ? "user_cancelled"
@@ -142,11 +153,13 @@ export function useLinkRedeem(address: `0x${string}` | null) {
             reason: "rejected",
             status: res.status,
           });
+          setError(res.status >= 500 ? "wallet" : "code");
           setState("error");
           return false;
         }
         log.warn("redeem still pending after retries", { txHash });
         track("link_redeem_failed", { reason: "pending" });
+        setError("wallet");
         setState("error");
         return false;
       } catch (e) {
@@ -155,6 +168,7 @@ export function useLinkRedeem(address: `0x${string}` | null) {
           message: e instanceof Error ? e.message : String(e),
         });
         track("link_redeem_failed", { reason: "threw" });
+        setError("wallet");
         setState("error");
         return false;
       }
@@ -173,5 +187,5 @@ export function useLinkRedeem(address: `0x${string}` | null) {
     ],
   );
 
-  return { redeem, state };
+  return { redeem, state, error };
 }
