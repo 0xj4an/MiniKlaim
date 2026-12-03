@@ -204,6 +204,9 @@ export const dictionaries = {
     "me.link.linked": "Wallet linked!",
     "me.link.error":
       "That code did not work. Codes come from a wallet you already played on. If this is your first time, you do not need one: just close this and press Start.",
+    "me.link.errorWallet":
+      "Your wallet could not send the verification. The code is still fine: try again in a moment, or redeem it from your other wallet.",
+    "me.link.errorCancelled": "The verification was cancelled. Tap Link to try again.",
     "link.haveAccount": "Already play on another wallet? Link it",
     "link.steps":
       'On your other wallet, open Profile and tap "Link another wallet" to get a code. Then paste it here:',
@@ -1107,6 +1110,9 @@ export const dictionaries = {
     "me.link.linked": "Wallet vinculada!",
     "me.link.error":
       "Ese código no sirvió. Los códigos salen de una wallet en la que ya jugaste; si es tu primera vez no necesitas ninguno: cierra esto y dale a Empezar.",
+    "me.link.errorWallet":
+      "Tu wallet no pudo enviar la verificación. El código sigue sirviendo: inténtalo de nuevo en un momento o canjéalo desde tu otra wallet.",
+    "me.link.errorCancelled": "Cancelaste la verificación. Toca Vincular para intentarlo de nuevo.",
     "link.haveAccount": "¿Ya juegas en otra wallet? Vincula esta",
     "link.steps":
       'En tu otra wallet, ve a Perfil y toca "Vincular otra wallet" para obtener un código. Después pégalo acá:',
