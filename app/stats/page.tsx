@@ -357,10 +357,18 @@ function RunsSection({ data }: { data: Analytics }) {
           <div className="flex h-24 items-end gap-1">
             {days.map((d) => (
               <div key={d.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                <span className="text-[12px] tabular-nums text-zinc-500">{d.runs > 0 ? d.runs : ""}</span>
+                <span className="h-4 shrink-0 text-[12px] leading-4 tabular-nums text-zinc-500">
+                  {d.runs > 0 ? d.runs : ""}
+                </span>
+                {/* The bar shares its column with the number above it, so it
+                    is sized against what the number leaves (1rem + the gap).
+                    Sized against the whole column, every tall bar was squeezed
+                    to the same height: 141, 168 and 169 looked alike. */}
                 <span
-                  className="w-full rounded-t bg-orange-600"
-                  style={{ height: `${Math.max(2, (d.runs / maxDay) * 100)}%` }}
+                  className="w-full shrink-0 rounded-t bg-orange-600"
+                  style={{
+                    height: `max(2px, calc((100% - 1.25rem) * ${d.runs / maxDay}))`,
+                  }}
                   title={`${d.day}: ${d.runs}`}
                 />
               </div>
