@@ -15,7 +15,7 @@ import { useLinkRedeem } from "@/lib/wallet/useLinkRedeem";
 export function LinkExisting() {
   const { address } = useAccount();
   const { t } = useLocale();
-  const { redeem, state } = useLinkRedeem(address ?? null);
+  const { redeem, state, error } = useLinkRedeem(address ?? null);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const redeemOffered = useLinkRedeemOffered();
@@ -74,7 +74,15 @@ export function LinkExisting() {
         <p className="text-xs text-green-700">{t("me.link.linked")}</p>
       )}
       {state === "error" && (
-        <p className="text-xs text-red-600">{t("me.link.error")}</p>
+        <p className="text-xs text-red-600">
+              {t(
+                error === "cancelled"
+                  ? "me.link.errorCancelled"
+                  : error === "wallet"
+                    ? "me.link.errorWallet"
+                    : "me.link.error",
+              )}
+            </p>
       )}
     </div>
   );

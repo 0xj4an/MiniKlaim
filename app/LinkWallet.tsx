@@ -20,7 +20,7 @@ const log = createLogger("ui:linkWallet");
 export function LinkWallet({ address }: { address: `0x${string}` | null }) {
   const { t } = useLocale();
   const chainKey = useActiveChainKey();
-  const { redeem, state } = useLinkRedeem(address);
+  const { redeem, state, error } = useLinkRedeem(address);
   const [code, setCode] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [proofNeeded, setProofNeeded] = useState(false);
@@ -146,7 +146,15 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
             <p className="text-xs text-green-700">{t("me.link.linked")}</p>
           )}
           {state === "error" && (
-            <p className="text-xs text-red-600">{t("me.link.error")}</p>
+            <p className="text-xs text-red-600">
+              {t(
+                error === "cancelled"
+                  ? "me.link.errorCancelled"
+                  : error === "wallet"
+                    ? "me.link.errorWallet"
+                    : "me.link.error",
+              )}
+            </p>
           )}
         </div>
       )}
