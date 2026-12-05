@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { CHAINS, SUPPORTED_CHAIN_KEYS } from "@/lib/onchain/chains";
 import { missingServerEnv } from "@/lib/envRequired";
-import { isSignerConfigured } from "@/lib/onchain/signer";
+import { isSignerConfigured, signerAddresses } from "@/lib/onchain/signer";
 import { relayerFunding } from "@/lib/onchain/sponsor";
 
 export const dynamic = "force-dynamic";
@@ -91,7 +91,8 @@ export async function GET() {
     checked_in_ms: Date.now() - startedAt,
     build: { commit, release: commit?.slice(0, 7) ?? null },
     db: { ok: dbOk, latency_ms: dbLatencyMs, error: dbError },
-    signer: { ok: signerOk },
+    // Public addresses only: the primary first, then the fallback if any.
+    signer: { ok: signerOk, addresses: signerOk ? signerAddresses() : [] },
     env: { missing: envMissing },
     relayer: funding
       ? {

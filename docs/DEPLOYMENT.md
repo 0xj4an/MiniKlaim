@@ -43,6 +43,8 @@ Set via Railway UI or `railway variables --service web --set "KEY=VALUE"`:
 |---|---|---|
 | `DATABASE_URL` | Postgres connection string | `${{postgres.DATABASE_URL}}` (reference) |
 | `SERVER_SIGNER_PRIVATE_KEY` | EOA that holds admin + operational roles on all contracts. Same key runs the relayer. **Rotate on suspected compromise.** | `0x...` |
+| `SERVER_SIGNER_FALLBACK_PRIVATE_KEY` | Optional. The previous relayer key after a rotation, holding the same roles. A relayer send the primary cannot pay for (no gas, no role) goes out from it instead. | `0x...` |
+| `SIGNER_ROTATED_AT` | Optional, ISO time. Challenges created before it keep their deposit wallet, payout top-ups and fee recipient on the fallback address; later ones use the primary. | `2026-12-05T18:00:00Z` |
 | `NEXT_PUBLIC_SITE_URL` | Canonical site URL for OG images | `https://www.miniklaim.fun` |
 | `NEXT_PUBLIC_CELO_HEXES_ADDRESS` | Hexes proxy address on Celo | See [CONTRACTS.md](CONTRACTS.md) |
 | `NEXT_PUBLIC_CELO_BADGES_ADDRESS` | Badges proxy address on Celo | See [CONTRACTS.md](CONTRACTS.md) |

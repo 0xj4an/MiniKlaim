@@ -125,3 +125,89 @@ describe("nonce retry", () => {
     expect(isNonceError(new Error("insufficient funds"))).toBe(false);
   });
 });
+
+describe("relayer key fallback", () => {
+  it("recognises a send the key cannot pay for or lacks the role for", async () => {
+    const { isFallbackError } = await freshModule();
+    expect(isFallbackError(new Error("insufficient funds for gas * price + value"))).toBe(true);
+    expect(
+      isFallbackError(
+        new Error("The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account."),
+      ),
+    ).toBe(true);
+    expect(isFallbackError(new Error("execution reverted: AccessControlUnauthorizedAccount(0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83, 0x0000000000000000000000000000000000000000000000000000000000000000)"))).toBe(true);
+    expect(isFallbackError(new Error('reverted with custom error 0xe2517d3f000000'))).toBe(true);
+    expect(isFallbackError(new Error("nonce too low"))).toBe(false);
+    expect(isFallbackError(new Error("execution reverted: DropExists"))).toBe(false);
+    expect(isFallbackError(new Error("request timed out"))).toBe(false);
+  });
+
+  it("uses the primary when it works", async () => {
+    const { sendWithFallback } = await freshModule();
+    const used: string[] = [];
+    const out = await sendWithFallback(["new", "old"], async (k) => {
+      used.push(k);
+      return `sent by ${k}`;
+    });
+    expect(out).toBe("sent by new");
+    expect(used).toEqual(["new"]);
+  });
+
+  it("moves to the next key when the primary has no gas, and says so", async () => {
+    const { sendWithFallback } = await freshModule();
+    const used: string[] = [];
+    const moves: string[] = [];
+    const out = await sendWithFallback(
+      ["new", "old"],
+      async (k) => {
+        used.push(k);
+        if (k === "new") throw new Error("insufficient funds for gas * price + value");
+        return `sent by ${k}`;
+      },
+      (from, to) => moves.push(`${from}->${to}`),
+    );
+    expect(out).toBe("sent by old");
+    expect(used).toEqual(["new", "old"]);
+    expect(moves).toEqual(["new->old"]);
+  });
+
+  it("does not try another key for an ordinary failure", async () => {
+    const { sendWithFallback } = await freshModule();
+    const used: string[] = [];
+    await expect(
+      sendWithFallback(["new", "old"], async (k) => {
+        used.push(k);
+        throw new Error("execution reverted: DropExists");
+      }),
+    ).rejects.toThrow("DropExists");
+    expect(used).toEqual(["new"]);
+  });
+
+  it("throws the last key's error when every key fails", async () => {
+    const { sendWithFallback } = await freshModule();
+    await expect(
+      sendWithFallback(["new", "old"], async (k) => {
+        throw new Error(`insufficient funds (${k})`);
+      }),
+    ).rejects.toThrow("insufficient funds (old)");
+  });
+
+  it("refuses with no key at all", async () => {
+    const { sendWithFallback } = await freshModule();
+    await expect(sendWithFallback([], async () => "x")).rejects.toThrow("no relayer key configured");
+  });
+
+  it("stays in the shared queue with sendExclusive", async () => {
+    const m = await freshModule();
+    const order: string[] = [];
+    const a = m.sendExclusive(async () => {
+      await tick(20);
+      order.push("a");
+    });
+    const b = m.sendWithFallback(["k"], async () => {
+      order.push("b");
+    });
+    await Promise.all([a, b]);
+    expect(order).toEqual(["a", "b"]);
+  });
+});

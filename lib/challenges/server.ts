@@ -1,7 +1,6 @@
 import { and, asc, count, eq, gt, inArray, lte, ne, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { type Address, type Hex, decodeEventLog, getAddress, isAddress, parseAbiItem } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { type Address, type Hex, decodeEventLog, parseAbiItem } from "viem";
 import { challengeEntries, challenges, type Challenge } from "@/lib/db/schema";
 import { CHALLENGE_ABI, challengeKey, entryEventsIn } from "@/lib/challenges/allowance";
 import { poolAmount } from "@/lib/challenges/math";
@@ -9,7 +8,7 @@ import { type Mission, parseMissions } from "@/lib/challenges/missions";
 import { dropsPublicClient } from "@/lib/drops/claim";
 import { dropsAddress } from "@/lib/drops/config";
 import { createLogger } from "@/lib/logger";
-import { getSignerKey, isSignerConfigured } from "@/lib/onchain/signer";
+import { challengeWalletAddress, signerAddresses } from "@/lib/onchain/signer";
 
 const log = createLogger("challenges");
 
@@ -21,14 +20,17 @@ const TRANSFER = parseAbiItem("event Transfer(address indexed from, address inde
 function excludedSenders(): Set<string> {
   const raw = process.env.CHALLENGE_EXCLUDED_SENDERS ?? "";
   const list = raw.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  // The relayer funds and pays; it never plays.
+  // The relayer funds and pays; it never plays. Every relayer key counts,
+  // the current one and the one kept as fallback after a rotation.
   list.push("0x8da26ae1b32a7e4cd158622d7d70fe16d6f1de83");
+  for (const a of signerAddresses()) list.push(a.toLowerCase());
   return new Set(list);
 }
 
 /**
  * Where legacy transfer entries were paid: a plain wallet, the relayer by
- * default (`CHALLENGE_DEPOSIT_ADDRESS` overrides it). New entries go through
+ * default (`CHALLENGE_DEPOSIT_ADDRESS` overrides it), per challenge after a
+ * relayer rotation (`challengeWalletAddress`). New entries go through
  * the allowance and `enterFor` (lib/challenges/allowance.ts); this address
  * stays readable so a transfer already sent still counts.
  *
@@ -39,11 +41,10 @@ function excludedSenders(): Set<string> {
  * transfer to a wallet. The payout moves the pool into the contract instead
  * (scripts/challenges.ts payout), so winners still claim with one tap.
  */
-export function challengeDepositAddress(): Address | null {
-  const raw = process.env.CHALLENGE_DEPOSIT_ADDRESS?.trim();
-  if (raw && isAddress(raw)) return getAddress(raw);
-  if (!isSignerConfigured()) return null;
-  return privateKeyToAccount(getSignerKey()).address;
+export function challengeDepositAddress(c: Pick<Challenge, "createdAt">): Address | null {
+  // Per challenge since the relayer rotation: one created before it keeps
+  // its money with the old wallet, a later one with the new (lib/onchain/signer).
+  return challengeWalletAddress(c.createdAt);
 }
 
 export type ChallengeView = {

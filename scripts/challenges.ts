@@ -205,7 +205,7 @@ async function load(id: string) {
 
 async function sync(id: string) {
   const c = await load(id);
-  const deposit = challengeDepositAddress();
+  const deposit = challengeDepositAddress(c);
   if (!deposit) throw new Error("NEXT_PUBLIC_CELO_DROPS_ADDRESS not set");
   const from = flag("--from-block") ? BigInt(flag("--from-block")!) : await blockAtTime(c.opensAt);
   const now = new Date();
@@ -261,7 +261,7 @@ function syncedTo(id: string): bigint | null {
 async function presync(c: Challenge, now: Date) {
   const left = c.closesAt.getTime() - now.getTime();
   if (left <= 0 || left > SYNC_AHEAD_MS || syncedTo(c.id) !== null) return;
-  const deposit = challengeDepositAddress();
+  const deposit = challengeDepositAddress(c);
   if (!deposit) return;
   const to = await pub.getBlockNumber();
   const from = await blockAtTime(c.opensAt);
@@ -283,7 +283,7 @@ async function draw(id: string) {
   if (!preview) {
     if (!due) throw new Error("the challenge has not closed yet");
   }
-  const deposit = challengeDepositAddress();
+  const deposit = challengeDepositAddress(c);
   if (!deposit) throw new Error("NEXT_PUBLIC_CELO_DROPS_ADDRESS not set");
 
   // Late registrations first, so nobody who paid in time is left out.
@@ -373,14 +373,18 @@ async function payout(id: string) {
   console.log(
     exists
       ? `drop ${dropId} is already onchain: only the records are missing`
-      : `contract free ${free}, needs ${total}, top-up from deposit wallet ${shortfall}`,
+      : `contract free ${free}, needs ${total}, top-up from deposit wallet ${challengeDepositAddress(c)} ${shortfall}`,
   );
   if (!execute) return console.log("dry run: pass --execute");
   let tx: Hex | null = null;
   if (!exists) {
     if (!c.dropId) await db.update(challenges).set({ dropId }).where(eq(challenges.id, c.id));
     if (shortfall > 0n) {
-      const topUp = await sendRelayerTokenTransfer(c.token as Address, contract, shortfall);
+      // From this challenge's own wallet: the old one for a challenge made
+      // before the relayer rotation, the new one after (lib/onchain/signer).
+      const wallet = challengeDepositAddress(c);
+      if (!wallet) throw new Error("no deposit wallet for the top-up");
+      const topUp = await sendRelayerTokenTransfer(c.token as Address, contract, shortfall, wallet);
       const r = await pub.waitForTransactionReceipt({ hash: topUp, timeout: 90_000 });
       if (r.status !== "success") throw new Error(`top-up reverted: ${topUp}`);
       console.log(`topped up ${shortfall}: ${topUp}`);
@@ -505,6 +509,39 @@ async function report(event: string, props: Record<string, unknown>) {
  * runs unattended, and a draw that keeps failing is players waiting on a
  * prize with no one aware of it.
  */
+/** How long after a challenge opens `settle` makes sure the fee recipient is its wallet. */
+const FEE_RECIPIENT_WINDOW_MS = 15 * 60_000;
+
+/**
+ * The non-pool share of an entry goes to the drops contract's single
+ * `feeRecipient`, set onchain for every challenge at once. Each challenge's
+ * money belongs to its own wallet (old before the relayer rotation, new
+ * after: `challengeDepositAddress`), so when a challenge opens the recipient
+ * is pointed at that wallet. Only in the first minutes after the opening, so
+ * the 30-second loop reads the chain then and not all week; never while
+ * another challenge with a different wallet still takes entries.
+ */
+async function alignFeeRecipient(pending: Challenge[], now: Date) {
+  const taking = pending.filter((c) => c.status === "open" && c.opensAt <= now && now <= c.entryClosesAt);
+  const fresh = taking.filter((c) => now.getTime() - c.opensAt.getTime() < FEE_RECIPIENT_WINDOW_MS);
+  if (fresh.length === 0) return;
+  const wallets = new Set(taking.map((c) => challengeDepositAddress(c)?.toLowerCase() ?? ""));
+  if (wallets.size !== 1) {
+    console.log(new Date().toISOString(), "fee recipient left alone: challenges of different wallets take entries", [...wallets].join(","));
+    return;
+  }
+  const want = challengeDepositAddress(fresh[0]);
+  const contract = dropsAddress();
+  if (!want || !contract) return;
+  const current = (await pub.readContract({ address: contract, abi: CHALLENGE_ABI, functionName: "feeRecipient", authorizationList: undefined })) as Address;
+  if (current.toLowerCase() === want.toLowerCase()) return;
+  console.log(new Date().toISOString(), "fee recipient", current, "->", want, "for", fresh[0].id);
+  const tx = await sendDropsTx(encodeFunctionData({ abi: CHALLENGE_ABI, functionName: "setFeeRecipient", args: [want] }));
+  const r = await pub.waitForTransactionReceipt({ hash: tx, timeout: 90_000 });
+  if (r.status !== "success") throw new Error(`setFeeRecipient reverted: ${tx}`);
+  await report("challenge_fee_recipient", { challenge: fresh[0].id, from: current, to: want, tx });
+}
+
 async function settle() {
   Sentry.init({ dsn: process.env.NEXT_PUBLIC_SENTRY_DSN, enabled: Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN) && execute });
   const pending = await db
@@ -520,6 +557,11 @@ async function settle() {
       // Never fatal: without it the draw reads the whole week itself.
       await presync(c, now).catch((e) => console.log("presync failed", c.id, e instanceof Error ? e.message : e));
     }
+    // Never fatal either: the next pass, 30 seconds later, tries again.
+    await alignFeeRecipient(pending, now).catch((e) => {
+      console.log("fee recipient failed", e instanceof Error ? e.message : e);
+      Sentry.captureException(e, { tags: { area: "challenge-settle", step: "fee-recipient" } });
+    });
   }
   const due = pending.filter((c) => c.status !== "open" || now >= c.closesAt);
   if (due.length === 0) return;

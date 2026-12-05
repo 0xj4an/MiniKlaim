@@ -1,14 +1,11 @@
 import {
   createPublicClient,
-  createWalletClient,
   encodeFunctionData,
   http,
   type Address,
   type Hex,
 } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { withAttribution } from "@/lib/onchain/attribution";
-import { sendExclusive } from "@/lib/onchain/relayerQueue";
+import { sendRelayerTx } from "@/lib/onchain/relayerSend";
 import {
   type ChainKey,
   DEFAULT_CHAIN_KEY,
@@ -78,18 +75,6 @@ function isReady(chainKey: ChainKey): boolean {
 
 export function badgesPublicClient(chainKey: ChainKey = DEFAULT_CHAIN_KEY) {
   return createPublicClient({
-    chain: getChain(chainKey).chain,
-    transport: http(),
-  });
-}
-
-function signerAccount() {
-  return privateKeyToAccount(getSignerKey());
-}
-
-function signerWallet(chainKey: ChainKey) {
-  return createWalletClient({
-    account: signerAccount(),
     chain: getChain(chainKey).chain,
     transport: http(),
   });
@@ -192,7 +177,6 @@ export async function mintBadgesBatch(
     return { ok: false, reason: "empty" };
   }
   try {
-    const wallet = signerWallet(chainKey);
     const data = encodeFunctionData({
       abi: BADGES_ABI,
       functionName: "mintBatch",
@@ -200,14 +184,11 @@ export async function mintBadgesBatch(
     });
     // Serialised: shares the relayer key with the hex capture path, and a
     // finished run fires both close enough together to collide on the nonce.
-    const txHash = await sendExclusive(() =>
-      wallet.sendTransaction({
-        to: getChain(chainKey).badgesAddress,
-        data: withAttribution(data),
-        chain: getChain(chainKey).chain,
-        account: signerAccount(),
-        kzg: undefined,
-      }),
+    // Falls back to the previous key when the primary cannot pay or lacks the role.
+    const txHash = await sendRelayerTx(
+      getChain(chainKey).chain,
+      getChain(chainKey).badgesAddress,
+      data,
     );
     log.info("badges mintBatch broadcast", {
       player,

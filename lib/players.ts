@@ -11,6 +11,7 @@ import {
 import { db } from "@/lib/db";
 import { linkCodes, playerWallets, players, users } from "@/lib/db/schema";
 import { type ChainKey, getChain } from "@/lib/onchain/chains";
+import { signerAddresses } from "@/lib/onchain/signer";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger("players");
@@ -185,7 +186,13 @@ export async function redeemLinkCode(
     ]);
     if (!receipt || !tx) return { ok: false, reason: "tx-pending" };
     if (receipt.status !== "success") return { ok: false, reason: "tx-failed" };
-    if (!tx.to || tx.to.toLowerCase() !== chain.linkVerifier.toLowerCase()) {
+    // The configured verifier, or any relayer address: after a key rotation
+    // the build may still name the old one, and MiniPay lets the link tx
+    // through to the address it allowlisted, so both must count.
+    const verifiers = new Set(
+      [chain.linkVerifier, ...signerAddresses()].map((a) => a.toLowerCase()),
+    );
+    if (!tx.to || !verifiers.has(tx.to.toLowerCase())) {
       return { ok: false, reason: "tx-not-verifier" };
     }
     // The client appends an ERC-8021 attribution suffix, so we match by
