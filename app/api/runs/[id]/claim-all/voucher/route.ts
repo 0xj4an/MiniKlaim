@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { hexes, runs } from "@/lib/db/schema";
 import { createLogger } from "@/lib/logger";
 import { computeEligibleBadgeIds } from "@/lib/onchain/badgeEligibility";
-import { badgeIdsHeldByPlayer } from "@/lib/onchain/playerHeldBadges";
+import { BadgeHoldingsUnavailable } from "@/lib/onchain/badgeHoldings";
+import { badgeIdsHeldByPlayerAnyChain } from "@/lib/onchain/playerHeldBadges";
 import { parseChainKey } from "@/lib/onchain/chains";
 import { signClaimAllVoucher } from "@/lib/onchain/claimAllVoucher";
 
@@ -55,10 +56,24 @@ export async function POST(
 
   // Subtract badges held on any linked wallet, not only this address.
   // mintBatch only skips the address in the tx, so a badge already on the
-  // player's other wallet would be offered again here.
+  // player's other wallet would be offered again here. Other chains count
+  // too: a badge is minted once, on one chain.
   const eligible = await computeEligibleBadgeIds(player);
-  const held = new Set(await badgeIdsHeldByPlayer(player, chainKey));
-  const badgeIds = eligible.filter((b) => !held.has(Number(b)));
+  let badgeIds: bigint[];
+  try {
+    const held = new Set(await badgeIdsHeldByPlayerAnyChain(player, chainKey));
+    badgeIds = eligible.filter((b) => !held.has(Number(b)));
+  } catch (e) {
+    if (!(e instanceof BadgeHoldingsUnavailable)) throw e;
+    // The run's blocks still settle; its badges wait for a later claim,
+    // when the other chain can be read again.
+    log.warn("claimAll voucher without badges: holdings unreadable", {
+      runId: id,
+      chainKey,
+      unreadable: e.chainKey,
+    });
+    badgeIds = [];
+  }
 
   if (h3Ids.length === 0 && badgeIds.length === 0) {
     return NextResponse.json({ error: "nothing to claim" }, { status: 409 });

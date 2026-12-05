@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { runs } from "@/lib/db/schema";
 import { createLogger } from "@/lib/logger";
 import { parseChainKey } from "@/lib/onchain/chains";
+import { BadgeHoldingsUnavailable } from "@/lib/onchain/badgeHoldings";
 import { claimableBadgeIds } from "@/lib/onchain/claimableBadges";
 import { addressesForPlayer } from "@/lib/players";
 import { mintBadgesBatch } from "@/lib/onchain/badges";
@@ -30,7 +31,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Relayer-mint eligible badges the player does not already hold on any
- * linked wallet. The caller proves it is the player's client with the token
+ * linked wallet, on any badge chain. The caller proves it is the player's client with the token
  * of one of the player's runs (`?runId=` plus the run token header). Refused
  * when the player can pay, and limited to `dailyBadgeCap` badges per wallet a
  * day: a player with more pending gets that many now and the rest later.
@@ -69,8 +70,22 @@ export async function POST(
   }
 
   // The same computation the player's own voucher uses, so the sponsored and
-  // paid paths cannot drift apart again.
-  const candidates = await claimableBadgeIds(lower as Address, chainKey);
+  // paid paths cannot drift apart again. Badges held on another chain count.
+  let candidates: bigint[];
+  try {
+    candidates = await claimableBadgeIds(lower as Address, chainKey);
+  } catch (e) {
+    if (!(e instanceof BadgeHoldingsUnavailable)) throw e;
+    log.warn("badge sponsor refused: holdings unreadable", {
+      player: lower,
+      chainKey,
+      unreadable: e.chainKey,
+    });
+    return NextResponse.json(
+      { error: "badge check unavailable", reason: "holdings_unavailable" },
+      { status: 503 },
+    );
+  }
   if (candidates.length === 0) {
     return NextResponse.json({ minted: [] });
   }

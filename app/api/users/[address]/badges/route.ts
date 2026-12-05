@@ -4,7 +4,11 @@ import { computeEligibleBadgeIds } from "@/lib/onchain/badgeEligibility";
 import { withoutHeld } from "@/lib/onchain/badgeSet";
 import { badgesContractAddress } from "@/lib/onchain/badges";
 import { parseChainKey } from "@/lib/onchain/chains";
-import { badgeIdsHeldByPlayer } from "@/lib/onchain/playerHeldBadges";
+import { BadgeHoldingsUnavailable } from "@/lib/onchain/badgeHoldings";
+import {
+  badgeIdsHeldByPlayer,
+  badgeIdsHeldByPlayerAnyChain,
+} from "@/lib/onchain/playerHeldBadges";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +36,19 @@ export async function GET(
 
   let claimableIds: number[] | undefined;
   if (url.searchParams.get("claimable") === "1") {
+    // Claimable means not held on any badge chain, the same rule the
+    // vouchers and the sponsored mint apply, so the finish card does not
+    // offer a badge the backend will refuse.
     const eligible = await computeEligibleBadgeIds(lower as Address);
-    claimableIds = withoutHeld(eligible, heldIds).map((id) => Number(id));
+    try {
+      const heldAnywhere = await badgeIdsHeldByPlayerAnyChain(lower, chainKey);
+      claimableIds = withoutHeld(eligible, heldAnywhere).map((id) =>
+        Number(id),
+      );
+    } catch (e) {
+      if (!(e instanceof BadgeHoldingsUnavailable)) throw e;
+      claimableIds = [];
+    }
   }
 
   return NextResponse.json({ contract, heldIds, claimableIds });

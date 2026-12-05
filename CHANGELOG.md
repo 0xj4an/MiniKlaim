@@ -2,6 +2,12 @@
 
 All notable user-facing changes to MiniKlaim. Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project does not use SemVer tags today, so entries are dated instead.
 
+## 2026-12-05
+
+### Fixed
+
+- **A badge is minted once, on one chain.** A player with a Celo wallet and a Soneium wallet linked could claim the same badge on both, because each chain only checked its own Badges contract. Every badge mint (your own claim, the combined run claim and the free sponsored mint) now leaves out badges you already hold on any linked wallet on any chain, and the run summary no longer offers them. If another chain cannot be read at that moment, the badge waits for a later claim instead of risking a duplicate; the run's blocks still settle.
+
 ## 2026-11-28
 
 ### Added
