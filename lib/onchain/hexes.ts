@@ -1,7 +1,6 @@
 import { isValidCell } from "h3-js";
 import {
   createPublicClient,
-  createWalletClient,
   encodeFunctionData,
   http,
   type Address,
@@ -9,8 +8,7 @@ import {
   type Log,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { withAttribution } from "@/lib/onchain/attribution";
-import { sendExclusive } from "@/lib/onchain/relayerQueue";
+import { sendRelayerTx } from "@/lib/onchain/relayerSend";
 import {
   type ChainKey,
   DEFAULT_CHAIN_KEY,
@@ -94,14 +92,6 @@ function signerAccount() {
   return privateKeyToAccount(getSignerKey());
 }
 
-function signerWallet(chainKey: ChainKey) {
-  return createWalletClient({
-    account: signerAccount(),
-    chain: getChain(chainKey).chain,
-    transport: http(),
-  });
-}
-
 /**
  * Convert an H3 cell index (15-char lowercase hex string from h3-js) to the
  * uint256 token id used by the contract.
@@ -157,23 +147,15 @@ export async function captureBatch(
   const { hexesAddress, chain } = getChain(chainKey);
   try {
     const tokenIds = h3Ids.map(h3ToTokenId);
-    const wallet = signerWallet(chainKey);
     const data = encodeFunctionData({
       abi: HEXES_ABI,
       functionName: "captureBatch",
       args: [player, tokenIds],
     });
     // Serialised: the relayer key is shared with the badge mint path and the
-    // retry cron, and concurrent sends collide on the nonce.
-    const txHash = await sendExclusive(() =>
-      wallet.sendTransaction({
-        to: hexesAddress,
-        data: withAttribution(data),
-        chain,
-        account: signerAccount(),
-        kzg: undefined,
-      }),
-    );
+    // retry cron, and concurrent sends collide on the nonce. Falls back to
+    // the previous key when the primary cannot pay or lacks the role.
+    const txHash = await sendRelayerTx(chain, hexesAddress, data);
     log.info("captureBatch broadcast", {
       player,
       count: h3Ids.length,
@@ -243,22 +225,13 @@ export async function mintTokensForBatch(
   if (h3Ids.length === 0) return { ok: false, reason: "empty" };
   const { hexesAddress, chain } = getChain(chainKey);
   try {
-    const wallet = signerWallet(chainKey);
     const data = encodeFunctionData({
       abi: HEXES_ABI,
       functionName: "mintTokensFor",
       args: [player, h3Ids.map(h3ToTokenId)],
     });
     // Serialised with every other relayer send: they share the nonce.
-    const txHash = await sendExclusive(() =>
-      wallet.sendTransaction({
-        to: hexesAddress,
-        data: withAttribution(data),
-        chain,
-        account: signerAccount(),
-        kzg: undefined,
-      }),
-    );
+    const txHash = await sendRelayerTx(chain, hexesAddress, data);
     const receipt = await hexesPublicClient(chainKey).waitForTransactionReceipt({
       hash: txHash,
       timeout: 60_000,

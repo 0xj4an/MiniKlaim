@@ -12,7 +12,7 @@ import {
   chunkIds,
   hexesPublicClient,
 } from "@/lib/onchain/hexes";
-import { getSignerKey } from "@/lib/onchain/signer";
+import { getFallbackSignerKey, getSignerKey } from "@/lib/onchain/signer";
 import {
   estimateClaimGas,
   feeInToken,
@@ -340,11 +340,19 @@ export function relayerFunding(chainKey: ChainKey): Promise<RelayerFunding> {
     const floor = sponsorClaimsFloorCelo();
     try {
       const relayer = privateKeyToAccount(getSignerKey()).address;
-      const balance = await hexesPublicClient(chainKey).getBalance({
-        address: relayer,
-      });
+      const client = hexesPublicClient(chainKey);
+      const balance = await client.getBalance({ address: relayer });
       const celo = Number(formatEther(balance));
-      const fundsClaims = celo >= floor;
+      let fundsClaims = celo >= floor;
+      // A primary under the floor is not the end: the fallback key sends
+      // whatever the primary cannot pay for (lib/onchain/relayerSend).
+      const fallback = getFallbackSignerKey();
+      if (!fundsClaims && fallback) {
+        const spare = await client
+          .getBalance({ address: privateKeyToAccount(fallback).address })
+          .catch(() => 0n);
+        fundsClaims = Number(formatEther(spare)) >= floor;
+      }
       if (!fundsClaims) {
         log.warn("relayer below the claim floor; players pay their own claims", {
           chainKey,

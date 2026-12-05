@@ -23,10 +23,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!/^0x[0-9a-f]{64}$/.test(txHash)) {
     return NextResponse.json({ error: "invalid txHash" }, { status: 400 });
   }
-  const deposit = challengeDepositAddress();
-  if (!deposit) return NextResponse.json({ error: "not configured" }, { status: 503 });
   const [c] = await db.select().from(challenges).where(eq(challenges.id, id)).limit(1);
   if (!c) return NextResponse.json({ error: "unknown challenge" }, { status: 404 });
+  const deposit = challengeDepositAddress(c);
+  if (!deposit) return NextResponse.json({ error: "not configured" }, { status: 503 });
   try {
     const check = await checkEntryTx(c, txHash as Hex, deposit);
     if ("reason" in check) {
