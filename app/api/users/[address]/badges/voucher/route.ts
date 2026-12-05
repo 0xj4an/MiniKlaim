@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { Address } from "viem";
 import { createLogger } from "@/lib/logger";
 import { parseChainKey } from "@/lib/onchain/chains";
+import { BadgeHoldingsUnavailable } from "@/lib/onchain/badgeHoldings";
 import { claimableBadgeIds } from "@/lib/onchain/claimableBadges";
 import { signBadgeVoucher } from "@/lib/onchain/badgeVoucher";
 import { quoteMintGas } from "@/lib/onchain/mintFee";
@@ -33,7 +34,23 @@ export async function POST(
   }
 
   const chainKey = parseChainKey(new URL(request.url).searchParams.get("chain"));
-  const badgeIds = await claimableBadgeIds(lower as Address, chainKey);
+  let badgeIds: bigint[];
+  try {
+    badgeIds = await claimableBadgeIds(lower as Address, chainKey);
+  } catch (e) {
+    if (!(e instanceof BadgeHoldingsUnavailable)) throw e;
+    // A badge held on another chain must not be minted here too. If that
+    // chain cannot be read, say no for now rather than risk a duplicate.
+    log.warn("badge voucher refused: holdings unreadable", {
+      player: lower,
+      chainKey,
+      unreadable: e.chainKey,
+    });
+    return NextResponse.json(
+      { error: "badge check unavailable", reason: "holdings_unavailable" },
+      { status: 503 },
+    );
+  }
   if (badgeIds.length === 0) {
     return NextResponse.json({ error: "no eligible badges" }, { status: 409 });
   }
