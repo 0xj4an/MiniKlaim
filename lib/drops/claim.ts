@@ -5,7 +5,6 @@ import {
   type Address,
   type Chain,
   createPublicClient,
-  createWalletClient,
   encodeFunctionData,
   erc20Abi,
   type Hex,
@@ -18,9 +17,8 @@ import { dropFinds, drops } from "@/lib/db/schema";
 import { DROP_VOUCHER_TTL_SECONDS, dropsAddress } from "@/lib/drops/config";
 import { dropIdToUint } from "@/lib/drops/ids";
 import { createLogger } from "@/lib/logger";
-import { withAttribution } from "@/lib/onchain/attribution";
-import { sendExclusive } from "@/lib/onchain/relayerQueue";
-import { getSignerKey, isSignerConfigured } from "@/lib/onchain/signer";
+import { sendRelayerTx } from "@/lib/onchain/relayerSend";
+import { getSignerKey, isSignerConfigured, keyForAddress } from "@/lib/onchain/signer";
 
 const log = createLogger("drops:claim");
 
@@ -54,14 +52,6 @@ const CLAIM_RETRY_MS = 10 * 60_000;
 
 export function dropsPublicClient() {
   return createPublicClient({ chain: celo as Chain, transport: http() });
-}
-
-function relayerWallet() {
-  return createWalletClient({
-    account: privateKeyToAccount(getSignerKey()),
-    chain: celo,
-    transport: http(),
-  });
 }
 
 export function isDropsConfigured(): boolean {
@@ -98,35 +88,26 @@ export async function signClaimVoucher(params: {
 export async function sendDropsTx(data: Hex): Promise<Hex> {
   const contract = dropsAddress();
   if (!contract) throw new Error("drops contract not configured");
-  const wallet = relayerWallet();
-  return sendExclusive(() =>
-    wallet.sendTransaction({
-      to: contract,
-      data: withAttribution(data),
-      chain: celo,
-      account: wallet.account,
-      kzg: undefined,
-    }),
-  );
+  // Falls back to the previous key when the primary cannot pay or lacks the role.
+  return sendRelayerTx(celo, contract, data);
 }
 
 /**
- * Relayer pays `amount` of `token` to `to`, tagged, through the shared nonce
- * queue. Used by the challenge payout to move entries from the deposit wallet
- * into the drops contract.
+ * Wallet `from` pays `amount` of `token` to `to`, tagged, through the shared
+ * nonce queue. Used by the challenge payout to move entries from the
+ * challenge's deposit wallet into the drops contract. The tokens are in
+ * `from`, so only its key can send this: no fallback to another wallet.
  */
-export async function sendRelayerTokenTransfer(token: Address, to: Address, amount: bigint): Promise<Hex> {
-  const wallet = relayerWallet();
+export async function sendRelayerTokenTransfer(
+  token: Address,
+  to: Address,
+  amount: bigint,
+  from: Address,
+): Promise<Hex> {
+  const key = keyForAddress(from);
+  if (!key) throw new Error(`no relayer key for deposit wallet ${from}`);
   const data = encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, amount] });
-  return sendExclusive(() =>
-    wallet.sendTransaction({
-      to: token,
-      data: withAttribution(data),
-      chain: celo,
-      account: wallet.account,
-      kzg: undefined,
-    }),
-  );
+  return sendRelayerTx(celo, token, data, [key]);
 }
 
 export type ClaimResult =

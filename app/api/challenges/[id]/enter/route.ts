@@ -93,7 +93,7 @@ export async function POST(
       // player paid and an earlier request lost the receipt. Find the
       // transaction and record it now, instead of answering "entered" to
       // someone the app then shows as not in. See lib/challenges/recover.
-      const deposit = challengeDepositAddress() ?? contract;
+      const deposit = challengeDepositAddress(c) ?? contract;
       const lost = await findEntryTxOnchain(contract, c, player).catch(() => null);
       const check = lost ? await checkEntryTx(c, lost, deposit) : null;
       if (lost && check && !("reason" in check)) {
@@ -140,7 +140,7 @@ export async function POST(
       });
       return fail("reverted", 502, { txHash });
     }
-    const deposit = challengeDepositAddress() ?? contract;
+    const deposit = challengeDepositAddress(c) ?? contract;
     // The receipt in hand, not a second read: another node of the public RPC
     // may not have this transaction yet. viem types the logs of a waited
     // receipt without `topics`, which the node does send.

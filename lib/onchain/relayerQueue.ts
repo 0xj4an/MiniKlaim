@@ -49,13 +49,57 @@ let tail: Promise<unknown> = Promise.resolve();
  * contained: it surfaces to its own caller and the queue continues.
  */
 export function sendExclusive<T>(send: () => Promise<T> | T): Promise<T> {
-  const result = tail.then(
-    () => withNonceRetry(send),
-    () => withNonceRetry(send),
-  );
+  return enqueue(() => withNonceRetry(send));
+}
+
+/** Run `task` after every queued one has settled, with no retry of its own. */
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = tail.then(task, task);
   tail = result.then(
     () => undefined,
     () => undefined,
   );
   return result;
+}
+
+/**
+ * The node refused the send before broadcasting it because this key cannot
+ * do it: not enough native balance for the fee, or the contract says the
+ * sender lacks the role (OpenZeppelin AccessControl, by name or by its
+ * `AccessControlUnauthorizedAccount` selector 0xe2517d3f). Nothing went out,
+ * so sending the same thing from another key cannot double it.
+ */
+export function isFallbackError(e: unknown): boolean {
+  const text = (e instanceof Error ? e.message : String(e)).toLowerCase();
+  return (
+    text.includes("insufficient funds") ||
+    text.includes("exceeds the balance of the account") ||
+    text.includes("accesscontrolunauthorizedaccount") ||
+    text.includes("0xe2517d3f") ||
+    text.includes("is missing role")
+  );
+}
+
+/**
+ * `sendExclusive` over a list of keys, the primary first: when one key cannot
+ * pay or lacks the role (`isFallbackError`), the same send is tried from the
+ * next. Any other error is the caller's, as before. `onFallback` hears each
+ * switch so it can be logged.
+ */
+export function sendWithFallback<K, T>(
+  keys: readonly K[],
+  send: (key: K) => Promise<T> | T,
+  onFallback?: (from: K, to: K, error: unknown) => void,
+): Promise<T> {
+  if (keys.length === 0) return Promise.reject(new Error("no relayer key configured"));
+  return enqueue(async () => {
+    for (let i = 0; ; i++) {
+      try {
+        return await withNonceRetry(() => send(keys[i]));
+      } catch (e) {
+        if (i >= keys.length - 1 || !isFallbackError(e)) throw e;
+        onFallback?.(keys[i], keys[i + 1], e);
+      }
+    }
+  });
 }

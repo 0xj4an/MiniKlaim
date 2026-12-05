@@ -86,7 +86,7 @@ export async function GET(request: Request) {
     const body: Record<string, unknown> = {
       // `qualified`: entrants holding every badge right now; null if unknown.
       challenge: { ...view, qualified },
-      deposit: challengeDepositAddress(),
+      deposit: challengeDepositAddress(c),
       spender,
       approveAmount: token ? approveAmount(token.decimals).toString() : null,
       entriesPaused: challengeEntriesPaused(),
