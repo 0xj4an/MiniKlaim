@@ -90,7 +90,7 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 mk-flat px-4 py-3 text-sm">
+    <div className="mk-flat flex flex-col gap-3 px-4 py-3 text-sm">
       <div>
         <p className="font-semibold text-zinc-900">{t("me.link.title")}</p>
         <p className="text-xs text-zinc-500">{t("me.link.desc")}</p>
@@ -148,11 +148,13 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
           {state === "error" && (
             <p className="text-xs text-red-600">
               {t(
-                error === "cancelled"
-                  ? "me.link.errorCancelled"
-                  : error === "wallet"
-                    ? "me.link.errorWallet"
-                    : "me.link.error",
+                error === "same"
+                  ? "me.link.errorSame"
+                  : error === "cancelled"
+                    ? "me.link.errorCancelled"
+                    : error === "wallet"
+                      ? "me.link.errorWallet"
+                      : "me.link.error",
               )}
             </p>
           )}

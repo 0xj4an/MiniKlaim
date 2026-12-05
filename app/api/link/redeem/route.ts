@@ -29,6 +29,12 @@ export async function POST(request: Request) {
   }
   const reason = result.reason ?? "error";
   const status =
-    reason === "bad-code" ? 404 : reason === "tx-pending" ? 202 : 400;
+    reason === "bad-code"
+      ? 404
+      : reason === "tx-pending"
+        ? 202
+        : reason === "same-player"
+          ? 409
+          : 400;
   return NextResponse.json({ error: reason }, { status });
 }
