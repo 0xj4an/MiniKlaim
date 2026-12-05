@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { Address } from "viem";
 import { track } from "@/lib/analytics";
-import { useEnterChallenge } from "@/lib/challenges/useEnterChallenge";
+import { deviceTimeZone, useEnterChallenge } from "@/lib/challenges/useEnterChallenge";
 import { useClaimTreasures } from "@/lib/drops/useClaimTreasures";
 import { formatPrize } from "@/lib/drops/format";
 import { ChallengeReminder } from "@/app/ChallengeReminder";
@@ -48,7 +48,7 @@ type Progress = { id: number; have: number; need: number; metric: string };
 type MissionDef =
   | { kind: "runs"; count: number; minBlocks: number }
   | { kind: "bestRun"; blocks: number }
-  | { kind: "days"; count: number }
+  | { kind: "days"; count: number; minBlocks?: number }
   | { kind: "blocks"; total: number };
 
 type MissionState = { kind: string; have: number; need: number; done: boolean };
@@ -70,6 +70,11 @@ type Payload = {
   entriesPaused?: boolean;
   player?: {
     entered: boolean;
+    /**
+     * Before entering: can the player still meet every mission before the
+     * close? `need` days still to play, `left` days remaining. Null: unknown.
+     */
+    reach?: { ok: boolean; need: number; left: number } | null;
     held: number[];
     /** False when the chain could not be read: `held` is then not a fact. */
     heldKnown?: boolean;
@@ -111,7 +116,10 @@ export function WeeklyChallenge() {
 
   useEffect(() => {
     let cancelled = false;
-    const q = address ? `?address=${address}` : "";
+    const tz = deviceTimeZone();
+    const q = address
+      ? `?address=${address}${tz ? `&tz=${encodeURIComponent(tz)}` : ""}`
+      : "";
     void fetch(`/api/challenges/current${q}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { challenge: null }))
       .then((body: Payload) => {
@@ -266,7 +274,11 @@ export function WeeklyChallenge() {
         : m.kind === "bestRun"
           ? t("challenge.m.bestRun").replace("{b}", String(m.blocks))
           : m.kind === "days"
-            ? t("challenge.m.days").replace("{n}", String(m.count))
+            ? m.minBlocks
+              ? t("challenge.m.daysMin")
+                  .replace("{n}", String(m.count))
+                  .replace("{b}", String(m.minBlocks))
+              : t("challenge.m.days").replace("{n}", String(m.count))
             : t("challenge.m.blocks").replace("{n}", String(m.total));
     return {
       // Negative: never a badge id, so the row key cannot clash with one.
@@ -598,6 +610,20 @@ export function WeeklyChallenge() {
                     : "challenge.entered",
               )}
             </p>
+          ) : entriesOpen &&
+            (state === "out-of-time" || data?.player?.reach?.ok === false) ? (
+            // Entries are open all week, but this player can no longer meet
+            // every mission before the close: no button, so nobody pays for
+            // an entry with no chance. The server refuses it too.
+            <div className="flex flex-col items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2">
+              <p className="text-center text-sm font-semibold text-amber-900">
+                {data?.player?.reach && !data.player.reach.ok
+                  ? t("challenge.outOfTime")
+                      .replace("{need}", String(data.player.reach.need))
+                      .replace("{left}", String(data.player.reach.left))
+                  : t("challenge.outOfTimeShort")}
+              </p>
+            </div>
           ) : entriesOpen ? (
             <>
               {address && (

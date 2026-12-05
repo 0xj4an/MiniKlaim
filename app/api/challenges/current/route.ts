@@ -19,7 +19,8 @@ import {
   dropTokenByAddress,
 } from "@/lib/drops/config";
 import { missionRunsOf } from "@/lib/challenges/missionRuns";
-import { missionProgress, parseMissions } from "@/lib/challenges/missions";
+import { missionProgress, missionsReachable, parseMissions } from "@/lib/challenges/missions";
+import { playerTimeZone } from "@/lib/challenges/timeZone";
 import { createLogger } from "@/lib/logger";
 import {
   badgeProgress,
@@ -58,8 +59,8 @@ export const dynamic = "force-dynamic";
  * earned but not claimed (they only count once minted).
  */
 export async function GET(request: Request) {
-  const raw =
-    new URL(request.url).searchParams.get("address")?.toLowerCase() ?? "";
+  const params = new URL(request.url).searchParams;
+  const raw = params.get("address")?.toLowerCase() ?? "";
   const address = /^0x[a-f0-9]{40}$/.test(raw) ? raw : null;
   try {
     const now = new Date();
@@ -146,8 +147,16 @@ export async function GET(request: Request) {
         missions.length > 0
           ? await missionRunsOf(db, linked, c).catch(() => null)
           : [];
+      const entered = await hasEntered(db, c.id, linked);
       body.player = {
-        entered: await hasEntered(db, c.id, linked),
+        entered,
+        // Can this player still meet every mission before the close? Only
+        // asked before entering: the card then tells a player who cannot,
+        // instead of letting them pay for nothing. Null when unknown.
+        reach:
+          !entered && missionRuns
+            ? missionsReachable(missions, missionRuns, now, c.closesAt, await playerTimeZone(params.get("tz"), linked))
+            : null,
         missions: missionRuns ? missionProgress(missions, missionRuns) : null,
         // How far along each badge of this challenge the player is.
         progress: stats ? badgeProgress(stats, c.badgeIds) : [],

@@ -587,6 +587,11 @@ export const dictionaries = {
     "challenge.m.runs": "{n} runs of {b}+ blocks",
     "challenge.m.bestRun": "One run of {b}+ blocks",
     "challenge.m.days": "Play on {n} different days",
+    "challenge.m.daysMin": "Play on {n} different days, with a run of {b}+ blocks each day",
+    "challenge.outOfTime":
+      "You can no longer finish this week's missions in time. Days of play still needed: {need}. Days left before the close: {left}. We will not charge you for an entry with no chance. See you in next week's challenge!",
+    "challenge.outOfTimeShort":
+      "You can no longer finish this week's missions before the close, so you were not charged. See you in next week's challenge!",
     "challenge.m.blocks": "{n} blocks this week",
     "challenge.ruleMissions":
       "Complete every mission before the week ends to enter the draw. Runs count from the moment the challenge opens; blocks captured or reinforced both count.",
@@ -1495,6 +1500,11 @@ export const dictionaries = {
     "challenge.m.runs": "{n} rutas de {b}+ cuadras",
     "challenge.m.bestRun": "Una ruta de {b}+ cuadras",
     "challenge.m.days": "Juega {n} días distintos",
+    "challenge.m.daysMin": "Juega {n} días distintos, con una ruta de {b}+ cuadras cada día",
+    "challenge.outOfTime":
+      "Ya no alcanzas a cumplir las misiones de esta semana. Días de juego que te faltan: {need}. Días que quedan antes del cierre: {left}. No te cobramos una entrada sin opción. ¡Te esperamos en el reto de la próxima semana!",
+    "challenge.outOfTimeShort":
+      "Ya no alcanzas a cumplir las misiones de esta semana antes del cierre, así que no te cobramos. ¡Te esperamos en el reto de la próxima semana!",
     "challenge.m.blocks": "{n} cuadras esta semana",
     "challenge.ruleMissions":
       "Completa todas las misiones antes del cierre de la semana para entrar al sorteo. Las rutas cuentan desde que abre el reto; valen las cuadras capturadas y las reforzadas.",

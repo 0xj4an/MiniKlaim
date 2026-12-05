@@ -11,7 +11,10 @@ import {
   readEntryFunds,
   sendEnterFor,
 } from "@/lib/challenges/allowance";
+import { missionRunsOf } from "@/lib/challenges/missionRuns";
+import { missionsReachable, parseMissions } from "@/lib/challenges/missions";
 import { challengeEntriesPaused } from "@/lib/challenges/paused";
+import { playerTimeZone } from "@/lib/challenges/timeZone";
 import { withLaggingNodeRetry } from "@/lib/challenges/recover";
 import {
   checkEntryTx,
@@ -50,7 +53,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const body = (await request.json().catch(() => ({}))) as { address?: string };
+  const body = (await request.json().catch(() => ({}))) as { address?: string; timeZone?: string };
   const raw = (body.address ?? "").toLowerCase();
   if (!/^0x[0-9a-f]{40}$/.test(raw)) return fail("invalid-address", 400);
   const player = getAddress(raw) as Address;
@@ -80,6 +83,19 @@ export async function POST(
     const linked = await addressesForPlayer(raw);
     if (await hasEntered(db, c.id, linked.length ? linked : [raw]))
       return fail("entered", 409);
+    // Entries stay open all week, but only for a player who can still meet
+    // every mission before the close (lib/challenges/missions
+    // `missionsReachable`). Checked before anything is charged. A failed read
+    // lets the entry through: the card already warned with the same check.
+    const missions = parseMissions(c.missions) ?? [];
+    if (missions.some((m) => m.kind === "days")) {
+      const wallets = linked.length ? linked : [raw];
+      const runs = await missionRunsOf(db, wallets, c).catch(() => null);
+      if (runs) {
+        const reach = missionsReachable(missions, runs, now, c.closesAt, await playerTimeZone(body.timeZone, wallets));
+        if (!reach.ok) return fail("out-of-time", 409, { need: reach.need, left: reach.left });
+      }
+    }
     if (!(await isRegisteredOnchain(contract, c))) {
       Sentry.captureMessage("Challenge not registered onchain", {
         level: "error",
