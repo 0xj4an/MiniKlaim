@@ -65,7 +65,6 @@ export const linkCodes = pgTable("link_codes", {
 
 export const users = pgTable("users", {
   address: text("address").primaryKey(),
-  phone: text("phone"),
   username: text("username").unique(),
   // Lifetime count of hexes captured from a different player (recapture where
   // the prior owner was someone else). Drives the conquest badges.
