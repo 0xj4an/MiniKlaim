@@ -75,14 +75,16 @@ export function LinkExisting() {
       )}
       {state === "error" && (
         <p className="text-xs text-red-600">
-              {t(
-                error === "cancelled"
-                  ? "me.link.errorCancelled"
-                  : error === "wallet"
-                    ? "me.link.errorWallet"
-                    : "me.link.error",
-              )}
-            </p>
+          {t(
+            error === "same"
+              ? "me.link.errorSame"
+              : error === "cancelled"
+                ? "me.link.errorCancelled"
+                : error === "wallet"
+                  ? "me.link.errorWallet"
+                  : "me.link.error",
+          )}
+        </p>
       )}
     </div>
   );
