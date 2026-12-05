@@ -97,15 +97,13 @@ Client gate: `NEXT_PUBLIC_<CHAIN>_CLAIM_ROUTER_ADDRESS`. Unset means the app fal
 
 ## Deployed addresses
 
-The admin, deployer, and relayer are the same externally-owned account on every chain:
+**Relayer**: `0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b` (since 2026-12-05)
 
-**Admin / deployer / relayer**: `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`
+**Old relayer / deployer**: `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`
 
-Single-key model. No multisig, no timelock.
+The relayer pays gas for every sponsored mint. When its balance runs out the sponsored fallback and the `cron-retry-unminted` job both fail with "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account", and player hexes silently stop reaching the chain. See [DEPLOYMENT.md](DEPLOYMENT.md#funding-the-relayer) for the funding runbook.
 
-That account also pays gas for every sponsored mint. When its balance runs out the sponsored fallback and the `cron-retry-unminted` job both fail with "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account", and player hexes silently stop reaching the chain. See [DEPLOYMENT.md](DEPLOYMENT.md#funding-the-relayer) for the funding runbook.
-
-Every contract listed below was deployed by that account. Verified by enumerating its full transaction history on both chains, not by trusting this file: 6 contract creations on Celo, 4 on Soneium, 10 in total, all accounted for here. `cast code` returns `0x` for the account on both chains, so it is a plain EOA, not a Safe or a timelock.
+Every contract listed below was deployed by the old relayer `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`. Verified by enumerating its full transaction history on both chains, not by trusting this file: 6 contract creations on Celo, 4 on Soneium, 10 in total, all accounted for here. `cast code` returns `0x` for the account on both chains, so it is a plain EOA, not a Safe or a timelock.
 
 ### Celo mainnet (chain 42220) - verified on Celoscan
 
