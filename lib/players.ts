@@ -149,6 +149,7 @@ export type RedeemResult = {
     | "tx-not-verifier"
     | "tx-wrong-data"
     | "tx-failed"
+    | "same-player"
     | "error";
 };
 
@@ -211,6 +212,15 @@ export async function redeemLinkCode(
       .limit(1);
 
     // Attach the wallet to the code's player (replace any prior mapping).
+    // The code was made by this same player. Redeeming it here changes
+    // nothing, and answering "linked" sent players round in circles: from 3
+    // to 4 Dec 2026 seven players generated and redeemed in one wallet, ten
+    // "linked" screens and zero new links, one of them three times in four
+    // minutes. Keep the code so it still works from the other wallet.
+    if (prior && prior.playerId === row.playerId) {
+      return { ok: false, reason: "same-player" };
+    }
+
     await db
       .insert(playerWallets)
       .values({

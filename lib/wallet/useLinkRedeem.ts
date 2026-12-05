@@ -32,7 +32,7 @@ export type LinkRedeemState =
  * refused the verification tx with a valid code (0xj4an, 3 Dec 2026:
  * MetaMask's Celo RPC returned an HTTP error, the code was fine).
  */
-export type LinkRedeemError = "code" | "cancelled" | "wallet";
+export type LinkRedeemError = "code" | "cancelled" | "wallet" | "same";
 
 /**
  * Redeem a link code from the current wallet by sending a 0-value tx to the
@@ -153,7 +153,9 @@ export function useLinkRedeem(address: `0x${string}` | null) {
             reason: "rejected",
             status: res.status,
           });
-          setError(res.status >= 500 ? "wallet" : "code");
+          setError(
+            res.status === 409 ? "same" : res.status >= 500 ? "wallet" : "code",
+          );
           setState("error");
           return false;
         }
