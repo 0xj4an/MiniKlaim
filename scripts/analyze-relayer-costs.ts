@@ -5,7 +5,9 @@
 import { createPublicClient, http, formatEther } from "viem";
 import { celo } from "viem/chains";
 
-const RELAYER = "0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83" as const;
+// Primary relayer since 2026-12-05; the old one only sends when it cannot.
+const RELAYER = "0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b" as const;
+const RELAYER_FALLBACK = "0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83" as const;
 const HEXES = "0x9945dDEAa9C52c3C4e667B71B698c4e4551F242B" as const;
 
 async function main() {
@@ -22,6 +24,8 @@ async function main() {
 
   console.log("💰 BALANCE ACTUAL:");
   console.log(`  Relayer: ${balanceCelo.toFixed(6)} CELO`);
+  const fallbackCelo = parseFloat(formatEther(await client.getBalance({ address: RELAYER_FALLBACK })));
+  console.log(`  Relayer fallback: ${fallbackCelo.toFixed(6)} CELO`);
   console.log(`  Status: ${balanceCelo < 1 ? "🔴 CRÍTICO" : balanceCelo < 5 ? "⚠️  BAJO" : "✅ OK"}\n`);
 
   // Obtener el bloque actual

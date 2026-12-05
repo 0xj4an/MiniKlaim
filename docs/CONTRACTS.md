@@ -68,7 +68,7 @@ A closed spot is reopened by creating a new drop at the same block (new id and c
 Challenge entries (v2, 2026-11-07). MiniPay cannot sign messages, refuses unlimited approvals and caps them at $10, so the player approves this contract once for a bounded amount (10 USDT in the app) and every entry is a tap the relayer turns into one call:
 - `setChallenge(challengeId, token, entry, opensAt, closesAt, poolBps)` (`REWARDER_ROLE`): registers a challenge. `challengeId = keccak256(bytes(id))` of the app's text id. Token, fee and split are fixed from the first call on; only the window can move.
 - `enterFor(challengeId, player)` (`REWARDER_ROLE`, pausable): pulls exactly `entry` from the player's allowance, once per player, inside the window. `poolBps` of it stays here (tracked in `pooled[challengeId]`, free balance for the payout drop) and the rest goes to `feeRecipient` in the same transaction. Emits `ChallengeEntered` and `ChallengeFeePaid`. With a fee and no recipient it reverts.
-- `setFeeRecipient(address)` (`DEFAULT_ADMIN_ROLE`): where the non-pool share goes. Starts as the relayer; can change any time.
+- `setFeeRecipient(address)` (`DEFAULT_ADMIN_ROLE`): where the non-pool share goes. Starts as the relayer; can change any time. Since the 2026-12-05 relayer rotation, `scripts/challenges.ts settle` points it at the wallet of the challenge that just opened (old relayer for challenges created before `SIGNER_ROTATED_AT`, new one after), never while challenges of two wallets take entries.
 - Views: `getChallenge(challengeId)`, `entered(challengeId, player)`, `pooled(challengeId)`, `feeRecipient()`.
 
 Who qualifies and the draw stay offchain and reproducible: entrants whose linked wallets hold every challenge badge when the draw runs, drawn with the hash of the first block at or after the close (`scripts/challenges.ts`). One ticket per player across linked wallets.
@@ -97,15 +97,17 @@ Client gate: `NEXT_PUBLIC_<CHAIN>_CLAIM_ROUTER_ADDRESS`. Unset means the app fal
 
 ## Deployed addresses
 
-The admin, deployer, and relayer are the same externally-owned account on every chain:
+Since 2026-12-05 two externally-owned accounts hold the admin and relayer roles on every chain:
 
-**Admin / deployer / relayer**: `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`
+**Relayer, primary (admin)**: `0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b`. Has a seed phrase. Signs every voucher and sends every relayer transaction first. Owns the money of challenges created after the rotation.
 
-Single-key model. No multisig, no timelock.
+**Relayer, fallback (admin, original deployer)**: `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`. No seed phrase. Keeps every role. Sends only when the primary cannot pay the fee or lacks a role (`lib/onchain/relayerSend.ts`). Owns the money of challenges created before the rotation (`SIGNER_ROTATED_AT=2026-12-05T18:10:04Z`), and stays the link verifier address because MiniPay lets the link tx reach it.
 
-That account also pays gas for every sponsored mint. When its balance runs out the sponsored fallback and the `cron-retry-unminted` job both fail with "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account", and player hexes silently stop reaching the chain. See [DEPLOYMENT.md](DEPLOYMENT.md#funding-the-relayer) for the funding runbook.
+Two keys, both with full admin. No multisig, no timelock. Secrets: VPS `pass` `miniklaim/MINIPAY_MNEMONIC` and `miniklaim/MINIPAY_PRIVATE_KEY` (primary), `miniklaim/MINIPAY_OLD_PRIVATE_KEY` (fallback); app env `SERVER_SIGNER_PRIVATE_KEY` and `SERVER_SIGNER_FALLBACK_PRIVATE_KEY`.
 
-Every contract listed below was deployed by that account. Verified by enumerating its full transaction history on both chains, not by trusting this file: 6 contract creations on Celo, 4 on Soneium, 10 in total, all accounted for here. `cast code` returns `0x` for the account on both chains, so it is a plain EOA, not a Safe or a timelock.
+The primary pays gas for every sponsored mint, the fallback when the primary runs out. When its balance runs out the sponsored fallback and the `cron-retry-unminted` job both fail with "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account", and player hexes silently stop reaching the chain. See [DEPLOYMENT.md](DEPLOYMENT.md#funding-the-relayer) for the funding runbook.
+
+Every contract listed below was deployed by the original deployer `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`. Verified by enumerating its full transaction history on both chains, not by trusting this file: 6 contract creations on Celo, 4 on Soneium, 10 in total, all accounted for here. `cast code` returns `0x` for the account on both chains, so it is a plain EOA, not a Safe or a timelock. The primary `0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b` is a plain EOA too.
 
 ### Celo mainnet (chain 42220) - verified on Celoscan
 
@@ -191,13 +193,31 @@ Audited from the full event history of all four live proxies, using the explorer
 
 | Contract | Grants | To |
 |---|---|---|
-| Celo Hexes | 3 | `DEFAULT_ADMIN_ROLE` + `CAPTURER_ROLE` to the deployer at deploy; `CAPTURER_ROLE` to the claim router on 2026-09-23 |
-| Celo Badges | 3 | `DEFAULT_ADMIN_ROLE` + `MINTER_ROLE` to the deployer at deploy; `MINTER_ROLE` to the claim router on 2026-09-23 |
-| Celo ClaimRouter | 2 | `DEFAULT_ADMIN_ROLE` + `VOUCHER_SIGNER_ROLE` to the deployer at deploy |
-| Soneium Hexes | 2 | `DEFAULT_ADMIN_ROLE` + `CAPTURER_ROLE` to the deployer at deploy |
-| Soneium Badges | 2 | `DEFAULT_ADMIN_ROLE` + `MINTER_ROLE` to the deployer at deploy |
+| Celo Hexes | 5 | `DEFAULT_ADMIN_ROLE` + `CAPTURER_ROLE` to the deployer at deploy; `CAPTURER_ROLE` to the claim router on 2026-09-23; `CAPTURER_ROLE` + `DEFAULT_ADMIN_ROLE` to the primary relayer on 2026-12-05 |
+| Celo Badges | 5 | `DEFAULT_ADMIN_ROLE` + `MINTER_ROLE` to the deployer at deploy; `MINTER_ROLE` to the claim router on 2026-09-23; `MINTER_ROLE` + `DEFAULT_ADMIN_ROLE` to the primary relayer on 2026-12-05 |
+| Celo ClaimRouter | 4 | `DEFAULT_ADMIN_ROLE` + `VOUCHER_SIGNER_ROLE` to the deployer at deploy; `VOUCHER_SIGNER_ROLE` + `DEFAULT_ADMIN_ROLE` to the primary relayer on 2026-12-05 |
+| Celo Drops | 4 | `DEFAULT_ADMIN_ROLE` + `REWARDER_ROLE` to the deployer at deploy; `REWARDER_ROLE` + `DEFAULT_ADMIN_ROLE` to the primary relayer on 2026-12-05 |
+| Soneium Hexes | 4 | `DEFAULT_ADMIN_ROLE` + `CAPTURER_ROLE` to the deployer at deploy; `CAPTURER_ROLE` + `DEFAULT_ADMIN_ROLE` to the primary relayer on 2026-12-05 |
+| Soneium Badges | 4 | `DEFAULT_ADMIN_ROLE` + `MINTER_ROLE` to the deployer at deploy; `MINTER_ROLE` + `DEFAULT_ADMIN_ROLE` to the primary relayer on 2026-12-05 |
 
-The claim router is therefore the only non-deployer address that holds a role anywhere. It holds mint authority and nothing else: it has no admin role on either token contract, verified after deploy.
+Besides the two relayer keys, the claim router is the only address that holds a role anywhere. It holds mint authority and nothing else: it has no admin role on either token contract, verified after deploy.
+
+Role-grant transactions for the primary relayer `0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b`, all on 2026-12-05, sent by the deployer (read back with `hasRole`: every role true for both keys):
+
+| Contract | Role | Tx |
+|---|---|---|
+| Celo Hexes | `CAPTURER_ROLE` | `0x0a24138c29b5184d1205c2a8538eb09a55483ab506c37b86308e3523b98467b0` |
+| Celo Hexes | `DEFAULT_ADMIN_ROLE` | `0x785982c0a28e2f46de5462a0304cbc8fb9e1fadbac4c9fab1abfaaa68e0fb8e5` |
+| Celo Badges | `MINTER_ROLE` | `0x53eeeee8ce1bf45e31e31573e47bd2be0e790432fcd3910b1421d487d1c461c2` |
+| Celo Badges | `DEFAULT_ADMIN_ROLE` | `0x5bf7d27d8f9b16565f33d1029bb3731f1279ace03be619f87af845b77afd12eb` |
+| Celo ClaimRouter | `VOUCHER_SIGNER_ROLE` | `0xcaa6b1f12e0af06fb9208ac44f63c1a34bfd62159d07024e51848d0463096616` |
+| Celo ClaimRouter | `DEFAULT_ADMIN_ROLE` | `0x7f98a5ed53496863275a8f64b54a5fbad1f8352d1e6e8d3e70c392b92bfac649` |
+| Celo Drops | `REWARDER_ROLE` | `0x7d4180db8b9d709963b011670e160b1390085e4b1cca9ce5023f23438b0cc693` |
+| Celo Drops | `DEFAULT_ADMIN_ROLE` | `0x78bdb6a1e8b8b33c94c1fbc205d306521f3ba204e7f4580e3fa66b0c99ff8267` |
+| Soneium Hexes | `CAPTURER_ROLE` | `0xa9a7d6c90f3484c1d24a0ce61f59233f6577ccca4e30845f892d76731b5965ea` |
+| Soneium Hexes | `DEFAULT_ADMIN_ROLE` | `0x16faabea94002360f48ce8c2a455498db247cb804f4dc11c1c761a629a9024b3` |
+| Soneium Badges | `MINTER_ROLE` | `0x16550ff303c07d8de6d61afb4b31ad43cb8d27623406a6fc84d7418825b9c0ea` |
+| Soneium Badges | `DEFAULT_ADMIN_ROLE` | `0x37000a210b7e526f7e046004b4f3fd30cfefd282b07fe4354bd0ea3b6d625e24` |
 
 Role-grant transactions for the router, all on 2026-09-23:
 
@@ -205,12 +225,12 @@ Role-grant transactions for the router, all on 2026-09-23:
 - `CAPTURER_ROLE` on Hexes: `0x16b6c57c131d9052643d9627f45c5bfaed8420740f904974b5b38e4782c78257`
 - `MINTER_ROLE` on Badges: `0x030fb7ac89a85316c8f926c89bbeec90f516268349b149484daa6ccd51961c65`
 
-Re-verify at any time:
+Re-verify at any time, for each relayer address (`0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b` and `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`):
 
 ```bash
 cast call <PROXY> 'hasRole(bytes32,address)(bool)' \
   0x0000000000000000000000000000000000000000000000000000000000000000 \
-  0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83 \
+  0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b \
   --rpc-url https://forno.celo.org
 ```
 

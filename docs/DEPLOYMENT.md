@@ -71,7 +71,7 @@ Notes on the live production service, checked against Railway on 2026-10-23:
 
 - The service this doc calls `web` is named **`App`** in the Railway project `MiniKlaim`; the crons are `cron-retry-unminted` and `cron-finalize-orphans`.
 - `NEXT_PUBLIC_SITE_URL` is set. The old `NEXT_PUBLIC_MINIKLAIM_*` variables are gone.
-- `SERVER_SIGNER_PRIVATE_KEY` holds `DEFAULT_ADMIN_ROLE` on all three Celo contracts (Hexes, Badges, ClaimRouter) plus every operational role. A leak of this one key gives upgrade control. It should be rotated after the 2026-10-21 Railway incident, and admin should move to a multisig, leaving the relayer only `CAPTURER_ROLE`, `MINTER_ROLE` and `VOUCHER_SIGNER_ROLE`.
+- `SERVER_SIGNER_PRIVATE_KEY` holds `DEFAULT_ADMIN_ROLE` on every live contract (Celo Hexes, Badges, ClaimRouter, Drops; Soneium Hexes, Badges) plus every operational role. A leak of this one key gives upgrade control. Rotated on 2026-12-05 (after the 2026-10-21 Railway incident): the primary is now `0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b` (with a seed phrase) and the old key `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83` stays as `SERVER_SIGNER_FALLBACK_PRIVATE_KEY` with the same roles; see [CONTRACTS.md](CONTRACTS.md#deployed-addresses). Still open: move admin to a multisig, leaving the relayers only `CAPTURER_ROLE`, `MINTER_ROLE`, `VOUCHER_SIGNER_ROLE` and `REWARDER_ROLE`, and retire the fallback once nothing depends on it.
 
 ### Deploy commands
 
@@ -223,7 +223,7 @@ To disable the router later, revoke its two roles. That alone makes `claimAll` r
 
 ### Funding the relayer
 
-`0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83` signs vouchers and pays CELO when a player cannot pay the network fee, when a claim fails for a reason other than a declined signature, and when `cron-retry-unminted` mints runs still unminted after 15 minutes. A declined signature does not call the relayer in that moment.
+The primary relayer `0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b` signs vouchers and pays CELO (the fallback `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83` pays when the primary cannot) when a player cannot pay the network fee, when a claim fails for a reason other than a declined signature, and when `cron-retry-unminted` mints runs still unminted after 15 minutes. A declined signature does not call the relayer in that moment.
 
 The failure when the wallet is empty:
 
@@ -234,7 +234,7 @@ The failure when the wallet is empty:
 }
 ```
 
-Keep a CELO balance for those mints and for contract admin transactions. A dry wallet stops the cron and the no-balance fallback. Player claims that they confirm do not spend it.
+Keep a CELO balance in the primary for those mints and for contract admin transactions; fund the primary, not the fallback. When the primary runs dry the fallback takes over and the log says `relayer send moved to the fallback key`; when both are dry the cron and the no-balance fallback stop. `/api/health` lists both addresses (`signer.addresses`, primary first) and the primary's balance (`relayer.celo`). Player claims that they confirm do not spend it.
 
 ### Upgrading an existing contract
 

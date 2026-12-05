@@ -2,7 +2,7 @@
 
 Players pay the network fee on their own claim (USDT, then USDC, then USDm, or CELO) when they confirm.
 
-The relayer at `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83` mints only when the server agrees:
+The relayer at `0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b` (since 2026-12-05; the old `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83` sends only when the new one cannot pay or lacks a role) mints only when the server agrees:
 
 - The caller presents the run token issued when the run started (`x-run-token`).
 - The player cannot pay: the server reads their CELO and fee-stablecoin balances on-chain and refuses (402) when any one of them covers the estimated fee. Runs over 700 hexes do not fit one player tx and count as "cannot pay".
