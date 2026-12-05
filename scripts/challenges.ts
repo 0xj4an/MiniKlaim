@@ -47,7 +47,8 @@ import { addressesForPlayer } from "../lib/players";
  *
  * `--missions` adds conditions counted from the runs of the week
  * (lib/challenges/missions): `runs:5x10` is five runs of 10 blocks, `best:100`
- * one run of 100, `days:3` three days played, `blocks:200` 200 blocks in all.
+ * one run of 100, `days:3` three days played (`days:2x10`: two days with a run
+ * of 10+ each), `blocks:200` 200 blocks in all.
  *
  * Entries: the player approves the drops contract once (bounded, MiniPay caps
  * approvals at $10) and each entry is a tap that the relayer turns into

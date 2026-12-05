@@ -25,9 +25,20 @@ export type EnterState =
   | "rejected"
   | "no-funds"
   | "closed"
+  /** The player can no longer meet every mission before the close. */
+  | "out-of-time"
   | "error";
 
 type EnterReply = { ok: boolean; reason?: string; txHash?: string };
+
+/** The device's IANA zone, or undefined when the browser does not say. */
+export function deviceTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Ask the relayer to charge the entry from the allowance. `needs-approval`
@@ -44,7 +55,8 @@ async function requestEntry(
       const res = await fetch(`/api/challenges/${challengeId}/enter`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ address }),
+        // The device's zone: the server counts the days left in it.
+        body: JSON.stringify({ address, timeZone: deviceTimeZone() }),
       });
       const body = (await res.json().catch(() => ({}))) as EnterReply;
       last = { ...body, status: res.status };
@@ -174,7 +186,8 @@ export function useEnterChallenge(p: {
     const reason = r.reason ?? "error";
     track("challenge_enter_failed", { reason, status: r.status, tx_hash: r.txHash });
     // The card's own states: the player can fix these, nothing is broken.
-    const expected = reason === "no-funds" || reason === "entries-closed" || reason === "needs-approval";
+    const expected =
+      reason === "no-funds" || reason === "entries-closed" || reason === "needs-approval" || reason === "out-of-time";
     if (!expected) {
       Sentry.captureMessage(`Challenge entry relay failed: ${reason}`, {
         level: "error",
@@ -183,7 +196,15 @@ export function useEnterChallenge(p: {
         extra: { challengeId, status: r.status, txHash: r.txHash ?? null },
       });
     }
-    setState(reason === "no-funds" ? "no-funds" : reason === "entries-closed" ? "closed" : "error");
+    setState(
+      reason === "no-funds"
+        ? "no-funds"
+        : reason === "entries-closed"
+          ? "closed"
+          : reason === "out-of-time"
+            ? "out-of-time"
+            : "error",
+    );
   }, [approve, balances, p]);
 
   return { enter, state };
