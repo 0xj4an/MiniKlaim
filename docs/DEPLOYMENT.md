@@ -223,7 +223,7 @@ To disable the router later, revoke its two roles. That alone makes `claimAll` r
 
 ### Funding the relayer
 
-`0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83` signs vouchers and pays CELO when a player cannot pay the network fee, when a claim fails for a reason other than a declined signature, and when `cron-retry-unminted` mints runs still unminted after 15 minutes. A declined signature does not call the relayer in that moment.
+The relayer `0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b` (old relayer `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`) signs vouchers and pays CELO when a player cannot pay the network fee, when a claim fails for a reason other than a declined signature, and when `cron-retry-unminted` mints runs still unminted after 15 minutes. A declined signature does not call the relayer in that moment.
 
 The failure when the wallet is empty:
 
