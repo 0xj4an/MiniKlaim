@@ -167,8 +167,12 @@ export type EntryCheck =
   | { ok: true; player: string; amount: bigint; blockNumber: bigint; at: Date }
   | { ok: false; reason: "pending" | "reverted" | "no-transfer" | "wrong-amount" | "outside-window" | "excluded" };
 
-/** How long to keep asking for a block the node may not have yet (4 s in all). */
-const BLOCK_READ_TRIES = 8;
+/**
+ * How long to keep asking for a block the node may not have yet (12 s in
+ * all). It was 4 s, and on 7 Dec 2026 block 84702671 still was not there
+ * (MINIKLAIM-22); the entry waited for the next sync.
+ */
+const BLOCK_READ_TRIES = 24;
 const BLOCK_READ_DELAY_MS = 500;
 
 /**
