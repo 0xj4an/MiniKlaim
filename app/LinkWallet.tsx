@@ -118,7 +118,11 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
         )}
       </div>
 
-      {redeemOffered && (
+      {/* Hidden once this wallet made a code: it cannot be redeemed here,
+          and with both on one card players pasted it right back. From 5 to
+          8 Dec 2026, 27 redeems from 18 players were the code's own wallet
+          (409 same-player) against one real link. */}
+      {redeemOffered && !code && (
         <div className="flex flex-col gap-1">
           <label className="text-xs text-zinc-500">
             {t("me.link.enterLabel")}
