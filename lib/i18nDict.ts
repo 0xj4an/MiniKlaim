@@ -194,7 +194,8 @@ export const dictionaries = {
     "me.link.desc":
       "Use the same MiniKlaim identity (name, profile) across chains.",
     "me.link.generate": "Generate link code",
-    "me.link.codeHint": "Enter this code from your other wallet within 10 min.",
+    "me.link.codeHint":
+      "Now open MiniKlaim in your other wallet and enter this code there, within 10 minutes. It does not work in this wallet.",
     "me.link.enterLabel": "Have a code? Link this wallet:",
     "me.link.placeholder": "code",
     "me.link.cta": "Link",
@@ -1107,7 +1108,8 @@ export const dictionaries = {
     "me.link.desc":
       "Usa la misma identidad MiniKlaim (nombre, perfil) en todas las chains.",
     "me.link.generate": "Generar código",
-    "me.link.codeHint": "Ingresa este código desde tu otra wallet (10 min).",
+    "me.link.codeHint":
+      "Ahora abre MiniKlaim en tu otra wallet y escribe este código allí, antes de 10 minutos. En esta wallet no funciona.",
     "me.link.enterLabel": "¿Tienes un código? Vincula esta wallet:",
     "me.link.placeholder": "código",
     "me.link.cta": "Vincular",
