@@ -8,7 +8,7 @@ describe("createReporter", () => {
     expect(r.serverError("/api/hexes", 504)).toBe(true);
     expect(capture).toHaveBeenCalledWith("HTTP 504 from /api/hexes", {
       level: "warning",
-      tags: { endpoint: "/api/hexes", status: "504", source: "client-fetch" },
+      tags: { endpoint: "/api/hexes", status: "504", source: "client-fetch", via: "none" },
       fingerprint: ["http-5xx", "/api/hexes", "504"],
     });
   });
