@@ -924,7 +924,7 @@ export default function RunPage() {
               backoffSeconds: seconds,
             });
             trackLimited("hexes_refresh_error", { status: res.status }, 10);
-            reportServerError(endpointLabel(url), res.status);
+            reportServerError(endpointLabel(url), res.status, res.headers.get("via"));
             return null;
           }
           return rowsFromWorldResponse(await res.json());
@@ -1164,7 +1164,7 @@ export default function RunPage() {
           count: batch.length,
         });
         track("batch_claim_error", { status: res.status, count: batch.length });
-        reportServerError("/api/runs/:id/claim", res.status);
+        reportServerError("/api/runs/:id/claim", res.status, res.headers.get("via"));
       } else {
         const data = (await res.json()) as {
           results: ClaimResultRow[];
