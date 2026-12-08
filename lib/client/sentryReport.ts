@@ -47,13 +47,22 @@ export function createReporter(capture: Capture = sentryCapture) {
      * status, so all 504s on /api/hexes are one issue. Lower statuses are the
      * caller's business (429 backs off, 409 ends the run) and are ignored.
      */
-    serverError(endpoint: string, status: number): boolean {
+    serverError(endpoint: string, status: number, via?: string | null): boolean {
       if (!Number.isFinite(status) || status < 500) return false;
       const key = `http:${endpoint}:${status}`;
       if (!allow(key)) return false;
       capture(`HTTP ${status} from ${endpoint}`, {
         level: "warning",
-        tags: { endpoint, status: String(status), source: "client-fetch" },
+        // `via`: every response of ours carries "1.1 Caddy" and nothing sits
+        // in front of Caddy (DNS points at the server). Phones report 504s
+        // Caddy never logged (MINIKLAIM-17 and -19), so "none" here means
+        // the response was made between the phone and us.
+        tags: {
+          endpoint,
+          status: String(status),
+          source: "client-fetch",
+          via: via ? via.slice(0, 40) : "none",
+        },
         fingerprint: ["http-5xx", endpoint, String(status)],
       });
       return true;

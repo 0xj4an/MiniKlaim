@@ -115,7 +115,7 @@ export function useLinkRedeem(address: `0x${string}` | null) {
           chain: chain.chain,
           transport: http(),
         });
-        await pub.waitForTransactionReceipt({ hash: txHash });
+        await pub.waitForTransactionReceipt({ hash: txHash, timeout: 60_000 });
       } catch (e) {
         log.warn("wait for receipt failed", {
           txHash,

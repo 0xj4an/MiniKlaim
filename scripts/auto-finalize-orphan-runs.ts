@@ -38,7 +38,13 @@ async function main() {
     .update(runs)
     .set({ endedAt: sql`now()` })
     .where(and(isNull(runs.endedAt), lt(runs.startedAt, cutoff)))
-    .returning({ id: runs.id, startedAt: runs.startedAt });
+    .returning({
+      id: runs.id,
+      startedAt: runs.startedAt,
+      hexesClaimed: runs.hexesClaimed,
+      mintStatus: runs.mintStatus,
+      lastClaimAt: runs.lastClaimAt,
+    });
 
   if (closed.length === 0) {
     log.info("no orphan runs found", { minAgeHours: ORPHAN_AGE_HOURS });
@@ -46,7 +52,15 @@ async function main() {
     log.info("closed orphan runs", { count: closed.length });
     for (const r of closed) {
       const ageHrs = (Date.now() - r.startedAt.getTime()) / 3600000;
-      log.info("orphan closed", { runId: r.id, ageHours: ageHrs.toFixed(1) });
+      // What the run looked like when it was abandoned, to tell a player
+      // who never claimed from a claim that died in the wallet (P208).
+      log.info("orphan closed", {
+        runId: r.id,
+        ageHours: ageHrs.toFixed(1),
+        blocks: r.hexesClaimed,
+        mintStatus: r.mintStatus ?? "none",
+        lastClaimAt: r.lastClaimAt?.toISOString() ?? "never",
+      });
     }
   }
 

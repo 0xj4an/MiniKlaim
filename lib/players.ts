@@ -238,7 +238,9 @@ export async function redeemLinkCode(
       })
       .onConflictDoUpdate({
         target: [playerWallets.address, playerWallets.chainId],
-        set: { playerId: row.playerId },
+        // A wallet that was the primary of its old player joins this one
+        // as a secondary: a player has exactly one primary wallet.
+        set: { playerId: row.playerId, isPrimary: false },
       });
     await db.delete(linkCodes).where(eq(linkCodes.code, code));
 
