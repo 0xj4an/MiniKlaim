@@ -70,23 +70,53 @@ export function parseReadsb(raw: ReadsbAircraft, now: Date): Aircraft | null {
 }
 
 /**
- * adsb.lol allows 500 requests a day per IP without a key. Stay under it per
- * process, and say how many were used in every log line.
+ * adsb.lol says its rate limits change with load, so the real allowance is
+ * unknown. Each container spends at most this many calls per UTC day
+ * (ADSBLOL_DAILY_BUDGET, default 200; both containers share the host IP).
  */
-export const DAILY_CALL_BUDGET = 450;
-const budget = { day: "", calls: 0 };
+export const DEFAULT_DAILY_BUDGET = 200;
+export function dailyCallBudget(env: Record<string, string | undefined> = process.env): number {
+  const n = Number.parseInt(env.ADSBLOL_DAILY_BUDGET ?? "", 10);
+  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_DAILY_BUDGET;
+}
+
+/** After a 429 or a 5xx the source rests this long in this container. */
+export const BACKOFF_MS = 10 * 60_000;
+const STATE_LOG_EVERY_MS = 60 * 60_000;
+
+const budget = { day: "", calls: 0, backoffUntil: 0, lastStateLog: 0 };
 
 export function flightCallsToday(now = new Date()): number {
   return budget.day === now.toISOString().slice(0, 10) ? budget.calls : 0;
 }
 
-function spendCall(now = new Date()): boolean {
+/** Budget and backoff state, logged at most once an hour. */
+function logState(now: Date, event: string, extra: Record<string, unknown> = {}): void {
+  if (now.getTime() - budget.lastStateLog < STATE_LOG_EVERY_MS) return;
+  budget.lastStateLog = now.getTime();
+  log.warn("flight source limited", {
+    event,
+    calls: budget.calls,
+    budget: dailyCallBudget(),
+    backoffUntil: budget.backoffUntil ? new Date(budget.backoffUntil).toISOString() : null,
+    ...extra,
+  });
+}
+
+function spendCall(now: Date): boolean {
   const day = now.toISOString().slice(0, 10);
   if (budget.day !== day) {
     budget.day = day;
     budget.calls = 0;
   }
-  if (budget.calls >= DAILY_CALL_BUDGET) return false;
+  if (now.getTime() < budget.backoffUntil) {
+    logState(now, "backoff");
+    return false;
+  }
+  if (budget.calls >= dailyCallBudget()) {
+    logState(now, "budget used up");
+    return false;
+  }
   budget.calls += 1;
   return true;
 }
@@ -94,17 +124,23 @@ function spendCall(now = new Date()): boolean {
 export function resetFlightBudget(): void {
   budget.day = "";
   budget.calls = 0;
+  budget.backoffUntil = 0;
+  budget.lastStateLog = 0;
 }
 
 async function readsbGet(url: string, headers: Record<string, string>): Promise<ReadsbAircraft[] | null> {
-  if (!spendCall()) {
-    log.warn("flight source daily budget used up", { url, calls: budget.calls });
-    return null;
-  }
+  const now = new Date();
+  if (!spendCall(now)) return null;
   try {
     const res = await fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
     if (!res.ok) {
-      log.warn("flight source answered an error", { url, status: res.status });
+      if (res.status === 429 || res.status >= 500) {
+        budget.backoffUntil = now.getTime() + BACKOFF_MS;
+        budget.lastStateLog = 0;
+        logState(now, "backing off", { status: res.status });
+      } else {
+        log.warn("flight source answered an error", { url, status: res.status });
+      }
       return null;
     }
     const body = (await res.json()) as { ac?: unknown };

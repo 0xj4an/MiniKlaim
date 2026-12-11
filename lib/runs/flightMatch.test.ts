@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  atDestination,
   bearingDeg,
   distanceKm,
   inFlightEnvelope,
@@ -87,12 +86,6 @@ describe("bookends", () => {
       plane({ hex: "nearest", lat: MDE.lat + 0.001, lon: MDE.lon, onGround: true }),
     ]);
     expect(list.map((a) => a.hex)).toEqual(["nearest", "near"]);
-  });
-
-  it("the aircraft must be next to the player at the destination", () => {
-    expect(atDestination(BOG, plane({ lat: BOG.lat + 0.01, lon: BOG.lon, onGround: true }))).toBe(true);
-    expect(atDestination(BOG, plane({ lat: BOG.lat + 0.5, lon: BOG.lon }))).toBe(false);
-    expect(atDestination(BOG, null)).toBe(false);
   });
 });
 

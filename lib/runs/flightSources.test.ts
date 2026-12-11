@@ -1,8 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  BACKOFF_MS,
+  adsbLol,
   aircraftByHex,
   aircraftNear,
+  dailyCallBudget,
+  flightCallsToday,
   parseReadsb,
+  resetFlightBudget,
   type Aircraft,
   type FlightSource,
 } from "@/lib/runs/flightSources";
@@ -67,5 +72,67 @@ describe("source chain", () => {
     expect(await aircraftNear(6, -75, 15, [source("down", null)])).toBeNull();
     expect(await aircraftByHex("0acb03", [source("down", null)])).toBeUndefined();
     expect(await aircraftByHex("0acb03", [source("empty", [])])).toEqual({ source: "empty", aircraft: null });
+  });
+});
+
+describe("adsb.lol limits", () => {
+  const ok = () => new Response(JSON.stringify({ ac: [] }), { status: 200 });
+
+  beforeEach(() => {
+    resetFlightBudget();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("the daily budget per container defaults low and is set by env", () => {
+    expect(dailyCallBudget({})).toBe(200);
+    expect(dailyCallBudget({ ADSBLOL_DAILY_BUDGET: "50" })).toBe(50);
+    expect(dailyCallBudget({ ADSBLOL_DAILY_BUDGET: "0" })).toBe(0);
+    expect(dailyCallBudget({ ADSBLOL_DAILY_BUDGET: "lots" })).toBe(200);
+  });
+
+  it("stops calling once the day's budget is spent, and starts again the next UTC day", async () => {
+    vi.stubEnv("ADSBLOL_DAILY_BUDGET", "3");
+    const fetchMock = vi.fn(async () => ok());
+    vi.stubGlobal("fetch", fetchMock);
+    for (let i = 0; i < 3; i++) expect(await adsbLol.point(6, -75, 15)).toEqual([]);
+    expect(await adsbLol.point(6, -75, 15)).toBeNull();
+    expect(await adsbLol.byHex("0acb03")).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(flightCallsToday()).toBe(3);
+
+    vi.setSystemTime(new Date("2026-12-12T00:00:01Z"));
+    expect(await adsbLol.point(6, -75, 15)).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("rests 10 min after a 429 or a 5xx, not after other errors", async () => {
+    const fetchMock = vi.fn(async () => new Response("slow down", { status: 429 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await adsbLol.point(6, -75, 15)).toBeNull();
+    fetchMock.mockImplementation(async () => ok());
+    vi.setSystemTime(new Date(NOW.getTime() + BACKOFF_MS - 1_000));
+    expect(await adsbLol.byHex("0acb03")).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(new Date(NOW.getTime() + BACKOFF_MS));
+    expect(await adsbLol.point(6, -75, 15)).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockImplementation(async () => new Response("", { status: 503 }));
+    expect(await adsbLol.point(6, -75, 15)).toBeNull();
+    expect(await adsbLol.point(6, -75, 15)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    resetFlightBudget();
+    fetchMock.mockImplementation(async () => new Response("", { status: 404 }));
+    expect(await adsbLol.byHex("0acb03")).toBeUndefined();
+    expect(await adsbLol.byHex("0acb03")).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 });
