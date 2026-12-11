@@ -50,6 +50,8 @@ type EventMap = {
    * fix for each is different: `wallet` is the player declining or the wallet
    * failing to send, `pending` is our backend never seeing the receipt after
    * five tries, and `rejected` is the backend refusing the code.
+   * `precheck` is /api/link/check refusing the code (404 or 409) before
+   * the tx, so the player never paid the fee.
    */
   link_redeem_failed: {
     reason:
@@ -58,7 +60,8 @@ type EventMap = {
       | "wallet"
       | "rejected"
       | "pending"
-      | "threw";
+      | "threw"
+      | "precheck";
     status?: number;
     /**
      * The wallet's own words and JSON-RPC code, on the stages where the wallet
