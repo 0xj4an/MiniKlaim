@@ -7,7 +7,7 @@ import { linePath, sliceRange, type ActiveDay, type Range } from "@/app/stats/ac
 
 const log = createLogger("page:stats:active");
 
-const RANGES: Range[] = ["30", "90", "all"];
+const RANGES: Range[] = ["all", "90", "30"];
 const METRICS = ["dau", "wau", "mau"] as const;
 type Metric = (typeof METRICS)[number];
 
@@ -17,14 +17,45 @@ const W = 300;
 const H = 56;
 
 /**
+ * Closed by default: the history sits behind one row under the cards, and
+ * nothing is fetched until someone opens it.
+ */
+export function ActiveUsersChart() {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="group flex flex-col mk-flat"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-medium text-zinc-700 [&::-webkit-details-marker]:hidden">
+        {t("stats.active.overTime")}
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          className="h-4 w-4 text-zinc-500 transition-transform group-open:rotate-180"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </summary>
+      {open && <ActiveUsersHistory />}
+    </details>
+  );
+}
+
+/**
  * DAU, WAU and MAU over time as three small charts on one shared day axis.
  * Each keeps its own scale: on one axis MAU flattens DAU into the floor and
  * the daily line, the one that moves, is the one you cannot read.
  */
-export function ActiveUsersChart() {
+function ActiveUsersHistory() {
   const { t, locale } = useLocale();
   const [days, setDays] = useState<ActiveDay[] | null>(null);
-  const [range, setRange] = useState<Range>("90");
+  const [range, setRange] = useState<Range>("all");
   const [picked, setPicked] = useState<number | null>(null);
 
   useEffect(() => {
@@ -44,7 +75,14 @@ export function ActiveUsersChart() {
   }, []);
 
   const shown = useMemo(() => (days ? sliceRange(days, range) : []), [days, range]);
-  if (!days || shown.length < 2) return null;
+  if (!days) {
+    return (
+      <div className="flex justify-center pb-6 pt-2">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-200 border-t-orange-600"></div>
+      </div>
+    );
+  }
+  if (shown.length < 2) return null;
 
   const last = shown.length - 1;
   const at = picked !== null && picked <= last ? picked : last;
@@ -65,9 +103,8 @@ export function ActiveUsersChart() {
   const xPct = (at / last) * 100;
 
   return (
-    <div className="flex flex-col gap-3 mk-flat p-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-zinc-500">{t("stats.active.overTime")}</p>
+    <div className="flex flex-col gap-3 border-t border-zinc-200 p-3">
+      <div className="flex items-center justify-end gap-2">
         <div className="flex gap-1" role="group" aria-label={t("stats.active.range")}>
           {RANGES.map((r) => (
             <button
