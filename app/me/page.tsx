@@ -207,10 +207,11 @@ export default function MePage() {
               <LinkWallet address={address ?? null} />
 
               {/* The rarely needed sections sit behind one row, so the profile
-              does not run two more screens past the wallet link. */}
+              does not run two more screens past the wallet link. They open
+              inside the same card as the row, not as cards of their own. */}
               {!isWrongChain && (
-                <details className="group flex flex-col">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between mk-flat px-4 text-sm font-medium text-zinc-900 [&::-webkit-details-marker]:hidden">
+                <details className="group flex flex-col mk-flat">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium text-zinc-900 [&::-webkit-details-marker]:hidden">
                     {t("me.more")}
                     <svg
                       aria-hidden
@@ -224,7 +225,7 @@ export default function MePage() {
                       <path d="M6 9l6 6 6-6" />
                     </svg>
                   </summary>
-                  <div className="mt-6 flex flex-col gap-6">
+                  <div className="flex flex-col divide-y divide-zinc-200 border-t border-zinc-200">
                     {stats && <NftSection address={address ?? null} />}
                     {balances && <BalancesCard balances={balances} />}
                   </div>
@@ -737,7 +738,7 @@ function BalancesCard({
 }) {
   const { t } = useLocale();
   return (
-    <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
+    <div className="flex flex-col gap-1 px-4 py-3 text-sm">
       <p className="text-center text-xs text-zinc-500">
         {t("me.wallet.header")}
       </p>

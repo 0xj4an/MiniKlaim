@@ -8,6 +8,7 @@ import es from "i18n-iso-countries/langs/es.json";
 import { LegalFooter } from "@/app/LegalFooter";
 import { useLocale } from "@/lib/i18n";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
+import { ActiveUsersChart } from "@/app/stats/ActiveUsersChart";
 import type { MoveMode } from "@/lib/runs/moveMode";
 import { createLogger } from "@/lib/logger";
 
@@ -157,6 +158,7 @@ export default function StatsPage() {
               <StatCard label={t("stats.card.wau")} value={data.wau} />
               <StatCard label={t("stats.card.mau")} value={data.mau} />
             </div>
+            <ActiveUsersChart />
           </section>
 
           <RetentionSection data={data} />
@@ -454,8 +456,8 @@ function TopCountriesSection({
           const cities = citiesMap.get(country.country) ?? [];
           const isExpanded = expandedCountries.has(country.country);
           return (
-            <div key={country.country} className="flex flex-col gap-2">
-              <div className="flex items-center justify-between rounded-md border border-zinc-200 bg-white p-2.5">
+            <div key={country.country} className="flex flex-col rounded-md border border-zinc-200 bg-white">
+              <div className="flex items-center justify-between p-2.5">
                 <div className="flex items-center gap-2">
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-200 text-[12px] font-bold text-zinc-800">
                     {idx + 1}
@@ -480,17 +482,19 @@ function TopCountriesSection({
                   </button>
                 </div>
               </div>
+              {/* Cities open inside the country's own box, not as boxes of
+                  their own under it. */}
               {isExpanded && (
-                <div className="ml-8 flex flex-col gap-1">
+                <div className="flex flex-col gap-1 border-t border-zinc-100 py-1.5 pl-9 pr-2.5">
                   {cities.length === 0 ? (
-                    <div className="rounded-md bg-zinc-50 px-2 py-1.5 text-xs italic text-zinc-500">
+                    <div className="py-1 text-xs italic text-zinc-500">
                       {t("stats.cities.processing")}
                     </div>
                   ) : (
                     cities.map((city) => (
                       <div
                         key={city.city}
-                        className="flex items-center justify-between rounded-md bg-zinc-50 px-2 py-1.5"
+                        className="flex items-center justify-between py-1"
                       >
                         <span className="text-xs text-zinc-700">{city.city}</span>
                         <span className="text-xs font-semibold text-zinc-600">
