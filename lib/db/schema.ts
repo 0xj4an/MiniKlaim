@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -140,6 +141,9 @@ export const runs = pgTable(
     // level, and other players' blocks it lowered without taking them.
     hexesReinforced: integer("hexes_reinforced").notNull().default(0),
     hexesDamaged: integer("hexes_damaged").notNull().default(0),
+    // Declared plane run: the aircraft that proved its airborne blocks and
+    // how (lib/runs/flightCheck.ts). Null until a proof.
+    flightProof: jsonb("flight_proof"),
   },
   (t) => [
     // Per-user run history queries (/me runs list, streak calc).
@@ -154,6 +158,24 @@ export const runs = pgTable(
     // Retry cron scan (WHERE mint_status = 'sponsor_failed').
     index("runs_mint_status_idx").on(t.mintStatus),
   ],
+);
+
+/**
+ * Aircraft seen around a declared plane run while the player was on the
+ * ground (lib/runs/flightCheck.ts). Kept 48 h.
+ */
+export const flightSnapshots = pgTable(
+  "flight_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    lat: doublePrecision("lat").notNull(),
+    lon: doublePrecision("lon").notNull(),
+    source: text("source").notNull(),
+    aircraft: jsonb("aircraft").notNull(),
+  },
+  (t) => [index("flight_snapshots_run_at_idx").on(t.runId, t.at)],
 );
 
 export const hexes = pgTable(
