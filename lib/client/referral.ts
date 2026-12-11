@@ -14,8 +14,8 @@ export async function submitReferral(
   address: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
-  const ref = pendingRef();
-  if (!ref) return;
+  const visit = pendingRef();
+  if (!visit) return;
   try {
     const res = await fetchImpl(`/api/users/${address}/referral`, {
       method: "POST",
@@ -23,7 +23,7 @@ export async function submitReferral(
         "Content-Type": "application/json",
         ...(await ownerKeyHeaders(address)),
       },
-      body: JSON.stringify({ ref }),
+      body: JSON.stringify(visit),
     });
     if (res.status === 200) {
       const body = (await res.json().catch(() => ({}))) as { saved?: unknown };

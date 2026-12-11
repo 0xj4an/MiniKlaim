@@ -13,7 +13,22 @@ export const REF_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Same shape the username route accepts, case folded. */
 const REF_RE = /^[a-z0-9_]{3,20}$/;
 
-type Stored = { ref: string; at: number };
+/** Where the shared link was posted: X, WhatsApp or a share sheet, Facebook, anything else. */
+export type RefSrc = "x" | "wa" | "fb" | "other";
+const SRCS: readonly RefSrc[] = ["x", "wa", "fb", "other"];
+
+function toSrc(raw: unknown): RefSrc {
+  return typeof raw === "string" && (SRCS as readonly string[]).includes(raw)
+    ? (raw as RefSrc)
+    : "other";
+}
+
+type Stored = { ref: string; src: RefSrc; at: number };
+
+/** A ref ready to send: who shared, where, and when the link was opened. */
+export type RefVisit = { ref: string; src: RefSrc; clickedAt: string };
+
+export type Incoming = { ref: string; src: RefSrc };
 
 export function parseRef(search: string): string | null {
   const raw = new URLSearchParams(search).get("ref");
@@ -22,31 +37,50 @@ export function parseRef(search: string): string | null {
   return REF_RE.test(ref) ? ref : null;
 }
 
+/** The ref and its `?src=`; an unknown or missing src counts as "other". */
+export function parseIncoming(search: string): Incoming | null {
+  const ref = parseRef(search);
+  if (!ref) return null;
+  const raw = new URLSearchParams(search).get("src");
+  return { ref, src: toSrc(raw?.trim().toLowerCase()) };
+}
+
 function read(stored: string | null): Stored | null {
   if (!stored) return null;
   try {
     const v = JSON.parse(stored) as Partial<Stored>;
     if (typeof v.ref !== "string" || typeof v.at !== "number") return null;
-    return REF_RE.test(v.ref) ? { ref: v.ref, at: v.at } : null;
+    // Refs stored before src existed read as "other".
+    return REF_RE.test(v.ref) ? { ref: v.ref, src: toSrc(v.src), at: v.at } : null;
   } catch {
     return null;
   }
 }
 
+/** The stored visit, unless it is older than 30 days. */
+export function activeVisit(stored: string | null, now: number): RefVisit | null {
+  const v = read(stored);
+  if (!v || now - v.at >= REF_TTL_MS) return null;
+  return { ref: v.ref, src: v.src, clickedAt: new Date(v.at).toISOString() };
+}
+
 /** The stored ref, unless it is older than 30 days. */
 export function activeRef(stored: string | null, now: number): string | null {
-  const v = read(stored);
-  return v && now - v.at < REF_TTL_MS ? v.ref : null;
+  return activeVisit(stored, now)?.ref ?? null;
 }
 
 /** What to store after seeing `incoming`; null means leave storage alone. */
 export function nextStored(
   stored: string | null,
-  incoming: string | null,
+  incoming: Incoming | null,
   now: number,
 ): string | null {
   if (!incoming || activeRef(stored, now)) return null;
-  return JSON.stringify({ ref: incoming, at: now } satisfies Stored);
+  return JSON.stringify({
+    ref: incoming.ref,
+    src: incoming.src,
+    at: now,
+  } satisfies Stored);
 }
 
 /** A shared page URL with the sharer's username as ref. */
@@ -54,6 +88,14 @@ export function withRef(url: string, ref: string | null): string {
   if (!ref) return url;
   const u = new URL(url);
   u.searchParams.set("ref", ref);
+  return u.toString();
+}
+
+/** Tags a ref link with where it is being posted; a link with no ref is left alone. */
+export function withSrc(url: string, src: RefSrc): string {
+  const u = new URL(url);
+  if (!u.searchParams.has("ref")) return url;
+  u.searchParams.set("src", src);
   return u.toString();
 }
 
@@ -66,7 +108,7 @@ export function captureRef(): void {
   try {
     const next = nextStored(
       localStorage.getItem(REF_KEY),
-      parseRef(window.location.search),
+      parseIncoming(window.location.search),
       Date.now(),
     );
     if (next) localStorage.setItem(REF_KEY, next);
@@ -75,9 +117,9 @@ export function captureRef(): void {
   }
 }
 
-export function pendingRef(): string | null {
+export function pendingRef(): RefVisit | null {
   try {
-    return activeRef(localStorage.getItem(REF_KEY), Date.now());
+    return activeVisit(localStorage.getItem(REF_KEY), Date.now());
   } catch {
     return null;
   }

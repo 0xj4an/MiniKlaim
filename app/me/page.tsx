@@ -1,6 +1,6 @@
 "use client";
 
-import { withRef } from "@/lib/client/ref";
+import { withRef, withSrc } from "@/lib/client/ref";
 import Link from "next/link";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { BadgeGroups } from "@/app/BadgeGroups";
@@ -263,14 +263,14 @@ function CopyProfileLink({ username }: { username: string }) {
     const text = t("me.share.text");
     if (typeof navigator !== "undefined" && "share" in navigator) {
       try {
-        await navigator.share({ title: "MiniKlaim", text, url });
+        await navigator.share({ title: "MiniKlaim", text, url: withSrc(url, "wa") });
         return;
       } catch {
         // user cancelled or share unsupported, fall through to copy
       }
     }
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(withSrc(url, "other"));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
