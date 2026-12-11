@@ -3,6 +3,7 @@ import { and, count, desc, inArray, isNotNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hexes, runs } from "@/lib/db/schema";
+import { getRanking, rankForCount } from "@/lib/leaderboardRanking";
 import { addressesForPlayer } from "@/lib/players";
 import { territoryMini } from "@/lib/map/territoryMini";
 import { conquestsOf } from "@/lib/playerConquests";
@@ -31,7 +32,7 @@ export async function GET(
     runResult,
     bestRun,
     bestRunDist,
-    rankResult,
+    ranking,
     runDays,
     lifetimeRow,
     ownedHexes,
@@ -67,42 +68,7 @@ export async function GET(
       .where(inArray(runs.userAddress, linked))
       .orderBy(desc(runs.distanceMeters))
       .limit(1),
-    // Rank across per-player aggregated hex counts. Each address in the DB is
-    // grouped by its `player_id` (via player_wallets) or by its own address as
-    // a fallback for wallets that never linked. Then we count how many groups
-    // have a hex_count > this player's. Hexes are counted per address first:
-    // looking up player_wallets per joined hex row (~230k per request) ran
-    // ~2 billion index scans and took ~1.5 s per stats call.
-    db.execute(sql`
-      WITH per_address AS (
-        SELECT owner_address AS address, COUNT(*) AS n
-        FROM hexes
-        GROUP BY owner_address
-      ),
-      group_scores AS (
-        SELECT
-          COALESCE(pw.player_id::text, u.address) AS group_key,
-          COALESCE(SUM(pa.n), 0) AS hex_count
-        FROM users u
-        LEFT JOIN per_address pa ON pa.address = u.address
-        LEFT JOIN LATERAL (
-          SELECT player_id FROM player_wallets WHERE address = u.address LIMIT 1
-        ) pw ON true
-        GROUP BY 1
-      ),
-      me AS (
-        SELECT COALESCE(
-          (SELECT player_id::text FROM player_wallets WHERE address = ${lower} LIMIT 1),
-          ${lower}
-        ) AS group_key
-      )
-      SELECT (
-        SELECT COUNT(*) FROM group_scores
-        WHERE hex_count > (
-          SELECT hex_count FROM group_scores WHERE group_key = (SELECT group_key FROM me)
-        )
-      )::int + 1 AS rank
-    `),
+    getRanking(),
     streakDays(linked),
     db
       .select({ total: sql<number>`coalesce(sum(${runs.distanceMeters}), 0)` })
@@ -121,7 +87,12 @@ export async function GET(
       ),
   ]);
 
-  const rank = (rankResult as unknown as Array<{ rank: number }>)[0]?.rank ?? 1;
+  // Live own count against the shared leaderboard snapshot (rankForCount).
+  const rank = rankForCount(
+    ranking,
+    ranking.groupOf.get(lower),
+    Number(hexResult[0]?.count ?? 0),
+  );
   const {
     current: streak,
     best: bestStreak,

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const execute = vi.fn();
 vi.mock("@/lib/db", () => ({ db: { execute: (...a: unknown[]) => execute(...a) } }));
 
-import { clearRankingCache, getRanking } from "./leaderboardRanking";
+import { clearRankingCache, getRanking, rankForCount } from "./leaderboardRanking";
 
 function row(rank: number, addr: string, hexCount: number) {
   return { groupKey: addr, rank, address: addr, username: null, hexCount };
@@ -78,5 +78,31 @@ describe("the shared leaderboard ranking", () => {
     await expect(getRanking()).rejects.toThrow("db down");
     const { rows } = await getRanking();
     expect(rows.map((r) => r.address)).toEqual(["0xa", "0xb"]);
+  });
+});
+
+describe("rankForCount", () => {
+  const rows = [
+    { groupKey: "a", rank: 1, address: "0xa", username: null, hexCount: 50 },
+    { groupKey: "b", rank: 2, address: "0xb", username: null, hexCount: 30 },
+    { groupKey: "c", rank: 3, address: "0xc", username: null, hexCount: 30 },
+    { groupKey: "d", rank: 4, address: "0xd", username: null, hexCount: 0 },
+  ];
+
+  it("counts only groups with strictly more blocks", () => {
+    expect(rankForCount({ rows }, "c", 30)).toBe(2);
+    expect(rankForCount({ rows }, "d", 0)).toBe(4);
+  });
+
+  it("uses the live count, not the player's own snapshot row", () => {
+    // c just claimed 40 more: the stale row of 30 must not hold it back.
+    expect(rankForCount({ rows }, "c", 70)).toBe(1);
+    // a's snapshot says 50 but it has 51 now; it is still first.
+    expect(rankForCount({ rows }, "a", 51)).toBe(1);
+  });
+
+  it("places a player missing from the snapshot", () => {
+    expect(rankForCount({ rows }, undefined, 40)).toBe(2);
+    expect(rankForCount({ rows }, undefined, 0)).toBe(4);
   });
 });

@@ -58,6 +58,29 @@ export async function getRanking(): Promise<Ranking> {
   });
 }
 
+/**
+ * Place a player by a block count read live, against the shared snapshot.
+ * Groups with strictly more blocks go ahead, so ties share a rank, which is
+ * what the profile always showed. The player's own group is skipped: its
+ * snapshot count may be older than the live one.
+ *
+ * The profile used to run its own aggregate over every block in the game on
+ * each call (about 0.4 s idle, up to 14 s under load for big players). This
+ * reuses the leaderboard's snapshot instead and costs one pass in memory.
+ */
+export function rankForCount(
+  ranking: Pick<Ranking, "rows">,
+  groupKey: string | undefined,
+  hexCount: number,
+): number {
+  let ahead = 0;
+  for (const r of ranking.rows) {
+    if (r.hexCount <= hexCount) break;
+    if (r.groupKey !== groupKey) ahead += 1;
+  }
+  return ahead + 1;
+}
+
 async function buildRanked(): Promise<RankedRow[]> {
   return (await db.execute(sql`
       WITH group_map AS (
