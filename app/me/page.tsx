@@ -1,5 +1,6 @@
 "use client";
 
+import { withRef } from "@/lib/client/ref";
 import Link from "next/link";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { BadgeGroups } from "@/app/BadgeGroups";
@@ -256,7 +257,7 @@ function CopyProfileLink({ username }: { username: string }) {
   async function onShare() {
     if (typeof window === "undefined") return;
     track("share_button_pressed", { surface: "profile" });
-    const url = `${window.location.origin}/p/${username}`;
+    const url = withRef(`${window.location.origin}/p/${username}`, username);
     // No "@username" in the text: on X that would mention whoever holds
     // that handle there. The link carries the name.
     const text = t("me.share.text");

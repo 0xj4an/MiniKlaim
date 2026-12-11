@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
+import { pendingRef } from "@/lib/client/ref";
+import { submitReferral } from "@/lib/client/referral";
 import { groupNumber } from "@/lib/formatNumber";
 import { useFirstVisit } from "@/lib/useFirstVisit";
 import { useGlobalStats } from "@/lib/useGlobalStats";
@@ -71,6 +73,15 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
     // tagline gives way to the player's card without waiting for a reload.
     if (!had) router.refresh();
   }, [named, router]);
+
+  // A player who came from a shared link: tell the server who sent them,
+  // once, after the welcome and once there is a named wallet to tie it to.
+  const referralSentRef = useRef(false);
+  useEffect(() => {
+    if (!named || showOnboarding || !address || referralSentRef.current) return;
+    referralSentRef.current = true;
+    void submitReferral(address);
+  }, [named, showOnboarding, address]);
 
   // Auto-navigate to /run once the wallet is ready after the user tapped the
   // sign-in CTA. Skips the intermediate "Run" button-tap so the whole flow
@@ -529,7 +540,7 @@ function OnboardingModal({
     // Outside MiniPay with no wallet the button only closes: the CTA tile
     // underneath is the sign-in, which is the first step to the map.
     const to = via === "cta" && canRun ? "run" : "home";
-    track("onboarding_completed", { via, to });
+    track("onboarding_completed", { via, to, ref: pendingRef() !== null });
     onClose();
     if (to === "run") onRun();
   };

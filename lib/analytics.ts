@@ -74,7 +74,14 @@ type EventMap = {
   // Onboarding is a single static 3-step card, so there is nothing to page
   // through. Only fire on dismiss with the exit path so we can tell engaged
   // users (tapped the CTA) from disengaged (clicked the backdrop).
-  onboarding_completed: { via: "cta" | "backdrop"; to: "run" | "home" };
+  onboarding_completed: {
+    via: "cta" | "backdrop";
+    to: "run" | "home";
+    /** The player arrived through a shared link carrying ?ref=. */
+    ref?: boolean;
+  };
+  /** The server recorded who referred this new player. */
+  referral_saved: Record<string, never>;
   /** Move mode chosen on /run, and whether this wallet has run before. */
   run_mode_picked: { mode: string; first_run: boolean };
   /** First run, Start tapped without an accurate fix: the coach sheet. */

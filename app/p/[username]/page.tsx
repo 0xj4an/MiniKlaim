@@ -1,3 +1,4 @@
+import { PlayCta } from "@/app/PlayCta";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fetchOwnApi } from "@/lib/server/ownApi";
@@ -128,12 +129,11 @@ export default async function PublicProfilePage({
         <BadgeGroups badges={badges} locale={locale === "es" ? "es" : "en"} />
       </div>
 
-      <Link
-        href="/"
+      <PlayCta
         className="mt-2 self-center rounded-md bg-orange-700 px-6 py-3 text-sm font-semibold text-white hover:bg-orange-800"
-      >
-        {t("p.cta.play")}
-      </Link>
+        playLabel={t("p.cta.play")}
+        minipayLabel={t("share.playInMiniPay")}
+      />
     </main>
   );
 }
