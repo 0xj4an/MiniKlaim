@@ -9,6 +9,7 @@ import { qualifiedCount } from "@/lib/challenges/qualifiedCount";
 import {
   challengeDepositAddress,
   currentChallenge,
+  enteredAnyOther,
   hasEntered,
   previousChallenge,
   viewOf,
@@ -147,9 +148,14 @@ export async function GET(request: Request) {
         missions.length > 0
           ? await missionRunsOf(db, linked, c).catch(() => null)
           : [];
-      const entered = await hasEntered(db, c.id, linked);
+      const [entered, enteredBefore] = await Promise.all([
+        hasEntered(db, c.id, linked),
+        enteredAnyOther(db, c.id, linked),
+      ]);
       body.player = {
         entered,
+        // Paid into any earlier challenge, from any linked wallet.
+        enteredBefore,
         // Can this player still meet every mission before the close? Only
         // asked before entering: the card then tells a player who cannot,
         // instead of letting them pay for nothing. Null when unknown.
