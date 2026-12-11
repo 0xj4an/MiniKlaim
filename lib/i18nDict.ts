@@ -368,6 +368,11 @@ export const dictionaries = {
     "run.signal.ready.m": "GPS is accurate (±{m} m). You can start.",
     "run.start.waitingSignal": "Getting signal...",
     "run.start.anyway": "Start anyway",
+    "run.signal.tip": "Outside or near a window is faster.",
+    "run.coach.title": "Blocks need open sky",
+    "run.coach.body":
+      "Your phone has no accurate location yet, so this run may not capture any block. Walk outside for a minute and the signal usually locks in.",
+    "run.coach.wait": "Wait for signal",
     "run.burst.reinforced": "reinforced",
     "run.burst.saved": "saved",
     "run.burst.attacked": "attack",
@@ -1303,6 +1308,11 @@ export const dictionaries = {
     "run.signal.ready.m": "GPS preciso (±{m} m). Ya puedes empezar.",
     "run.start.waitingSignal": "Tomando señal...",
     "run.start.anyway": "Empezar de todos modos",
+    "run.signal.tip": "Afuera o cerca de una ventana es más rápido.",
+    "run.coach.title": "Las cuadras necesitan cielo abierto",
+    "run.coach.body":
+      "Tu teléfono aún no tiene ubicación precisa, así que esta ruta puede no capturar ninguna cuadra. Sal al aire libre un minuto y la señal suele fijarse.",
+    "run.coach.wait": "Esperar señal",
     "run.burst.reinforced": "reforzada",
     "run.burst.saved": "guardadas",
     "run.burst.attacked": "ataque",

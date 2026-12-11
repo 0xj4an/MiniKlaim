@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import { startBlockedReason } from "@/lib/runs/startBlocked";
 import { ElapsedBanner } from "./ElapsedBanner";
+import { FirstRunCoach } from "./FirstRunCoach";
 import type { GeoStatus } from "./GeoStatusBanner";
 
 /**
@@ -41,7 +42,10 @@ export function RunControls({
   startSpot = null,
   firstRun = false,
 }: {
-  /** No run yet on this wallet: tags run_mode_picked. */
+  /**
+   * No run yet on this wallet: tags run_mode_picked, and Start without an
+   * accurate fix opens the coach first.
+   */
   firstRun?: boolean;
   /** The block under the player will not count if they stay on it. */
   startSpot?: "used" | "owned" | null;
@@ -126,142 +130,172 @@ export function RunControls({
     };
   }, [reportBlocked]);
 
+  const [coachOpen, setCoachOpen] = useState(false);
+  const start = () => {
+    startedRef.current = true;
+    onStart();
+  };
+  const coach = (action: "wait" | "start_anyway") => {
+    track("first_run_coach", { action });
+    setCoachOpen(false);
+    if (action === "start_anyway") start();
+  };
+
   if (!isActive) {
     return (
-      <div
-        className="absolute inset-x-0 bottom-0 z-20"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-      >
-        <div className="mx-auto w-full max-w-md rounded-t-3xl border-t-[1.5px] border-zinc-200 bg-white px-4 pt-4 pb-4">
-          {canStart ? (
-            <>
-              {/* One line, not a title and a paragraph: on a 664 px tall
-                  phone the old sheet covered the player's own dot. What the
-                  blocks are is said in the welcome and under Help. */}
-              <div className="relative">
-                <h2
-                  className={`mk-title text-[1.375rem] text-zinc-900 ${showCredit ? "invisible" : ""}`}
-                >
-                  {t("run.mode.ask")}
-                </h2>
-                {showCredit && (
-                  <div className="absolute inset-y-0 right-9 left-0 flex items-center">
-                    <PlaneCredit />
-                  </div>
-                )}
-                {mode === "plane" && (
-                  <button
-                    type="button"
-                    aria-expanded={showCredit}
-                    aria-label={t("run.mode.planeCreditShow")}
-                    onClick={() => setCreditOpen((v) => !v)}
-                    className={`absolute top-1/2 right-0 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border-[1.5px] text-[13px] leading-none font-bold ${
-                      showCredit
-                        ? "border-orange-600 bg-orange-50 text-orange-800"
-                        : "border-zinc-300 bg-white text-zinc-500"
-                    }`}
+      <>
+        {coachOpen && (
+          <FirstRunCoach
+            onWait={() => coach("wait")}
+            onStartAnyway={() => coach("start_anyway")}
+          />
+        )}
+        <div
+          className="absolute inset-x-0 bottom-0 z-20"
+          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        >
+          <div className="mx-auto w-full max-w-md rounded-t-3xl border-t-[1.5px] border-zinc-200 bg-white px-4 pt-4 pb-4">
+            {canStart ? (
+              <>
+                {/* One line, not a title and a paragraph: on a 664 px tall
+                    phone the old sheet covered the player's own dot. What the
+                    blocks are is said in the welcome and under Help. */}
+                <div className="relative">
+                  <h2
+                    className={`mk-title text-[1.375rem] text-zinc-900 ${showCredit ? "invisible" : ""}`}
                   >
-                    i
-                  </button>
-                )}
-              </div>
-              <div
-                role="radiogroup"
-                aria-label={t("run.mode.ask")}
-                className="mt-3 grid grid-cols-5 gap-1.5"
-              >
-                {MOVE_MODES.map((m) => {
-                  const label = t(moveModeLabelKey(m));
-                  const on = m === mode;
-                  return (
+                    {t("run.mode.ask")}
+                  </h2>
+                  {showCredit && (
+                    <div className="absolute inset-y-0 right-9 left-0 flex items-center">
+                      <PlaneCredit />
+                    </div>
+                  )}
+                  {mode === "plane" && (
                     <button
-                      key={m}
                       type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => {
-                        onModeChange(m);
-                        track("run_mode_picked", {
-                          mode: m,
-                          first_run: firstRun,
-                        });
-                      }}
-                      className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl border-[1.5px] px-0.5 py-1 ${
-                        on
-                          ? "border-orange-600 bg-orange-50"
-                          : "border-zinc-200 bg-white"
+                      aria-expanded={showCredit}
+                      aria-label={t("run.mode.planeCreditShow")}
+                      onClick={() => setCreditOpen((v) => !v)}
+                      className={`absolute top-1/2 right-0 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border-[1.5px] text-[13px] leading-none font-bold ${
+                        showCredit
+                          ? "border-orange-600 bg-orange-50 text-orange-800"
+                          : "border-zinc-300 bg-white text-zinc-500"
                       }`}
                     >
-                      <span aria-hidden className="text-xl leading-none">
-                        {moveModeIcon(m)}
-                      </span>
-                      <span
-                        className={`max-w-full truncate text-[12px] leading-tight ${
-                          on ? "font-semibold text-orange-800" : "text-zinc-600"
+                      i
+                    </button>
+                  )}
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label={t("run.mode.ask")}
+                  className="mt-3 grid grid-cols-5 gap-1.5"
+                >
+                  {MOVE_MODES.map((m) => {
+                    const label = t(moveModeLabelKey(m));
+                    const on = m === mode;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => {
+                          onModeChange(m);
+                          track("run_mode_picked", {
+                            mode: m,
+                            first_run: firstRun,
+                          });
+                        }}
+                        className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl border-[1.5px] px-0.5 py-1 ${
+                          on
+                            ? "border-orange-600 bg-orange-50"
+                            : "border-zinc-200 bg-white"
                         }`}
                       >
-                        {label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <p className="mx-auto max-w-[17rem] text-center text-[13px] leading-snug text-zinc-500">
-              {t("run.start.hint")}
-            </p>
-          )}
-          {canStart && startSpot && (
-            <p
-              role="status"
-              className="mx-auto mt-2 max-w-[18rem] rounded-md bg-amber-50 px-3 py-1.5 text-center text-xs font-medium text-amber-900"
-            >
-              {t(
-                startSpot === "used"
-                  ? "run.start.usedBlock"
-                  : "run.start.ownedBlock",
-              )}
-            </p>
-          )}
-          {canStart && (
-            <SignalRow
-              geoStatus={geoStatus}
-              fixReady={fixReady}
-              accuracyM={accuracyM}
-            />
-          )}
-          {/* A disabled button gets no click, so the tap is caught here:
-              the button lets pointer events through while disabled. */}
-          <div onClick={() => reportBlocked("tap")}>
-            <button
-              onClick={() => {
-                startedRef.current = true;
-                onStart();
-              }}
-              disabled={
-                !canStart || !locationReady || isBusy || !mode || holdStart
-              }
-              className="mk-btn mt-3 w-full px-4 disabled:pointer-events-none"
-              aria-label={
-                !canStart ? t("run.start.signIn") : t("run.start.button")
-              }
-            >
-              {!canStart
-                ? t("run.start.signIn")
-                : isBusy
-                  ? t("run.start.starting")
-                  : !mode
-                    ? t("run.mode.pick")
-                    : holdStart
-                      ? t("run.start.waitingSignal")
-                      : waitingForSignal
-                        ? t("run.start.anyway")
-                        : t("run.start.button")}
-            </button>
+                        <span aria-hidden className="text-xl leading-none">
+                          {moveModeIcon(m)}
+                        </span>
+                        <span
+                          className={`max-w-full truncate text-[12px] leading-tight ${
+                            on ? "font-semibold text-orange-800" : "text-zinc-600"
+                          }`}
+                        >
+                          {label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <p className="mx-auto max-w-[17rem] text-center text-[13px] leading-snug text-zinc-500">
+                {t("run.start.hint")}
+              </p>
+            )}
+            {canStart && startSpot && (
+              <p
+                role="status"
+                className="mx-auto mt-2 max-w-[18rem] rounded-md bg-amber-50 px-3 py-1.5 text-center text-xs font-medium text-amber-900"
+              >
+                {t(
+                  startSpot === "used"
+                    ? "run.start.usedBlock"
+                    : "run.start.ownedBlock",
+                )}
+              </p>
+            )}
+            {canStart && (
+              <SignalRow
+                geoStatus={geoStatus}
+                fixReady={fixReady}
+                accuracyM={accuracyM}
+              />
+            )}
+            {canStart && holdStart && (
+              <p className="mx-auto mt-1.5 max-w-[17rem] text-center text-[12px] leading-snug text-zinc-500">
+                {t("run.signal.tip")}
+              </p>
+            )}
+            {/* A disabled button gets no click, so the tap is caught here:
+                the button lets pointer events through while disabled. */}
+            <div onClick={() => reportBlocked("tap")}>
+              <button
+                onClick={() => {
+                  // A first run started indoors captures nothing and reads as
+                  // the game not working: say why before it starts.
+                  if (firstRun && !fixReady) {
+                    setCoachOpen(true);
+                    track("first_run_coach", { action: "shown" });
+                    return;
+                  }
+                  start();
+                }}
+                disabled={
+                  !canStart || !locationReady || isBusy || !mode || holdStart
+                }
+                className="mk-btn mt-3 w-full px-4 disabled:pointer-events-none"
+                aria-label={
+                  !canStart ? t("run.start.signIn") : t("run.start.button")
+                }
+              >
+                {!canStart
+                  ? t("run.start.signIn")
+                  : isBusy
+                    ? t("run.start.starting")
+                    : !mode
+                      ? t("run.mode.pick")
+                      : holdStart
+                        ? t("run.start.waitingSignal")
+                        : waitingForSignal
+                          ? t("run.start.anyway")
+                          : t("run.start.button")}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      </>
     );
   }
   return (
