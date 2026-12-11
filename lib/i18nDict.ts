@@ -500,6 +500,8 @@ export const dictionaries = {
     "run.breakdown.attackedBy.one": "of another player, down one level",
     "run.footTooFast":
       "Too fast to be on foot. Blocks at this speed do not count. Finish and start a new run with the right mode.",
+    "run.modeTooFast":
+      "Faster than the mode you picked. Blocks at this speed do not count. Finish and start a new run with the right mode.",
     "run.claimRefused":
       "This phone can't save blocks for this run any more. End the run and start a new one.",
     "run.summary.nothingNew":
@@ -1413,6 +1415,8 @@ export const dictionaries = {
     "run.breakdown.attackedBy.one": "de otro jugador, baja un nivel",
     "run.footTooFast":
       "Vas muy rápido para ir a pie. A esta velocidad las cuadras no cuentan. Termina y empieza otra ruta con el modo correcto.",
+    "run.modeTooFast":
+      "Vas más rápido que el modo que elegiste. A esta velocidad las cuadras no cuentan. Termina y empieza otra ruta con el modo correcto.",
     "run.claimRefused":
       "Este teléfono ya no puede guardar cuadras en esta ruta. Termínala y empieza una nueva.",
     "run.summary.nothingNew":

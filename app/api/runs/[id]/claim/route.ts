@@ -266,9 +266,10 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
   const blocked = new Set(pathOk ? chain.rejected : ordered);
   const blockedReason = pathOk ? "too-fast" : "path-mismatch";
   let rejectedByGuard = 0;
-  // In the air: the position moves on, the blocks are not captured. Speed
-  // is judged over a window of 30 s or more, never one batch (see
-  // airborneStep).
+  // In the air: the position moves on, the blocks are not captured, unless
+  // the player picked plane before Start (0xj4an, 11 Dec 2026: plane is a mode
+  // the app offers, so a declared flight captures). Speed is judged over a
+  // window of 30 s or more, never one batch (see airborneStep).
   const air = chain.accepted.length > 0
     ? airborneStep({
         state: {
@@ -283,13 +284,23 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
       })
     : null;
   const airborne = air?.airborne === true;
-  const inFlight = new Set(airborne ? chain.accepted : []);
-  if (airborne) {
+  const declaredFlight = run.declaredMode === "plane";
+  const inFlight = new Set(airborne && !declaredFlight ? chain.accepted : []);
+  if (airborne && declaredFlight) {
+    log.info("fast travel: declared flight captured", {
+      runId: id,
+      player: run.userAddress,
+      hexes: chain.accepted.length,
+      kmh: air?.kmh === null || air?.kmh === undefined ? "held" : Math.round(air.kmh),
+      early: air?.early === true,
+    });
+  } else if (airborne) {
     log.warn("fast travel: airborne batch not captured", {
       runId: id,
       player: run.userAddress,
       hexes: inFlight.size,
       kmh: air?.kmh === null || air?.kmh === undefined ? "held" : Math.round(air.kmh),
+      early: air?.early === true,
     });
   }
 
@@ -299,13 +310,17 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
   // (the window restarts every 90 s, and a bus must not keep a third of its
   // blocks). Trains and planes are the air check's business. The run is
   // relabelled by its speed at finish (finalMoveMode). The flag keeps its
-  // historical column name, foot_too_fast.
+  // historical column name, foot_too_fast. Inside the first window there is
+  // no measurement yet: the straight line so far over a full window (a lower
+  // bound, never one batch's speed) can already show the mode is wrong.
   const footMeasured = !airborne && air !== null && air.pathKmh !== null;
   const footTooFast =
     !airborne &&
     run.declaredMode !== "train" &&
     run.declaredMode !== "plane" &&
-    (footMeasured ? tooFastForMode(run.declaredMode, air?.pathKmh) : run.footTooFast);
+    (footMeasured
+      ? tooFastForMode(run.declaredMode, air?.pathKmh)
+      : run.footTooFast || tooFastForMode(run.declaredMode, air?.earlyKmh));
   const overFoot = new Set(footTooFast ? chain.accepted : []);
   let rejectedOnFoot = 0;
 

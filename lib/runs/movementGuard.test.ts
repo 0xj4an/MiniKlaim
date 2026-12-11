@@ -6,6 +6,7 @@ import {
   MAX_QUEUE_AGE_MS,
   hexDistanceMeters,
   airborneStep,
+  AIR_WINDOW_MIN_SEC,
   type AirState,
   pathFitsReported,
   reachableFromPrevious,
@@ -175,6 +176,31 @@ describe("airborneStep", () => {
       km += 0.27;
     }
     expect(ride(batches).every((st) => !st.airborne)).toBe(true);
+  });
+
+  it("a flight inside the first window stops capturing before 30 s (11 Dec)", () => {
+    // 228 blocks in 30 s: about 4.3 km of straight line.
+    const states = ride(Array.from({ length: 12 }, (_, i) => [i * 2.5, (i * 2.5 * 520) / 3600]));
+    const firstAir = states.findIndex((st) => st.airborne);
+    expect(firstAir).toBeGreaterThan(0);
+    expect(firstAir * 2.5).toBeLessThan(AIR_WINDOW_MIN_SEC);
+  });
+
+  it("the first window gives a lower-bound speed for the declared mode", () => {
+    const first = airborneStep({ state: none, endH3: east(0), now: at });
+    const res = airborneStep({ state: first, endH3: east(1.5), now: sec(10) });
+    // 1.5 km in 10 s: at least (1500 - slack) m over 30 s.
+    expect(res.earlyKmh).toBeGreaterThan(150);
+    expect(res.earlyKmh).toBeLessThan(180);
+  });
+
+  it("a car burst at the start of a run is not read as a flight", () => {
+    // 15 s of driving at 130 km/h lands 1 s after the first batch.
+    const states = ride([
+      [0, 0],
+      [1, (15 * 130) / 3600],
+    ]);
+    expect(states.every((st) => !st.airborne)).toBe(true);
   });
 
   it("a car at 130 km/h on the highway captures", () => {

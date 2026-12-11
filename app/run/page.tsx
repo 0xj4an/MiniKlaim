@@ -503,9 +503,12 @@ export default function RunPage() {
     spotRef.current = spot;
     if (spot && !runId) track("start_spot_hint_shown", { kind: spot });
   }, [spot, runId]);
-  // The server stopped capturing because this "on foot" run moves at vehicle
-  // speed (too-fast-on-foot). Shown until 45 s pass without another one.
-  const [footTooFast, setFootTooFast] = useState(false);
+  // The server stopped capturing because this run moves faster than the mode
+  // the player picked (too-fast-on-foot, too-fast-for-mode, or in the air
+  // without picking plane). Shown until 45 s pass without another one.
+  const [tooFast, setTooFast] = useState<"run.footTooFast" | "run.modeTooFast" | null>(
+    null,
+  );
   const [claimRefused, setClaimRefused] = useState(false);
   // Treasures this run won, shown with a one-tap claim.
   const [foundTreasures, setFoundTreasures] = useState<FoundTreasure[]>([]);
@@ -1195,7 +1198,10 @@ export default function RunPage() {
           if (!row.h3) continue;
           if (row.rejected) {
             if (row.rejected.reason === "too-fast-on-foot") footRejected += 1;
-            else if (row.rejected.reason === "too-fast-for-mode")
+            else if (
+              row.rejected.reason === "too-fast-for-mode" ||
+              row.rejected.reason === "in-flight"
+            )
               modeRejected += 1;
             // Not counted: crossing it again later this run may still count.
             passedH3Ref.current.delete(row.h3);
@@ -1239,20 +1245,19 @@ export default function RunPage() {
             (row) => row,
           );
         }
+        if (footRejected > 0 || modeRejected > 0) {
+          // 0xj4an, 11 Dec 2026: the player is told whenever blocks do not
+          // count because the run is faster than the mode they picked.
+          setTooFast(footRejected > 0 ? "run.footTooFast" : "run.modeTooFast");
+          if (footTooFastTimer.current !== null)
+            window.clearTimeout(footTooFastTimer.current);
+          footTooFastTimer.current = window.setTimeout(() => setTooFast(null), 45_000);
+        }
         if (modeRejected > 0 && !modeWarnedRef.current) {
-          // A vehicle over its realistic ceiling is almost always a GPS
-          // jump, so no banner: the blocks come back once the window passes.
           modeWarnedRef.current = true;
           track("run_mode_too_fast", { rejected: modeRejected });
         }
         if (footRejected > 0) {
-          setFootTooFast(true);
-          if (footTooFastTimer.current !== null)
-            window.clearTimeout(footTooFastTimer.current);
-          footTooFastTimer.current = window.setTimeout(
-            () => setFootTooFast(false),
-            45_000,
-          );
           if (!footWarnedRef.current) {
             footWarnedRef.current = true;
             track("run_foot_too_fast", { rejected: footRejected });
@@ -1564,7 +1569,7 @@ export default function RunPage() {
       setRepeatedCount(0);
       setDistanceMeters(0);
       setRunStartTime(Date.now());
-      setFootTooFast(false);
+      setTooFast(null);
       setClaimRefused(false);
       footWarnedRef.current = false;
       modeWarnedRef.current = false;
@@ -2828,15 +2833,15 @@ export default function RunPage() {
         found={foundTreasures}
         onClose={() => setFoundTreasures([])}
       />
-      {runId && footTooFast && (
+      {runId && tooFast && (
         <div
           role="status"
           className="absolute top-16 right-4 left-4 z-20 rounded-md border border-red-300 bg-red-50 p-3 text-center text-xs font-medium text-red-900 shadow-md"
         >
-          {t("run.footTooFast")}
+          {t(tooFast)}
         </div>
       )}
-      {runId && gpsStuck && !footTooFast && !claimRefused && (
+      {runId && gpsStuck && !tooFast && !claimRefused && (
         <div
           role="alert"
           className="absolute top-16 right-4 left-4 z-20 rounded-md border border-amber-300 bg-amber-50 p-3 text-center text-xs font-medium text-amber-900 shadow-md"
