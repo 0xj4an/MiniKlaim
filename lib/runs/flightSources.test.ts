@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BACKOFF_MS,
+  NO_ANSWER_BACKOFF_MS,
   adsbLol,
   aircraftByHex,
   aircraftNear,
@@ -134,5 +135,20 @@ describe("adsb.lol limits", () => {
     expect(await adsbLol.byHex("0acb03")).toBeUndefined();
     expect(await adsbLol.byHex("0acb03")).toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it("rests 2 min when the source does not answer at all", async () => {
+    const fetchMock = vi.fn(async (): Promise<Response> => {
+      throw new Error("The operation was aborted due to timeout");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await adsbLol.point(6, -75, 15)).toBeNull();
+    vi.setSystemTime(new Date(NOW.getTime() + NO_ANSWER_BACKOFF_MS - 1_000));
+    expect(await adsbLol.point(6, -75, 15)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(new Date(NOW.getTime() + NO_ANSWER_BACKOFF_MS));
+    fetchMock.mockImplementation(async () => ok());
+    expect(await adsbLol.point(6, -75, 15)).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

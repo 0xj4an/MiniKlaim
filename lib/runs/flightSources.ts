@@ -82,6 +82,8 @@ export function dailyCallBudget(env: Record<string, string | undefined> = proces
 
 /** After a 429 or a 5xx the source rests this long in this container. */
 export const BACKOFF_MS = 10 * 60_000;
+/** After no answer at all (network error, timeout) it rests this long. */
+export const NO_ANSWER_BACKOFF_MS = 2 * 60_000;
 const STATE_LOG_EVERY_MS = 60 * 60_000;
 
 const budget = { day: "", calls: 0, backoffUntil: 0, lastStateLog: 0 };
@@ -146,8 +148,9 @@ async function readsbGet(url: string, headers: Record<string, string>): Promise<
     const body = (await res.json()) as { ac?: unknown };
     return Array.isArray(body.ac) ? (body.ac as ReadsbAircraft[]) : [];
   } catch (e) {
-    log.warn("flight source failed", {
-      url,
+    budget.backoffUntil = now.getTime() + NO_ANSWER_BACKOFF_MS;
+    budget.lastStateLog = 0;
+    logState(now, "backing off", {
       error: (e instanceof Error ? e.message : String(e)).slice(0, 200),
     });
     return null;

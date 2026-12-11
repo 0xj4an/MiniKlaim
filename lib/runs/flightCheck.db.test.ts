@@ -105,6 +105,29 @@ describe.skipIf(!db)("declared flight check (database)", () => {
     expect(src.calls).toBe(2);
   });
 
+  it("a burst of late batches without a match sweeps the candidates once a minute", async () => {
+    const ground = [0, 1, 2, 3, 4].map((k) =>
+      plane({ hex: `ab00${k}0`, lat: MDE.lat + k * 0.001, lon: MDE.lon, onGround: true }),
+    );
+    await groundAtMde(ground);
+    const src = sky({ hexes: {} });
+    const late = (sec: number) =>
+      checkAirborneBatch(db!, {
+        runId: RUN,
+        proof: null,
+        end: MID,
+        crossed: at(10 + sec / 60),
+        now: at(120 + sec / 60),
+        kmh: null,
+        bearing: null,
+        sources: [src],
+      });
+    for (let i = 0; i < 10; i++) expect(await late(i)).toMatchObject({ capture: false, reason: "no-match" });
+    expect(src.calls).toBe(5);
+    await late(61);
+    expect(src.calls).toBe(10);
+  });
+
   it("before a match, looks around the player once a minute per run, not once per batch", async () => {
     const src = sky({ near: [] });
     const batch = (min: number) =>
@@ -165,11 +188,13 @@ describe.skipIf(!db)("declared flight check (database)", () => {
       capture: false,
       reason: "no-match",
     });
+    resetFlightCache();
     const parked = sky({ hexes: { "0acb03": plane({ ...MDE, onGround: true, at: at(70) }) } });
     expect(await checkAirborneBatch(db!, { ...base, sources: [parked] })).toMatchObject({
       capture: false,
       reason: "no-match",
     });
+    resetFlightCache();
     const gone = sky({ hexes: {} });
     expect(await checkAirborneBatch(db!, { ...base, sources: [gone] })).toMatchObject({
       capture: false,

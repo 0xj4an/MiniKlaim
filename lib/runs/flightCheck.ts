@@ -228,9 +228,10 @@ export async function checkAirborneBatch(
   }
   let answered: string | undefined;
   for (const hex of candidates) {
-    const found = proof?.hex
-      ? await lookupHex(params.runId, hex, params.now, sources)
-      : await aircraftByHex(hex, sources);
+    // Cached per run and hex: a burst of late batches (an offline flight
+    // uploaded at once) sweeps the candidates once a minute, and each batch
+    // still gets its own envelope check against those positions.
+    const found = await lookupHex(params.runId, hex, params.now, sources);
     if (found === undefined) break;
     answered = found.source;
     const a = found.aircraft;
