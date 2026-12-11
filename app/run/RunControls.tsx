@@ -251,12 +251,8 @@ export function RunControls({
                 geoStatus={geoStatus}
                 fixReady={fixReady}
                 accuracyM={accuracyM}
+                tip={holdStart}
               />
-            )}
-            {canStart && holdStart && (
-              <p className="mx-auto mt-1.5 max-w-[17rem] text-center text-[12px] leading-snug text-zinc-500">
-                {t("run.signal.tip")}
-              </p>
             )}
             {/* A disabled button gets no click, so the tap is caught here:
                 the button lets pointer events through while disabled. */}
@@ -327,20 +323,33 @@ export function RunControls({
 /** How long Start waits for an accurate fix before opening anyway. */
 const SIGNAL_WAIT_MS = 12_000;
 
+const TIP_SWAP_MS = 3_000;
+
 /**
  * The GPS, before the run: asking, getting a signal, or accurate. Three
  * bars fill as it gets there, so "wait a moment" has something to watch.
+ * While Start waits for a fix, the text takes turns with a tip on where the
+ * signal comes faster: on the same line, so the panel never grows over the
+ * map controls.
  */
 function SignalRow({
   geoStatus,
   fixReady,
   accuracyM,
+  tip,
 }: {
   geoStatus: GeoStatus;
   fixReady: boolean;
   accuracyM: number | null;
+  tip: boolean;
 }) {
   const { t } = useLocale();
+  const [tipTurn, setTipTurn] = useState(false);
+  useEffect(() => {
+    if (!tip) return;
+    const id = window.setInterval(() => setTipTurn((v) => !v), TIP_SWAP_MS);
+    return () => window.clearInterval(id);
+  }, [tip]);
   const granted = geoStatus === "granted";
   const blocked =
     geoStatus === "denied" ||
@@ -353,6 +362,7 @@ function SignalRow({
       : accuracyM !== null && accuracyM <= 60
         ? 2
         : 1;
+  const showTip = tip && tipTurn && granted && !fixReady && !blocked;
   const withM = (key: "run.signal.searching" | "run.signal.ready") =>
     accuracyM === null
       ? t(key)
@@ -363,7 +373,9 @@ function SignalRow({
       ? t("run.signal.requesting")
       : fixReady
         ? withM("run.signal.ready")
-        : withM("run.signal.searching");
+        : showTip
+          ? t("run.signal.tip")
+          : withM("run.signal.searching");
   const ready = granted && fixReady;
   return (
     <div
