@@ -587,6 +587,11 @@ export const dictionaries = {
     "challenge.reminder.ctaClaim": "Claim my badges",
     "challenge.reminder.ctaRun": "Start a run",
     "challenge.reminder.later": "Later",
+    "challenge.comeback.title": "This week's challenge is open",
+    "challenge.comeback.body":
+      "You played a weekly challenge before, and this week's pool is already {pool}. Entries close: {date}",
+    "challenge.comeback.cta": "See this week's challenge",
+    "challenge.comeback.later": "Later",
     "challenge.m.runs": "{n} runs of {b}+ blocks",
     "challenge.m.bestRun": "One run of {b}+ blocks",
     "challenge.m.days": "Play on {n} different days",
@@ -1510,6 +1515,11 @@ export const dictionaries = {
     "challenge.reminder.ctaClaim": "Reclamar mis insignias",
     "challenge.reminder.ctaRun": "Empezar una ruta",
     "challenge.reminder.later": "Después",
+    "challenge.comeback.title": "El reto de esta semana está abierto",
+    "challenge.comeback.body":
+      "Ya jugaste un reto semanal y el pozo de esta semana ya va en {pool}. Cierre de inscripciones: {date}",
+    "challenge.comeback.cta": "Ver el reto de esta semana",
+    "challenge.comeback.later": "Después",
     "challenge.m.runs": "{n} rutas de {b}+ cuadras",
     "challenge.m.bestRun": "Una ruta de {b}+ cuadras",
     "challenge.m.days": "Juega {n} días distintos",

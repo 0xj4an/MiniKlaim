@@ -286,6 +286,9 @@ type EventMap = {
   };
   /** What they did with it: went to claim or run, or put it off. */
   challenge_reminder_action: { challenge: string; action: "go" | "later" };
+  /** Past payer not in this week's challenge: the once-per-challenge nudge. */
+  challenge_comeback_shown: { challenge: string };
+  challenge_comeback_action: { challenge: string; action: "enter" | "later" };
   challenge_enter_started: { challenge: string; needs_approval?: boolean };
   challenge_approve_started: { challenge: string; amount: string };
   challenge_approve_sent: { challenge: string; tx_hash: string; fee: string };
