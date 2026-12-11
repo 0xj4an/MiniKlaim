@@ -2,6 +2,10 @@ import { and, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hexActions, hexes, runs, users } from "@/lib/db/schema";
+import { cellToLatLng } from "h3-js";
+import { checkAirborneBatch, snapshotGround, type FlightProof } from "@/lib/runs/flightCheck";
+import { BEARING_MIN_KM, bearingDeg, distanceKm } from "@/lib/runs/flightMatch";
+import { flightCallsToday } from "@/lib/runs/flightSources";
 import { cityForHex } from "@/lib/geo/city";
 import { countryForHex } from "@/lib/geo/country";
 import { detectDrops, type FoundDrop } from "@/lib/drops/detect";
@@ -115,6 +119,7 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
       declaredMode: runs.declaredMode,
       footTooFast: runs.footTooFast,
       claimTokenHash: runs.claimTokenHash,
+      flightProof: runs.flightProof,
     })
     .from(runs)
     .where(eq(runs.id, id))
@@ -285,16 +290,67 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
     : null;
   const airborne = air?.airborne === true;
   const declaredFlight = run.declaredMode === "plane";
-  const inFlight = new Set(airborne && !declaredFlight ? chain.accepted : []);
-  if (airborne && declaredFlight) {
-    log.info("fast travel: declared flight captured", {
+  // A declared flight captures in the air only next to a real aircraft
+  // (0xj4an, 11 Dec 2026: compare with live air traffic, drop what does not
+  // match). See lib/runs/flightCheck.ts.
+  let flightProof = (run.flightProof as FlightProof | null) ?? null;
+  let flightProofChanged = false;
+  let flightCaptures = true;
+  if (airborne && declaredFlight && chain.endH3) {
+    const [lat, lon] = cellToLatLng(chain.endH3);
+    const from = run.lastH3 ? cellToLatLng(run.lastH3) : null;
+    const bearing =
+      from && distanceKm({ lat: from[0], lon: from[1] }, { lat, lon }) >= BEARING_MIN_KM
+        ? bearingDeg({ lat: from[0], lon: from[1] }, { lat, lon })
+        : null;
+    const decision = await checkAirborneBatch(db, {
       runId: id,
-      player: run.userAddress,
-      hexes: chain.accepted.length,
-      kmh: air?.kmh === null || air?.kmh === undefined ? "held" : Math.round(air.kmh),
-      early: air?.early === true,
+      proof: flightProof,
+      end: { lat, lon },
+      crossed,
+      now,
+      kmh: typeof air?.kmh === "number" ? air.kmh : null,
+      bearing,
+    }).catch((e: unknown) => {
+      log.error("declared flight check failed", {
+        runId: id,
+        error: (e instanceof Error ? e.message : String(e)).slice(0, 300),
+      });
+      return null;
     });
-  } else if (airborne) {
+    flightCaptures = decision?.capture === true;
+    if (decision && JSON.stringify(decision.proof) !== JSON.stringify(flightProof)) {
+      flightProof = decision.proof;
+      flightProofChanged = true;
+    }
+    log[flightCaptures ? "info" : "warn"](
+      `declared flight: ${flightCaptures ? "proved" : "discarded"} by ${decision?.by ?? "none"}`,
+      {
+        runId: id,
+        player: run.userAddress,
+        hexes: chain.accepted.length,
+        reason: decision?.reason ?? "error",
+        hex: decision?.proof?.hex ?? null,
+        source: decision?.source ?? null,
+        aircraft: decision?.aircraft ?? null,
+        candidates: decision?.candidates ?? null,
+        queuedSec,
+        lat: Math.round(lat * 100) / 100,
+        lon: Math.round(lon * 100) / 100,
+        calls: flightCallsToday(),
+      },
+    );
+  } else if (declaredFlight && !airborne && chain.endH3) {
+    const [lat, lon] = cellToLatLng(chain.endH3);
+    await snapshotGround(db, { runId: id, lat, lon, now }).catch((e: unknown) => {
+      log.warn("declared flight: ground snapshot failed", {
+        runId: id,
+        error: (e instanceof Error ? e.message : String(e)).slice(0, 300),
+      });
+    });
+  }
+  const inFlight = new Set(airborne && !(declaredFlight && flightCaptures) ? chain.accepted : []);
+  if (airborne && !declaredFlight) {
     log.warn("fast travel: airborne batch not captured", {
       runId: id,
       player: run.userAddress,
@@ -559,6 +615,7 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
           }
         : {}),
       rejectedHexes: sql`${runs.rejectedHexes} + ${rejectedByGuard + rejectedOnFoot}`,
+      ...(flightProofChanged ? { flightProof } : {}),
       ...(footMeasured && run.declaredMode !== "train" && run.declaredMode !== "plane"
         ? { footTooFast }
         : {}),

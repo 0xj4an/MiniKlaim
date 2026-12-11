@@ -13,6 +13,7 @@ import { createLogger } from "@/lib/logger";
 import { withAttribution } from "@/lib/onchain/attribution";
 import { getChain } from "@/lib/onchain/chains";
 import { heldFeeAdaptersForWallet } from "@/lib/wallet/feeSupport";
+import { precheckLinkCode } from "@/lib/wallet/linkPrecheck";
 import { sendWithFeeFallback } from "@/lib/wallet/sendWithFees";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import { useBalances } from "@/lib/wallet/useBalances";
@@ -66,6 +67,23 @@ export function useLinkRedeem(address: `0x${string}` | null) {
       track("link_redeem_started", { chain: chainKey });
 
       setState("sending");
+      const check = await precheckLinkCode(chainKey, code, address);
+      if (check.kind === "blocked") {
+        log.info("link code refused before tx", { status: check.status });
+        track("link_redeem_failed", {
+          reason: "precheck",
+          status: check.status,
+        });
+        setError(check.error);
+        setState("error");
+        return false;
+      }
+      if (check.kind === "skipped") {
+        log.warn("link precheck unavailable, sending tx anyway", {
+          status: check.status,
+        });
+      }
+
       let txHash: Hex;
       try {
         ({ result: txHash } = await sendWithFeeFallback(held, (fee) =>

@@ -79,6 +79,10 @@ export function RunControls({
     return () => window.clearTimeout(id);
   }, [waitingForSignal]);
   const holdStart = waitingForSignal && !waitOver;
+  // The flight data credit opens from an (i) on the title row, so picking
+  // Plane does not make the panel taller over the map controls.
+  const [creditOpen, setCreditOpen] = useState(false);
+  const showCredit = mode === "plane" && creditOpen;
   if (!isActive) {
     return (
       <div
@@ -91,9 +95,33 @@ export function RunControls({
               {/* One line, not a title and a paragraph: on a 664 px tall
                   phone the old sheet covered the player's own dot. What the
                   blocks are is said in the welcome and under Help. */}
-              <h2 className="mk-title text-[1.375rem] text-zinc-900">
-                {t("run.mode.ask")}
-              </h2>
+              <div className="relative">
+                <h2
+                  className={`mk-title text-[1.375rem] text-zinc-900 ${showCredit ? "invisible" : ""}`}
+                >
+                  {t("run.mode.ask")}
+                </h2>
+                {showCredit && (
+                  <div className="absolute inset-y-0 right-9 left-0 flex items-center">
+                    <PlaneCredit />
+                  </div>
+                )}
+                {mode === "plane" && (
+                  <button
+                    type="button"
+                    aria-expanded={showCredit}
+                    aria-label={t("run.mode.planeCreditShow")}
+                    onClick={() => setCreditOpen((v) => !v)}
+                    className={`absolute top-1/2 right-0 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border-[1.5px] text-[13px] leading-none font-bold ${
+                      showCredit
+                        ? "border-orange-600 bg-orange-50 text-orange-800"
+                        : "border-zinc-300 bg-white text-zinc-500"
+                    }`}
+                  >
+                    i
+                  </button>
+                )}
+              </div>
               <div
                 role="radiogroup"
                 aria-label={t("run.mode.ask")}
@@ -259,7 +287,7 @@ function SignalRow({
             : "bg-zinc-100 text-zinc-700"
       }`}
     >
-      <span className="flex items-end gap-0.5" aria-hidden>
+      <span className="flex shrink-0 items-end gap-0.5" aria-hidden>
         {[1, 2, 3].map((n) => (
           <span
             key={n}
@@ -273,7 +301,9 @@ function SignalRow({
           />
         ))}
       </span>
-      <span>{text}</span>
+      {/* One line: a wrapped line made the panel taller over the map
+          controls (Spanish, 360 px wide). */}
+      <span className="min-w-0 truncate">{text}</span>
     </div>
   );
 }
@@ -322,5 +352,48 @@ function CaptureLine({ capture }: { capture: CaptureStatus }) {
     >
       {text}
     </div>
+  );
+}
+
+const ADSB_LOL = "adsb.lol";
+const ODBL = "ODbL 1.0";
+
+/**
+ * Plane runs are checked against live aircraft positions from adsb.lol,
+ * whose data is under the ODbL: the notice has to name and link the source
+ * and the license wherever the data is used.
+ */
+function PlaneCredit() {
+  const { t } = useLocale();
+  const text = t("run.mode.planeCredit");
+  const parts = text.split(/(adsb\.lol|ODbL 1\.0)/);
+  return (
+    <p className="min-w-0 truncate text-[12px] text-zinc-600">
+      {parts.map((part, i) =>
+        part === ADSB_LOL ? (
+          <a
+            key={i}
+            href="https://adsb.lol"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            {part}
+          </a>
+        ) : part === ODBL ? (
+          <a
+            key={i}
+            href="https://opendatacommons.org/licenses/odbl/1.0/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            {part}
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </p>
   );
 }

@@ -163,17 +163,62 @@ export type RedeemResult = {
  * code's player. Replaces the previous `personal_sign` flow (which failed
  * silently in MiniPay because MiniPay does not support message signing).
  */
-export async function redeemLinkCode(
-  code: string,
-  chainKey: ChainKey,
-  txHash: Hex,
-): Promise<RedeemResult> {
+async function linkCodePlayer(code: string): Promise<string | null> {
   const [row] = await db
     .select({ playerId: linkCodes.playerId })
     .from(linkCodes)
     .where(and(eq(linkCodes.code, code), gt(linkCodes.expiresAt, new Date())))
     .limit(1);
-  if (!row) return { ok: false, reason: "bad-code" };
+  return row?.playerId ?? null;
+}
+
+async function walletPlayer(
+  address: string,
+  chainId: number,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ playerId: playerWallets.playerId })
+    .from(playerWallets)
+    .where(
+      and(
+        eq(playerWallets.address, address.toLowerCase()),
+        eq(playerWallets.chainId, chainId),
+      ),
+    )
+    .limit(1);
+  return row?.playerId ?? null;
+}
+
+export type LinkCheckResult = {
+  ok: boolean;
+  reason?: "bad-code" | "same-player";
+};
+
+/**
+ * Read-only precheck before the wallet sends the link tx, so a wrong or
+ * expired code, or a code made by this same player, fails before the player
+ * pays the network fee. `address` is only what the client claims:
+ * `redeemLinkCode` repeats both checks against the proven `tx.from`.
+ */
+export async function checkLinkCode(
+  code: string,
+  chainKey: ChainKey,
+  address: string,
+): Promise<LinkCheckResult> {
+  const codePlayer = await linkCodePlayer(code);
+  if (!codePlayer) return { ok: false, reason: "bad-code" };
+  const current = await walletPlayer(address, getChain(chainKey).chainId);
+  if (current === codePlayer) return { ok: false, reason: "same-player" };
+  return { ok: true };
+}
+
+export async function redeemLinkCode(
+  code: string,
+  chainKey: ChainKey,
+  txHash: Hex,
+): Promise<RedeemResult> {
+  const codePlayer = await linkCodePlayer(code);
+  if (!codePlayer) return { ok: false, reason: "bad-code" };
 
   const chain = getChain(chainKey);
   const expectedData = keccak256(toBytes(code));
@@ -207,16 +252,7 @@ export async function redeemLinkCode(
 
     // Snapshot the wallet's current player before we move it, so we can
     // clean up the old player row if it becomes orphaned.
-    const [prior] = await db
-      .select({ playerId: playerWallets.playerId })
-      .from(playerWallets)
-      .where(
-        and(
-          eq(playerWallets.address, lower),
-          eq(playerWallets.chainId, chain.chainId),
-        ),
-      )
-      .limit(1);
+    const priorPlayer = await walletPlayer(lower, chain.chainId);
 
     // Attach the wallet to the code's player (replace any prior mapping).
     // The code was made by this same player. Redeeming it here changes
@@ -224,7 +260,7 @@ export async function redeemLinkCode(
     // to 4 Dec 2026 seven players generated and redeemed in one wallet, ten
     // "linked" screens and zero new links, one of them three times in four
     // minutes. Keep the code so it still works from the other wallet.
-    if (prior && prior.playerId === row.playerId) {
+    if (priorPlayer === codePlayer) {
       return { ok: false, reason: "same-player" };
     }
 
@@ -233,19 +269,19 @@ export async function redeemLinkCode(
       .values({
         address: lower,
         chainId: chain.chainId,
-        playerId: row.playerId,
+        playerId: codePlayer,
         isPrimary: false,
       })
       .onConflictDoUpdate({
         target: [playerWallets.address, playerWallets.chainId],
         // A wallet that was the primary of its old player joins this one
         // as a secondary: a player has exactly one primary wallet.
-        set: { playerId: row.playerId, isPrimary: false },
+        set: { playerId: codePlayer, isPrimary: false },
       });
     await db.delete(linkCodes).where(eq(linkCodes.code, code));
 
-    if (prior && prior.playerId !== row.playerId) {
-      await cleanupOrphanPlayer(prior.playerId);
+    if (priorPlayer && priorPlayer !== codePlayer) {
+      await cleanupOrphanPlayer(priorPlayer);
     }
 
     log.info("wallet linked", { address: lower, chainKey, txHash });

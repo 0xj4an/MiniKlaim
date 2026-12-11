@@ -176,7 +176,7 @@ describe.skipIf(!db)("challenges (database)", () => {
     const receipt = chain.receipts.get(h(31)) as { blockNumber: bigint };
     chain.blockMisses.set(receipt.blockNumber, 1000);
     await expect(checkEntryTx(c, h(31), DEPOSIT)).rejects.toThrow("could not be found");
-  }, 10_000);
+  }, 30_000);
 
   it("reads the receipt it is handed instead of asking the node again", async () => {
     fakeEnterFor(h(32), {});

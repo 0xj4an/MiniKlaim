@@ -50,6 +50,8 @@ type EventMap = {
    * fix for each is different: `wallet` is the player declining or the wallet
    * failing to send, `pending` is our backend never seeing the receipt after
    * five tries, and `rejected` is the backend refusing the code.
+   * `precheck` is /api/link/check refusing the code (404 or 409) before
+   * the tx, so the player never paid the fee.
    */
   link_redeem_failed: {
     reason:
@@ -58,7 +60,8 @@ type EventMap = {
       | "wallet"
       | "rejected"
       | "pending"
-      | "threw";
+      | "threw"
+      | "precheck";
     status?: number;
     /**
      * The wallet's own words and JSON-RPC code, on the stages where the wallet
@@ -286,6 +289,9 @@ type EventMap = {
   };
   /** What they did with it: went to claim or run, or put it off. */
   challenge_reminder_action: { challenge: string; action: "go" | "later" };
+  /** Past payer not in this week's challenge: the once-per-challenge nudge. */
+  challenge_comeback_shown: { challenge: string };
+  challenge_comeback_action: { challenge: string; action: "enter" | "later" };
   challenge_enter_started: { challenge: string; needs_approval?: boolean };
   challenge_approve_started: { challenge: string; amount: string };
   challenge_approve_sent: { challenge: string; tx_hash: string; fee: string };

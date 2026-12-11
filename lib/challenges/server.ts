@@ -163,6 +163,17 @@ export async function hasEntered(database: Db, challengeId: string, players: str
   return !!row;
 }
 
+/** Did any of these wallets enter a challenge other than `exceptId`? */
+export async function enteredAnyOther(database: Db, exceptId: string, players: string[]): Promise<boolean> {
+  if (players.length === 0) return false;
+  const [row] = await database
+    .select({ id: challengeEntries.id })
+    .from(challengeEntries)
+    .where(and(ne(challengeEntries.challengeId, exceptId), inArray(challengeEntries.player, players)))
+    .limit(1);
+  return !!row;
+}
+
 export type EntryCheck =
   | { ok: true; player: string; amount: bigint; blockNumber: bigint; at: Date }
   | { ok: false; reason: "pending" | "reverted" | "no-transfer" | "wrong-amount" | "outside-window" | "excluded" };

@@ -55,6 +55,8 @@ export function ActiveUsersChart() {
 function ActiveUsersHistory() {
   const { t, locale } = useLocale();
   const [days, setDays] = useState<ActiveDay[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [range, setRange] = useState<Range>("all");
   const [picked, setPicked] = useState<number | null>(null);
 
@@ -63,18 +65,37 @@ function ActiveUsersHistory() {
     void (async () => {
       try {
         const res = await fetch("/api/stats/active-history");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = (await res.json()) as { days: ActiveDay[] };
         if (!cancelled) setDays(json.days);
       } catch (e) {
         log.error("fetch failed", { message: e instanceof Error ? e.message : String(e) });
+        if (!cancelled) setFailed(true);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const shown = useMemo(() => (days ? sliceRange(days, range) : []), [days, range]);
+  if (failed) {
+    return (
+      <div className="flex flex-col items-center gap-2 border-t border-zinc-200 px-3 py-4 text-center">
+        <p className="text-xs text-zinc-500">{t("stats.active.failed")}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+          className="rounded-full bg-zinc-100 px-3 py-1 text-[12px] font-semibold text-zinc-700"
+        >
+          {t("stats.active.retry")}
+        </button>
+      </div>
+    );
+  }
   if (!days) {
     return (
       <div className="flex justify-center pb-6 pt-2">
@@ -82,7 +103,13 @@ function ActiveUsersHistory() {
       </div>
     );
   }
-  if (shown.length < 2) return null;
+  if (shown.length < 2) {
+    return (
+      <p className="border-t border-zinc-200 px-3 py-4 text-center text-xs text-zinc-500">
+        {t("stats.active.empty")}
+      </p>
+    );
+  }
 
   const last = shown.length - 1;
   const at = picked !== null && picked <= last ? picked : last;

@@ -4,7 +4,7 @@ loadEnv();
 import { and, isNull, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { runs } from "../lib/db/schema";
+import { flightSnapshots, runs } from "../lib/db/schema";
 import { createLogger } from "../lib/logger";
 
 const log = createLogger("script:finalize-orphans");
@@ -22,6 +22,8 @@ const log = createLogger("script:finalize-orphans");
  */
 
 const ORPHAN_AGE_HOURS = 6;
+/** Aircraft snapshots of plane runs (lib/runs/flightCheck.ts) older than this prove nothing. */
+const FLIGHT_SNAPSHOT_KEEP_HOURS = 48;
 
 async function main() {
   const url = process.env.DATABASE_URL;
@@ -63,6 +65,12 @@ async function main() {
       });
     }
   }
+
+  const pruned = await db
+    .delete(flightSnapshots)
+    .where(lt(flightSnapshots.at, new Date(Date.now() - FLIGHT_SNAPSHOT_KEEP_HOURS * 3600 * 1000)))
+    .returning({ id: flightSnapshots.id });
+  if (pruned.length > 0) log.info("pruned flight snapshots", { count: pruned.length });
 
   await client.end();
 }

@@ -17,9 +17,19 @@ describe("sliceRange", () => {
     expect(sliceRange(days, "90")[0].dau).toBe(30);
   });
 
-  it("keeps everything for all, and short histories whole", () => {
-    expect(sliceRange(days, "all")).toHaveLength(120);
+  it("keeps short histories whole", () => {
     expect(sliceRange(days.slice(0, 10), "90")).toHaveLength(10);
+  });
+
+  // The test months before launch flattened the whole chart.
+  it("starts all at the public launch", () => {
+    const mixed: ActiveDay[] = [
+      { day: "2026-06-17", dau: 1, wau: 1, mau: 1 },
+      { day: "2026-10-06", dau: 4, wau: 8, mau: 9 },
+      { day: "2026-10-07", dau: 288, wau: 293, mau: 294 },
+      { day: "2026-10-08", dau: 401, wau: 673, mau: 675 },
+    ];
+    expect(sliceRange(mixed, "all").map((d) => d.day)).toEqual(["2026-10-07", "2026-10-08"]);
   });
 });
 

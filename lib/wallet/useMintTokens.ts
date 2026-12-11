@@ -276,6 +276,9 @@ export function useMintTokens(address: Address | null) {
     const proof = latestRunTokenFor(address);
     if (!proof) {
       // The server only sponsors the client that played one of this wallet's runs.
+      // Counted: 7 days to 2026-12-11 had 53 no_fee from 16 players and only 8
+      // sponsored mints, and this exit left no trace to tell the two apart.
+      track("nft_mint_failed", { reason: "no_run_token" });
       setState("no_fee");
       return;
     }
