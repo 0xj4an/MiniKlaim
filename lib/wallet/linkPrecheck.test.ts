@@ -39,11 +39,15 @@ describe("precheckLinkCode", () => {
     await expect(
       precheckLinkCode("celo", "ABC123", address, fetchImpl),
     ).resolves.toEqual({ kind: "ok" });
-    expect(fetchImpl).toHaveBeenCalledWith("/api/link/check?chain=celo", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: "ABC123", address }),
-    });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "/api/link/check?chain=celo",
+      expect.objectContaining({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: "ABC123", address }),
+        signal: expect.any(AbortSignal),
+      }),
+    );
   });
 
   it("maps the server's answer", async () => {
@@ -51,6 +55,21 @@ describe("precheckLinkCode", () => {
     await expect(
       precheckLinkCode("celo", "ABC123", address, fetchImpl),
     ).resolves.toEqual({ kind: "blocked", error: "same", status: 409 });
+  });
+
+  it("falls open when the check does not answer in time", async () => {
+    // A hung request must not leave the player on "sending".
+    const fetchImpl = vi.fn(
+      (_url: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal?.reason),
+          );
+        }),
+    );
+    await expect(
+      precheckLinkCode("celo", "ABC123", address, fetchImpl, 10),
+    ).resolves.toEqual({ kind: "skipped" });
   });
 
   it("falls open when the request itself fails", async () => {
