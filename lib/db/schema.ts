@@ -35,6 +35,10 @@ export const players = pgTable("players", {
     onDelete: "set null",
   }),
   referredAt: timestamp("referred_at", { withTimezone: true }),
+  // Where the shared link was opened from (x, wa, fb, other) and when it was
+  // clicked, as the client reports it. Null when unknown.
+  referredSrc: text("referred_src"),
+  referredClickedAt: timestamp("referred_clicked_at", { withTimezone: true }),
 });
 
 export const playerWallets = pgTable(

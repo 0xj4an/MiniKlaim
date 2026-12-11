@@ -36,8 +36,25 @@ describe("POST /api/users/:address/referral", () => {
     const res = await call({ ref: " Sharer_1 " });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ saved: true });
-    expect(mocks.save).toHaveBeenCalledWith({}, { address: ADDRESS.toLowerCase(), ref: "sharer_1" });
+    expect(mocks.save).toHaveBeenCalledWith(
+      {},
+      { address: ADDRESS.toLowerCase(), ref: "sharer_1", src: null, clickedAt: null },
+    );
     expect(mocks.ensurePlayer).toHaveBeenCalledWith(ADDRESS.toLowerCase(), 42220);
+  });
+
+  it("passes the source and a recent click time, and drops bad ones", async () => {
+    const clicked = new Date(Date.now() - 60_000).toISOString();
+    await call({ ref: "sharer_1", src: "WA", clickedAt: clicked });
+    expect(mocks.save).toHaveBeenLastCalledWith(
+      {},
+      { address: ADDRESS.toLowerCase(), ref: "sharer_1", src: "wa", clickedAt: new Date(clicked) },
+    );
+    await call({ ref: "sharer_1", src: "tiktok", clickedAt: "2020-01-01T00:00:00Z" });
+    expect(mocks.save).toHaveBeenLastCalledWith(
+      {},
+      { address: ADDRESS.toLowerCase(), ref: "sharer_1", src: "other", clickedAt: null },
+    );
   });
 
   it("answers saved false when it does not apply", async () => {

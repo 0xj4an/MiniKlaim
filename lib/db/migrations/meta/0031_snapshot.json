@@ -1,5 +1,5 @@
 {
-  "id": "12819575-6356-4efd-a93f-4fdba532227a",
+  "id": "0ab61c60-c1df-401a-82de-15c8405ea992",
   "prevId": "7c50b9cd-0a8d-48ea-920d-1b76574df39b",
   "version": "7",
   "dialect": "postgresql",
@@ -1195,6 +1195,18 @@
         },
         "referred_at": {
           "name": "referred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "referred_src": {
+          "name": "referred_src",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "referred_clicked_at": {
+          "name": "referred_clicked_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

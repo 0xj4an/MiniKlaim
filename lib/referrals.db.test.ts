@@ -38,7 +38,15 @@ async function player(addresses: string[], username?: string) {
 }
 
 async function referredBy(id: string) {
-  const [p] = await db!.select({ by: players.referredByPlayer, at: players.referredAt }).from(players).where(inArray(players.id, [id]));
+  const [p] = await db!
+    .select({
+      by: players.referredByPlayer,
+      at: players.referredAt,
+      src: players.referredSrc,
+      clickedAt: players.referredClickedAt,
+    })
+    .from(players)
+    .where(inArray(players.id, [id]));
   return p;
 }
 
@@ -63,6 +71,33 @@ describe.skipIf(!db)("saveReferral (database)", () => {
     expect((await referredBy(ids.newbie)).by).toBe(ids.sharer);
     expect(await saveReferral(db!, { address: NEWBIE, ref: "test_other" })).toEqual({ saved: false, reason: "already-set" });
     expect((await referredBy(ids.newbie)).by).toBe(ids.sharer);
+  });
+
+  it("keeps where and when the link was clicked", async () => {
+    const clickedAt = new Date(Date.now() - 2 * 60_000);
+    expect(await saveReferral(db!, { address: NEWBIE, ref: "test_sharer", src: "wa", clickedAt })).toEqual({
+      saved: true,
+      reason: "saved",
+    });
+    const p = await referredBy(ids.newbie);
+    expect(p.src).toBe("wa");
+    expect(p.clickedAt?.getTime()).toBe(clickedAt.getTime());
+  });
+
+  it("refuses a player made well before the click, allows 5 min of slack", async () => {
+    const tenMinAgo = new Date(Date.now() - 10 * 60_000);
+    await db!.update(players).set({ createdAt: tenMinAgo }).where(inArray(players.id, [ids.newbie]));
+    expect(
+      await saveReferral(db!, { address: NEWBIE, ref: "test_sharer", clickedAt: new Date() }),
+    ).toEqual({ saved: false, reason: "created-before-click" });
+    expect((await referredBy(ids.newbie)).by).toBeNull();
+    expect(
+      await saveReferral(db!, {
+        address: NEWBIE,
+        ref: "test_sharer",
+        clickedAt: new Date(tenMinAgo.getTime() + 4 * 60_000),
+      }),
+    ).toEqual({ saved: true, reason: "saved" });
   });
 
   it("refuses the sharer's own name, also from a linked wallet", async () => {
