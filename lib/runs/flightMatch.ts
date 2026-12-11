@@ -90,11 +90,6 @@ export function originCandidates(origin: Point, aircraft: Aircraft[], max = 5): 
     .map((c) => c.a);
 }
 
-/** Is the aircraft, as seen now, where the player is now? */
-export function atDestination(player: { lat: number; lon: number }, now: Aircraft | null): boolean {
-  return now !== null && distanceKm(player, now) <= BOOKEND_RADIUS_KM;
-}
-
 /**
  * Can a point crossed at `p.at` lie on a flight from `origin` to `dest`?
  * Reachable from the origin in the time since, able to reach the destination

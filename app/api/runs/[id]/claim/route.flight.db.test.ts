@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { flightSnapshots, hexActions, hexes, runs, users } from "@/lib/db/schema";
 import { hashRunToken, RUN_TOKEN_HEADER } from "@/lib/onchain/sponsorRules";
 import type { Aircraft } from "@/lib/runs/flightSources";
+import { resetFlightCache } from "@/lib/runs/flightCheck";
 
 // Declared plane runs through the whole claim route, with a fake sky:
 // TEST_DATABASE_URL=postgresql://... npx vitest run "app/api/runs/[id]/claim/route.flight"
@@ -80,6 +81,7 @@ describe.skipIf(!db)("declared plane runs in the claim route (database)", () => 
     ({ POST } = await import("./route"));
   });
   beforeEach(async () => {
+    resetFlightCache();
     await db!.delete(hexActions).where(eq(hexActions.playerKey, A));
     await db!.delete(hexes).where(inArray(hexes.h3Id, line));
     await db!.delete(flightSnapshots).where(eq(flightSnapshots.runId, RUN));

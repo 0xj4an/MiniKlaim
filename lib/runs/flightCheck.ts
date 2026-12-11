@@ -41,8 +41,56 @@ export type FlightDecision = {
 
 /** A batch crossed this recently is checked against the sky right now. */
 export const LIVE_MAX_AGE_MS = 90_000;
-/** One ground snapshot per run per minute at most. */
-export const SNAPSHOT_EVERY_MS = 60_000;
+/**
+ * Ground snapshots: one every 5 min, at most MAX_SNAPSHOTS_PER_RUN per run
+ * (an hour at the gate). Only the last one before take-off is used.
+ */
+export const SNAPSHOT_EVERY_MS = 5 * 60_000;
+export const MAX_SNAPSHOTS_PER_RUN = 12;
+/**
+ * Live lookups are cached per run for a minute: once matched, the run's
+ * aircraft by hex; before that, the aircraft around the player (liveMatch
+ * allows for the age of each fix). A flight with wifi then costs about one
+ * call a minute, not one per batch.
+ */
+export const LOOKUP_CACHE_MS = 60_000;
+const LOOKUP_CACHE_MAX = 1_000;
+
+type HexLookup = { source: string; aircraft: Aircraft | null };
+type NearLookup = { source: string; aircraft: Aircraft[] };
+const lookupCache = new Map<string, { at: number; value: HexLookup | NearLookup }>();
+
+export function resetFlightCache(): void {
+  lookupCache.clear();
+}
+
+async function cached<T extends HexLookup | NearLookup>(
+  key: string,
+  now: Date,
+  load: () => Promise<T | null | undefined>,
+): Promise<T | null | undefined> {
+  const t = now.getTime();
+  const hit = lookupCache.get(key);
+  if (hit && t >= hit.at && t - hit.at < LOOKUP_CACHE_MS) return hit.value as T;
+  const value = await load();
+  if (!value) return value;
+  if (lookupCache.size >= LOOKUP_CACHE_MAX) {
+    for (const [k, v] of lookupCache) if (t - v.at >= LOOKUP_CACHE_MS) lookupCache.delete(k);
+    if (lookupCache.size >= LOOKUP_CACHE_MAX) lookupCache.clear();
+  }
+  lookupCache.set(key, { at: t, value });
+  return value;
+}
+
+/** aircraftByHex, cached per run. */
+const lookupHex = (runId: string, hex: string, now: Date, sources: FlightSource[]) =>
+  cached<HexLookup>(`hex:${runId}:${hex}`, now, () => aircraftByHex(hex, sources)).then((v) => v ?? undefined);
+
+/** aircraftNear for a live batch, cached per run. */
+const lookupNear = (runId: string, p: Point, now: Date, sources: FlightSource[]) =>
+  cached<NearLookup>(`near:${runId}`, now, () => aircraftNear(p.lat, p.lon, LIVE_RADIUS_KM + 10, sources)).then(
+    (v) => v ?? null,
+  );
 const MAX_CANDIDATES = 5;
 /** An aircraft this far from the origin has flown since. */
 const MOVED_KM = 20;
@@ -69,14 +117,16 @@ function parseAircraft(raw: unknown): Aircraft[] {
 export async function snapshotGround(
   database: Db,
   params: { runId: string; lat: number; lon: number; now: Date; sources?: FlightSource[] },
-): Promise<"saved" | "recent" | "no-source"> {
-  const [last] = await database
+): Promise<"saved" | "recent" | "capped" | "no-source"> {
+  const rows = await database
     .select({ at: flightSnapshots.at })
     .from(flightSnapshots)
     .where(eq(flightSnapshots.runId, params.runId))
     .orderBy(desc(flightSnapshots.at))
-    .limit(1);
+    .limit(MAX_SNAPSHOTS_PER_RUN);
+  const last = rows[0];
   if (last && params.now.getTime() - last.at.getTime() < SNAPSHOT_EVERY_MS) return "recent";
+  if (rows.length >= MAX_SNAPSHOTS_PER_RUN) return "capped";
   const near = await aircraftNear(params.lat, params.lon, BOOKEND_RADIUS_KM, params.sources ?? FLIGHT_SOURCES);
   if (!near) return "no-source";
   await database.insert(flightSnapshots).values({
@@ -123,7 +173,13 @@ export async function checkAirborneBatch(
   }
 
   if (params.now.getTime() - params.crossed.getTime() <= LIVE_MAX_AGE_MS) {
-    const near = await aircraftNear(point.lat, point.lon, LIVE_RADIUS_KM + 10, sources);
+    let near: { source: string; aircraft: Aircraft[] } | null;
+    if (proof?.hex) {
+      const found = await lookupHex(params.runId, proof.hex, params.now, sources);
+      near = found ? { source: found.source, aircraft: found.aircraft ? [found.aircraft] : [] } : null;
+    } else {
+      near = await lookupNear(params.runId, point, params.now, sources);
+    }
     if (!near) return { capture: false, by: "none", reason: "no-source", proof };
     const match = liveMatch({
       at: point,
@@ -172,7 +228,10 @@ export async function checkAirborneBatch(
   }
   let answered: string | undefined;
   for (const hex of candidates) {
-    const found = await aircraftByHex(hex, sources);
+    // Cached per run and hex: a burst of late batches (an offline flight
+    // uploaded at once) sweeps the candidates once a minute, and each batch
+    // still gets its own envelope check against those positions.
+    const found = await lookupHex(params.runId, hex, params.now, sources);
     if (found === undefined) break;
     answered = found.source;
     const a = found.aircraft;

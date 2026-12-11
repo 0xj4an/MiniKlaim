@@ -3,7 +3,13 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { flightSnapshots } from "@/lib/db/schema";
-import { checkAirborneBatch, snapshotGround, type FlightProof } from "@/lib/runs/flightCheck";
+import {
+  MAX_SNAPSHOTS_PER_RUN,
+  checkAirborneBatch,
+  resetFlightCache,
+  snapshotGround,
+  type FlightProof,
+} from "@/lib/runs/flightCheck";
 import { bearingDeg } from "@/lib/runs/flightMatch";
 import type { Aircraft, FlightSource } from "@/lib/runs/flightSources";
 
@@ -47,6 +53,7 @@ function sky(opts: { near?: Aircraft[] | null; hexes?: Record<string, Aircraft |
 
 describe.skipIf(!db)("declared flight check (database)", () => {
   beforeEach(async () => {
+    resetFlightCache();
     await db!.delete(flightSnapshots).where(eq(flightSnapshots.runId, RUN));
   });
   afterAll(async () => {
@@ -59,14 +66,85 @@ describe.skipIf(!db)("declared flight check (database)", () => {
     expect(await snapshotGround(db!, { runId: RUN, ...MDE, now: at(0), sources: [src] })).toBe("saved");
   }
 
-  it("takes one ground snapshot a minute", async () => {
+  it("takes one ground snapshot every 5 min, up to the cap per run", async () => {
     const src = sky({ near: [] });
-    expect(await snapshotGround(db!, { runId: RUN, ...MDE, now: at(0), sources: [src] })).toBe("saved");
-    expect(await snapshotGround(db!, { runId: RUN, ...MDE, now: at(0.5), sources: [src] })).toBe("recent");
-    expect(await snapshotGround(db!, { runId: RUN, ...MDE, now: at(1.5), sources: [src] })).toBe("saved");
+    const snap = (min: number, sources = [src]) => snapshotGround(db!, { runId: RUN, ...MDE, now: at(min), sources });
+    expect(await snap(0)).toBe("saved");
+    expect(await snap(1.5)).toBe("recent");
+    expect(await snap(4.9)).toBe("recent");
+    expect(await snap(5)).toBe("saved");
     expect(src.calls).toBe(2);
-    const down = sky({ near: null });
-    expect(await snapshotGround(db!, { runId: RUN, ...MDE, now: at(3), sources: [down] })).toBe("no-source");
+    for (let i = 2; i < MAX_SNAPSHOTS_PER_RUN; i++) expect(await snap(i * 5)).toBe("saved");
+    expect(await snap(MAX_SNAPSHOTS_PER_RUN * 5)).toBe("capped");
+    expect(await snap(MAX_SNAPSHOTS_PER_RUN * 5 + 30)).toBe("capped");
+    expect(src.calls).toBe(MAX_SNAPSHOTS_PER_RUN);
+
+    await db!.delete(flightSnapshots).where(eq(flightSnapshots.runId, RUN));
+    expect(await snap(200, [sky({ near: null })])).toBe("no-source");
+  });
+
+  it("looks a matched aircraft up once a minute per run, not once per batch", async () => {
+    const proof: FlightProof = { hex: "0acb03", callsign: "AVA9321", by: "live" };
+    const src = sky({ hexes: { "0acb03": plane({ ...MID, at: at(30) }) } });
+    const batch = (min: number) =>
+      checkAirborneBatch(db!, {
+        runId: RUN,
+        proof,
+        end: MID,
+        crossed: at(min),
+        now: at(min),
+        kmh: 760,
+        bearing: null,
+        sources: [src],
+      });
+    for (const min of [30, 30.25, 30.5, 30.9]) {
+      expect(await batch(min)).toMatchObject({ capture: true, by: "live", proof: { hex: "0acb03" } });
+    }
+    expect(src.calls).toBe(1);
+    expect(await batch(31)).toMatchObject({ capture: true, by: "live" });
+    expect(src.calls).toBe(2);
+  });
+
+  it("a burst of late batches without a match sweeps the candidates once a minute", async () => {
+    const ground = [0, 1, 2, 3, 4].map((k) =>
+      plane({ hex: `ab00${k}0`, lat: MDE.lat + k * 0.001, lon: MDE.lon, onGround: true }),
+    );
+    await groundAtMde(ground);
+    const src = sky({ hexes: {} });
+    const late = (sec: number) =>
+      checkAirborneBatch(db!, {
+        runId: RUN,
+        proof: null,
+        end: MID,
+        crossed: at(10 + sec / 60),
+        now: at(120 + sec / 60),
+        kmh: null,
+        bearing: null,
+        sources: [src],
+      });
+    for (let i = 0; i < 10; i++) expect(await late(i)).toMatchObject({ capture: false, reason: "no-match" });
+    expect(src.calls).toBe(5);
+    await late(61);
+    expect(src.calls).toBe(10);
+  });
+
+  it("before a match, looks around the player once a minute per run, not once per batch", async () => {
+    const src = sky({ near: [] });
+    const batch = (min: number) =>
+      checkAirborneBatch(db!, {
+        runId: RUN,
+        proof: null,
+        end: MID,
+        crossed: at(min),
+        now: at(min),
+        kmh: 760,
+        bearing: null,
+        sources: [src],
+      });
+    for (const min of [30, 30.25, 30.5, 30.9]) expect(await batch(min)).toMatchObject({ capture: false, reason: "no-aircraft" });
+    expect(src.calls).toBe(1);
+    await batch(31);
+    expect(src.calls).toBe(2);
   });
 
   it("proves an offline flight by the aircraft from the origin now at the destination", async () => {
@@ -110,11 +188,13 @@ describe.skipIf(!db)("declared flight check (database)", () => {
       capture: false,
       reason: "no-match",
     });
+    resetFlightCache();
     const parked = sky({ hexes: { "0acb03": plane({ ...MDE, onGround: true, at: at(70) }) } });
     expect(await checkAirborneBatch(db!, { ...base, sources: [parked] })).toMatchObject({
       capture: false,
       reason: "no-match",
     });
+    resetFlightCache();
     const gone = sky({ hexes: {} });
     expect(await checkAirborneBatch(db!, { ...base, sources: [gone] })).toMatchObject({
       capture: false,
@@ -152,11 +232,13 @@ describe.skipIf(!db)("declared flight check (database)", () => {
       await checkAirborneBatch(db!, { ...base, proof: d.proof, crossed: at(31), now: at(31), sources: [other] }),
     ).toMatchObject({ capture: false, reason: "no-aircraft" });
 
+    resetFlightCache();
     const empty = sky({ near: [] });
     expect(await checkAirborneBatch(db!, { ...base, sources: [empty] })).toMatchObject({
       capture: false,
       reason: "no-aircraft",
     });
+    resetFlightCache();
     expect(await checkAirborneBatch(db!, { ...base, sources: [sky({ near: null })] })).toMatchObject({
       capture: false,
       reason: "no-source",
