@@ -203,6 +203,8 @@ export function RunControls({
                         aria-checked={on}
                         onClick={() => {
                           onModeChange(m);
+                          // The credit belongs to Plane: a new pick closes it.
+                          if (m !== mode) setCreditOpen(false);
                           track("run_mode_picked", {
                             mode: m,
                             first_run: firstRun,
