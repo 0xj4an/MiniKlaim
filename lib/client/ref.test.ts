@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   REF_TTL_MS,
   activeRef,
+  activeVisit,
   minipayBrowseUrl,
   nextStored,
+  parseIncoming,
   parseRef,
   withRef,
+  withSrc,
 } from "./ref";
 
 describe("parseRef", () => {
@@ -24,28 +27,62 @@ describe("parseRef", () => {
   });
 });
 
+describe("parseIncoming", () => {
+  it("reads src next to ref", () => {
+    expect(parseIncoming("?ref=ana&src=x")).toEqual({ ref: "ana", src: "x" });
+    expect(parseIncoming("?ref=ana&src=WA")).toEqual({ ref: "ana", src: "wa" });
+    expect(parseIncoming("?src=fb&ref=ana")).toEqual({ ref: "ana", src: "fb" });
+  });
+
+  it("counts a missing or unknown src as other", () => {
+    expect(parseIncoming("?ref=ana")).toEqual({ ref: "ana", src: "other" });
+    expect(parseIncoming("?ref=ana&src=tiktok")).toEqual({
+      ref: "ana",
+      src: "other",
+    });
+  });
+
+  it("needs a ref", () => {
+    expect(parseIncoming("?src=x")).toBeNull();
+  });
+});
+
 describe("nextStored / activeRef", () => {
   const now = 1_800_000_000_000;
 
   it("stores the first ref", () => {
-    const s = nextStored(null, "ana", now);
+    const s = nextStored(null, { ref: "ana", src: "x" }, now);
     expect(activeRef(s, now)).toBe("ana");
   });
 
   it("keeps the first ref while it is fresh", () => {
-    const first = nextStored(null, "ana", now);
-    expect(nextStored(first, "juan", now + 1000)).toBeNull();
+    const first = nextStored(null, { ref: "ana", src: "x" }, now);
+    expect(nextStored(first, { ref: "juan", src: "wa" }, now + 1000)).toBeNull();
   });
 
   it("lets a new ref in once the old one is 30 days old", () => {
-    const first = nextStored(null, "ana", now);
+    const first = nextStored(null, { ref: "ana", src: "x" }, now);
     expect(activeRef(first, now + REF_TTL_MS)).toBeNull();
-    const second = nextStored(first, "juan", now + REF_TTL_MS);
+    const second = nextStored(first, { ref: "juan", src: "wa" }, now + REF_TTL_MS);
     expect(activeRef(second, now + REF_TTL_MS)).toBe("juan");
   });
 
   it("does nothing without an incoming ref", () => {
     expect(nextStored(null, null, now)).toBeNull();
+  });
+
+  it("keeps src and the click time with the first ref", () => {
+    const s = nextStored(null, { ref: "ana", src: "fb" }, now);
+    expect(activeVisit(s, now + 5000)).toEqual({
+      ref: "ana",
+      src: "fb",
+      clickedAt: new Date(now).toISOString(),
+    });
+  });
+
+  it("reads a ref stored before src existed as other", () => {
+    const old = JSON.stringify({ ref: "ana", at: now });
+    expect(activeVisit(old, now)?.src).toBe("other");
   });
 
   it("treats junk in storage as empty", () => {
@@ -70,6 +107,20 @@ describe("withRef", () => {
 
   it("leaves the URL alone without a sharer", () => {
     expect(withRef("https://miniklaim.fun/r/abc", null)).toBe(
+      "https://miniklaim.fun/r/abc",
+    );
+  });
+});
+
+describe("withSrc", () => {
+  it("tags a ref link with where it goes", () => {
+    expect(withSrc("https://miniklaim.fun/r/abc?ref=ana", "wa")).toBe(
+      "https://miniklaim.fun/r/abc?ref=ana&src=wa",
+    );
+  });
+
+  it("leaves a link with no ref alone", () => {
+    expect(withSrc("https://miniklaim.fun/r/abc", "x")).toBe(
       "https://miniklaim.fun/r/abc",
     );
   });
