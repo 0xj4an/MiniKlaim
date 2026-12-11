@@ -8,7 +8,9 @@ import {
   moveModeLabelKey,
 } from "@/lib/runs/moveMode";
 import type { CaptureStatus } from "@/lib/runs/captureStatus";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { track } from "@/lib/analytics";
+import { startBlockedReason } from "@/lib/runs/startBlocked";
 import { ElapsedBanner } from "./ElapsedBanner";
 import type { GeoStatus } from "./GeoStatusBanner";
 
@@ -37,7 +39,10 @@ export function RunControls({
   mode,
   onModeChange,
   startSpot = null,
+  firstRun = false,
 }: {
+  /** No run yet on this wallet: tags run_mode_picked. */
+  firstRun?: boolean;
   /** The block under the player will not count if they stay on it. */
   startSpot?: "used" | "owned" | null;
   canStart: boolean;
@@ -83,6 +88,44 @@ export function RunControls({
   // Plane does not make the panel taller over the map controls.
   const [creditOpen, setCreditOpen] = useState(false);
   const showCredit = mode === "plane" && creditOpen;
+
+  // Once per visit to /run: why Start could not be pressed, when the player
+  // taps it disabled or leaves without starting. Read from refs so the
+  // pagehide and unmount handlers see the latest state.
+  const blocked = startBlockedReason({
+    canStart,
+    locationReady,
+    hasMode: !!mode,
+    holdForFix: holdStart,
+  });
+  const blockedRef = useRef(blocked);
+  const startedRef = useRef(isActive);
+  const reportedRef = useRef(false);
+  const openedAtRef = useRef(0);
+  useEffect(() => {
+    blockedRef.current = blocked;
+    if (isActive) startedRef.current = true;
+  }, [blocked, isActive]);
+  const reportBlocked = useCallback((via: "tap" | "leave") => {
+    const reason = blockedRef.current;
+    if (reportedRef.current || startedRef.current || !reason) return;
+    reportedRef.current = true;
+    track("start_blocked_reason", {
+      reason,
+      waited_ms: Date.now() - openedAtRef.current,
+      via,
+    });
+  }, []);
+  useEffect(() => {
+    openedAtRef.current = Date.now();
+    const onHide = () => reportBlocked("leave");
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      onHide();
+    };
+  }, [reportBlocked]);
+
   if (!isActive) {
     return (
       <div
@@ -136,7 +179,13 @@ export function RunControls({
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      onClick={() => onModeChange(m)}
+                      onClick={() => {
+                        onModeChange(m);
+                        track("run_mode_picked", {
+                          mode: m,
+                          first_run: firstRun,
+                        });
+                      }}
                       className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl border-[1.5px] px-0.5 py-1 ${
                         on
                           ? "border-orange-600 bg-orange-50"
@@ -182,28 +231,35 @@ export function RunControls({
               accuracyM={accuracyM}
             />
           )}
-          <button
-            onClick={onStart}
-            disabled={
-              !canStart || !locationReady || isBusy || !mode || holdStart
-            }
-            className="mk-btn mt-3 w-full px-4"
-            aria-label={
-              !canStart ? t("run.start.signIn") : t("run.start.button")
-            }
-          >
-            {!canStart
-              ? t("run.start.signIn")
-              : isBusy
-                ? t("run.start.starting")
-                : !mode
-                  ? t("run.mode.pick")
-                  : holdStart
-                    ? t("run.start.waitingSignal")
-                    : waitingForSignal
-                      ? t("run.start.anyway")
-                      : t("run.start.button")}
-          </button>
+          {/* A disabled button gets no click, so the tap is caught here:
+              the button lets pointer events through while disabled. */}
+          <div onClick={() => reportBlocked("tap")}>
+            <button
+              onClick={() => {
+                startedRef.current = true;
+                onStart();
+              }}
+              disabled={
+                !canStart || !locationReady || isBusy || !mode || holdStart
+              }
+              className="mk-btn mt-3 w-full px-4 disabled:pointer-events-none"
+              aria-label={
+                !canStart ? t("run.start.signIn") : t("run.start.button")
+              }
+            >
+              {!canStart
+                ? t("run.start.signIn")
+                : isBusy
+                  ? t("run.start.starting")
+                  : !mode
+                    ? t("run.mode.pick")
+                    : holdStart
+                      ? t("run.start.waitingSignal")
+                      : waitingForSignal
+                        ? t("run.start.anyway")
+                        : t("run.start.button")}
+            </button>
+          </div>
         </div>
       </div>
     );
