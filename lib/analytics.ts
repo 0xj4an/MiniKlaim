@@ -74,7 +74,13 @@ type EventMap = {
   // Onboarding is a single static 3-step card, so there is nothing to page
   // through. Only fire on dismiss with the exit path so we can tell engaged
   // users (tapped the CTA) from disengaged (clicked the backdrop).
-  onboarding_completed: { via: "cta" | "backdrop" };
+  onboarding_completed: {
+    via: "cta" | "backdrop";
+    /** The player arrived through a shared link carrying ?ref=. */
+    ref?: boolean;
+  };
+  /** The server recorded who referred this new player. */
+  referral_saved: Record<string, never>;
   /** The 29 Oct 2026 outage notice: how the player closed it. */
   recovery_notice_dismissed: { via: "cta" | "later" | "backdrop" };
   // Home-screen campaign banner. Both events carry the campaign so the next

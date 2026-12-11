@@ -1,3 +1,4 @@
+import { PlayCta } from "@/app/PlayCta";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -74,12 +75,11 @@ export default async function RunPage({
       </div>
 
       <p className="text-center text-sm text-zinc-600">{t("r.tagline")}</p>
-      <Link
-        href="/"
+      <PlayCta
         className="mk-btn mx-auto px-6"
-      >
-        {t("p.cta.play")}
-      </Link>
+        playLabel={t("p.cta.play")}
+        minipayLabel={t("share.playInMiniPay")}
+      />
     </main>
   );
 }
