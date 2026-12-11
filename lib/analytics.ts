@@ -77,6 +77,8 @@ type EventMap = {
   onboarding_completed: { via: "cta" | "backdrop"; to: "run" | "home" };
   /** Move mode chosen on /run, and whether this wallet has run before. */
   run_mode_picked: { mode: string; first_run: boolean };
+  /** First run, Start tapped without an accurate fix: the coach sheet. */
+  first_run_coach: { action: "shown" | "wait" | "start_anyway" };
   /**
    * Once per /run visit: the first unmet Start condition when the player
    * tapped the disabled button (`tap`) or left without starting (`leave`).
