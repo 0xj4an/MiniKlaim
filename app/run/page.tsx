@@ -2930,6 +2930,7 @@ export default function RunPage() {
         mode={declaredMode}
         onModeChange={pickMode}
         startSpot={spot}
+        firstRun={!user?.lastRunAt}
       />
       {isActive && <CaptureBursts bursts={bursts} />}
       {!isActive && !gpsExplain && !lastFinishedRun && (

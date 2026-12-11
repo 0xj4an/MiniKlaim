@@ -74,7 +74,18 @@ type EventMap = {
   // Onboarding is a single static 3-step card, so there is nothing to page
   // through. Only fire on dismiss with the exit path so we can tell engaged
   // users (tapped the CTA) from disengaged (clicked the backdrop).
-  onboarding_completed: { via: "cta" | "backdrop" };
+  onboarding_completed: { via: "cta" | "backdrop"; to: "run" | "home" };
+  /** Move mode chosen on /run, and whether this wallet has run before. */
+  run_mode_picked: { mode: string; first_run: boolean };
+  /**
+   * Once per /run visit: the first unmet Start condition when the player
+   * tapped the disabled button (`tap`) or left without starting (`leave`).
+   */
+  start_blocked_reason: {
+    reason: "no_wallet" | "no_location" | "no_mode" | "no_fix";
+    waited_ms: number;
+    via: "tap" | "leave";
+  };
   /** The 29 Oct 2026 outage notice: how the player closed it. */
   recovery_notice_dismissed: { via: "cta" | "later" | "backdrop" };
   // Home-screen campaign banner. Both events carry the campaign so the next

@@ -105,7 +105,13 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
       {showRecovery ? (
         <RecoveryNotice onClose={dismissRecovery} />
       ) : (
-        showOnboarding && <OnboardingModal onClose={dismiss} />
+        showOnboarding && (
+          <OnboardingModal
+            onClose={dismiss}
+            canRun={isMiniPay || (isConnected && !isWrongChain)}
+            onRun={() => router.push("/run")}
+          />
+        )
       )}
 
       <header className="mk-band w-full">
@@ -215,7 +221,14 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
           </NoticeStack>
         )}
 
-        {mounted && <WeeklyChallenge />}
+        {/* A player with no run yet gets one row, not the full card: the
+            welcome and the CTA above send them to the map first. Unknown
+            stats count as no run, unless this browser had a named player. */}
+        {mounted && (
+          <WeeklyChallenge
+            compact={stats ? stats.totalRuns === 0 : !showPlayer}
+          />
+        )}
 
         {named && stats && stats.totalRuns > 0 && <PlayerPair stats={stats} />}
 
@@ -501,11 +514,24 @@ const ONBOARDING_STEPS = [
   },
 ] as const;
 
-function OnboardingModal({ onClose }: { onClose: () => void }) {
+function OnboardingModal({
+  onClose,
+  canRun,
+  onRun,
+}: {
+  onClose: () => void;
+  /** A wallet is there (MiniPay or connected): the button opens the map. */
+  canRun: boolean;
+  onRun: () => void;
+}) {
   const { t } = useLocale();
   const closeWith = (via: "cta" | "backdrop") => {
-    track("onboarding_completed", { via });
+    // Outside MiniPay with no wallet the button only closes: the CTA tile
+    // underneath is the sign-in, which is the first step to the map.
+    const to = via === "cta" && canRun ? "run" : "home";
+    track("onboarding_completed", { via, to });
     onClose();
+    if (to === "run") onRun();
   };
   return (
     <div
@@ -546,7 +572,7 @@ function OnboardingModal({ onClose }: { onClose: () => void }) {
           onClick={() => closeWith("cta")}
           className="mk-btn w-full px-6"
         >
-          {t("onboarding.start.old")}
+          {t("onboarding.start.capture")}
         </button>
       </div>
     </div>
