@@ -143,6 +143,16 @@ export function crossedAt(params: {
 export const CAPTURE_MAX_KMH = 250;
 export const AIR_WINDOW_MIN_SEC = 30;
 export const AIR_WINDOW_RESET_SEC = 90;
+/**
+ * Inside the first window there is no speed yet, and until 11 Dec 2026 the
+ * run was simply treated as on the ground: a flight that started its run in
+ * the air kept every block of its first 30 s (one run: 228 blocks in 30 s).
+ * The window still decides speed, but distance alone can decide earlier: no
+ * capture speed covers more straight line than CAPTURE_MAX_KMH allows over
+ * the time elapsed, with that time never counted below AIR_BURST_SEC, the
+ * most driving one GPS burst has carried (MINIKLAIM-12, 18 Oct: ~15 s).
+ */
+export const AIR_BURST_SEC = 15;
 
 export type AirState = {
   anchorH3: string | null;
@@ -159,7 +169,12 @@ export function airborneStep(params: {
   now: Date;
   /** The run's server hex path after this batch, metres. */
   pathMeters?: number;
-}): AirState & { kmh: number | null; pathKmh: number | null } {
+}): AirState & {
+  kmh: number | null;
+  pathKmh: number | null;
+  early?: boolean;
+  earlyKmh?: number;
+} {
   const { state, endH3, now } = params;
   const path = params.pathMeters ?? null;
   if (!endH3 || !isValidCell(endH3)) return { ...state, kmh: null, pathKmh: null };
@@ -167,7 +182,18 @@ export function airborneStep(params: {
     return { anchorH3: endH3, anchorAt: now, airborne: false, anchorMeters: path, kmh: null, pathKmh: null };
   }
   const windowSec = (now.getTime() - state.anchorAt.getTime()) / 1000;
-  if (windowSec < AIR_WINDOW_MIN_SEC) return { ...state, kmh: null, pathKmh: null };
+  if (windowSec < AIR_WINDOW_MIN_SEC) {
+    const reach =
+      (CAPTURE_MAX_KMH / 3.6) * Math.max(Math.max(0, windowSec), AIR_BURST_SEC);
+    const span = Math.max(0, hexDistanceMeters(state.anchorH3, endH3) - SLACK_METERS);
+    // A lower bound for the declared-mode check: the straight line so far,
+    // as if the whole window had already passed.
+    const earlyKmh = (span / AIR_WINDOW_MIN_SEC) * 3.6;
+    if (!state.airborne && span > reach) {
+      return { ...state, airborne: true, kmh: null, pathKmh: null, early: true, earlyKmh };
+    }
+    return { ...state, kmh: null, pathKmh: null, earlyKmh };
+  }
   // Sustained speed along the path (streets bend): feeds the run's label.
   const pathKmh =
     path !== null && typeof state.anchorMeters === "number"
