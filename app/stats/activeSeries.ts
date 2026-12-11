@@ -1,8 +1,14 @@
 export type ActiveDay = { day: string; dau: number; wau: number; mau: number };
 export type Range = "30" | "90" | "all";
 
+/**
+ * Public launch. Before it the game had a handful of test wallets (1 to 9 a
+ * day from June), which took most of the "all" chart and flattened the rest.
+ */
+export const LAUNCH_DAY = "2026-10-07";
+
 export function sliceRange(days: ActiveDay[], range: Range): ActiveDay[] {
-  if (range === "all") return days;
+  if (range === "all") return days.filter((d) => d.day >= LAUNCH_DAY);
   return days.slice(-Number(range));
 }
 
