@@ -129,6 +129,7 @@ export function RunControls({
                   );
                 })}
               </div>
+              {mode === "plane" && <PlaneCredit />}
             </>
           ) : (
             <p className="mx-auto max-w-[17rem] text-center text-[13px] leading-snug text-zinc-500">
@@ -322,5 +323,48 @@ function CaptureLine({ capture }: { capture: CaptureStatus }) {
     >
       {text}
     </div>
+  );
+}
+
+const ADSB_LOL = "adsb.lol";
+const ODBL = "ODbL 1.0";
+
+/**
+ * Plane runs are checked against live aircraft positions from adsb.lol,
+ * whose data is under the ODbL: the notice has to name and link the source
+ * and the license wherever the data is used.
+ */
+function PlaneCredit() {
+  const { t } = useLocale();
+  const text = t("run.mode.planeCredit");
+  const parts = text.split(/(adsb\.lol|ODbL 1\.0)/);
+  return (
+    <p className="mt-1.5 text-center text-[11px] text-zinc-500">
+      {parts.map((part, i) =>
+        part === ADSB_LOL ? (
+          <a
+            key={i}
+            href="https://adsb.lol"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            {part}
+          </a>
+        ) : part === ODBL ? (
+          <a
+            key={i}
+            href="https://opendatacommons.org/licenses/odbl/1.0/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            {part}
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </p>
   );
 }
