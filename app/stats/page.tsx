@@ -8,6 +8,7 @@ import es from "i18n-iso-countries/langs/es.json";
 import { LegalFooter } from "@/app/LegalFooter";
 import { useLocale } from "@/lib/i18n";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
+import { ActiveUsersChart } from "@/app/stats/ActiveUsersChart";
 import type { MoveMode } from "@/lib/runs/moveMode";
 import { createLogger } from "@/lib/logger";
 
@@ -157,6 +158,7 @@ export default function StatsPage() {
               <StatCard label={t("stats.card.wau")} value={data.wau} />
               <StatCard label={t("stats.card.mau")} value={data.mau} />
             </div>
+            <ActiveUsersChart />
           </section>
 
           <RetentionSection data={data} />
