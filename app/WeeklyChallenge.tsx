@@ -7,8 +7,10 @@ import { track } from "@/lib/analytics";
 import { deviceTimeZone, useEnterChallenge } from "@/lib/challenges/useEnterChallenge";
 import { useClaimTreasures } from "@/lib/drops/useClaimTreasures";
 import { formatPrize } from "@/lib/drops/format";
+import { ChallengeComeback } from "@/app/ChallengeComeback";
 import { ChallengeReminder } from "@/app/ChallengeReminder";
 import { HexRing, Pips } from "@/app/Hex";
+import { comebackDue } from "@/lib/challenges/comeback";
 import { entryStanding } from "@/lib/challenges/standing";
 import { useLocale } from "@/lib/i18n";
 import { badgeCopy } from "@/lib/onchain/badgeArt";
@@ -70,6 +72,8 @@ type Payload = {
   entriesPaused?: boolean;
   player?: {
     entered: boolean;
+    /** Entered any earlier challenge, from any linked wallet. */
+    enteredBefore?: boolean;
     /**
      * Before entering: can the player still meet every mission before the
      * close? `need` days still to play, `left` days remaining. Null: unknown.
@@ -304,8 +308,31 @@ export function WeeklyChallenge() {
     ((!revealed && prevMine.prize !== "claimed") ||
       (prevMine.won && prevMine.prize === "claimable"));
 
+  const comeback = comebackDue({
+    address: address ?? null,
+    entriesOpen,
+    entered: !!entered,
+    enteredBefore: data?.player?.enteredBefore,
+    reachOk: data?.player?.reach?.ok,
+    outOfTime: state === "out-of-time",
+  });
+
   return (
     <>
+      {comeback && (
+        <ChallengeComeback
+          challengeId={c.id}
+          poolLabel={formatPrize(c.token, c.pool, locale)}
+          closesLabel={fmtDate(c.entryClosesAt)}
+          onEnter={() => {
+            setOpen(true);
+            track("challenge_opened", {
+              challenge: c.id,
+              pending_result: resultPending,
+            });
+          }}
+        />
+      )}
       <button
         type="button"
         onClick={() => {
