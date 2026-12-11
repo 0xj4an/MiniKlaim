@@ -1,0 +1,130 @@
+import { eq, inArray } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { latLngToCell } from "h3-js";
+import postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { flightSnapshots, hexActions, hexes, runs, users } from "@/lib/db/schema";
+import { hashRunToken, RUN_TOKEN_HEADER } from "@/lib/onchain/sponsorRules";
+import type { Aircraft } from "@/lib/runs/flightSources";
+
+// Declared plane runs through the whole claim route, with a fake sky:
+// TEST_DATABASE_URL=postgresql://... npx vitest run "app/api/runs/[id]/claim/route.flight"
+const url = process.env.TEST_DATABASE_URL;
+const client = url ? postgres(url, { prepare: false, max: 2 }) : null;
+const db = client ? drizzle(client) : null;
+
+const sky = vi.hoisted(() => ({ near: [] as unknown[] | null }));
+vi.mock("@/lib/runs/flightSources", async (orig) => {
+  const real = await orig<typeof import("@/lib/runs/flightSources")>();
+  return {
+    ...real,
+    FLIGHT_SOURCES: [
+      {
+        name: "fake",
+        enabled: () => true,
+        point: async () => sky.near,
+        byHex: async () => (sky.near === null ? undefined : null),
+      },
+    ],
+  };
+});
+
+const A = "0x00000000000000000000000000000000000f1167";
+const RUN = "f1167000-0000-4000-8000-000000000001";
+const TOKEN = "test-flight-token";
+// Westward over the sea off Mumbai: one block every ~2 km.
+const line = Array.from({ length: 8 }, (_, i) => latLngToCell(19.0, 72.5 - i * 0.02, 12));
+const START = line[0];
+
+type Row = { h3: string; rejected?: { reason: string } };
+let POST: (request: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
+
+const claim = async (items: Array<{ h3: string; ageMs?: number }>) => {
+  const res = await POST(
+    new Request(`http://test/api/runs/${RUN}/claim`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", [RUN_TOKEN_HEADER]: TOKEN },
+      body: JSON.stringify({ hexes: items }),
+    }),
+    { params: Promise.resolve({ id: RUN }) },
+  );
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { results: Row[] }).results;
+};
+
+/** A plane run that was at START 60 s ago, so the next batch is a 30 s+ window. */
+async function planeRun(mode: string) {
+  const ago = new Date(Date.now() - 60_000);
+  await db!.insert(runs).values({
+    id: RUN,
+    userAddress: A,
+    claimTokenHash: hashRunToken(TOKEN),
+    startedAt: new Date(Date.now() - 600_000),
+    declaredMode: mode,
+    lastH3: START,
+    lastClaimAt: ago,
+    airAnchorH3: START,
+    airAnchorAt: ago,
+    airAnchorMeters: 0,
+  });
+}
+
+function aircraftAt(lat: number, lon: number, onGround = false): Aircraft {
+  return { hex: "800abc", callsign: "AIC101", onGround, lat, lon, altFt: 30000, gsKmh: 840, track: 270, at: new Date() };
+}
+
+describe.skipIf(!db)("declared plane runs in the claim route (database)", () => {
+  beforeAll(async () => {
+    process.env.DATABASE_URL = url;
+    process.env.NEXT_PUBLIC_HEX_STRENGTH = "on";
+    ({ POST } = await import("./route"));
+  });
+  beforeEach(async () => {
+    await db!.delete(hexActions).where(eq(hexActions.playerKey, A));
+    await db!.delete(hexes).where(inArray(hexes.h3Id, line));
+    await db!.delete(flightSnapshots).where(eq(flightSnapshots.runId, RUN));
+    await db!.delete(runs).where(eq(runs.id, RUN));
+    await db!.insert(users).values({ address: A }).onConflictDoNothing();
+  });
+  afterAll(async () => {
+    await db!.delete(hexActions).where(eq(hexActions.playerKey, A));
+    await db!.delete(hexes).where(inArray(hexes.h3Id, line));
+    await db!.delete(flightSnapshots).where(eq(flightSnapshots.runId, RUN));
+    await db!.delete(runs).where(eq(runs.id, RUN));
+    await client!.end();
+  });
+
+  it("captures in the air next to a real aircraft and keeps it on the run", async () => {
+    await planeRun("plane");
+    sky.near = [aircraftAt(19.0, 72.5 - 7 * 0.02 + 0.01)];
+    const results = await claim(line.slice(1).map((h3) => ({ h3, ageMs: 0 })));
+    expect(results.filter((r) => r.rejected)).toEqual([]);
+    const [run] = await db!.select({ proof: runs.flightProof }).from(runs).where(eq(runs.id, RUN));
+    expect(run.proof).toMatchObject({ hex: "800abc", by: "live" });
+  });
+
+  it("drops the airborne blocks when no aircraft is there", async () => {
+    await planeRun("plane");
+    sky.near = [];
+    const results = await claim(line.slice(1).map((h3) => ({ h3, ageMs: 0 })));
+    expect(results.every((r) => r.rejected?.reason === "in-flight")).toBe(true);
+    const owned = await db!.select({ h3: hexes.h3Id }).from(hexes).where(inArray(hexes.h3Id, line));
+    expect(owned).toHaveLength(0);
+  });
+
+  it("drops them too when the sky cannot be read", async () => {
+    await planeRun("plane");
+    sky.near = null;
+    const results = await claim(line.slice(1).map((h3) => ({ h3, ageMs: 0 })));
+    expect(results.every((r) => r.rejected?.reason === "in-flight")).toBe(true);
+  });
+
+  it("other modes in the air behave as before and never look at the sky", async () => {
+    await planeRun("car");
+    sky.near = [aircraftAt(19.0, 72.36)];
+    const results = await claim(line.slice(1).map((h3) => ({ h3, ageMs: 0 })));
+    expect(results.every((r) => r.rejected?.reason === "in-flight")).toBe(true);
+    const snaps = await db!.select().from(flightSnapshots).where(eq(flightSnapshots.runId, RUN));
+    expect(snaps).toHaveLength(0);
+  });
+});
