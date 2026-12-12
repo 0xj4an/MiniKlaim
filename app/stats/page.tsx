@@ -8,7 +8,7 @@ import es from "i18n-iso-countries/langs/es.json";
 import { LegalFooter } from "@/app/LegalFooter";
 import { useLocale } from "@/lib/i18n";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
-import { ActiveUsersChart } from "@/app/stats/ActiveUsersChart";
+import { HistoryChart } from "@/app/stats/HistoryChart";
 import type { MoveMode } from "@/lib/runs/moveMode";
 import { createLogger } from "@/lib/logger";
 
@@ -158,7 +158,15 @@ export default function StatsPage() {
               <StatCard label={t("stats.card.wau")} value={data.wau} />
               <StatCard label={t("stats.card.mau")} value={data.mau} />
             </div>
-            <ActiveUsersChart />
+            <HistoryChart
+              url="/api/stats/active-history"
+              metrics={[
+                { key: "dau", label: t("stats.card.dau") },
+                { key: "wau", label: t("stats.card.wau") },
+                { key: "mau", label: t("stats.card.mau") },
+              ]}
+              note={t("stats.active.note")}
+            />
           </section>
 
           <RetentionSection data={data} />
@@ -189,6 +197,15 @@ export default function StatsPage() {
                 value={data.onchainTxs7d}
               />
             </div>
+            <HistoryChart
+              url="/api/stats/onchain-history"
+              metrics={[
+                { key: "hexes", label: t("stats.history.hexes") },
+                { key: "holders", label: t("stats.history.holders") },
+                { key: "txs", label: t("stats.history.txs") },
+              ]}
+              note={t("stats.onchain.note")}
+            />
           </section>
 
           {data.topCountries.length > 0 && (
@@ -243,6 +260,9 @@ export default function StatsPage() {
  */
 const MIN_RETENTION_COHORT = 100;
 
+const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+const km = (v: number) => `${v.toLocaleString()} km`;
+
 function RetentionSection({ data }: { data: Analytics }) {
   const { t } = useLocale();
   const sizes = data.retentionCohort;
@@ -265,6 +285,16 @@ function RetentionSection({ data }: { data: Analytics }) {
           <StatCard key={k} label={label} value={Math.round(data.retention[k] * 100)} suffix="%" />
         ))}
       </div>
+      <HistoryChart
+        url="/api/stats/retention-history"
+        metrics={[
+          { key: "d1", label: t("stats.card.d1"), format: pct },
+          { key: "d7", label: t("stats.card.d7"), format: pct },
+          { key: "d30", label: t("stats.card.d30"), format: pct },
+        ]}
+        note={t("stats.retention.note")}
+        partialLast={false}
+      />
     </section>
   );
 }
@@ -350,6 +380,15 @@ function RunsSection({ data }: { data: Analytics }) {
         />
         <StatCard label={t("stats.runs.conquests")} value={data.conquests ?? 0} />
       </div>
+      <HistoryChart
+        url="/api/stats/runs-history"
+        metrics={[
+          { key: "minutes", label: t("stats.history.duration"), format: (v) => `${v} min` },
+          { key: "typicalKm", label: t("stats.history.distance"), format: km },
+          { key: "typicalBlocks", label: t("stats.history.blocks") },
+        ]}
+        note={t("stats.typical.note")}
+      />
 
       {days.length > 0 && (
         <div className="flex flex-col gap-2 mk-flat p-3">
@@ -382,6 +421,15 @@ function RunsSection({ data }: { data: Analytics }) {
           </div>
         </div>
       )}
+      <HistoryChart
+        url="/api/stats/runs-history"
+        metrics={[
+          { key: "runs", label: t("stats.history.routes") },
+          { key: "blocks", label: t("stats.history.blocks") },
+          { key: "km", label: t("stats.history.distance"), format: km },
+        ]}
+        note={t("stats.runs.note")}
+      />
     </section>
   );
 }
