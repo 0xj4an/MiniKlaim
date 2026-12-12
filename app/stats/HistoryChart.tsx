@@ -3,24 +3,44 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocale } from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
-import { linePath, sliceRange, type ActiveDay, type Range } from "@/app/stats/activeSeries";
+import {
+  linePath,
+  metricValue,
+  seriesMax,
+  sliceRange,
+  type HistoryDay,
+  type Range,
+} from "@/app/stats/historySeries";
 
-const log = createLogger("page:stats:active");
+const log = createLogger("page:stats:history");
 
 const RANGES: Range[] = ["all", "90", "30"];
-const METRICS = ["dau", "wau", "mau"] as const;
-type Metric = (typeof METRICS)[number];
 
 // Plot box in SVG units. The SVG stretches to the card width; strokes keep
 // their width through vector-effect, and every label is HTML, not SVG text.
 const W = 300;
 const H = 56;
 
+export type HistoryMetric = {
+  key: string;
+  label: string;
+  /** How a value reads in the panel; plain grouped number by default. */
+  format?: (v: number) => string;
+};
+
+type Props = {
+  url: string;
+  metrics: HistoryMetric[];
+  note: string;
+  /** The last day is today and still filling up (counts, not rates). */
+  partialLast?: boolean;
+};
+
 /**
- * Closed by default: the history sits behind one row under the cards, and
- * nothing is fetched until someone opens it.
+ * A stats section's history, closed by default: one row under its cards that
+ * opens inside the same card, and nothing is fetched until someone opens it.
  */
-export function ActiveUsersChart() {
+export function HistoryChart(props: Props) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   return (
@@ -29,7 +49,7 @@ export function ActiveUsersChart() {
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-medium text-zinc-700 [&::-webkit-details-marker]:hidden">
-        {t("stats.active.overTime")}
+        {t("stats.history.overTime")}
         <svg
           aria-hidden
           viewBox="0 0 24 24"
@@ -42,19 +62,18 @@ export function ActiveUsersChart() {
           <path d="M6 9l6 6 6-6" />
         </svg>
       </summary>
-      {open && <ActiveUsersHistory />}
+      {open && <History {...props} />}
     </details>
   );
 }
 
 /**
- * DAU, WAU and MAU over time as three small charts on one shared day axis.
- * Each keeps its own scale: on one axis MAU flattens DAU into the floor and
- * the daily line, the one that moves, is the one you cannot read.
+ * One small chart per metric on a shared day axis. Each keeps its own scale:
+ * on one axis the biggest series flattens the others into the floor.
  */
-function ActiveUsersHistory() {
+function History({ url, metrics, note, partialLast = true }: Props) {
   const { t, locale } = useLocale();
-  const [days, setDays] = useState<ActiveDay[] | null>(null);
+  const [days, setDays] = useState<HistoryDay[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [range, setRange] = useState<Range>("all");
@@ -64,25 +83,25 @@ function ActiveUsersHistory() {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch("/api/stats/active-history");
+        const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = (await res.json()) as { days: ActiveDay[] };
+        const json = (await res.json()) as { days: HistoryDay[] };
         if (!cancelled) setDays(json.days);
       } catch (e) {
-        log.error("fetch failed", { message: e instanceof Error ? e.message : String(e) });
+        log.error("fetch failed", { url, message: e instanceof Error ? e.message : String(e) });
         if (!cancelled) setFailed(true);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [url, attempt]);
 
   const shown = useMemo(() => (days ? sliceRange(days, range) : []), [days, range]);
   if (failed) {
     return (
       <div className="flex flex-col items-center gap-2 border-t border-zinc-200 px-3 py-4 text-center">
-        <p className="text-xs text-zinc-500">{t("stats.active.failed")}</p>
+        <p className="text-xs text-zinc-500">{t("stats.history.failed")}</p>
         <button
           type="button"
           onClick={() => {
@@ -91,7 +110,7 @@ function ActiveUsersHistory() {
           }}
           className="rounded-full bg-zinc-100 px-3 py-1 text-[12px] font-semibold text-zinc-700"
         >
-          {t("stats.active.retry")}
+          {t("stats.history.retry")}
         </button>
       </div>
     );
@@ -106,13 +125,17 @@ function ActiveUsersHistory() {
   if (shown.length < 2) {
     return (
       <p className="border-t border-zinc-200 px-3 py-4 text-center text-xs text-zinc-500">
-        {t("stats.active.empty")}
+        {t("stats.history.empty")}
       </p>
     );
   }
 
   const last = shown.length - 1;
-  const at = picked !== null && picked <= last ? picked : last;
+  // Rates arrive late (a D7 is known a week on), so the newest days can be
+  // empty: start on the newest day that has any value, not on a row of dashes.
+  let newest = last;
+  while (newest > 0 && metrics.every((m) => metricValue(shown[newest], m.key) === null)) newest--;
+  const at = picked !== null && picked <= last ? picked : newest;
   const point = shown[at];
   const fmtDay = (day: string, withYear = false) =>
     new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, {
@@ -121,6 +144,8 @@ function ActiveUsersHistory() {
       ...(withYear ? { year: "numeric" } : {}),
       timeZone: "UTC",
     });
+  const fmt = (m: HistoryMetric, v: number | null) =>
+    v === null ? "-" : m.format ? m.format(v) : v.toLocaleString();
 
   const pick = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -132,7 +157,7 @@ function ActiveUsersHistory() {
   return (
     <div className="flex flex-col gap-3 border-t border-zinc-200 p-3">
       <div className="flex items-center justify-end gap-2">
-        <div className="flex gap-1" role="group" aria-label={t("stats.active.range")}>
+        <div className="flex gap-1" role="group" aria-label={t("stats.history.range")}>
           {RANGES.map((r) => (
             <button
               key={r}
@@ -146,7 +171,7 @@ function ActiveUsersHistory() {
                 range === r ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-600"
               }`}
             >
-              {r === "all" ? t("stats.active.all") : `${r}d`}
+              {r === "all" ? t("stats.history.all") : `${r}d`}
             </button>
           ))}
         </div>
@@ -154,8 +179,8 @@ function ActiveUsersHistory() {
 
       <p className="text-center text-[12px] font-semibold text-zinc-700">
         {fmtDay(point.day, true)}
-        {at === last && (
-          <span className="font-normal text-zinc-400"> ({t("stats.active.today")})</span>
+        {partialLast && at === last && (
+          <span className="font-normal text-zinc-400"> ({t("stats.history.today")})</span>
         )}
       </p>
 
@@ -169,8 +194,16 @@ function ActiveUsersHistory() {
           if (e.pointerType === "mouse") setPicked(null);
         }}
       >
-        {METRICS.map((m) => (
-          <Panel key={m} metric={m} label={t(`stats.card.${m}`)} maxLabel={t("stats.active.max")} days={shown} at={at} />
+        {metrics.map((m) => (
+          <Panel
+            key={m.key}
+            label={m.label}
+            maxLabel={t("stats.history.max")}
+            values={shown.map((d) => metricValue(d, m.key))}
+            fmt={(v) => fmt(m, v)}
+            at={at}
+            partialLast={partialLast}
+          />
         ))}
         <span
           aria-hidden
@@ -183,64 +216,67 @@ function ActiveUsersHistory() {
         <span>{fmtDay(shown[0].day)}</span>
         <span>{fmtDay(shown[last].day)}</span>
       </div>
-      <p className="text-[12px] leading-snug text-zinc-400">{t("stats.active.note")}</p>
+      <p className="text-[12px] leading-snug text-zinc-400">{note}</p>
 
-      <table className="sr-only">
-        <caption>{t("stats.active.overTime")}</caption>
-        <thead>
-          <tr>
-            <th>{t("stats.active.day")}</th>
-            <th>DAU</th>
-            <th>WAU</th>
-            <th>MAU</th>
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((d) => (
-            <tr key={d.day}>
-              <td>{d.day}</td>
-              <td>{d.dau}</td>
-              <td>{d.wau}</td>
-              <td>{d.mau}</td>
+      {/* sr-only on a wrapper: a table ignores width: 1px and grows to its
+          content, so on its own it widened the page on small phones. */}
+      <div className="sr-only">
+        <table>
+          <caption>{t("stats.history.overTime")}</caption>
+          <thead>
+            <tr>
+              <th>{t("stats.history.day")}</th>
+              {metrics.map((m) => (
+                <th key={m.key}>{m.label}</th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {shown.map((d) => (
+              <tr key={d.day}>
+                <td>{d.day}</td>
+                {metrics.map((m) => (
+                  <td key={m.key}>{fmt(m, metricValue(d, m.key))}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 function Panel({
-  metric,
   label,
   maxLabel,
-  days,
+  values,
+  fmt,
   at,
+  partialLast,
 }: {
-  metric: Metric;
   label: string;
   maxLabel: string;
-  days: ActiveDay[];
+  values: Array<number | null>;
+  fmt: (v: number | null) => string;
   at: number;
+  partialLast: boolean;
 }) {
-  const values = days.map((d) => d[metric]);
-  const max = Math.max(1, ...values);
-  const { line, area, partial } = linePath(values, max, W, H);
+  const max = seriesMax(values);
+  const scale = max > 0 ? max : 1;
+  const { line, area, partial } = linePath(values, scale, W, H, partialLast);
   const last = values.length - 1;
-  const dotX = (at / last) * 100;
-  const dotY = (1 - values[at] / max) * 100;
+  const v = values[at];
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between">
         <span className="text-xs font-semibold text-zinc-700">
           {label}
           <span className="ml-1.5 font-normal tabular-nums text-zinc-400">
-            {maxLabel} {max.toLocaleString()}
+            {maxLabel} {fmt(max)}
           </span>
         </span>
-        <span className="mk-num text-lg leading-none text-zinc-900">
-          {values[at].toLocaleString()}
-        </span>
+        <span className="mk-num text-lg leading-none text-zinc-900">{fmt(v)}</span>
       </div>
       <div className="relative h-14">
         <svg
@@ -257,11 +293,13 @@ function Panel({
             <path d={partial} fill="none" className="stroke-mine" strokeWidth={2} strokeDasharray="3 3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           )}
         </svg>
-        <span
-          aria-hidden
-          className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-mine"
-          style={{ left: `${dotX}%`, top: `${dotY}%` }}
-        />
+        {v !== null && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-mine"
+            style={{ left: `${(at / last) * 100}%`, top: `${(1 - v / scale) * 100}%` }}
+          />
+        )}
       </div>
     </div>
   );
