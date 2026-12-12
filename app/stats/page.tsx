@@ -383,9 +383,9 @@ function RunsSection({ data }: { data: Analytics }) {
       <HistoryChart
         url="/api/stats/runs-history"
         metrics={[
-          { key: "minutes", label: t("stats.history.duration"), format: (v) => `${v} min` },
-          { key: "typicalKm", label: t("stats.history.distance"), format: km },
-          { key: "typicalBlocks", label: t("stats.history.blocks") },
+          { key: "minutes", label: t("stats.history.perRoute.duration"), format: (v) => `${v} min` },
+          { key: "typicalKm", label: t("stats.history.perRoute.distance"), format: km },
+          { key: "typicalBlocks", label: t("stats.history.perRoute.blocks") },
         ]}
         note={t("stats.typical.note")}
       />
@@ -424,9 +424,9 @@ function RunsSection({ data }: { data: Analytics }) {
       <HistoryChart
         url="/api/stats/runs-history"
         metrics={[
-          { key: "runs", label: t("stats.history.routes") },
-          { key: "blocks", label: t("stats.history.blocks") },
-          { key: "km", label: t("stats.history.distance"), format: km },
+          { key: "runs", label: t("stats.history.perDay.routes") },
+          { key: "blocks", label: t("stats.history.perDay.blocks") },
+          { key: "km", label: t("stats.history.perDay.distance"), format: km },
         ]}
         note={t("stats.runs.note")}
       />

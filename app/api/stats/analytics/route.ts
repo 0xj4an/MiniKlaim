@@ -67,9 +67,16 @@ async function computeAnalytics() {
     db.execute(
       sql`SELECT COUNT(DISTINCT mint_tx_hash)::int AS c FROM hexes WHERE minted_at >= now() - interval '7 days' AND mint_tx_hash IS NOT NULL`,
     ),
-    // Retention: average D1/D7/D30 return rate over last 60 days of cohorts.
+    // Retention: D1/D7/D30 over the last 60 days of cohorts (D30: 90 to 30).
     // A "cohort day" = day of user's first run. Returned = ran at least one
     // more time exactly N days later (within 24h grace).
+    //
+    // The rate is returned players over new players summed across the
+    // window, the same weighting as the chart (lib/stats/retentionPool.ts).
+    // It used to be AVG of each day's rate, which let a 3-player day weigh as
+    // much as a 300-player one and skipped days where nobody came back (the
+    // LEFT JOIN left them null): D30 read 6% while the cohorts said under 2%.
+    // A cohort only counts once its day N has fully passed.
     db.execute(sql`
       WITH first_runs AS (
         SELECT user_address, DATE_TRUNC('day', MIN(started_at)) AS cohort_day
@@ -80,7 +87,7 @@ async function computeAnalytics() {
         SELECT cohort_day, COUNT(*)::float AS cohort_size
         FROM first_runs
         WHERE cohort_day >= NOW() - INTERVAL '60 days'
-          AND cohort_day < NOW() - INTERVAL '1 day'
+          AND cohort_day + INTERVAL '2 days' <= DATE_TRUNC('day', NOW())
         GROUP BY cohort_day
       ),
       d1 AS (
@@ -95,7 +102,7 @@ async function computeAnalytics() {
         GROUP BY fr.cohort_day
       )
       SELECT COALESCE(
-        AVG(d1.returned / c.cohort_size),
+        SUM(COALESCE(d1.returned, 0)) / NULLIF(SUM(c.cohort_size), 0),
         0
       )::float AS c,
       COALESCE(SUM(c.cohort_size), 0)::int AS n
@@ -112,7 +119,7 @@ async function computeAnalytics() {
         SELECT cohort_day, COUNT(*)::float AS cohort_size
         FROM first_runs
         WHERE cohort_day >= NOW() - INTERVAL '60 days'
-          AND cohort_day < NOW() - INTERVAL '7 days'
+          AND cohort_day + INTERVAL '8 days' <= DATE_TRUNC('day', NOW())
         GROUP BY cohort_day
       ),
       d7 AS (
@@ -127,7 +134,7 @@ async function computeAnalytics() {
         GROUP BY fr.cohort_day
       )
       SELECT COALESCE(
-        AVG(d7.returned / c.cohort_size),
+        SUM(COALESCE(d7.returned, 0)) / NULLIF(SUM(c.cohort_size), 0),
         0
       )::float AS c,
       COALESCE(SUM(c.cohort_size), 0)::int AS n
@@ -144,7 +151,7 @@ async function computeAnalytics() {
         SELECT cohort_day, COUNT(*)::float AS cohort_size
         FROM first_runs
         WHERE cohort_day >= NOW() - INTERVAL '90 days'
-          AND cohort_day < NOW() - INTERVAL '30 days'
+          AND cohort_day + INTERVAL '31 days' <= DATE_TRUNC('day', NOW())
         GROUP BY cohort_day
       ),
       d30 AS (
@@ -159,7 +166,7 @@ async function computeAnalytics() {
         GROUP BY fr.cohort_day
       )
       SELECT COALESCE(
-        AVG(d30.returned / c.cohort_size),
+        SUM(COALESCE(d30.returned, 0)) / NULLIF(SUM(c.cohort_size), 0),
         0
       )::float AS c,
       COALESCE(SUM(c.cohort_size), 0)::int AS n
