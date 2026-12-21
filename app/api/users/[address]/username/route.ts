@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { createLogger } from "@/lib/logger";
 import { getChain, parseChainKey } from "@/lib/onchain/chains";
-import { requestHasOwnerKey } from "@/lib/ownerKey";
+import { requestOwnerKeyState } from "@/lib/ownerKey";
 import { ensurePlayer } from "@/lib/players";
 import { shortAddress } from "@/lib/shortAddress";
 
@@ -51,10 +51,17 @@ export async function POST(
     .where(eq(users.address, lower))
     .limit(1);
   const firstName = !current?.username;
-  if (!firstName && !(await requestHasOwnerKey(request, lower))) {
-    log.warn("username change without the owner key", { address: lower });
+  const keyState = firstName ? "ok" : await requestOwnerKeyState(request, lower);
+  if (keyState !== "ok") {
+    log.warn("username change without the owner key", { address: lower, keyState });
+    // `replaced`: this phone's key was replaced from another phone. The code
+    // stays proof-needed so older clients still show their message.
     return NextResponse.json(
-      { error: "this phone cannot change this wallet's name", code: "proof-needed" },
+      {
+        error: "this phone cannot change this wallet's name",
+        code: "proof-needed",
+        ...(keyState === "replaced" ? { replaced: true } : {}),
+      },
       { status: 403 },
     );
   }
