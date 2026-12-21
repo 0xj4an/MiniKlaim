@@ -75,11 +75,11 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
   });
 
   it("ships only the ungated ids", () => {
-    for (const gated of [56, 57, 58, 59, 60, 61, 62, 63, 68, 74, 75, 76, 77, 79, 80, 92, 93]) {
+    for (const gated of [56, 57, 58, 59, 60, 61, 62, 63, 68, 74, 75, 76, 77, 79, 80, 89, 90, 92, 93]) {
       expect(ids).not.toContain(gated);
       expect(BADGE_META[gated]).toBeUndefined();
     }
-    for (const live of [64, 65, 66, 67, 69, 70, 71, 72, 73, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 94]) {
+    for (const live of [64, 65, 66, 67, 69, 70, 71, 72, 73, 78, 81, 82, 83, 84, 85, 86, 87, 88, 91, 94]) {
       expect(ids).toContain(live);
     }
   });
@@ -107,8 +107,9 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
     expect(at({ hexesOwned: 1_000_000 })).toEqual(expect.arrayContaining([69, 70, 71, 72, 73]));
     expect(at({ conquests: 10 })).toContain(85);
     expect(at({ conquests: 1_000_000 })).not.toContain(79);
-    expect(at({ bestRunHexes: 2_500 })).toEqual(expect.arrayContaining([16, 81, 82, 91, 83, 89, 90]));
-    expect(at({ bestRunHexes: 2_499 })).not.toContain(90);
+    expect(at({ bestRunHexes: 500 })).toEqual(expect.arrayContaining([16, 81, 82, 91, 83]));
+    expect(at({ bestRunHexes: 499 })).not.toContain(83);
+    expect(at({ bestRunHexes: 1_000_000 })).not.toContain(89);
     expect(at({ bestRunDistance: 2_000 })).toContain(94);
     expect(at({ bestRunDistance: 4_999 })).not.toContain(87);
     expect(at({ bestRunDistance: 5_000 })).toContain(87);

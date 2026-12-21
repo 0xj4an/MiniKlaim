@@ -123,8 +123,6 @@ export const BADGE_RULES: ReadonlyArray<
   ["landslide", "bestRunHexes", 100],
   ["downpour", "bestRunHexes", 250],
   ["blitz", "bestRunHexes", 500],
-  ["storm", "bestRunHexes", 1_000],
-  ["hurricane", "bestRunHexes", 2_500],
   ["stroll", "bestRunDistance", 2_000],
   ["fiveK", "bestRunDistance", 5_000],
   ["warmUp", "lifetimeDistance", 10_000],

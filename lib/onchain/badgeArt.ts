@@ -7,7 +7,7 @@
 // single-run 16-19, distance 20-25, streaks 26-33, cities 34-42, conquest
 // 43-47, countries 48-55. From 64 on, ids are assigned in approval order and
 // mix categories; badgeCatalog.ts BADGE_GROUPS puts each in its ladder.
-// 56-63 (crew) and 68, 74-77, 79, 80, 92, 93 (gated) are not here yet.
+// 56-63 (crew) and 68, 74-77, 79, 80, 89, 90, 92, 93 (gated) are not here yet.
 
 export type BadgeMeta = { name: string; description: string };
 
@@ -88,8 +88,6 @@ export const BADGE_META: Record<number, BadgeMeta> = {
   86: { name: "Roamer", description: "Own blocks in 5 cities" },
   87: { name: "5K", description: "Cover 5 km in a single run" },
   88: { name: "Warm-up", description: "Cover 10 km in total" },
-  89: { name: "Storm", description: "Capture 1,000 blocks in a single run" },
-  90: { name: "Hurricane", description: "Capture 2,500 blocks in a single run" },
   91: { name: "Downpour", description: "Capture 250 blocks in a single run" },
   94: { name: "Stroll", description: "Cover 2 km in a single run" },
 };
@@ -169,8 +167,6 @@ export const BADGE_META_ES: Record<number, BadgeMeta> = {
   86: { name: "Andariego", description: "Cuadras en 5 ciudades" },
   87: { name: "5K", description: "Recorre 5 km en una ruta" },
   88: { name: "Calentamiento", description: "Recorre 10 km en total" },
-  89: { name: "Tormenta", description: "Captura 1,000 cuadras en una ruta" },
-  90: { name: "Huracán", description: "Captura 2,500 cuadras en una ruta" },
   91: { name: "Aguacero", description: "Captura 250 cuadras en una ruta" },
   94: { name: "Paseo", description: "Recorre 2 km en una ruta" },
 };
@@ -334,8 +330,6 @@ const GLYPHS: Record<number, string> = {
   82: motifNum(M_BOLT, "100", 28),
   91: motifNum(M_BOLT, "250", 28),
   83: motifNum(M_BOLT, "500", 28),
-  89: motifNum(M_BOLT, "1K", 30),
-  90: motifNum(M_BOLT, "2.5K", 26),
   // Best run, distance.
   87: num("5K", 46),
   94: kmFigure("2"),

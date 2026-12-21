@@ -47,7 +47,7 @@ export const BADGE_GROUPS: { en: string; es: string; ids: number[] }[] = [
   {
     en: "Single run",
     es: "Una ruta",
-    ids: [16, 81, 82, 91, 83, 89, 90, 94, 87, 17, 18, 19],
+    ids: [16, 81, 82, 91, 83, 94, 87, 17, 18, 19],
   },
   { en: "Distance", es: "Distancia", ids: [88, 20, 21, 78, 22, 23, 24, 25] },
   { en: "Streaks", es: "Rachas", ids: [26, 66, 27, 28, 29, 30, 31, 32, 33] },
