@@ -251,6 +251,21 @@ type EventMap = {
     capped?: boolean;
   };
   batch_claim_error: { status: number; count: number };
+  /**
+   * Queued blocks thrown away for good: the server said too late (410), this
+   * phone cannot prove it played the run (403, or no token stored), or the
+   * run ended and late blocks are not taken (409). runAgeMin is null when
+   * the start time is unknown (the sweep).
+   */
+  run_queue_dropped: {
+    reason: "late_window_closed" | "forbidden" | "ended" | "no_token";
+    count: number;
+    runAgeMin: number | null;
+  };
+  /** A claim got 409 mid-run: the run page stops and leaves the queue to the sweep. */
+  run_queue_handed_over: { count: number; runAgeMin: number | null };
+  /** The sweep sent blocks of a run no longer on screen and the server took them. */
+  run_queue_late_accepted: { count: number };
   /** The server refused this run's uploads for good; the player was told. */
   run_claim_refused: { has_token: boolean };
   /** A tab older than the live build reloaded itself after a refusal. */

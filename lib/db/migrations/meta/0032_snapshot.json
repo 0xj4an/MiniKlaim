@@ -1,5 +1,5 @@
 {
-  "id": "02c283a6-d2ea-48a3-84a7-6d28a46df433",
+  "id": "f52c5fb4-bba4-448a-8208-9bae585f3cff",
   "prevId": "0ab61c60-c1df-401a-82de-15c8405ea992",
   "version": "7",
   "dialect": "postgresql",
@@ -1264,6 +1264,32 @@
           "primaryKey": false,
           "notNull": false
         },
+        "auto_closed_at": {
+          "name": "auto_closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "late_allowance": {
+          "name": "late_allowance",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "late_claims": {
+          "name": "late_claims",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "late_after_close": {
+          "name": "late_after_close",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "time_zone": {
           "name": "time_zone",
           "type": "text",
@@ -1542,12 +1568,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "fee_wei": {
-          "name": "fee_wei",
-          "type": "numeric(78, 0)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1566,21 +1586,6 @@
               "asc": true,
               "nulls": "last"
             },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sponsored_mints_created_idx": {
-          "name": "sponsored_mints_created_idx",
-          "columns": [
             {
               "expression": "created_at",
               "isExpression": false,

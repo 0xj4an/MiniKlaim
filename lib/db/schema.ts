@@ -106,6 +106,18 @@ export const runs = pgTable(
       .notNull()
       .defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
+    // Set when the server closed the run for lack of activity
+    // (lib/runs/autoClose.ts), never by /finish.
+    autoClosedAt: timestamp("auto_closed_at", { withTimezone: true }),
+    // Late claims (lib/runs/lateClaims.ts): blocks the phone still had queued
+    // when the run ended may land for a while after. lateAllowance is the
+    // queue size the phone declared at /finish (null: none declared);
+    // lateClaims counts blocks taken late; lateAfterClose those of them that
+    // landed after a challenge this run counts for had closed, which the
+    // challenge then leaves out.
+    lateAllowance: integer("late_allowance"),
+    lateClaims: integer("late_claims").notNull().default(0),
+    lateAfterClose: integer("late_after_close").notNull().default(0),
     // IANA zone the phone reported when this run started. The streak cuts
     // this run's day in it, so a later trip does not move past days. Null
     // for runs from before 17 Nov 2026 that had no saved zone, and from
