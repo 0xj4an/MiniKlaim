@@ -1,7 +1,7 @@
-import { and, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { hexActions, hexes, runs, users } from "@/lib/db/schema";
+import { challenges, hexActions, hexes, runs, users } from "@/lib/db/schema";
 import { cellToLatLng } from "h3-js";
 import { checkAirborneBatch, snapshotGround, type FlightProof } from "@/lib/runs/flightCheck";
 import { BEARING_MIN_KM, bearingDeg, distanceKm } from "@/lib/runs/flightMatch";
@@ -11,6 +11,7 @@ import { countryForHex } from "@/lib/geo/country";
 import { detectDrops, type FoundDrop } from "@/lib/drops/detect";
 import { createLogger } from "@/lib/logger";
 import { hexClaimAction } from "@/lib/runs/claimDecision";
+import { lateVerdict } from "@/lib/runs/lateClaims";
 import { isHexStrengthEnabled, playerKey } from "@/lib/runs/hexStrength";
 import { isMoveMode, tooFastForMode } from "@/lib/runs/moveMode";
 import { applyStrengthBatch } from "@/lib/runs/strengthClaim";
@@ -106,6 +107,9 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
       id: runs.id,
       userAddress: runs.userAddress,
       endedAt: runs.endedAt,
+      autoClosedAt: runs.autoClosedAt,
+      lateAllowance: runs.lateAllowance,
+      lateClaims: runs.lateClaims,
       startedAt: runs.startedAt,
       distanceMeters: runs.distanceMeters,
       lastH3: runs.lastH3,
@@ -136,9 +140,29 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
     log.warn("claim without the run token", { runId: id });
     return NextResponse.json({ error: "not your run" }, { status: 403 });
   }
-  if (run.endedAt) {
-    return NextResponse.json({ error: "run already ended" }, { status: 409 });
+  // An ended run still takes the blocks the phone had queued, within the
+  // late window and cap (lib/runs/lateClaims.ts), through the same guard.
+  // They land unminted; the settle backlog mints them.
+  const late = run.endedAt
+    ? lateVerdict(
+        {
+          endedAt: run.endedAt,
+          autoClosedAt: run.autoClosedAt,
+          lastClaimAt: run.lastClaimAt,
+          startedAt: run.startedAt,
+          declaredMode: run.declaredMode,
+          lateAllowance: run.lateAllowance,
+          lateClaims: run.lateClaims,
+        },
+        new Date(),
+      )
+    : null;
+  if (late && late.ok === false) {
+    log.info("late batch refused", { runId: id, player: run.userAddress, reason: late.reason, hexes: items.length });
+    return NextResponse.json({ error: "late window closed", reason: late.reason }, { status: 410 });
   }
+  // Past the cap the rest of the batch is refused; the phone drops it.
+  const overCap = late?.ok && items.length > late.remaining ? items.splice(late.remaining) : [];
 
   timing.mark("body+run");
 
@@ -193,6 +217,15 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
   // upload it. See crossedAt in lib/runs/movementGuard.ts.
   const lastAt = run.lastClaimAt ?? run.startedAt;
   const crossed = crossedAt({ now, lastAt, ages: moving.map((raw) => raw.ageMs) });
+  if (late?.ok && crossed > late.limitAt) {
+    log.warn("late batch crossed after the run ended", {
+      runId: id,
+      player: run.userAddress,
+      crossedAt: crossed.toISOString(),
+      limitAt: late.limitAt.toISOString(),
+    });
+    return NextResponse.json({ error: "late window closed", reason: "crossing" }, { status: 410 });
+  }
   const queuedSec = Math.round((now.getTime() - crossed.getTime()) / 1000);
   if (queuedSec >= 60) {
     log.warn("late batch: timed at when it was crossed", {
@@ -642,6 +675,43 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
       .where(eq(runs.id, id));
   }
 
+  if (late?.ok && run.endedAt) {
+    const taken = moving.length;
+    const landed = newlyCaptured + reinforcedDelta;
+    // A challenge this run counts for that has closed since: these blocks
+    // must not change it (missionRunsOf leaves them out).
+    const [closedSince] =
+      landed > 0
+        ? await db
+            .select({ id: challenges.id })
+            .from(challenges)
+            .where(
+              and(
+                lte(challenges.opensAt, run.startedAt),
+                gte(challenges.closesAt, run.endedAt),
+                lte(challenges.closesAt, now),
+              ),
+            )
+            .limit(1)
+        : [];
+    await db
+      .update(runs)
+      .set({
+        lateClaims: sql`${runs.lateClaims} + ${taken}`,
+        ...(closedSince ? { lateAfterClose: sql`${runs.lateAfterClose} + ${landed}` } : {}),
+      })
+      .where(eq(runs.id, id));
+    log.info("run_queue_late_accepted", {
+      runId: id,
+      player: run.userAddress,
+      count: taken,
+      landed,
+      refusedOverCap: overCap.length,
+      minutesAfterEnd: Math.round((now.getTime() - run.endedAt.getTime()) / 60_000),
+      afterChallengeClose: Boolean(closedSince),
+    });
+  }
+
   timing.mark("write");
 
   // Treasures: found on any accepted pass (capture, reinforce, attack or
@@ -690,6 +760,10 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
       ok: true,
       alreadyOwned: only?.alreadyOwned === true,
     });
+  }
+
+  for (const raw of overCap) {
+    results.push({ h3: typeof raw.h3 === "string" ? raw.h3 : "", rejected: { reason: "late-cap" } });
   }
 
   return NextResponse.json({

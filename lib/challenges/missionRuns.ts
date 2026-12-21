@@ -19,7 +19,7 @@ export function missionsOf(c: Pick<Challenge, "id" | "missions">): Mission[] {
  * The runs that count for a challenge's missions: started once it opened and
  * finished before it closed, by any of the player's wallets. A run still open
  * at the close does not count, the same way a badge minted after the draw
- * does not.
+ * does not, and neither do late blocks that landed after the close.
  */
 export async function missionRunsOf(
   database: Db,
@@ -33,6 +33,7 @@ export async function missionRunsOf(
       timeZone: runs.timeZone,
       claimed: runs.hexesClaimed,
       reinforced: runs.hexesReinforced,
+      lateAfterClose: runs.lateAfterClose,
     })
     .from(runs)
     .where(
@@ -49,6 +50,8 @@ export async function missionRunsOf(
   return rows.map((r) => ({
     endedAt: r.endedAt as Date,
     timeZone: r.timeZone,
-    blocks: r.claimed + r.reinforced,
+    // Blocks that landed late, after a challenge this run counts for had
+    // closed, never change it (lib/runs/lateClaims.ts).
+    blocks: Math.max(0, r.claimed + r.reinforced - r.lateAfterClose),
   }));
 }

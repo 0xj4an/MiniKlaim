@@ -51,6 +51,7 @@ describe.skipIf(!db)("closeIdleRuns (database)", () => {
     expect(closed.map((r) => r.id).sort()).toEqual([ID(1), ID(2)]);
     const one = await get(1);
     expect(one.endedAt?.getTime()).toBe(hoursAgo(2.5).getTime());
+    expect(one.autoClosedAt?.getTime()).toBe(NOW.getTime());
     // Never captured: ends 2 h after the start.
     expect((await get(2)).endedAt?.getTime()).toBe(hoursAgo(1).getTime());
   });

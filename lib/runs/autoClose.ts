@@ -21,8 +21,8 @@ export type ClosedRun = {
 /**
  * Close open runs with no activity (last block, or the start when there is
  * none) for `idleHours`. The run ends at its last block, or `idleHours` after
- * the start when it has none, so the duration in history stays honest. A
- * long run that keeps capturing stays open.
+ * the start when it has none, so the duration in history stays honest, and
+ * it is marked auto_closed_at. A long run that keeps capturing stays open.
  */
 export async function closeIdleRuns(
   database: Db,
@@ -35,6 +35,7 @@ export async function closeIdleRuns(
     .update(runs)
     .set({
       endedAt: sql`coalesce(${runs.lastClaimAt}, ${runs.startedAt} + interval '${hours} hours')`,
+      autoClosedAt: now,
     })
     .where(
       and(

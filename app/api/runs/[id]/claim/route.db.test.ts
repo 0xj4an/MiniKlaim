@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { latLngToCell } from "h3-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { hexActions, hexes, runs, users } from "@/lib/db/schema";
+import { challenges, hexActions, hexes, runs, users } from "@/lib/db/schema";
 import { hashRunToken, RUN_TOKEN_HEADER } from "@/lib/onchain/sponsorRules";
 
 // The whole claim route against a disposable database with the migrations
@@ -27,6 +27,16 @@ let POST: (
   request: Request,
   ctx: { params: Promise<{ id: string }> },
 ) => Promise<Response>;
+
+const send = (items: Array<{ h3: string; ageMs?: number }>) =>
+  POST(
+    new Request(`http://test/api/runs/${RUN}/claim`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", [RUN_TOKEN_HEADER]: TOKEN },
+      body: JSON.stringify({ hexes: items }),
+    }),
+    { params: Promise.resolve({ id: RUN }) },
+  );
 
 const claim = async (items: Array<{ h3: string; ageMs?: number }>) => {
   const res = await POST(
@@ -141,5 +151,120 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
     }
     const owned = await db!.select().from(hexes).where(inArray(hexes.h3Id, road));
     expect(owned.length).toBe(0);
+  });
+
+  describe("late blocks on an ended run", () => {
+    const CH = "b034-late-test";
+    const minAgo = (m: number) => new Date(Date.now() - m * 60_000);
+    const results = async (res: Response) => ((await res.json()) as { results: Row[] }).results;
+    const theRun = async () => (await db!.select().from(runs).where(eq(runs.id, RUN)))[0];
+
+    beforeEach(async () => {
+      await db!.delete(challenges).where(eq(challenges.id, CH));
+    });
+    afterAll(async () => {
+      await db!.delete(challenges).where(eq(challenges.id, CH));
+    });
+
+    // Ten blocks down the road on foot, then the run ended.
+    async function ended(opts: { endMin: number; lastMin?: number; allowance?: number | null; autoClosedMin?: number }) {
+      const last = opts.lastMin ?? opts.endMin;
+      await db!.insert(runs).values({
+        id: RUN,
+        claimTokenHash: hashRunToken(TOKEN),
+        userAddress: A,
+        startedAt: minAgo(last + 10),
+        declaredMode: "foot",
+        lastH3: road[9],
+        lastClaimAt: minAgo(last),
+        endedAt: minAgo(opts.endMin),
+        autoClosedAt: opts.autoClosedMin === undefined ? null : minAgo(opts.autoClosedMin),
+        lateAllowance: opts.allowance === undefined ? 50 : opts.allowance,
+      });
+    }
+    // Blocks 10..10+n crossed on foot from the last claim, the newest at `newestMin` ago.
+    const walk = (n: number, newestMin: number) =>
+      road.slice(10, 10 + n).map((h3, i) => ({ h3, ageMs: (newestMin + (n - 1 - i) * 0.05) * 60_000 }));
+
+    it("takes a finished run's queue, unminted, and counts it as late", async () => {
+      await ended({ endMin: 30, lastMin: 31 });
+      const { endedAt } = await theRun();
+      const res = await send(walk(10, 30));
+      expect(res.status).toBe(200);
+      expect((await results(res)).filter((r) => r.rejected).length).toBe(0);
+      const owned = await db!
+        .select({ mintedAt: hexes.mintedAt })
+        .from(hexes)
+        .where(inArray(hexes.h3Id, road.slice(10, 20)));
+      expect(owned.length).toBe(10);
+      expect(owned.every((h) => h.mintedAt === null)).toBe(true);
+      const r = await theRun();
+      expect(r.lateClaims).toBe(10);
+      expect(r.hexesClaimed).toBe(10);
+      expect(r.lastH3).toBe(road[19]);
+      // The end does not move, so no challenge boundary moves with it.
+      expect(r.endedAt!.getTime()).toBe(endedAt.getTime());
+    });
+
+    it("stops at the declared queue size", async () => {
+      await ended({ endMin: 30, lastMin: 31, allowance: 4 });
+      const got = await results(await send(walk(10, 30)));
+      expect(got.filter((r) => r.rejected?.reason === "late-cap").length).toBe(6);
+      expect((await theRun()).lateClaims).toBe(4);
+      const again = await send(walk(10, 30).slice(4));
+      expect(again.status).toBe(410);
+    });
+
+    it("refuses blocks crossed more than 2 min after the end", async () => {
+      await ended({ endMin: 30, lastMin: 31 });
+      const res = await send(walk(5, 20));
+      expect(res.status).toBe(410);
+      expect(await res.json()).toMatchObject({ reason: "crossing" });
+    });
+
+    it("still runs the movement guard from the run's last block", async () => {
+      await ended({ endMin: 30, lastMin: 30.1 });
+      // Five km away five seconds after the last block, on foot.
+      const got = await results(await send([{ h3: road[300], ageMs: 30 * 60_000 }]));
+      expect(got[0].rejected).toBeTruthy();
+    });
+
+    it("410 once the window has passed or with no declared queue", async () => {
+      await ended({ endMin: 370 });
+      expect((await send(walk(2, 370))).status).toBe(410);
+      await db!.delete(runs).where(eq(runs.id, RUN));
+      await ended({ endMin: 30, lastMin: 31, allowance: null });
+      expect((await send(walk(2, 30))).status).toBe(410);
+    });
+
+    it("an auto-closed run takes what the phone crossed while it was quiet", async () => {
+      await ended({ endMin: 150, lastMin: 150, autoClosedMin: 20, allowance: null });
+      const res = await send(walk(10, 140));
+      expect(res.status).toBe(200);
+      expect((await results(res)).filter((r) => r.rejected).length).toBe(0);
+      expect((await theRun()).lateClaims).toBe(10);
+    });
+
+    it("blocks landing after a challenge closed do not change it", async () => {
+      await ended({ endMin: 30, lastMin: 31 });
+      await db!.insert(challenges).values({
+        id: CH,
+        titleEn: "late test",
+        titleEs: "late test",
+        badgeIds: [],
+        token: "0x0000000000000000000000000000000000000000",
+        entryAmount: "0",
+        seedAmount: "0",
+        winners: 1,
+        opensAt: minAgo(600),
+        entryClosesAt: minAgo(300),
+        closesAt: minAgo(5),
+        drawBlock: 0,
+      });
+      expect((await send(walk(10, 30))).status).toBe(200);
+      const r = await theRun();
+      expect(r.hexesClaimed).toBe(10);
+      expect(r.lateAfterClose).toBe(10);
+    });
   });
 });
