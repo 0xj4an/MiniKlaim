@@ -633,9 +633,10 @@ export const dictionaries = {
     "challenge.qualifiedMissions.one":
       "{n} of 1 entrant has completed every mission so far.",
     "challenge.notInYetMissions":
-      "You paid the entry, but you are not in the draw yet: {n} missions to go.",
+      "You paid the entry, but you are not in the draw yet: {n} to go.",
     "challenge.notInYetMissions.one":
-      "You paid the entry, but you are not in the draw yet: 1 mission to go.",
+      "You paid the entry, but you are not in the draw yet: 1 to go.",
+    "challenge.nudge.claimBadge": "Claim your {badge} badge to enter",
     "challenge.inDrawMissions": "You are in the draw: every mission is done.",
     "challenge.enteredMissions":
       "You are in the draw if every mission is done at the close.",
@@ -1609,9 +1610,10 @@ export const dictionaries = {
     "challenge.qualifiedMissions.one":
       "{n} de 1 inscrito ya completó todas las misiones.",
     "challenge.notInYetMissions":
-      "Pagaste la entrada, pero aún no estás en el sorteo: te faltan {n} misiones.",
+      "Pagaste la entrada, pero aún no estás en el sorteo: faltan {n}.",
     "challenge.notInYetMissions.one":
-      "Pagaste la entrada, pero aún no estás en el sorteo: te falta 1 misión.",
+      "Pagaste la entrada, pero aún no estás en el sorteo: falta 1.",
+    "challenge.nudge.claimBadge": "Reclama tu insignia {badge} para entrar",
     "challenge.inDrawMissions": "Ya estás en el sorteo: completaste todas las misiones.",
     "challenge.enteredMissions":
       "Estás en el sorteo si completas todas las misiones antes del cierre.",
