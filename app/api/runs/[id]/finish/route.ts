@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { runs } from "@/lib/db/schema";
 import { createLogger } from "@/lib/logger";
 import { RUN_TOKEN_HEADER, runTokenMatches } from "@/lib/onchain/sponsorRules";
+import { declaredPending } from "@/lib/runs/lateClaims";
 import { finalMoveMode } from "@/lib/runs/moveMode";
 import { leftoverDistance } from "@/lib/runs/validation";
 
@@ -32,10 +33,13 @@ export async function PATCH(
   const { id } = await params;
   const text = await request.text();
   let extra = 0;
+  // Blocks still queued on the phone: the most this run may take late.
+  let pending: number | null = null;
   if (text) {
     try {
-      const body = JSON.parse(text) as { distanceMeters?: unknown };
+      const body = JSON.parse(text) as { distanceMeters?: unknown; pending?: unknown };
       extra = leftoverDistance(body.distanceMeters);
+      pending = declaredPending(body.pending);
     } catch {
       extra = 0;
     }
@@ -63,6 +67,7 @@ export async function PATCH(
     .update(runs)
     .set({
       endedAt: sql`now()`,
+      ...(pending !== null ? { lateAllowance: pending } : {}),
       ...(extra > 0
         ? { distanceMeters: sql`${runs.distanceMeters} + ${extra}` }
         : {}),
