@@ -80,10 +80,15 @@ async function runWith(n: number, user: string, count: number) {
   );
 }
 
-async function spent(user: string, celo: bigint, createdAt?: Date) {
+async function spent(
+  user: string,
+  celo: bigint,
+  createdAt?: Date,
+  kind: "hexes" | "backlog" | "badges" | "tokens" = "hexes",
+) {
   await db!.insert(sponsoredMints).values({
     userAddress: user,
-    kind: "hexes",
+    kind,
     count: 1,
     txHash: TX,
     feeWei: celo.toString(),
@@ -218,5 +223,23 @@ describe.skipIf(!db)("daily sponsor ceiling (database)", () => {
     expect(res.stopped).toBe("budget-cap");
     expect(await pendingOf(1)).toBe(10);
   });
-});
 
+  it("each ceiling counts its own spend: claims are blocks and backlog, badges apart", async () => {
+    await spent(A, 1n * CELO, undefined, "hexes");
+    await spent(B, 2n * CELO, undefined, "backlog");
+    await spent(C, 4n * CELO, undefined, "badges");
+    await spent(C, 8n * CELO, undefined, "tokens");
+    const claims = await sponsorSpendToday(db as never, [A]);
+    expect(claims).toEqual({ totalWei: 3n * CELO, playerWei: 1n * CELO });
+    const badges = await sponsorSpendToday(db as never, [C], "badges");
+    expect(badges).toEqual({ totalWei: 4n * CELO, playerWei: 4n * CELO });
+  });
+
+  it("badge spend does not take room from the claim ceiling", async () => {
+    process.env.SPONSOR_DAILY_CELO_CAP = "1";
+    await spent(C, 5n * CELO, undefined, "badges");
+    await runWith(1, A, 10);
+    const a = await sponsorRunHexes(db as never, { runId: ID(1), player: A as never, chainKey: "celo" });
+    expect(a).toMatchObject({ status: "sponsored", minted: 10 });
+  });
+});
