@@ -62,8 +62,10 @@ export function useUserStatsState(address: string | null): {
         log.error("fetch stats failed", {
           message: e instanceof Error ? e.message : String(e),
         });
-        // Keep what was shown before; only mark this address as answered.
-        if (!cancelled) setState((s) => ({ key, stats: s?.stats ?? null }));
+        // Keep what was shown for this same address; never another wallet's
+        // numbers after a switch. Mark this address as answered either way.
+        if (!cancelled)
+          setState((s) => ({ key, stats: s?.key === key ? s.stats : null }));
       }
     })();
     return () => {
