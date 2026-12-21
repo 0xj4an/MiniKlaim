@@ -121,6 +121,59 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
     const next = await claim(road.slice(60, 63).map((h3) => ({ h3, ageMs: 0 })));
     expect(next.filter((r) => r.rejected).length).toBe(0);
   });
+  describe("every mode has a ceiling and the first batch is measured (B024)", () => {
+    const start = async (mode: string, startedMsAgo: number) =>
+      db!.insert(runs).values({
+        id: RUN,
+        claimTokenHash: hashRunToken(TOKEN),
+        userAddress: A,
+        startedAt: new Date(Date.now() - startedMsAgo),
+        declaredMode: mode,
+      });
+    // Blocks crossed one every `secPerBlock`, the last `lastMsAgo` ago.
+    const timed = (blocks: string[], secPerBlock: number, lastMsAgo: number) => {
+      const now = Date.now();
+      return blocks.map((h3, i) => ({ h3, ageMs: lastMsAgo + (blocks.length - 1 - i) * secPerBlock * 1000 + (now - Date.now()) }));
+    };
+
+    it("a run that sat 10 min before its first block keeps a car's first batch", async () => {
+      // Started indoors; 60 blocks at about 60 km/h once on the road.
+      await start("car", 11 * 60_000);
+      const got = await claim(timed(road.slice(0, 60), 1.05, 1_000));
+      expect(got.filter((r) => r.rejected).length).toBe(0);
+    });
+
+    it("a first batch on foot at car speed is not captured", async () => {
+      // 1 km in the 20 s since the start, declared on foot.
+      await start("foot", 20_000);
+      const got = await claim(timed(road.slice(0, 56), 0.33, 500));
+      expect(got.filter((r) => r.rejected).length).toBe(56);
+      const owned = await db!.select().from(hexes).where(inArray(hexes.h3Id, road.slice(0, 56)));
+      expect(owned.length).toBe(0);
+    });
+
+    it("a first batch further than a plane goes since the start is in the air", async () => {
+      // 1.4 km in the 6 s since the start, declared moto.
+      await start("moto", 6_500);
+      const got = await claim(timed(road.slice(0, 80), 0.075, 200));
+      expect(got.filter((r) => r.rejected?.reason === "in-flight").length).toBeGreaterThan(70);
+    });
+
+    it("an honest fast train keeps every block (0x2bba6b..., 17 Dec, up to 237)", async () => {
+      // About 230 km/h on a straight track, four uploads of 90 blocks.
+      const secPerBlock = 17.9 / (230 / 3.6);
+      const blocks = road.slice(0, 360);
+      await start("train", Math.round(blocks.length * secPerBlock * 1000) + 5_000);
+      let rejected = 0;
+      for (let b = 0; b < 4; b++) {
+        const part = blocks.slice(b * 90, b * 90 + 90);
+        const lastMsAgo = Math.round((blocks.length - 1 - (b * 90 + 89)) * secPerBlock * 1000);
+        rejected += (await claim(timed(part, secPerBlock, lastMsAgo))).filter((r) => r.rejected).length;
+      }
+      expect(rejected).toBe(0);
+    });
+  });
+
   it("refuses blocks from a caller without the run's token", async () => {
     await db!.insert(runs).values({
       id: RUN,
