@@ -152,6 +152,13 @@ export async function GET(request: Request) {
         hasEntered(db, c.id, linked),
         enteredAnyOther(db, c.id, linked),
       ]);
+      // A closed challenge shows its own result. The claim pays the wallet
+      // that asks, so only that wallet's own win counts here.
+      const wonHere =
+        !live &&
+        ((c.result as Result)?.winners ?? []).some(
+          (w) => w.toLowerCase() === address,
+        );
       body.player = {
         entered,
         // Paid into any earlier challenge, from any linked wallet.
@@ -167,6 +174,9 @@ export async function GET(request: Request) {
         // How far along each badge of this challenge the player is.
         progress: stats ? badgeProgress(stats, c.badgeIds) : [],
         previous,
+        // Where the prize of this challenge stands, so the card can claim it
+        // without a trip to the profile. Null: still open, or not a winner.
+        prize: wonHere ? await prizeState(c.dropId, [address]) : null,
         held: heldHere,
         heldKnown: heldRead !== null,
         claimable,

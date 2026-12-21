@@ -8,6 +8,7 @@ import { deviceTimeZone, useEnterChallenge } from "@/lib/challenges/useEnterChal
 import { useClaimTreasures } from "@/lib/drops/useClaimTreasures";
 import { formatPrize } from "@/lib/drops/format";
 import { ChallengeComeback } from "@/app/ChallengeComeback";
+import { PrizeClaim, type PrizeStatus } from "@/app/ChallengePrize";
 import { ChallengeReminder } from "@/app/ChallengeReminder";
 import { HexRing, Pips } from "@/app/Hex";
 import { comebackDue } from "@/lib/challenges/comeback";
@@ -15,7 +16,6 @@ import { entryStanding } from "@/lib/challenges/standing";
 import { useLocale } from "@/lib/i18n";
 import { badgeCopy } from "@/lib/onchain/badgeArt";
 import { useWallet } from "@/lib/wallet/useWallet";
-import { shareTo } from "@/lib/client/share";
 import {
   Chest,
   Confetti,
@@ -89,10 +89,15 @@ type Payload = {
     previous?: {
       entered: boolean;
       won: boolean;
-      prize: "unpaid" | "claimable" | "pending" | "claimed" | null;
+      prize: PrizeStatus | null;
       /** False between the close and the draw: no result to show yet. */
       drawn?: boolean;
     } | null;
+    /**
+     * This challenge's own prize for the connected wallet, once it is closed
+     * and that wallet is among its winners. Null otherwise.
+     */
+    prize?: PrizeStatus | null;
     allowance: string | null;
     balance: string | null;
   };
@@ -423,63 +428,13 @@ export function WeeklyChallenge() {
                     🎉{" "}
                     {t("challenge.prev.won").replace("{amount}", prevPerWinner)}
                   </p>
-                  {prevMine.prize === "claimed" || prize.state === "sent" ? (
-                    <>
-                      <p className="text-sm font-medium">
-                        ✅{" "}
-                        {t(
-                          prevMine.prize === "claimed"
-                            ? "challenge.prev.claimed"
-                            : "challenge.prev.sent",
-                        )}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          track("challenge_win_shared", { challenge: prev.id });
-                          void shareTo(
-                            "x",
-                            t("challenge.share.won").replace(
-                              "{amount}",
-                              prevPerWinner,
-                            ),
-                            "https://miniklaim.fun",
-                          );
-                        }}
-                        className="mk-btn mk-btn-sm mk-btn-ghost px-5"
-                      >
-                        {t("challenge.share")}
-                      </button>
-                    </>
-                  ) : prevMine.prize === "pending" ? (
-                    <p className="text-sm font-medium">
-                      ⏳ {t("challenge.prev.sent")}
-                    </p>
-                  ) : prevMine.prize === "claimable" ? (
-                    <>
-                      <button
-                        onClick={() =>
-                          void prize.claim(1).then((ok) => ok && load())
-                        }
-                        disabled={prize.state === "claiming"}
-                        className="mk-btn mk-btn-sm px-8 disabled:opacity-60"
-                      >
-                        {prize.state === "claiming"
-                          ? t("challenge.prev.claiming")
-                          : t("challenge.prev.claim").replace(
-                              "{amount}",
-                              prevPerWinner,
-                            )}
-                      </button>
-                      {prize.state === "error" && (
-                        <p className="text-xs text-red-700">
-                          {t("challenge.prev.failed")}
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <p className="text-sm">{t("challenge.prev.unpaid")}</p>
-                  )}
+                  <PrizeClaim
+                    challengeId={prev.id}
+                    status={prevMine.prize}
+                    amount={prevPerWinner}
+                    prize={prize}
+                    onClaimed={load}
+                  />
                 </>
               ) : (
                 <p className="prize-pop text-sm">
@@ -575,17 +530,29 @@ export function WeeklyChallenge() {
             </p>
           </div>
 
-          {closed ? (
+          {closed && won && perWinner ? (
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-center text-emerald-950">
+              <p className="text-2xl font-black">
+                🎉{" "}
+                {t("challenge.prev.won").replace("{amount}", perWinner)}
+              </p>
+              <PrizeClaim
+                challengeId={c.id}
+                status={data?.player?.prize}
+                amount={perWinner}
+                prize={prize}
+                onClaimed={load}
+              />
+            </div>
+          ) : closed ? (
             <p className="text-center text-sm font-medium text-violet-950">
-              {won && perWinner
-                ? t("challenge.result.won").replace("{amount}", perWinner)
-                : c.status === "rolled"
-                  ? t("challenge.result.rolled")
-                  : c.result?.winners && perWinner
-                    ? t("challenge.result.done")
-                        .replace("{n}", String(c.result.winners.length))
-                        .replace("{amount}", perWinner)
-                    : t("challenge.result.pending")}
+              {c.status === "rolled"
+                ? t("challenge.result.rolled")
+                : c.result?.winners && perWinner
+                  ? t("challenge.result.done")
+                      .replace("{n}", String(c.result.winners.length))
+                      .replace("{amount}", perWinner)
+                  : t("challenge.result.pending")}
             </p>
           ) : entered && standing && standing.state !== "in" ? (
             <div className="flex flex-col items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2">
