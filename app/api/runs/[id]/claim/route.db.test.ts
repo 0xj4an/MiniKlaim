@@ -24,7 +24,7 @@ const road = Array.from({ length: 700 }, (_, i) =>
   latLngToCell(19.06, 72.83 + i * 0.00017, 12),
 ).filter((h, i, a) => a.indexOf(h) === i);
 
-type Row = { h3: string; rejected?: { reason: string }; action?: string };
+type Row = { h3: string; rejected?: { reason: string; detail?: string }; action?: string };
 let POST: (
   request: Request,
   ctx: { params: Promise<{ id: string }> },
@@ -222,11 +222,58 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
       expect(again.status).toBe(410);
     });
 
-    it("refuses blocks crossed more than 2 min after the end", async () => {
+    it("refuses, block by block, blocks crossed more than 2 min after the end", async () => {
       await ended({ endMin: 30, lastMin: 31 });
       const res = await send(walk(5, 20));
-      expect(res.status).toBe(410);
-      expect(await res.json()).toMatchObject({ reason: "crossing" });
+      expect(res.status).toBe(200);
+      const got = await results(res);
+      expect(got.map((r) => r.rejected)).toEqual(Array(5).fill({ reason: "late-crossing", detail: "after-limit" }));
+      expect((await theRun()).lateClaims).toBe(0);
+    });
+
+    it("a resent batch overlapping blocks that landed still lands its new blocks", async () => {
+      // The answer to the first batch was lost; the phone sends again from
+      // block 15, with five blocks it crossed after.
+      await ended({ endMin: 30, lastMin: 31 });
+      const t0 = Date.now();
+      const crossedAt = road.slice(10, 25).map((h3, i) => ({ h3, t: t0 - (30.7 - i * 0.05) * 60_000 }));
+      const at = (rows: typeof crossedAt) => {
+        const now = Date.now();
+        return rows.map(({ h3, t }) => ({ h3, ageMs: now - t }));
+      };
+      const first = await send(at(crossedAt.slice(0, 10)));
+      expect((await results(first)).filter((r) => r.rejected).length).toBe(0);
+      const again = await send(at(crossedAt.slice(5, 15)));
+      expect(again.status).toBe(200);
+      const got = await results(again);
+      const refused = got.filter((r) => r.rejected?.reason === "late-crossing");
+      expect(refused.map((r) => r.h3).sort()).toEqual(road.slice(15, 20).sort());
+      expect(refused.every((r) => r.rejected?.detail === "before-last")).toBe(true);
+      expect(got.filter((r) => r.rejected && r.rejected.reason !== "late-crossing")).toEqual([]);
+      const landed = await db!
+        .select({ owner: hexes.ownerAddress })
+        .from(hexes)
+        .where(inArray(hexes.h3Id, road.slice(20, 25)));
+      expect(landed.length).toBe(5);
+      const r = await theRun();
+      expect(r.lastH3).toBe(road[24]);
+      expect(r.hexesClaimed).toBe(15);
+      expect(r.lateClaims).toBe(15);
+    });
+
+    it("two late batches sent at once cannot overshoot the cap", async () => {
+      await ended({ endMin: 30, lastMin: 31, allowance: 10 });
+      const answers = await Promise.all([send(walk(10, 30)), send(walk(10, 30))]);
+      // The batch that comes second finds the cap spent: either a 410, or
+      // a 200 whose every row is late-cap if it read the run first.
+      let taken = 0;
+      for (const res of answers) {
+        if (res.status === 410) continue;
+        expect(res.status).toBe(200);
+        taken += (await results(res)).filter((r) => r.rejected?.reason !== "late-cap").length;
+      }
+      expect(taken).toBe(10);
+      expect((await theRun()).lateClaims).toBe(10);
     });
 
     it("still runs the movement guard from the run's last block", async () => {
@@ -254,8 +301,11 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
 
     it("an auto-closed run refuses blocks crossed after the close or before its last block", async () => {
       await ended({ endMin: 150, lastMin: 150, autoClosedMin: 20 });
-      expect((await send(walk(3, 19))).status).toBe(410);
-      expect((await send([{ h3: road[10], ageMs: 151 * 60_000 }])).status).toBe(410);
+      const after = await results(await send(walk(3, 19)));
+      expect(after.map((r) => r.rejected?.detail)).toEqual(["after-limit", "after-limit", "after-limit"]);
+      const before = await results(await send([{ h3: road[10], ageMs: 151 * 60_000 }]));
+      expect(before[0].rejected).toEqual({ reason: "late-crossing", detail: "before-last" });
+      expect((await theRun()).lateClaims).toBe(0);
       await db!.delete(runs).where(eq(runs.id, RUN));
       await ended({ endMin: 150, lastMin: 150, autoClosedMin: 370 });
       expect((await send(walk(3, 360))).status).toBe(410);
