@@ -18,6 +18,12 @@ import {
   supportMailto,
 } from "@/lib/supportMail";
 import { useWallet } from "@/lib/wallet/useWallet";
+import { BADGE_IDS_WITH_ART, badgeCopy } from "@/lib/onchain/badgeArt";
+
+/** Topics where a picture of the screen usually settles it. */
+const SCREENSHOT_TOPICS: readonly SupportTopic[] = ["start", "badges", "other"];
+/** Topics answered by the FAQ more often than by a person. */
+const FAQ_TOPICS: readonly SupportTopic[] = ["howto", "challenge"];
 
 const EMAIL_KEY = "miniklaim.support.email";
 
@@ -99,12 +105,22 @@ function SupportForm({ onClose }: { onClose: () => void }) {
   const [website, setWebsite] = useState("");
   const [touched, setTouched] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
+  // The topic's one question. Reset when the topic changes.
+  const [detail, setDetail] = useState("");
+  const [ticket, setTicket] = useState<string | null>(null);
+  const pickTopic = (id: SupportTopic) => {
+    if (id !== topic) setDetail("");
+    setTopic(id);
+  };
+  const showShot = topic !== null && SCREENSHOT_TOPICS.includes(topic);
+  const badgeLocale = locale === "es" ? "es" : "en";
 
   useEffect(() => {
     setEmail(readSavedEmail());
   }, []);
 
-  const screenshotTooBig = screenshot !== null && screenshot.size > SUPPORT_SCREENSHOT_MAX_BYTES;
+  const screenshotTooBig =
+    showShot && screenshot !== null && screenshot.size > SUPPORT_SCREENSHOT_MAX_BYTES;
   const valid =
     topic !== null && isDescriptionValid(text) && isEmailValid(email) && !screenshotTooBig;
 
@@ -134,7 +150,8 @@ function SupportForm({ onClose }: { onClose: () => void }) {
     body.set("appVersion", APP_VERSION);
     body.set("context", JSON.stringify(readSupportContext()));
     body.set("website", website);
-    if (screenshot) body.set("screenshot", screenshot);
+    if (detail.trim()) body.set("detail", detail.trim());
+    if (showShot && screenshot) body.set("screenshot", screenshot);
     try {
       const res = await fetch("/api/support", { method: "POST", body });
       if (res.ok) {
@@ -147,6 +164,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
           has_wallet: Boolean(address),
           ticket: sent.ticket ?? "unknown",
         });
+        setTicket(sent.ticket ?? null);
         setStatus("sent");
         return;
       }
@@ -180,6 +198,11 @@ function SupportForm({ onClose }: { onClose: () => void }) {
             <p className="mt-3 text-sm text-zinc-700">
               {t("support.form.sentBody").replace("{email}", email.trim())}
             </p>
+            {ticket && (
+              <p className="mt-2 text-sm font-semibold text-zinc-900">
+                {t("support.form.ticket").replace("{id}", ticket)}
+              </p>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -198,8 +221,8 @@ function SupportForm({ onClose }: { onClose: () => void }) {
                   type="button"
                   role="radio"
                   aria-checked={topic === id}
-                  onClick={() => setTopic(id)}
-                  className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${
+                  onClick={() => pickTopic(id)}
+                  className={`min-h-11 rounded-full border px-3 text-[13px] font-semibold ${
                     topic === id
                       ? "border-zinc-900 bg-zinc-900 text-white"
                       : "border-zinc-300 bg-white text-zinc-700"
@@ -211,6 +234,91 @@ function SupportForm({ onClose }: { onClose: () => void }) {
             </div>
             {touched && topic === null && (
               <p className="mt-1 text-xs text-red-600">{t("support.form.topicMissing")}</p>
+            )}
+
+            {topic !== null && FAQ_TOPICS.includes(topic) && (
+              <div className="mt-4 rounded-2xl bg-zinc-50 px-4 py-3">
+                <p className="text-[13px] font-semibold text-zinc-900">
+                  {t(topic === "howto" ? "support.faq.howto.q" : "support.faq.challenge.q")}
+                </p>
+                <p className="mt-1 text-[13px] leading-snug text-zinc-700">
+                  {t(topic === "howto" ? "support.faq.howto.a" : "support.faq.challenge.a")}
+                </p>
+                <p className="mt-2 text-[13px] text-zinc-500">{t("support.faq.still")}</p>
+              </div>
+            )}
+
+            {topic === "start" && (
+              <fieldset className="mt-4">
+                <legend className="text-sm font-medium text-zinc-700">
+                  {t("support.q.mapLoaded")}
+                </legend>
+                <div role="radiogroup" className="mt-2 flex gap-2">
+                  {(["yes", "no"] as const).map((v) => {
+                    const value = `Map loaded: ${v}`;
+                    return (
+                      <button
+                        key={v}
+                        type="button"
+                        role="radio"
+                        aria-checked={detail === value}
+                        onClick={() => setDetail(value)}
+                        className={`min-h-11 rounded-full border px-4 text-[13px] font-semibold ${
+                          detail === value
+                            ? "border-zinc-900 bg-zinc-900 text-white"
+                            : "border-zinc-300 bg-white text-zinc-700"
+                        }`}
+                      >
+                        {t(v === "yes" ? "support.q.yes" : "support.q.no")}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+
+            {topic === "claim" && (
+              <p className="mt-4 text-[13px] leading-snug text-zinc-600">
+                {t("support.q.lastRun")}
+              </p>
+            )}
+
+            {topic === "wallet" && (
+              <>
+                <label htmlFor="support-detail" className="mt-4 block text-sm font-medium text-zinc-700">
+                  {t("support.q.linkFrom")}
+                </label>
+                <input
+                  id="support-detail"
+                  type="text"
+                  value={detail}
+                  onChange={(e) => setDetail(e.target.value)}
+                  maxLength={200}
+                  placeholder={t("support.q.linkFromHint")}
+                  className="mt-2 w-full rounded-lg border border-zinc-300 p-3 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                />
+              </>
+            )}
+
+            {topic === "badges" && (
+              <>
+                <label htmlFor="support-detail" className="mt-4 block text-sm font-medium text-zinc-700">
+                  {t("support.q.whichBadge")}
+                </label>
+                <select
+                  id="support-detail"
+                  value={detail}
+                  onChange={(e) => setDetail(e.target.value)}
+                  className="mt-2 min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                >
+                  <option value="">{t("support.q.pick")}</option>
+                  {BADGE_IDS_WITH_ART.map((id) => (
+                    <option key={id} value={`Badge ${id} (${badgeCopy(id, "en").name})`}>
+                      {badgeCopy(id, badgeLocale).name}
+                    </option>
+                  ))}
+                </select>
+              </>
             )}
 
             <label htmlFor="support-text" className="mt-4 block text-sm font-medium text-zinc-700">
@@ -249,6 +357,8 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               <p className="mt-1 text-xs text-red-600">{t("support.form.emailInvalid")}</p>
             )}
 
+            {showShot && (
+            <>
             <label htmlFor="support-shot" className="mt-4 block text-sm font-medium text-zinc-700">
               {t("support.form.screenshot")}
             </label>
@@ -262,6 +372,14 @@ function SupportForm({ onClose }: { onClose: () => void }) {
             {screenshotTooBig && (
               <p className="mt-1 text-xs text-red-600">{t("support.form.screenshotTooBig")}</p>
             )}
+            </>
+            )}
+
+            <p className="mt-4 text-[13px] text-zinc-600">
+              {address
+                ? t("support.form.wallet").replace("{address}", address)
+                : t("support.form.noWallet")}
+            </p>
 
             {/* Honeypot for bots; hidden from players and screen readers. */}
             <input
@@ -293,7 +411,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={send}
               disabled={!valid || status === "sending"}
-              className="mt-4 w-full rounded-full bg-blue-600 px-6 py-3 text-sm font-semibold text-white disabled:opacity-40"
+              className="mk-btn mt-4 w-full px-6 disabled:opacity-60"
             >
               {status === "sending" ? t("support.form.sending") : t("support.form.send")}
             </button>

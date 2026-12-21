@@ -46,18 +46,55 @@ describe("POST /api/support", () => {
   it("sends the ticket to support with reply-to set to the player", async () => {
     const res = await POST(form(valid));
     expect(res.status).toBe(200);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.resend.com/emails");
     const payload = JSON.parse(init.body);
     expect(payload.to).toEqual(["support@miniklaim.fun"]);
     expect(payload.reply_to).toBe("player@example.com");
-    expect(payload.subject).toMatch(/^MiniKlaim support · Can't start a run · #[0-9A-F]{8}$/);
+    expect(payload.subject).toMatch(/^MiniKlaim support · Run, GPS or map · #[0-9A-F]{8}$/);
     const { ticket } = await res.json();
     expect(payload.subject.endsWith(`#${ticket}`)).toBe(true);
     expect(payload.text).toContain(
       "Wallet: 0x8f51DC0791CdDDDCE08052FfF939eb7cf0c17856",
     );
+  });
+
+  it("sends the player an auto-reply with the ticket id, in their language", async () => {
+    const res = await POST(form({ ...valid, locale: "es", detail: "Map loaded: no" }));
+    expect(res.status).toBe(200);
+    const { ticket } = await res.json();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const ticketMail = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(ticketMail.text).toContain("Detail: Map loaded: no");
+    const reply = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(reply.to).toEqual(["player@example.com"]);
+    expect(reply.from).toBe("MiniKlaim Support <support@miniklaim.fun>");
+    expect(reply.reply_to).toBe("support@miniklaim.fun");
+    expect(reply.subject).toBe(`Recibimos tu mensaje · #${ticket}`);
+    expect(reply.text).toContain(`#${ticket}`);
+    expect(reply.text).toContain("https://miniklaim.fun/about");
+  });
+
+  it("still answers ok when the auto-reply fails", async () => {
+    fetchMock
+      .mockReset()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "x" }), { status: 200 }))
+      .mockRejectedValueOnce(new Error("network down"));
+    const res = await POST(form(valid));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(body.ticket).toMatch(/^[0-9A-F]{8}$/);
+  });
+
+  it("still answers ok when Resend refuses the auto-reply", async () => {
+    fetchMock
+      .mockReset()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "x" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response("nope", { status: 422 }));
+    const res = await POST(form(valid));
+    expect(res.status).toBe(200);
   });
 
   it("rejects an empty description without sending anything", async () => {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createLogger } from "@/lib/logger";
 import {
+  buildSupportAutoReply,
   buildSupportEmail,
   newTicketId,
   parseSupportRequest,
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 
 const log = createLogger("support");
 const FROM = `MiniKlaim App <app@miniklaim.fun>`;
+const SUPPORT_FROM = `MiniKlaim Support <support@miniklaim.fun>`;
 
 function clientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -56,6 +58,7 @@ export async function POST(request: Request) {
     wallet: form.get("wallet"),
     locale: form.get("locale"),
     appVersion: form.get("appVersion"),
+    detail: form.get("detail"),
   });
   if (parsed.ok === false) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
@@ -118,6 +121,35 @@ export async function POST(request: Request) {
   } catch (err) {
     log.error("resend request failed", err);
     return NextResponse.json({ error: "send_failed" }, { status: 502 });
+  }
+
+  // The player's copy: the ticket id and the FAQ. Best effort only: the
+  // ticket already reached support, so a failure here never fails the form.
+  if (parsed.data.email) {
+    try {
+      const reply = buildSupportAutoReply(ticketId, parsed.data.locale);
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: SUPPORT_FROM,
+          to: [parsed.data.email],
+          reply_to: SUPPORT_EMAIL,
+          subject: reply.subject,
+          text: reply.text,
+        }),
+      });
+      if (!res.ok) {
+        log.warn("support auto-reply rejected", { status: res.status });
+      }
+    } catch (err) {
+      log.warn("support auto-reply failed", {
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   return NextResponse.json({ ok: true, ticket: ticketId });
