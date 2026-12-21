@@ -600,10 +600,16 @@ export function WeeklyChallenge() {
               <p className="mt-1 text-[13px] leading-snug text-amber-900">
                 {t(
                   standing.state === "claim"
-                    ? "challenge.reminder.claim"
+                    ? standing.missing === 1
+                      ? "challenge.reminder.claim.one"
+                      : "challenge.reminder.claim"
                     : hasMissions
-                      ? "challenge.reminder.runMissions"
-                      : "challenge.reminder.run",
+                      ? standing.missing === 1
+                        ? "challenge.reminder.runMissions.one"
+                        : "challenge.reminder.runMissions"
+                      : standing.missing === 1
+                        ? "challenge.reminder.run.one"
+                        : "challenge.reminder.run",
                 )}
               </p>
               <Link
@@ -612,17 +618,12 @@ export function WeeklyChallenge() {
               >
                 {t(
                   standing.state === "claim"
-                    ? "challenge.reminder.ctaClaim"
+                    ? standing.missing === 1
+                      ? "challenge.reminder.ctaClaim.one"
+                      : "challenge.reminder.ctaClaim"
                     : "challenge.reminder.ctaRun",
                 )}
               </Link>
-              <ChallengeReminder
-                challengeId={c.id}
-                standing={standing}
-                missions={hasMissions}
-                total={totalMissions}
-                closesLabel={fmtDate(c.closesAt)}
-              />
             </div>
           ) : entered ? (
             <p className="rounded-xl bg-violet-100 px-3 py-2.5 text-center text-[15px] font-semibold text-violet-800">
@@ -721,6 +722,17 @@ export function WeeklyChallenge() {
           )}
         </div>
       </Sheet>
+      {/* On the page, never inside the sheet: the sheet already says it, and
+          the reminder's backdrop covered the sheet's Close. */}
+      {!open && !closed && entered && standing && standing.state !== "in" && (
+        <ChallengeReminder
+          challengeId={c.id}
+          standing={standing}
+          missions={hasMissions}
+          total={totalMissions}
+          closesLabel={fmtDate(c.closesAt)}
+        />
+      )}
     </>
   );
 }
