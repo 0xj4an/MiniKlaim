@@ -67,12 +67,41 @@ export async function POST(
     (message, data) => log.warn(message, data),
     request.signal,
   );
+  const lateLedger: LateLedger = { granted: 0, kept: 0 };
   try {
-    return await claimBatch(request, id, timing);
+    return await claimBatch(request, id, timing, lateLedger);
   } finally {
     stopWatch();
+    // Late blocks reserved for this batch that did not land go back to the
+    // run's cap, also when the batch failed (5xx) or the phone gave up
+    // waiting, so an honest retry of the same blocks is not refused as
+    // late-cap. If the batch failed after some blocks landed and before they
+    // were counted, the refund is a few blocks generous; never short.
+    const refund = lateLedger.granted - Math.min(lateLedger.granted, lateLedger.kept);
+    if (refund > 0) {
+      try {
+        await db
+          .update(runs)
+          .set({ lateClaims: sql`greatest(0, ${runs.lateClaims} - ${refund})` })
+          .where(eq(runs.id, id));
+      } catch (e) {
+        log.error("late cap refund failed", {
+          runId: id,
+          refund,
+          error: (e instanceof Error ? e.message : String(e)).slice(0, 300),
+        });
+      }
+    }
   }
 }
+
+/**
+ * Late blocks this batch took from the run's cap (`granted`, by reserveLate)
+ * and how many of them landed (`kept`). The difference is refunded when the
+ * request ends, so late_claims counts the late blocks that landed plus any
+ * still held by a batch in progress.
+ */
+type LateLedger = { granted: number; kept: number };
 
 /**
  * Take up to `want` late blocks from the run's cap (late_allowance, bounded
@@ -96,7 +125,7 @@ async function reserveLate(runId: string, want: number): Promise<number> {
   return row ? Math.max(0, Number(row.after) - Number(row.before)) : 0;
 }
 
-async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
+async function claimBatch(request: Request, id: string, timing: PhaseTimer, lateLedger: LateLedger) {
   // Where a slow batch spends its time. Up to 34 s had been seen with every
   // query fast (pg_stat_statements, 16 Nov 2026), so the time is either in
   // reading the body off a slow phone or somewhere in here. "body" is the
@@ -210,6 +239,7 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
     // once cannot both see the same room and overshoot it. Past the cap the
     // rest of the batch is refused; the phone drops it.
     const granted = items.length > 0 ? await reserveLate(id, items.length) : 0;
+    lateLedger.granted = granted;
     overCap = items.splice(granted);
   }
 
@@ -718,6 +748,9 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
   if (late?.ok && run.endedAt) {
     const taken = moving.length;
     const landed = newlyCaptured + reinforcedDelta;
+    // Every pass with an effect keeps its share of the cap; the rest
+    // (guard refusals, repeats, in-flight) is refunded when the request ends.
+    lateLedger.kept = landed + damagedDelta;
     // A challenge this run counts for that has closed since: these blocks
     // must not change it (missionRunsOf leaves them out).
     const [closedSince] =
@@ -734,7 +767,11 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
             )
             .limit(1)
         : [];
-    // late_claims was reserved up front (reserveLate).
+    // late_claims counts granted late blocks: reserved up front
+    // (reserveLate), net of what is refunded when the request ends
+    // (LateLedger). Per batch, the blocks that actually landed are in the
+    // log line below (landed), and after a challenge closed also in
+    // late_after_close.
     if (closedSince) {
       await db
         .update(runs)

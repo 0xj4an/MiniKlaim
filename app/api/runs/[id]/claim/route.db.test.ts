@@ -261,6 +261,17 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
       expect(r.lateClaims).toBe(15);
     });
 
+    it("gives back the cap a refused block took, so the retry lands", async () => {
+      await ended({ endMin: 30, lastMin: 30.1, allowance: 4 });
+      // Five km away on foot six seconds after the last block: the guard refuses it.
+      const far = await results(await send([{ h3: road[300], ageMs: 30 * 60_000 }]));
+      expect(far[0].rejected).toBeTruthy();
+      expect((await theRun()).lateClaims).toBe(0);
+      const got = await results(await send(walk(4, 29.5)));
+      expect(got.filter((r) => r.rejected)).toEqual([]);
+      expect((await theRun()).lateClaims).toBe(4);
+    });
+
     it("two late batches sent at once cannot overshoot the cap", async () => {
       await ended({ endMin: 30, lastMin: 31, allowance: 10 });
       const answers = await Promise.all([send(walk(10, 30)), send(walk(10, 30))]);
