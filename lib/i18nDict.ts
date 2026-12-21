@@ -39,8 +39,10 @@ export const dictionaries = {
     "home.streak.rest.one": "1 rest day saved. It covers a day you miss.",
     "home.streak.restCovered":
       "A rest day covered the day you missed. Play today to keep going.",
-    "home.streak.restEarn": "{d} more days in a row earn a rest day.",
-    "home.streak.restEarn.one": "1 more day in a row earns a rest day.",
+    "home.streak.restEarn": "{d} more days played earn a rest day.",
+    "home.streak.restEarn.one": "1 more day played earns a rest day.",
+    "home.streak.restFull":
+      "5 rest days saved, the most you can hold. Each covers a day you miss.",
     "home.losses.title": "While you were away",
     "home.losses.captured": "{n} blocks taken from you",
     "home.losses.captured.one": "1 block taken from you",
@@ -768,6 +770,9 @@ export const dictionaries = {
     "about.faq.q4": "Is this safe?",
     "about.faq.a4":
       "Don't run while staring at your phone. Don't run in dangerous places just to grab a block. The street is more important than the map.",
+    "about.faq.q6": "What is a rest day?",
+    "about.faq.a6":
+      "Every 7 days you play, you earn a rest day, up to 5 saved. If you miss a day, a rest day covers it and your streak keeps going. If you miss more days than the rest days you hold, the streak ends and your saved rest days go back to 0.",
     "about.contact.header": "💬 Get in touch",
     "about.contact.body": "Bugs, ideas, anything else:",
     "about.contact.handle": "support@miniklaim.fun",
@@ -1002,8 +1007,10 @@ export const dictionaries = {
       "Tienes 1 día de descanso. Cubre un día que faltes.",
     "home.streak.restCovered":
       "Un día de descanso cubrió el día que faltaste. Juega hoy para seguir.",
-    "home.streak.restEarn": "{d} días seguidos más y ganas un día de descanso.",
-    "home.streak.restEarn.one": "1 día seguido más y ganas un día de descanso.",
+    "home.streak.restEarn": "{d} días más jugando y ganas un día de descanso.",
+    "home.streak.restEarn.one": "1 día más jugando y ganas un día de descanso.",
+    "home.streak.restFull":
+      "Tienes 5 días de descanso, el máximo. Cada uno cubre un día que faltes.",
     "home.losses.title": "Mientras no estabas",
     "home.losses.captured": "Te quitaron {n} cuadras",
     "home.losses.captured.one": "Te quitaron 1 cuadra",
@@ -1735,6 +1742,9 @@ export const dictionaries = {
     "about.faq.q4": "¿Es seguro?",
     "about.faq.a4":
       "No corras mirando el celular. No corras a sitios peligrosos solo por agarrar una cuadra. La calle vale más que el mapa.",
+    "about.faq.q6": "¿Qué es un día de descanso?",
+    "about.faq.a6":
+      "Cada 7 días que juegas ganas un día de descanso, hasta 5 guardados. Si faltas un día, un día de descanso lo cubre y tu racha sigue. Si faltas más días de los que tienes guardados, la racha se corta y tus días de descanso vuelven a 0.",
     "about.contact.header": "💬 Contacto",
     "about.contact.body": "Errores, ideas, lo que sea:",
     "about.contact.handle": "support@miniklaim.fun",
