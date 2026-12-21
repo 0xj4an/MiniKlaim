@@ -2,6 +2,12 @@
 
 All notable user-facing changes to MiniKlaim. Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project does not use SemVer tags today, so entries are dated instead.
 
+## 2026-12-21
+
+### Changed
+
+- **A challenge prize can be claimed on the challenge card before the next challenge opens.** While the closed challenge was still the one on the card, a winner was told to claim in the profile. The card now has the claim button right there, and says where the prize stands afterwards. The claim in the profile works as before.
+
 ## 2026-12-05
 
 ### Fixed
