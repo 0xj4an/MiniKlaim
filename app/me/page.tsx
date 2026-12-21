@@ -31,17 +31,46 @@ import {
 import { type Balance, useBalances } from "@/lib/wallet/useBalances";
 import { type UseUser, useUser } from "@/lib/wallet/useUser";
 import { useUserRuns } from "@/lib/wallet/useUserRuns";
-import { type UserStats, useUserStats } from "@/lib/wallet/useUserStats";
+import {
+  type UserStats,
+  useUserStatsState,
+} from "@/lib/wallet/useUserStats";
 import { groupNumber } from "@/lib/formatNumber";
 import { useWallet } from "@/lib/wallet/useWallet";
 import { type TokenSymbol } from "@/lib/tokens";
 import { useGeoSummary } from "@/lib/wallet/useGeoSummary";
 import { LegalFooter } from "@/app/LegalFooter";
 
+// The card's own shape while the chunk loads, so the badges below do not
+// drop 300 px when the map arrives (B043 M1).
 const TerritoryMap = dynamic(
   () => import("./TerritoryMap").then((m) => m.TerritoryMap),
-  { ssr: false },
+  { ssr: false, loading: () => <MapCardSkeleton /> },
 );
+
+function MapCardSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col gap-1 mk-flat px-4 py-3">
+      <div className="mx-auto h-4 w-32 rounded bg-zinc-100" />
+      <div className="h-60 w-full animate-pulse rounded-2xl bg-zinc-100" />
+    </div>
+  );
+}
+
+/**
+ * The page's final shape while stats load: stat row, map, badges. Nothing
+ * else renders below the name until stats answer, so the wallet link, More
+ * and the footer no longer flash at the top and fall away (B043 M1, CLS 0.9).
+ */
+function MeSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col gap-5">
+      <div className="h-16 w-full animate-pulse rounded-2xl bg-zinc-100" />
+      <div className="h-[284px] w-full animate-pulse rounded-2xl bg-zinc-100" />
+      <div className="h-48 w-full animate-pulse rounded-2xl bg-zinc-100" />
+    </div>
+  );
+}
 
 export default function MePage() {
   const { address, isConnected, isWrongChain, disconnect, isMiniPay } =
@@ -58,7 +87,11 @@ export default function MePage() {
   }, []);
   const { t, locale } = useLocale();
   const userInfo = useUser(isConnected ? address : null);
-  const stats = useUserStats(isConnected && !isWrongChain ? address : null);
+  const { stats, settled: statsSettled } = useUserStatsState(
+    isConnected && !isWrongChain ? address : null,
+  );
+  // Wrong chain asks nothing, so it has nothing to wait for.
+  const statsReady = statsSettled || isWrongChain;
   // A player with no name yet sees only the name field: zeros, an empty map
   // and 55 locked badges are noise before the one step that matters.
   const naming =
@@ -123,6 +156,8 @@ export default function MePage() {
             <p className="text-center text-sm text-zinc-600">
               {t("me.naming.hint")}
             </p>
+          ) : !statsReady ? (
+            <MeSkeleton />
           ) : (
             <>
               {stats && !isWrongChain && (
@@ -180,7 +215,10 @@ export default function MePage() {
                 </Link>
               )}
 
-              {address && <TerritoryMap address={address} />}
+              {/* Decided from stats before paint: no blocks, no map card. */}
+              {address && stats && !isWrongChain && stats.hexesOwned > 0 && (
+                <TerritoryMap address={address} />
+              )}
 
               {stats && !isWrongChain && (
                 <>
@@ -239,7 +277,7 @@ export default function MePage() {
             </>
           )}
 
-          {!isMiniPay && (
+          {!isMiniPay && (naming || statsReady) && (
             <button
               onClick={disconnect}
               className="mt-2 self-center text-xs text-zinc-500 underline hover:text-zinc-700"
@@ -249,7 +287,7 @@ export default function MePage() {
           )}
         </>
       )}
-      <LegalFooter />
+      {mounted && (!isConnected || naming || statsReady) && <LegalFooter />}
     </main>
   );
 }
