@@ -143,6 +143,9 @@ export const dictionaries = {
     "me.badges.claim.error": "Could not claim. Please try again.",
     "me.badges.claim.errorDailyCap":
       "You reached today's limit of free badge claims. Claim the rest tomorrow, or keep a little balance in your wallet to pay the network fee yourself.",
+    "me.badges.claim.errorBudget":
+      "Today's free badges are all given out. Your badge is saved: claim it free tomorrow, or pay the small network fee now.",
+    "me.badges.claim.payNow": "Pay the fee and claim",
     "me.badges.claim.errorNeedsFee":
       "This claim needs a small network fee and your wallet has no balance for it. Finish a run on this phone to claim for free, or add a little balance.",
     "me.badges.claim.fee": "Network fee about ${usd}, paid from your balance.",
@@ -1107,6 +1110,9 @@ export const dictionaries = {
     "me.badges.claim.error": "No se pudo reclamar. Intenta de nuevo.",
     "me.badges.claim.errorDailyCap":
       "Llegaste al límite de hoy de reclamos gratis de insignias. Reclama el resto mañana, o ten un poco de saldo en tu wallet para pagar tú la comisión de red.",
+    "me.badges.claim.errorBudget":
+      "Hoy ya se repartieron todas las insignias gratis. Tu insignia queda guardada: reclámala gratis mañana o paga ahora la pequeña comisión de red.",
+    "me.badges.claim.payNow": "Pagar la comisión y reclamar",
     "me.badges.claim.errorNeedsFee":
       "Este reclamo necesita una pequeña comisión de red y tu wallet no tiene saldo para pagarla. Termina una corrida en este teléfono para reclamar gratis, o agrega un poco de saldo.",
     "me.badges.claim.fee":

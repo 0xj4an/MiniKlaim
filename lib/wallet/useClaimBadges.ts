@@ -20,7 +20,10 @@ import { isUserRejection, playerHasNoFeeBalance } from "@/lib/wallet/playerFee";
 import { sendWithFeeFallback } from "@/lib/wallet/sendWithFees";
 import { useBalances } from "@/lib/wallet/useBalances";
 import { latestRunTokenFor, RUN_TOKEN_HEADER } from "@/lib/wallet/runTokens";
-import { sponsorRefusalFor } from "@/lib/wallet/sponsorOutcome";
+import {
+  badgeRefusalWhy,
+  sponsorRefusalFor,
+} from "@/lib/wallet/sponsorOutcome";
 
 const log = createLogger("wallet:claimBadges");
 
@@ -39,6 +42,8 @@ export type BadgeClaimOutcome =
 
 export type BadgeClaimFailure =
   | "daily_cap"
+  /** The day's shared sponsor budget for badges is spent (every player). */
+  | "budget_cap"
   | "no_run_token"
   | "network"
   | `sponsor_${number}`;
@@ -95,10 +100,7 @@ export function useClaimBadges(address: Address | null, enabled: boolean) {
           } | null;
           return {
             status: "error",
-            why:
-              res.status === 429 || refusal?.reason === "daily_cap"
-                ? "daily_cap"
-                : `sponsor_${res.status}`,
+            why: badgeRefusalWhy(res.status, refusal?.reason),
           };
         }
         log.info("sponsored badge mint done", { addr });
