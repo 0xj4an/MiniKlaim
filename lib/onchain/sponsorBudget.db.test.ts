@@ -295,4 +295,25 @@ describe.skipIf(!db)("daily sponsor ceiling (database)", () => {
     const left = await db!.select().from(sponsoredMints).where(eq(sponsoredMints.id, r!.id));
     expect(left).toHaveLength(0);
   });
+
+  it("a mint sent after its reservation expired is still recorded", async () => {
+    const gasPrice = 25_000_000_000n;
+    const capWei = 12_500_000_000_000_000n; // 3 badges, exactly
+    const r = await reserveBadgeBudget(db as never, { capWei, gasPrice, player: C, runId: null, want: 3 });
+    expect(r?.count).toBe(3);
+    // The mint waited in the queue past the expiry; another reservation swept its row.
+    await db!
+      .update(sponsoredMints)
+      .set({ createdAt: new Date(Date.now() - 11 * 60_000) })
+      .where(eq(sponsoredMints.id, r!.id));
+    await reserveBadgeBudget(db as never, { capWei, gasPrice, player: A, runId: null, want: 1 });
+    expect(await db!.select().from(sponsoredMints).where(eq(sponsoredMints.id, r!.id))).toHaveLength(0);
+    // The tx went out anyway: settling records it.
+    await settleBadgeReservation(db as never, r!, { txHash: TX, count: 3 });
+    const rows = await db!.select().from(sponsoredMints).where(eq(sponsoredMints.userAddress, C));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: "badges", count: 3, txHash: TX, feeWei: r!.feeWei.toString() });
+    const spend = await sponsorSpendToday(db as never, [C], "badges");
+    expect(spend.playerWei).toBe(r!.feeWei);
+  });
 });

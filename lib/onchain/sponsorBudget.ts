@@ -160,7 +160,14 @@ export async function badgesFitToday(opts: {
 }
 
 /** A badge mint's share of today's ceiling, held before the tx is sent. */
-export type BadgeReservation = { id: string; count: number };
+export type BadgeReservation = {
+  id: string;
+  count: number;
+  /** Kept so a reservation that expired can still be recorded (settle). */
+  player: string;
+  runId: string | null;
+  feeWei: bigint;
+};
 
 /**
  * A reservation still pending after this long was never settled: its request
@@ -219,14 +226,22 @@ export async function reserveBadgeBudget(
         ${`pending:${randomUUID()}`}, ${fee.toString()})
       RETURNING id
     `)) as unknown as Array<{ id: string }>;
-    return { id: rows[0]!.id, count };
+    return {
+      id: rows[0]!.id,
+      count,
+      player: o.player.toLowerCase(),
+      runId: o.runId,
+      feeWei: fee,
+    };
   });
 }
 
 /**
  * Turn a reservation into the record of the mint that used it, or give the
  * room back when the mint was not sent. The fee stays at its estimate until
- * the receipt replaces it.
+ * the receipt replaces it. A mint that sat in the relayer queue past the
+ * expiry finds its row gone: it is recorded afresh, so a tx that went out
+ * always counts toward the day's ceiling and the player's own limit.
  */
 export async function settleBadgeReservation(
   db: Db,
@@ -237,9 +252,20 @@ export async function settleBadgeReservation(
     await db.execute(sql`DELETE FROM sponsored_mints WHERE id = ${r.id}`);
     return;
   }
-  await db.execute(sql`
+  const updated = (await db.execute(sql`
     UPDATE sponsored_mints SET tx_hash = ${sent.txHash}, count = ${sent.count}
     WHERE id = ${r.id}
+    RETURNING id
+  `)) as unknown as Array<{ id: string }>;
+  if (updated.length > 0) return;
+  log.warn("badge reservation expired before its mint; recording it", {
+    player: r.player,
+    txHash: sent.txHash,
+  });
+  await db.execute(sql`
+    INSERT INTO sponsored_mints (user_address, run_id, kind, count, tx_hash, fee_wei)
+    VALUES (${r.player}, ${r.runId}, 'badges', ${sent.count}, ${sent.txHash},
+      ${r.feeWei.toString()})
   `);
 }
 
