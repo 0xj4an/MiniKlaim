@@ -270,8 +270,12 @@ type EventMap = {
   run_claim_refused: { has_token: boolean };
   /** A tab older than the live build reloaded itself after a refusal. */
   stale_client_reload: { from: string; to: string };
-  /** The server would not hand this phone the wallet's owner key. */
-  owner_key_refused: { run_tokens: number };
+  /**
+   * The server would not hand this phone the wallet's owner key. `trigger`
+   * is "load" for a wallet with nothing yet (asked on load) and "action"
+   * for a rename or link code; before 22 Dec 2026 every load asked.
+   */
+  owner_key_refused: { run_tokens: number; trigger: "load" | "action" };
   batch_claim_network_error: {
     count: number;
     error: string;
