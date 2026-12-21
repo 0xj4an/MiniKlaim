@@ -11,7 +11,7 @@ import { DECLARED_MAX_KMH, UNDECLARED_MAX_KMH, isMoveMode } from "@/lib/runs/mov
 
 /** Late blocks are taken this long after the run ended (or was closed). */
 export const LATE_WINDOW_MS = MAX_QUEUE_AGE_MS;
-/** The only slack after the end for a block's crossing time. */
+/** The only slack after a finish for a block's crossing time. */
 export const LATE_CROSSING_SLACK_MS = 2 * 60_000;
 /** Most late blocks any run may take, whatever the phone declares. */
 export const LATE_MAX_BLOCKS = 5_000;
@@ -62,7 +62,30 @@ export function lateVerdict(run: LateRun, now: Date): LateVerdict {
   if (now.getTime() - end.getTime() > LATE_WINDOW_MS) return { ok: false, reason: "window" };
   const remaining = lateCap(run) - run.lateClaims;
   if (remaining <= 0) return { ok: false, reason: "cap" };
-  return { ok: true, remaining, limitAt: new Date(end.getTime() + LATE_CROSSING_SLACK_MS) };
+  // A run the server closed: blocks crossed up to the close. A finished
+  // run: up to the finish, plus a little slack.
+  const limitAt = run.autoClosedAt ? end : new Date(end.getTime() + LATE_CROSSING_SLACK_MS);
+  return { ok: true, remaining, limitAt };
+}
+
+/**
+ * Every block of a late batch must have been crossed after the run's last
+ * block and no later than `limitAt`. Crossing time is now - ageMs; a block
+ * without an age counts as crossed now.
+ */
+export function lateCrossingsOk(params: {
+  ages: ReadonlyArray<unknown>;
+  now: Date;
+  lastAt: Date;
+  limitAt: Date;
+}): boolean {
+  const t = params.now.getTime();
+  for (const age of params.ages) {
+    const a = typeof age === "number" && Number.isFinite(age) && age >= 0 ? age : 0;
+    const crossed = t - a;
+    if (crossed <= params.lastAt.getTime() || crossed > params.limitAt.getTime()) return false;
+  }
+  return true;
 }
 
 /** The pending queue size a phone declares at /finish, bounded. Null when absent or not a count. */

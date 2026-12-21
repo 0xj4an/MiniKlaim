@@ -5,6 +5,7 @@ import {
   LATE_WINDOW_MS,
   declaredPending,
   idleGapCap,
+  lateCrossingsOk,
   lateVerdict,
   type LateRun,
 } from "@/lib/runs/lateClaims";
@@ -51,7 +52,8 @@ describe("lateVerdict", () => {
       lateAllowance: null,
     });
     const v = lateVerdict(run, NOW);
-    expect(v).toMatchObject({ ok: true, limitAt: new Date(minAgo(60).getTime() + LATE_CROSSING_SLACK_MS) });
+    // Crossings up to the close itself, no slack.
+    expect(v).toMatchObject({ ok: true, limitAt: minAgo(60) });
     // 140 min idle on foot at 25 km/h is about 58 km, about 3,400 blocks.
     expect(idleGapCap(run)).toBe(Math.ceil(((140 / 60) * 25 * 1000) / 17));
   });
@@ -59,6 +61,25 @@ describe("lateVerdict", () => {
   it("caps any run at LATE_MAX_BLOCKS, also a plane", () => {
     const run = finished({ autoClosedAt: minAgo(1), lastClaimAt: minAgo(600), declaredMode: "plane" });
     expect(idleGapCap(run)).toBe(LATE_MAX_BLOCKS);
+  });
+});
+
+describe("lateCrossingsOk", () => {
+  const base = { now: NOW, lastAt: minAgo(100), limitAt: minAgo(60) };
+  const ago = (m: number) => m * 60_000;
+
+  it("takes blocks crossed after the last block and up to the limit", () => {
+    expect(lateCrossingsOk({ ...base, ages: [ago(99), ago(80), ago(60)] })).toBe(true);
+  });
+
+  it("refuses any block crossed at or before the last block", () => {
+    expect(lateCrossingsOk({ ...base, ages: [ago(100), ago(80)] })).toBe(false);
+    expect(lateCrossingsOk({ ...base, ages: [ago(200)] })).toBe(false);
+  });
+
+  it("refuses any block crossed after the limit, or with no age", () => {
+    expect(lateCrossingsOk({ ...base, ages: [ago(80), ago(59)] })).toBe(false);
+    expect(lateCrossingsOk({ ...base, ages: [ago(80), undefined] })).toBe(false);
   });
 });
 

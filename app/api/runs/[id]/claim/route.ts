@@ -11,7 +11,7 @@ import { countryForHex } from "@/lib/geo/country";
 import { detectDrops, type FoundDrop } from "@/lib/drops/detect";
 import { createLogger } from "@/lib/logger";
 import { hexClaimAction } from "@/lib/runs/claimDecision";
-import { lateVerdict } from "@/lib/runs/lateClaims";
+import { lateCrossingsOk, lateVerdict } from "@/lib/runs/lateClaims";
 import { isHexStrengthEnabled, playerKey } from "@/lib/runs/hexStrength";
 import { isMoveMode, tooFastForMode } from "@/lib/runs/moveMode";
 import { applyStrengthBatch } from "@/lib/runs/strengthClaim";
@@ -217,8 +217,11 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
   // upload it. See crossedAt in lib/runs/movementGuard.ts.
   const lastAt = run.lastClaimAt ?? run.startedAt;
   const crossed = crossedAt({ now, lastAt, ages: moving.map((raw) => raw.ageMs) });
-  if (late?.ok && crossed > late.limitAt) {
-    log.warn("late batch crossed after the run ended", {
+  if (
+    late?.ok &&
+    !lateCrossingsOk({ ages: moving.map((raw) => raw.ageMs), now, lastAt, limitAt: late.limitAt })
+  ) {
+    log.warn("late batch crossed outside the run", {
       runId: id,
       player: run.userAddress,
       crossedAt: crossed.toISOString(),

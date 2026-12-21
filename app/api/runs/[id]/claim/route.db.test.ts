@@ -245,6 +245,23 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
       expect((await theRun()).lateClaims).toBe(10);
     });
 
+    it("an auto-closed run refuses blocks crossed after the close or before its last block", async () => {
+      await ended({ endMin: 150, lastMin: 150, autoClosedMin: 20, allowance: null });
+      expect((await send(walk(3, 19))).status).toBe(410);
+      expect((await send([{ h3: road[10], ageMs: 151 * 60_000 }])).status).toBe(410);
+      await db!.delete(runs).where(eq(runs.id, RUN));
+      await ended({ endMin: 150, lastMin: 150, autoClosedMin: 370, allowance: null });
+      expect((await send(walk(3, 360))).status).toBe(410);
+    });
+
+    it("an auto-closed run caps at the idle gap times the mode ceiling", async () => {
+      // One minute idle on foot at 25 km/h: about 25 blocks.
+      await ended({ endMin: 30, lastMin: 30, autoClosedMin: 29, allowance: null });
+      const got = await results(await send(walk(40, 29.2).map((b, i) => ({ ...b, ageMs: (29.9 - i * 0.015) * 60_000 }))));
+      expect(got.filter((r) => r.rejected?.reason === "late-cap").length).toBe(40 - 25);
+      expect((await theRun()).lateClaims).toBe(25);
+    });
+
     it("blocks landing after a challenge closed do not change it", async () => {
       await ended({ endMin: 30, lastMin: 31 });
       await db!.insert(challenges).values({
