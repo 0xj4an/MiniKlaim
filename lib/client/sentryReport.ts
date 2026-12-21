@@ -81,6 +81,25 @@ export function createReporter(capture: Capture = sentryCapture) {
   };
 }
 
+type IssueContext = {
+  level: "warning" | "error";
+  tags: Record<string, string>;
+  fingerprint: string[];
+  extra?: Record<string, unknown>;
+};
+
+/**
+ * One named problem the client saw, titled by `message` in the Sentry list.
+ * Use it instead of Sentry.captureMessage, which titles the issue after the
+ * minified function that called it ("Module.T"). The fingerprint is required
+ * for the same reason it is above: the stack must not decide the grouping.
+ */
+export function reportIssue(message: string, context: IssueContext): void {
+  const err = new Error(message);
+  err.name = "ClientReport";
+  Sentry.captureException(err, context);
+}
+
 const reporter = createReporter();
 
 export const reportServerError = reporter.serverError;

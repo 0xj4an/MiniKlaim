@@ -10,6 +10,7 @@ import {
 import { createLogger } from "@/lib/logger";
 
 import { replaySampled } from "@/lib/replaySample";
+import { scrubUrl } from "@/lib/scrubUrl";
 const log = createLogger("analytics");
 
 // Typed event catalog. Adding a new event = adding an entry here. Everything
@@ -305,8 +306,16 @@ type EventMap = {
     fees_tried?: string;
   };
   challenge_entered: { challenge: string; tx_hash: string; already?: boolean };
+  /**
+   * Every try that did not end in an entry, once, with why. "no-funds",
+   * "out-of-time", "entries-closed", "needs-approval" and "network" are the
+   * card's own; "approve-*" is the approval that comes before the entry (its
+   * detail is in challenge_approve_failed), and "wallet-not-ready" is a tap
+   * before the wallet or the challenge had loaded.
+   */
   challenge_enter_failed: {
     reason: string;
+    challenge?: string;
     tx_hash?: string;
     balance?: string;
     status?: number;
@@ -516,6 +525,57 @@ type EventMap = {
   wallet_missing: { env: string };
   sponsor_mint_failed: { reason: string };
 
+  // How each screen behaves (lib/client/uiTelemetry). Controls are named by
+  // i18n key, link target or tag; the text on screen is never sent.
+  /**
+   * One stay on a screen, sent when the player leaves it or hides the app.
+   * Counts that are zero are left out, so a missing `dead_taps` is none.
+   */
+  screen_left: {
+    screen: string;
+    visible_sec: number;
+    taps: number;
+    /** Taps per control, the ten most used. */
+    tap_map?: Record<string, number>;
+    first_tap_ms?: number;
+    /** The control did nothing that could be seen within a second. */
+    dead_taps?: number;
+    /** Bursts of three quick taps on the same control. */
+    rage_taps?: number;
+    /** Taps on a disabled button. */
+    disabled_taps?: number;
+    /** How far down the page they got; absent when they never scrolled. */
+    scroll_pct?: number;
+    /** CLS of this stay (worst session window), and what moved the most. */
+    layout_shift?: number;
+    shift_el?: string;
+    /** Our API answering 5xx, and the slowest call over a second. */
+    api_errors?: number;
+    slowest_api?: string;
+    slowest_api_ms?: number;
+  };
+  ui_rage_tap: { screen: string; control: string; capped?: boolean };
+  ui_dead_tap: {
+    screen: string;
+    control: string;
+    /** "not_control" is text or a card that looks tappable and is not. */
+    kind: "disabled" | "no_response" | "not_control";
+    capped?: boolean;
+  };
+  /** One of our API calls took over 3 s with the app on screen. */
+  ui_api_slow: { screen: string; route: string; ms: number; status: number; capped?: boolean };
+  /** A link to the run map, from whichever screen it was on. */
+  run_cta_tapped: { screen: string; control: string };
+  /**
+   * The first page of this load was one people share (a run, a profile), or
+   * carried a sharer's `?ref=`. The name in the ref is not sent.
+   */
+  referral_landing_viewed: {
+    surface: "run" | "profile" | "other";
+    has_ref: boolean;
+    src: "x" | "wa" | "fb" | "other" | "none";
+  };
+
   // Misc.
   locale_toggled: { from: "en" | "es"; to: "en" | "es" };
   share_button_pressed: {
@@ -562,6 +622,9 @@ export function initAnalytics(): PostHog | null {
     // Autocapture was ~21k events a day (Oct 2026) and pushing the billing
     // limit; every decision we take reads our own named events instead.
     autocapture: false,
+    // The only source of $pageview. It patches pushState and replaceState, so
+    // App Router navigations are in it; a manual capture next to it counted
+    // every page twice until Dec 2026.
     capture_pageview: "history_change",
     capture_pageleave: true,
     capture_performance: true,
@@ -610,6 +673,12 @@ export function initAnalytics(): PostHog | null {
     session_recording: {
       maskAllInputs: true,
       maskTextSelector: "[data-ph-mask]",
+      // The network tab of a replay lists every request, and ours carry the
+      // player's position in the query.
+      maskCapturedNetworkRequestFn: (request) => ({
+        ...request,
+        ...(request.name ? { name: scrubUrl(request.name) } : {}),
+      }),
     },
     // Replay pulls a ~150 KB recorder script and records every DOM change.
     // On 2 GB Android phones and data-saver proxies (Opera Mini on itel, 15
@@ -791,13 +860,25 @@ export function setPersonUsername(username: string | null | undefined): void {
 }
 
 /**
- * Manual pageview capture. App Router's client-side navigations don't emit
- * popstate, so posthog-js's built-in history-change tracking misses them.
- * The provider calls this on every pathname/searchParams change.
+ * track() for an event sent as the page goes away: a beacon survives the
+ * unload, a normal request is cancelled with it.
  */
-export function capturePageview(url: string): void {
+export function trackOnLeave<E extends EventName>(event: E, properties: EventMap[E]): void {
   if (!initialized) return;
-  posthog.capture("$pageview", { $current_url: url });
+  posthog.capture(event, properties, { transport: "sendBeacon", send_instantly: true });
+}
+
+/** The PostHog session, so a Sentry error can be matched to its replay. */
+export function analyticsSession(): { id: string; replayUrl: string | null } | null {
+  if (!initialized) return null;
+  const id = posthog.get_session_id();
+  if (!id) return null;
+  return {
+    id,
+    replayUrl: posthog.sessionRecordingStarted()
+      ? posthog.get_session_replay_url({ withTimestamp: true, timestampLookBack: 30 })
+      : null,
+  };
 }
 
 /**

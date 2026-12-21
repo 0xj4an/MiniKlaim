@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { encodeFunctionData, type Address, type Hex } from "viem";
 import { useWalletClient } from "wagmi";
 import { track } from "@/lib/analytics";
+import { reportIssue } from "@/lib/client/sentryReport";
 import { createLogger } from "@/lib/logger";
 import { withAttribution } from "@/lib/onchain/attribution";
 import { getChain } from "@/lib/onchain/chains";
@@ -12,7 +13,6 @@ import { nativeOnlyHeaders } from "@/lib/onchain/sponsorHeaders";
 import { latestRunTokenFor, RUN_TOKEN_HEADER } from "@/lib/wallet/runTokens";
 import { HEXES_MINT_TOKENS_ABI } from "@/lib/onchain/hexesAbi";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
-import * as Sentry from "@sentry/nextjs";
 import {
   affordableCount,
   mintFailureFingerprint,
@@ -208,7 +208,7 @@ export function useMintTokens(address: Address | null) {
         // which is what made the rate meaningless. The message stays in
         // `extra`, where it explains an event without splitting the issue.
         if (shouldReportMintFailure(kind))
-          Sentry.captureMessage(mintFailureTitle(kind), {
+          reportIssue(mintFailureTitle(kind), {
             level: "warning",
             tags: { claim: "nft-mint", kind },
             fingerprint: mintFailureFingerprint(kind),

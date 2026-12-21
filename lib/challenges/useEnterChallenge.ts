@@ -6,6 +6,7 @@ import { type Address, createPublicClient, encodeFunctionData, erc20Abi, type He
 import { useWalletClient } from "wagmi";
 import { track } from "@/lib/analytics";
 import { describeEntryError, entryFailureFingerprint } from "@/lib/challenges/entryFailure";
+import { reportIssue } from "@/lib/client/sentryReport";
 import { createLogger } from "@/lib/logger";
 import { withAttribution } from "@/lib/onchain/attribution";
 import { getChain } from "@/lib/onchain/chains";
@@ -94,9 +95,10 @@ export function useEnterChallenge(p: {
   const balances = useBalances(p.address, !!p.address);
   const [state, setState] = useState<EnterState>("idle");
 
-  const approve = useCallback(async (): Promise<boolean> => {
+  /** Approves the spend; null when done, else the reason the entry stops. */
+  const approve = useCallback(async (): Promise<string | null> => {
     const { address, token, spender, approveAmount, challengeId } = p;
-    if (!walletClient || !address || !token || !spender || !approveAmount) return false;
+    if (!walletClient || !address || !token || !spender || !approveAmount) return "wallet-not-ready";
     setState("approving");
     track("challenge_approve_started", { challenge: challengeId ?? "", amount: approveAmount.toString() });
     const tried: string[] = [];
@@ -125,12 +127,12 @@ export function useEnterChallenge(p: {
       const receipt = await pub.waitForTransactionReceipt({ hash: txHash as Hex, timeout: 90_000 });
       if (receipt.status !== "success") throw new Error(`approve reverted: ${txHash}`);
       track("challenge_approved", { challenge: challengeId ?? "", tx_hash: txHash });
-      return true;
+      return null;
     } catch (e) {
       if (isUserRejection(e)) {
         track("challenge_approve_failed", { reason: "rejected", fees_tried: tried.join(",") });
         setState("rejected");
-        return false;
+        return "approve-rejected";
       }
       const d = describeEntryError(e);
       const message = errorText(e).slice(0, 500);
@@ -144,7 +146,7 @@ export function useEnterChallenge(p: {
         fees_tried: tried.join(","),
       });
       if (d.kind !== "no_fee") {
-        Sentry.captureMessage(`Challenge approve failed: ${d.kind}`, {
+        reportIssue(`Challenge approve failed: ${d.kind}`, {
           level: "warning",
           tags: { flow: "challenge-enter", step: "approve", kind: d.kind, code: d.code ?? "none" },
           fingerprint: ["challenge-approve-failed", d.kind],
@@ -152,16 +154,21 @@ export function useEnterChallenge(p: {
         });
       }
       setState(d.kind === "no_fee" ? "no-funds" : "error");
-      return false;
+      return d.kind === "no_fee" ? "approve-no-fee" : "approve-error";
     }
   }, [walletClient, chainKey, balances, p]);
 
   const enter = useCallback(async () => {
     const { address, challengeId, amount, allowance } = p;
-    if (!address || !challengeId || !amount) return;
+    const failed = (reason: string, detail?: { balance?: string; status?: number; tx_hash?: string }) =>
+      track("challenge_enter_failed", { reason, challenge: challengeId ?? "", ...detail });
+    if (!address || !challengeId || !amount) {
+      failed("wallet-not-ready");
+      return;
+    }
     const usdt = balances.USDT?.value ?? null;
     if (usdt !== null && usdt < amount) {
-      track("challenge_enter_failed", { reason: "no-funds", balance: usdt.toString() });
+      failed("no-funds", { balance: usdt.toString() });
       setState("no-funds");
       return;
     }
@@ -169,11 +176,19 @@ export function useEnterChallenge(p: {
     // already approved is never asked to approve again.
     const knownShort = allowance !== null && allowance < amount;
     track("challenge_enter_started", { challenge: challengeId, needs_approval: knownShort });
-    if (knownShort && !(await approve())) return;
+    const stopped = knownShort ? await approve() : null;
+    if (stopped) {
+      failed(stopped);
+      return;
+    }
     setState("entering");
     let r = await requestEntry(challengeId, address, knownShort);
     if (!knownShort && r.reason === "needs-approval") {
-      if (!(await approve())) return;
+      const stoppedNow = await approve();
+      if (stoppedNow) {
+        failed(stoppedNow);
+        return;
+      }
       setState("entering");
       r = await requestEntry(challengeId, address, true);
     }
@@ -184,12 +199,12 @@ export function useEnterChallenge(p: {
       return;
     }
     const reason = r.reason ?? "error";
-    track("challenge_enter_failed", { reason, status: r.status, tx_hash: r.txHash });
+    failed(reason, { status: r.status, tx_hash: r.txHash });
     // The card's own states: the player can fix these, nothing is broken.
     const expected =
       reason === "no-funds" || reason === "entries-closed" || reason === "needs-approval" || reason === "out-of-time";
     if (!expected) {
-      Sentry.captureMessage(`Challenge entry relay failed: ${reason}`, {
+      reportIssue(`Challenge entry relay failed: ${reason}`, {
         level: "error",
         tags: { flow: "challenge-enter", step: "relay", reason },
         fingerprint: entryFailureFingerprint(`relay-${reason}`),
