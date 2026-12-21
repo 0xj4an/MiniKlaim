@@ -28,7 +28,7 @@ import { TerritoryMini } from "@/app/TerritoryMini";
 import { StreakCard } from "@/app/StreakCard";
 import { NoticeStack } from "@/app/NoticeStack";
 import { useUser } from "@/lib/wallet/useUser";
-import { type UserStats, useUserStats } from "@/lib/wallet/useUserStats";
+import { type UserStats, useUserStatsState } from "@/lib/wallet/useUserStats";
 import { NAMED_COOKIE } from "@/lib/namedCookie";
 import { useWallet } from "@/lib/wallet/useWallet";
 
@@ -93,7 +93,9 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
   // The band shows the player as soon as the server knows this browser has
   // one (the cookie), so nothing jumps when the wallet connects.
   const showPlayer = named || (namedHint && !mounted);
-  const stats = useUserStats(named ? address : null);
+  const { stats, settled: statsSettled } = useUserStatsState(
+    named ? address : null,
+  );
   const { losses, clear: clearLosses } = useLosses(
     named ? (address ?? null) : null,
   );
@@ -217,7 +219,15 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
 
         {mounted && <WeeklyChallenge />}
 
-        {named && stats && stats.totalRuns > 0 && <PlayerPair stats={stats} />}
+        {named && stats && stats.totalRuns > 0 ? (
+          <PlayerPair stats={stats} />
+        ) : named && !statsSettled ? (
+          // Same height as the pair, so Home does not jump when it lands.
+          <div aria-hidden className="grid w-full grid-cols-2 gap-3">
+            <div className="h-16 animate-pulse rounded-2xl bg-zinc-100" />
+            <div className="h-16 animate-pulse rounded-2xl bg-zinc-100" />
+          </div>
+        ) : null}
 
         {mounted && (
           <PendingClaimPrompt
