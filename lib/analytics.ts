@@ -272,6 +272,10 @@ type EventMap = {
   stale_client_reload: { from: string; to: string };
   /** The server would not hand this phone the wallet's owner key. */
   owner_key_refused: { run_tokens: number };
+  /** "Prove this phone" (B063c). Trust and Safety watches these. */
+  owner_key_rekey_started: { chain: string };
+  owner_key_rekeyed: { had_key: boolean; chain: string };
+  owner_key_rekey_failed: { reason: string; status?: number };
   batch_claim_network_error: {
     count: number;
     error: string;

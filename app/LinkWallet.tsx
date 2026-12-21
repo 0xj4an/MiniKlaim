@@ -7,6 +7,7 @@ import { createLogger } from "@/lib/logger";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import { useLinkRedeem } from "@/lib/wallet/useLinkRedeem";
 import { forgetOwnerKey, ownerKeyHeaders } from "@/lib/wallet/ownerKey";
+import { ProvePhone } from "@/app/ProvePhone";
 import { useLinkRedeemOffered } from "@/lib/wallet/useLinkRedeemOffered";
 
 const log = createLogger("ui:linkWallet");
@@ -24,6 +25,7 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
   const [code, setCode] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [proofNeeded, setProofNeeded] = useState(false);
+  const [replaced, setReplaced] = useState(false);
   // Redeeming a code sends a 0-value transaction that MiniPay refuses every
   // time (30 days to 13 Nov 2026: 482 tries, 0 linked; 150 tries by 88
   // people in the 48 h to 17 Nov, all permission_denied). Inside MiniPay
@@ -68,6 +70,13 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
       // The key on this phone may have been replaced from another one. With
       // no key sent there is nothing to drop, and asking twice changes nothing.
       if (res.status === 403 && sentKey) {
+        // Read before the keyless retry: only the first answer can say the
+        // key was replaced on another phone.
+        const first = (await res
+          .clone()
+          .json()
+          .catch(() => null)) as { replaced?: boolean } | null;
+        setReplaced(first?.replaced === true);
         forgetOwnerKey(owner);
         res = await send();
       }
@@ -107,7 +116,16 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
             </p>
           </div>
         ) : proofNeeded ? (
-          <p className="text-xs text-zinc-600">{t("me.link.proofNeeded")}</p>
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-zinc-600">{t("me.link.proofNeeded")}</p>
+            <ProvePhone
+              replaced={replaced}
+              onProven={() => {
+                setProofNeeded(false);
+                void generate();
+              }}
+            />
+          </div>
         ) : (
           <button
             onClick={generate}

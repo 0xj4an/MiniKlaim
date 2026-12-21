@@ -52,9 +52,21 @@ export const dictionaries = {
     "me.username.taken":
       "That name already exists and belongs to wallet {wallet}. If that wallet is yours, open the game with it. To add this wallet to the same account, use Link wallet.",
     "me.username.proofNeeded":
-      "Your name stays as it is, and you can keep playing and capturing blocks. To change it, use the phone where you first set it, or write to support from this screen.",
+      "Your name stays as it is, and you can keep playing. To change it from this phone, prove the wallet is yours.",
     "me.link.proofNeeded":
-      "You can keep playing and capturing blocks with this wallet. Only linking another wallet needs the phone where you started playing. If you no longer have it, write to support from this screen.",
+      "You can keep playing with this wallet. To link from this phone, prove the wallet is yours.",
+    "prove.replaced": "This wallet was proven on another phone.",
+    "prove.body":
+      "Prove this phone with one transaction from this wallet. It costs a tiny network fee and moves no money.",
+    "prove.cta": "Prove this phone",
+    "prove.sending": "Open your wallet...",
+    "prove.confirming": "Checking...",
+    "prove.done": "This phone is proven. Try again now.",
+    "prove.err.cancelled": "You closed the wallet before sending. Nothing was charged.",
+    "prove.err.wallet": "Your wallet could not send it, or we could not read it yet. Try again in a minute.",
+    "prove.err.expired": "That took too long. Tap to start again.",
+    "prove.err.limit": "Too many tries today. Try again tomorrow.",
+    "prove.err.failed": "That did not work. Try again, or write to support from this screen.",
     "home.return.body":
       "It's been a few days. The blocks you cross are still yours.",
     "home.env.minipay.connecting": "Connecting to MiniPay...",
@@ -1015,9 +1027,21 @@ export const dictionaries = {
     "me.username.taken":
       "Ese nombre ya existe y es de la wallet {wallet}. Si esa wallet es tuya, entra al juego con ella. Para sumar esta wallet a la misma cuenta, usa Vincular wallet.",
     "me.username.proofNeeded":
-      "Tu nombre se queda como está, y puedes seguir jugando y capturando cuadras. Para cambiarlo, usa el teléfono donde lo pusiste, o escribe a soporte desde esta pantalla.",
+      "Tu nombre se queda como está, y puedes seguir jugando. Para cambiarlo desde este teléfono, demuestra que la wallet es tuya.",
     "me.link.proofNeeded":
-      "Puedes seguir jugando y capturando cuadras con esta wallet. Solo vincular otra wallet necesita el teléfono donde empezaste a jugar. Si ya no lo tienes, escribe a soporte desde esta pantalla.",
+      "Puedes seguir jugando con esta wallet. Para vincular desde este teléfono, demuestra que la wallet es tuya.",
+    "prove.replaced": "Esta wallet se verificó en otro teléfono.",
+    "prove.body":
+      "Verifica este teléfono con una transacción desde esta wallet. Cuesta una comisión de red mínima y no mueve dinero.",
+    "prove.cta": "Verificar este teléfono",
+    "prove.sending": "Abre tu wallet...",
+    "prove.confirming": "Comprobando...",
+    "prove.done": "Teléfono verificado. Inténtalo de nuevo.",
+    "prove.err.cancelled": "Cerraste la wallet antes de enviar. No se cobró nada.",
+    "prove.err.wallet": "Tu wallet no pudo enviarla, o aún no la vemos. Inténtalo en un minuto.",
+    "prove.err.expired": "Tardó demasiado. Toca para empezar de nuevo.",
+    "prove.err.limit": "Demasiados intentos hoy. Inténtalo mañana.",
+    "prove.err.failed": "No funcionó. Inténtalo de nuevo, o escribe a soporte desde esta pantalla.",
     "home.return.body":
       "Hace unos días. Las cuadras que cruzas siguen siendo tuyas.",
     "home.env.minipay.connecting": "Conectando a MiniPay...",

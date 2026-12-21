@@ -57,3 +57,15 @@ export function rememberRefusal(
     // Private mode or storage full: the copy in memory covers this page.
   }
 }
+
+/** Drop the memo for this wallet: the phone just proved it (B063c). */
+export function forgetRefusal(store: Store | null, address: string): void {
+  if (!store) return;
+  try {
+    const kept = read(store);
+    delete kept[address.toLowerCase()];
+    store.setItem(KEY, JSON.stringify(kept));
+  } catch {
+    // Nothing stored to drop.
+  }
+}

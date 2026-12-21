@@ -37,6 +37,7 @@ import { useWallet } from "@/lib/wallet/useWallet";
 import { type TokenSymbol } from "@/lib/tokens";
 import { useGeoSummary } from "@/lib/wallet/useGeoSummary";
 import { LegalFooter } from "@/app/LegalFooter";
+import { ProvePhone } from "@/app/ProvePhone";
 
 const TerritoryMap = dynamic(
   () => import("./TerritoryMap").then((m) => m.TerritoryMap),
@@ -333,6 +334,8 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  // Set when the server wants this phone proven before a rename (B063c).
+  const [proof, setProof] = useState<{ replaced: boolean } | null>(null);
   // The rule is checked 300 ms after the last keystroke, on what was typed
   // then; "too short" waits for blur or Save.
   const [checked, setChecked] = useState("");
@@ -403,6 +406,7 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
     }
     setIsSaving(true);
     setError(null);
+    setProof(null);
     const isFirstTime = !user?.username;
     const result = await setUsername(trimmed);
     setIsSaving(false);
@@ -418,6 +422,7 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
       setInput("");
       setIsEditing(false);
     } else {
+      if (result.proofNeeded) setProof({ replaced: !!result.replaced });
       setError(
         result.takenBy !== undefined
           ? t("me.username.taken").replace("{wallet}", result.takenBy || "0x…")
@@ -508,7 +513,19 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
           <span className="text-zinc-500">{t("me.username.rule")}</span>
         )}
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && !proof && <p className="text-xs text-red-600">{error}</p>}
+      {proof && (
+        <div className="flex w-full max-w-sm flex-col gap-2">
+          <p className="text-center text-xs text-zinc-600">{error}</p>
+          <ProvePhone
+            replaced={proof.replaced}
+            onProven={() => {
+              setProof(null);
+              setError(null);
+            }}
+          />
+        </div>
+      )}
     </form>
   );
 }
