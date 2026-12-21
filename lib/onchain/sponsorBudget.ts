@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type postgres from "postgres";
@@ -6,6 +7,7 @@ import { createLogger } from "@/lib/logger";
 import {
   badgesWithinBudget,
   type BudgetFit,
+  estimateBadgeMintGas,
   hexesWithinBudget,
   sponsorBadgeDailyCeloCap,
   sponsorDailyCeloCap,
@@ -155,6 +157,77 @@ export async function badgesFitToday(opts: {
     });
     return 0;
   }
+}
+
+/** A badge mint's share of today's ceiling, held before the tx is sent. */
+export type BadgeReservation = { id: string; count: number };
+
+/**
+ * Take room for up to `want` badges from today's badge ceiling, in one
+ * transaction under an advisory lock, and hold it as a `sponsored_mints` row
+ * at the estimated fee (tx_hash `pending:...`). Checking the spend and then
+ * minting let parallel claims each see the same room: in QA four claims at
+ * once spent twice a 0.01 CELO cap, and the new catalog opens about 3,300
+ * claims on its first day. Under the lock each claim sees the ones before it.
+ * Null when nothing fits. The caller must settle it (settleBadgeReservation).
+ */
+export async function reserveBadgeBudget(
+  db: Db,
+  o: {
+    capWei: bigint;
+    gasPrice: bigint;
+    player: string;
+    runId: string | null;
+    want: number;
+  },
+): Promise<BadgeReservation | null> {
+  if (o.want <= 0) return null;
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext('miniklaim:badge-budget'))`,
+    );
+    const spent = (await tx.execute(sql`
+      SELECT coalesce(sum(fee_wei), 0)::text AS total
+      FROM sponsored_mints
+      WHERE kind = 'badges'
+        AND created_at >= date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'
+    `)) as unknown as Array<{ total: string }>;
+    const fit = badgesWithinBudget({
+      capWei: o.capWei,
+      spentWei: BigInt(spent[0]?.total ?? "0"),
+      gasPrice: o.gasPrice,
+    });
+    const count = Math.min(o.want, fit);
+    if (count <= 0) return null;
+    const fee = estimateBadgeMintGas(count) * o.gasPrice;
+    const rows = (await tx.execute(sql`
+      INSERT INTO sponsored_mints (user_address, run_id, kind, count, tx_hash, fee_wei)
+      VALUES (${o.player.toLowerCase()}, ${o.runId}, 'badges', ${count},
+        ${`pending:${randomUUID()}`}, ${fee.toString()})
+      RETURNING id
+    `)) as unknown as Array<{ id: string }>;
+    return { id: rows[0]!.id, count };
+  });
+}
+
+/**
+ * Turn a reservation into the record of the mint that used it, or give the
+ * room back when the mint was not sent. The fee stays at its estimate until
+ * the receipt replaces it.
+ */
+export async function settleBadgeReservation(
+  db: Db,
+  r: BadgeReservation,
+  sent: { txHash: string; count: number } | null,
+): Promise<void> {
+  if (sent === null) {
+    await db.execute(sql`DELETE FROM sponsored_mints WHERE id = ${r.id}`);
+    return;
+  }
+  await db.execute(sql`
+    UPDATE sponsored_mints SET tx_hash = ${sent.txHash}, count = ${sent.count}
+    WHERE id = ${r.id}
+  `);
 }
 
 /** What /api/health shows as `sponsor_today`. */

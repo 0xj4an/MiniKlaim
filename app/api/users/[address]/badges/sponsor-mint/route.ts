@@ -16,8 +16,9 @@ import { mintBadgesBatch } from "@/lib/onchain/badges";
 import { hexesPublicClient } from "@/lib/onchain/hexes";
 import {
   badgeCapWei,
-  badgesFitToday,
-  sponsorSpendToday,
+  type BadgeReservation,
+  reserveBadgeBudget,
+  settleBadgeReservation,
 } from "@/lib/onchain/sponsorBudget";
 import {
   checkRelayerBalance,
@@ -27,7 +28,6 @@ import {
 } from "@/lib/onchain/sponsor";
 import {
   dailyBadgeCap,
-  estimateBadgeMintGas,
   receiptFeeWei,
   RUN_TOKEN_HEADER,
   runTokenMatches,
@@ -162,23 +162,29 @@ export async function POST(
   // The day's ceiling on badge gas, across every player. The relayer's CELO
   // is what it protects, so it applies on Celo only.
   const capWei = chainKey === "celo" ? badgeCapWei() : null;
-  let gasPrice: bigint | null = null;
+  let reservation: BadgeReservation | null = null;
   if (capWei !== null) {
-    // Read once: the fit and the fee recorded below use the same price. A
-    // failed read leaves it null, which fits nothing.
-    gasPrice = await hexesPublicClient(chainKey)
+    // Held under a lock before the tx is sent, so parallel claims cannot all
+    // spend the same room. A price or database read that fails fits nothing.
+    const gasPrice = await hexesPublicClient(chainKey)
       .getGasPrice()
       .catch(() => null);
-    const price = gasPrice;
-    const fit = await badgesFitToday({
-      capWei,
-      spend: () => sponsorSpendToday(db, [], "badges"),
-      gasPrice: async () => {
-        if (price === null) throw new Error("gas price unreadable");
-        return price;
-      },
-    });
-    if (fit <= 0) {
+    reservation =
+      gasPrice === null
+        ? null
+        : await reserveBadgeBudget(db, {
+            capWei,
+            gasPrice,
+            player: lower,
+            runId,
+            want: batch.length,
+          }).catch((e: unknown) => {
+            log.warn("badge budget unreadable; refusing", {
+              error: e instanceof Error ? e.message.slice(0, 180) : String(e),
+            });
+            return null;
+          });
+    if (reservation === null) {
       log.warn("badge sponsor refused: daily budget", {
         event: "badge_budget_cap",
         player: lower,
@@ -189,11 +195,12 @@ export async function POST(
         { status: 429 },
       );
     }
-    batch = batch.slice(0, fit);
+    batch = batch.slice(0, reservation.count);
   }
 
   const result = await mintBadgesBatch(lower as Address, batch, chainKey);
   if (result.ok !== true) {
+    if (reservation) await settleBadgeReservation(db, reservation, null);
     log.warn("badge sponsor mint not done", {
       player: lower,
       reason: result.reason,
@@ -205,19 +212,22 @@ export async function POST(
     );
   }
 
-  await recordSponsored(db, {
-    address: lower,
-    runId,
-    kind: "badges",
-    count: result.minted.length,
-    txHash: result.txHash,
+  if (reservation) {
     // Counted at its estimate until the receipt is in (settleBadgeFee).
-    feeWei:
-      gasPrice === null
-        ? undefined
-        : estimateBadgeMintGas(result.minted.length) * gasPrice,
-  });
-  if (gasPrice !== null) void settleBadgeFee(result.txHash, chainKey);
+    await settleBadgeReservation(db, reservation, {
+      txHash: result.txHash,
+      count: result.minted.length,
+    });
+    void settleBadgeFee(result.txHash, chainKey);
+  } else {
+    await recordSponsored(db, {
+      address: lower,
+      runId,
+      kind: "badges",
+      count: result.minted.length,
+      txHash: result.txHash,
+    });
+  }
   void checkRelayerBalance(chainKey);
   return NextResponse.json({
     txHash: result.txHash,
