@@ -285,6 +285,7 @@ export const dictionaries = {
     "time.unit.minutes": "m",
     "time.unit.hours": "h",
     "time.unit.days": "d",
+    "run.longRun.screenOn": "Keep the screen on so GPS keeps working",
     "run.capture.searching":
       "Finding accurate GPS. Blocks are not being captured yet.",
     "run.capture.ready": "GPS ready. Move to capture blocks.",
@@ -1230,6 +1231,7 @@ export const dictionaries = {
     "time.unit.minutes": "m",
     "time.unit.hours": "h",
     "time.unit.days": "d",
+    "run.longRun.screenOn": "No apagues la pantalla: el GPS se pausa",
     "run.capture.searching":
       "Buscando GPS preciso. Todavía no se capturan cuadras.",
     "run.capture.ready": "GPS listo. Muévete para capturar cuadras.",

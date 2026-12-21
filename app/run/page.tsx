@@ -114,6 +114,11 @@ import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
 import { PendingClaimPrompt } from "@/app/PendingClaimPrompt";
 import { useClaimAll } from "@/lib/wallet/useClaimAll";
 import { rememberRunToken, runToken, runTokenHeaders } from "@/lib/wallet/runTokens";
+import {
+  ownQueue,
+  releaseQueue,
+} from "@/lib/runs/queueSweep";
+import { scheduleQueueSweep } from "@/lib/client/queueSweepRunner";
 import { buildDiffers, claimReload, liveBuild } from "@/lib/runs/staleClient";
 import { useLinkedAddresses } from "@/lib/wallet/useLinkedAddresses";
 import { useUser } from "@/lib/wallet/useUser";
@@ -342,6 +347,10 @@ export default function RunPage() {
   const claimDrainingRef = useRef(false);
   const claimFlushTimer = useRef<number | null>(null);
   const claimFlushing = useRef(false);
+  // The server answered 409 for this run: it was closed there (auto-close of
+  // a long run). The page stops sending; the queue stays stored and the
+  // sweep (lib/runs/queueSweep.ts) sends it once the run is off screen.
+  const claimEndedRef = useRef(false);
   const lastClaimFlushAt = useRef(0);
   const hexRefreshPauseUntil = useRef(0);
   const flushClaimQueueRef = useRef<() => Promise<void>>(async () => {});
@@ -517,6 +526,11 @@ export default function RunPage() {
   const footWarnedRef = useRef(false);
   const [distanceMeters, setDistanceMeters] = useState(0);
   const [runStartTime, setRunStartTime] = useState<number | null>(null);
+  // Read by the claim upload, which is not rebuilt when the run starts.
+  const runStartRef = useRef<number | null>(null);
+  useEffect(() => {
+    runStartRef.current = runStartTime;
+  }, [runStartTime]);
   const [isBusy, setIsBusy] = useState(false);
   const [lastFinishedRun, setLastFinishedRun] = useState<{
     id: string;
@@ -582,6 +596,11 @@ export default function RunPage() {
 
   useEffect(() => {
     runIdRef.current = runId;
+    claimEndedRef.current = false;
+    if (!runId) return;
+    // This page sends this run's queue itself; the sweep leaves it alone.
+    ownQueue(runId);
+    return () => releaseQueue(runId);
   }, [runId]);
 
   useEffect(() => {
@@ -1082,7 +1101,7 @@ export default function RunPage() {
    * connection leaves the hexes queued.
    */
   const flushClaimQueue = useCallback(async () => {
-    if (claimFlushing.current) return;
+    if (claimFlushing.current || claimEndedRef.current) return;
     const id = runIdRef.current;
     if (!id || claimQueueRef.current.length === 0) return;
     claimFlushing.current = true;
@@ -1115,8 +1134,22 @@ export default function RunPage() {
         window.clearTimeout(abortTimer);
       }
       answeredStatus = res.status;
-      if (res.status === 409) outcome = { kind: "ended" };
-      else if (res.status === 403) {
+      if (res.status === 409) {
+        // The server closed this run (an auto-close of a long run, or a
+        // finish on another device). Nothing is dropped here: the queue
+        // stays stored, and the sweep sends it after the run is finished.
+        claimEndedRef.current = true;
+        claimFlushing.current = false;
+        const startedAt = runStartRef.current;
+        track("run_queue_handed_over", {
+          count: claimQueueRef.current.length,
+          runAgeMin:
+            startedAt === null
+              ? null
+              : Math.round((Date.now() - startedAt) / 60_000),
+        });
+        return;
+      } else if (res.status === 403) {
         // This phone does not hold the run's token (it was started on
         // another device, or the app's storage was cleared). Retrying can
         // never succeed, so the batch is dropped like an ended run's.
@@ -1145,6 +1178,15 @@ export default function RunPage() {
           // keeps moving for blocks that are thrown away.
           setClaimRefused(true);
           track("run_claim_refused", { has_token: runToken(id) !== null });
+          const startedAt = runStartRef.current;
+          track("run_queue_dropped", {
+            reason: "forbidden",
+            count: claimQueueRef.current.length,
+            runAgeMin:
+              startedAt === null
+                ? null
+                : Math.round((Date.now() - startedAt) / 60_000),
+          });
         }
       } else if (res.status === 429) {
         const body = (await res.json().catch(() => ({}))) as {
@@ -1490,6 +1532,8 @@ export default function RunPage() {
     const deadline = Date.now() + 20000;
     try {
       while (Date.now() < deadline) {
+        // A closed run is not sent from here: no point waiting 20 s.
+        if (claimEndedRef.current) break;
         if (!claimFlushing.current) await flushClaimQueue();
         if (claimQueueRef.current.length === 0 && !claimFlushing.current)
           return;
@@ -1620,10 +1664,13 @@ export default function RunPage() {
     try {
       await drainClaimQueue();
       const extra = Math.round(pendingDistanceRef.current);
+      // Blocks still queued after the drain. They stay stored and the sweep
+      // sends them later; the server takes this as the cap for late claims.
+      const pending = claimQueueRef.current.length;
       const res = await fetch(`/api/runs/${id}/finish`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", ...runTokenHeaders(id) },
-        body: JSON.stringify({ distanceMeters: extra > 0 ? extra : 0 }),
+        body: JSON.stringify({ distanceMeters: extra > 0 ? extra : 0, pending }),
       });
       if (!res.ok) {
         log.error("finish run failed", { status: res.status });
@@ -1706,6 +1753,12 @@ export default function RunPage() {
       attackedLeftRef.current = new Map();
       reinforcedLevelsRef.current = null;
       setUploadFailing(false);
+      // A leftover queue belongs to the finished run: it stays in storage
+      // for the sweep and must not ride along into the next run.
+      claimQueueRef.current = [];
+      claimFailuresRef.current = 0;
+      setPendingCount(0);
+      if (pending > 0) scheduleQueueSweep();
       passedH3Ref.current = new Set();
       mapStatsRef.current = newMapRunStats();
       if (mapRef.current) noteZoom(mapStatsRef.current, mapRef.current.getZoom());
