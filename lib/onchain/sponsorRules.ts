@@ -184,6 +184,10 @@ export function remainingHexAllowance(
  *
  * Over the ceiling a claim is deferred, never charged: the blocks stay
  * unminted and the backlog mints them once a new day has room, oldest first.
+ *
+ * A soft ceiling: a fee is recorded only once its receipt is in, so txs
+ * still in flight (a few tenths of a CELO each, the backlog's included) are
+ * not yet counted and the day can end slightly over. Set it with that margin.
  */
 export function sponsorDailyCeloCap(): number | null {
   const raw = process.env.SPONSOR_DAILY_CELO_CAP?.trim();
