@@ -48,9 +48,9 @@ export function ProvePhone({
   }
 
   return (
-    <div className="flex w-full flex-col gap-2 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-left">
+    <div className="flex w-full flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-left">
       <p className="flex items-start gap-2 text-xs text-zinc-700">
-        <HexAlert className="mt-0.5 h-4 w-4 shrink-0 text-orange-700" />
+        <HexAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
         <span>
           {replaced && (
             <span className="block font-semibold text-zinc-900">

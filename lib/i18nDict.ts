@@ -52,19 +52,19 @@ export const dictionaries = {
     "me.username.taken":
       "That name already exists and belongs to wallet {wallet}. If that wallet is yours, open the game with it. To add this wallet to the same account, use Link wallet.",
     "me.username.proofNeeded":
-      "Your name stays as it is, and you can keep playing. To change it from this phone, prove the wallet is yours.",
+      "Your name stays as it is, and you can keep playing. To change it from this phone, verify this phone first.",
     "me.link.proofNeeded":
-      "You can keep playing with this wallet. To link from this phone, prove the wallet is yours.",
-    "prove.replaced": "This wallet was proven on another phone.",
+      "You can keep playing with this wallet. To link from this phone, verify this phone first.",
+    "prove.replaced": "This wallet was verified on another phone.",
     "prove.body":
-      "Prove this phone with one transaction from this wallet. It costs a tiny network fee and moves no money.",
-    "prove.cta": "Prove this phone",
+      "Verify this phone with one confirmation in your wallet. It moves no money, only a small network fee.",
+    "prove.cta": "Verify this phone",
     "prove.sending": "Open your wallet...",
     "prove.confirming": "Checking...",
-    "prove.done": "This phone is proven. Try again now.",
+    "prove.done": "This phone is verified. Try again now.",
     "prove.err.cancelled": "You closed the wallet before sending. Nothing was charged.",
     "prove.err.wallet": "Your wallet could not send it, or we could not read it yet. Try again in a minute.",
-    "prove.err.expired": "That took too long. Tap to start again.",
+    "prove.err.expired": "That took too long. Tap Verify this phone to start again.",
     "prove.err.limit": "Too many tries today. Try again tomorrow.",
     "prove.err.failed": "That did not work. Try again, or write to support from this screen.",
     "home.return.body":
@@ -1027,19 +1027,19 @@ export const dictionaries = {
     "me.username.taken":
       "Ese nombre ya existe y es de la wallet {wallet}. Si esa wallet es tuya, entra al juego con ella. Para sumar esta wallet a la misma cuenta, usa Vincular wallet.",
     "me.username.proofNeeded":
-      "Tu nombre se queda como está, y puedes seguir jugando. Para cambiarlo desde este teléfono, demuestra que la wallet es tuya.",
+      "Tu nombre se queda como está, y puedes seguir jugando. Para cambiarlo desde este teléfono, primero verifica este teléfono.",
     "me.link.proofNeeded":
-      "Puedes seguir jugando con esta wallet. Para vincular desde este teléfono, demuestra que la wallet es tuya.",
+      "Puedes seguir jugando con esta wallet. Para vincular desde este teléfono, primero verifica este teléfono.",
     "prove.replaced": "Esta wallet se verificó en otro teléfono.",
     "prove.body":
-      "Verifica este teléfono con una transacción desde esta wallet. Cuesta una comisión de red mínima y no mueve dinero.",
+      "Verifica este teléfono con una confirmación en tu wallet. No mueve dinero, solo una pequeña comisión de red.",
     "prove.cta": "Verificar este teléfono",
     "prove.sending": "Abre tu wallet...",
     "prove.confirming": "Comprobando...",
     "prove.done": "Teléfono verificado. Inténtalo de nuevo.",
     "prove.err.cancelled": "Cerraste la wallet antes de enviar. No se cobró nada.",
     "prove.err.wallet": "Tu wallet no pudo enviarla, o aún no la vemos. Inténtalo en un minuto.",
-    "prove.err.expired": "Tardó demasiado. Toca para empezar de nuevo.",
+    "prove.err.expired": "Tardó demasiado. Toca Verificar este teléfono para empezar de nuevo.",
     "prove.err.limit": "Demasiados intentos hoy. Inténtalo mañana.",
     "prove.err.failed": "No funcionó. Inténtalo de nuevo, o escribe a soporte desde esta pantalla.",
     "home.return.body":
