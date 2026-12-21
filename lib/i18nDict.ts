@@ -859,7 +859,7 @@ export const dictionaries = {
     "privacy.deletion.h": "Deletion",
     "privacy.deletion.before": "To delete your data, contact",
     "privacy.deletion.after":
-      "with your wallet address. We will remove your account and your captured blocks within 7 days. Records already on the Celo blockchain cannot be removed.",
+      "with your wallet address. Within 7 days we remove your account and your captured blocks, and start deleting your data in PostHog and Sentry. Those two services can take up to 30 days to finish. Records already on the Celo blockchain cannot be removed.",
     "privacy.support.h": "Support messages",
     "privacy.support.body":
       "When you use the support form, your message, your email, your wallet if connected, your phone model and browser, the app language and any screenshot are emailed to our support inbox through Resend, our email provider. They are not saved in the game database. Ask us and we delete them.",
@@ -1815,7 +1815,7 @@ export const dictionaries = {
     "privacy.deletion.h": "Eliminación",
     "privacy.deletion.before": "Para borrar tus datos, escribe a",
     "privacy.deletion.after":
-      "con tu dirección de wallet. Eliminaremos tu cuenta y las cuadras que capturaste en menos de 7 días. Lo que ya está en la blockchain de Celo no se puede borrar.",
+      "con tu dirección de wallet. En 7 días eliminamos tu cuenta y las cuadras que capturaste, y empezamos a borrar tus datos en PostHog y Sentry. Esos dos servicios pueden tardar hasta 30 días en terminar. Lo que ya está en la blockchain de Celo no se puede borrar.",
     "privacy.support.h": "Mensajes a soporte",
     "privacy.support.body":
       "Cuando usas el formulario de soporte, tu mensaje, tu email, tu wallet si está conectada, el modelo de tu celular y navegador, el idioma de la app y cualquier captura se envían por email a nuestro buzón de soporte a través de Resend, nuestro proveedor de email. No se guardan en la base de datos del juego. Si nos lo pides, los borramos.",
