@@ -171,7 +171,7 @@ function Leaderboard({
   const [expandedPlayer, setExpandedPlayer] = useState<string | null>(null);
 
   if (entries === null) return <ListSkeleton />;
-  if (entries.length === 0) return null;
+  if (!Array.isArray(entries) || entries.length === 0) return null;
   // A linked player shows under their primary wallet, which may not be the
   // one connected right now.
   const meKeys = new Set(
@@ -339,7 +339,7 @@ function ActivityFeed({
 }) {
   const { t } = useLocale();
   if (entries === null) return <ListSkeleton />;
-  if (entries.length === 0) return null;
+  if (!Array.isArray(entries) || entries.length === 0) return null;
   const me = myAddress?.toLowerCase() ?? null;
   return (
     <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
