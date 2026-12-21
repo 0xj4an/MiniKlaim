@@ -83,6 +83,18 @@ describe("POST /api/support", () => {
     ]);
   });
 
+  it("adds the app context, and still sends when it is broken", async () => {
+    const context = JSON.stringify({
+      screens: ["/run"],
+      apiErrors: [{ route: "/api/hexes", status: 504, secondsAgo: 5 }],
+    });
+    expect((await POST(form({ ...valid, context }))).status).toBe(200);
+    expect((await POST(form({ ...valid, context: "{" }))).status).toBe(200);
+    const [first, second] = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).text);
+    expect(first).toContain("504 /api/hexes (5 s ago)");
+    expect(second).not.toContain("API errors");
+  });
+
   it("rate limits after three messages", async () => {
     for (let i = 0; i < 3; i++)
       expect((await POST(form(valid))).status).toBe(200);

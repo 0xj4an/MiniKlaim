@@ -868,6 +868,11 @@ export function trackOnLeave<E extends EventName>(event: E, properties: EventMap
   posthog.capture(event, properties, { transport: "sendBeacon", send_instantly: true });
 }
 
+/** The id PostHog knows this phone by: the wallet once identified. */
+export function analyticsId(): string | null {
+  return initialized ? posthog.get_distinct_id() || null : null;
+}
+
 /** The PostHog session, so a Sentry error can be matched to its replay. */
 export function analyticsSession(): { id: string; replayUrl: string | null } | null {
   if (!initialized) return null;

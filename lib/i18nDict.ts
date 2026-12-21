@@ -708,7 +708,7 @@ export const dictionaries = {
     "support.form.screenshotTooBig":
       "The image is too big. Use one under 5 MB.",
     "support.form.note":
-      "We add your wallet, phone model and app version for you. We usually reply within 24 hours.",
+      "We add your wallet, phone model, app version, last run and recent errors for you. We usually reply within 24 hours.",
     "support.form.send": "Send",
     "support.form.sending": "Sending...",
     "support.form.sentTitle": "Message sent",
@@ -862,7 +862,7 @@ export const dictionaries = {
       "with your wallet address. Within 7 days we remove your account and your captured blocks, and start deleting your data in PostHog and Sentry. Those two services can take up to 30 days to finish. Records already on the Celo blockchain cannot be removed.",
     "privacy.support.h": "Support messages",
     "privacy.support.body":
-      "When you use the support form, your message, your email, your wallet if connected, your phone model and browser, the app language and any screenshot are emailed to our support inbox through Resend, our email provider. They are not saved in the game database. Ask us and we delete them.",
+      "When you use the support form, your message, your email, your wallet if connected, your phone model and browser, the app language, any screenshot and a few technical details (the screens you were on, your last run, recent errors, and your PostHog and Sentry IDs) are emailed to our support inbox through Resend, our email provider. They are not saved in the game database. Ask us and we delete them.",
     "privacy.analytics.h": "Analytics and error reports",
     "privacy.analytics.body":
       "We use PostHog to see how the app is used: screens, taps, game actions, load speed and errors. Some visits are recorded as a screen replay to find bugs; what you type is hidden in them, and the run screen is not recorded. We use Sentry to receive error reports. Both get your wallet address as your ID, and some details about your phone and connection. We never send them your GPS position. Neither is used for ads, and we do not sell data.",
@@ -1664,7 +1664,7 @@ export const dictionaries = {
     "support.form.screenshotTooBig":
       "La imagen es muy pesada. Usa una de menos de 5 MB.",
     "support.form.note":
-      "Agregamos por ti tu wallet, el modelo del teléfono y la versión de la app. Solemos responder en menos de 24 horas.",
+      "Agregamos por ti tu wallet, el modelo del teléfono, la versión de la app, tu última ruta y los errores recientes. Solemos responder en menos de 24 horas.",
     "support.form.send": "Enviar",
     "support.form.sending": "Enviando...",
     "support.form.sentTitle": "Mensaje enviado",
@@ -1818,7 +1818,7 @@ export const dictionaries = {
       "con tu dirección de wallet. En 7 días eliminamos tu cuenta y las cuadras que capturaste, y empezamos a borrar tus datos en PostHog y Sentry. Esos dos servicios pueden tardar hasta 30 días en terminar. Lo que ya está en la blockchain de Celo no se puede borrar.",
     "privacy.support.h": "Mensajes a soporte",
     "privacy.support.body":
-      "Cuando usas el formulario de soporte, tu mensaje, tu email, tu wallet si está conectada, el modelo de tu celular y navegador, el idioma de la app y cualquier captura se envían por email a nuestro buzón de soporte a través de Resend, nuestro proveedor de email. No se guardan en la base de datos del juego. Si nos lo pides, los borramos.",
+      "Cuando usas el formulario de soporte, tu mensaje, tu email, tu wallet si está conectada, el modelo de tu celular y navegador, el idioma de la app, cualquier captura y algunos datos técnicos (las pantallas en que estabas, tu última ruta, los errores recientes y tus identificadores de PostHog y Sentry) se envían por email a nuestro buzón de soporte a través de Resend, nuestro proveedor de email. No se guardan en la base de datos del juego. Si nos lo pides, los borramos.",
     "privacy.analytics.h": "Analítica y reportes de errores",
     "privacy.analytics.body":
       "Usamos PostHog para ver cómo se usa la app: pantallas, toques, acciones del juego, velocidad de carga y errores. Algunas visitas se graban como repetición de pantalla para encontrar errores; lo que escribes queda oculto y la pantalla de ruta no se graba. Usamos Sentry para recibir reportes de errores. Los dos reciben la dirección de tu wallet como identificador y algunos datos de tu teléfono y tu conexión. Nunca les enviamos tu posición GPS. Ninguno se usa para publicidad y no vendemos datos.",

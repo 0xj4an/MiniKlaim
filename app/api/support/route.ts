@@ -7,6 +7,7 @@ import {
   SUPPORT_SCREENSHOT_MAX_BYTES,
   SUPPORT_SCREENSHOT_TYPES,
 } from "@/lib/supportMail";
+import { parseSupportContext } from "@/lib/supportContext";
 import { allowSupportRequest } from "@/lib/supportRateLimit";
 
 export const dynamic = "force-dynamic";
@@ -85,6 +86,7 @@ export async function POST(request: Request) {
   const { subject, text } = buildSupportEmail(parsed.data, {
     userAgent: request.headers.get("user-agent"),
     screenshot: attachment !== null,
+    context: parseSupportContext(form.get("context")),
   });
 
   try {

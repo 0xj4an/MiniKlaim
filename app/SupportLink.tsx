@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CloseButton } from "@/app/CloseButton";
 import { knownWalletAddress, track } from "@/lib/analytics";
+import { readSupportContext } from "@/lib/client/supportContext";
 import { useLocale } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18nDict";
 import {
@@ -116,6 +117,8 @@ function SupportForm({ onClose }: { onClose: () => void }) {
     wallet: address,
     userAgent: typeof navigator !== "undefined" ? navigator.userAgent : undefined,
     locale,
+    // The link shows only after a failed send.
+    context: status === "error" ? readSupportContext() : null,
   });
 
   async function send() {
@@ -129,6 +132,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
     body.set("wallet", address ?? "");
     body.set("locale", locale);
     body.set("appVersion", APP_VERSION);
+    body.set("context", JSON.stringify(readSupportContext()));
     body.set("website", website);
     if (screenshot) body.set("screenshot", screenshot);
     try {
