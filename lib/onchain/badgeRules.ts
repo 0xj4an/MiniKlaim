@@ -10,9 +10,39 @@ export type BadgeStats = {
   conquests: number;
   countryCount: number;
   streak: number;
+  /**
+   * Most days, in any one Monday-to-Sunday week, on which the player finished
+   * a run of at least REGULAR_RUN_HEXES blocks (badge 66, Regular).
+   */
+  bestWeekBigRunDays: number;
 };
 
 type Metric = keyof BadgeStats;
+
+/** Blocks a run needs to count as a day for Regular (66). */
+export const REGULAR_RUN_HEXES = 10;
+
+/**
+ * Most distinct days that fall in one Monday-to-Sunday week. Takes local
+ * calendar days, yyyy-mm-dd, already bucketed in the zone each run was
+ * played in (the same days the streak uses); duplicates are ignored.
+ */
+export function bestWeekDays(days: readonly string[]): number {
+  const perWeek = new Map<string, Set<string>>();
+  for (const day of days) {
+    const t = Date.parse(`${day}T00:00:00Z`);
+    if (Number.isNaN(t)) continue;
+    // getUTCDay: 0 Sunday ... 6 Saturday. Monday of the same week:
+    const offset = (new Date(t).getUTCDay() + 6) % 7;
+    const monday = new Date(t - offset * 86_400_000).toISOString().slice(0, 10);
+    let set = perWeek.get(monday);
+    if (!set) perWeek.set(monday, (set = new Set()));
+    set.add(day);
+  }
+  let best = 0;
+  for (const set of perWeek.values()) best = Math.max(best, set.size);
+  return best;
+}
 
 /**
  * Every stat-based badge: the figure it reads and the value it needs. One
@@ -77,6 +107,29 @@ export const BADGE_RULES: ReadonlyArray<
   ["threeMonths", "streak", 90],
   ["sixMonths", "streak", 180],
   ["oneYear", "streak", 365],
+  // B048 and B051 (2026-12-21).
+  ["tenRuns", "totalRuns", 10],
+  ["twentyFiveRuns", "totalRuns", 25],
+  ["regular", "bestWeekBigRunDays", 4],
+  ["neighborhood", "hexesOwned", 50],
+  ["sovereign", "hexesOwned", 25_000],
+  ["titan", "hexesOwned", 50_000],
+  ["colossus", "hexesOwned", 100_000],
+  ["behemoth", "hexesOwned", 250_000],
+  ["leviathan", "hexesOwned", 500_000],
+  ["mythic", "hexesOwned", 1_000_000],
+  ["skirmish", "conquests", 10],
+  ["sweep", "bestRunHexes", 25],
+  ["landslide", "bestRunHexes", 100],
+  ["downpour", "bestRunHexes", 250],
+  ["blitz", "bestRunHexes", 500],
+  ["storm", "bestRunHexes", 1_000],
+  ["hurricane", "bestRunHexes", 2_500],
+  ["stroll", "bestRunDistance", 2_000],
+  ["fiveK", "bestRunDistance", 5_000],
+  ["warmUp", "lifetimeDistance", 10_000],
+  ["trekker", "lifetimeDistance", 250_000],
+  ["roamer", "cityCount", 5],
 ];
 
 /** Badge IDs these stats qualify for. */

@@ -153,6 +153,33 @@ export const BADGE_IDS = {
   planetary: BigInt(53),
   hemispheric: BigInt(54),
   worldwide: BigInt(55),
+  // 56-63 are reserved for the crew badges (B019); 68, 74-77, 79, 80, 92 and
+  // 93 are approved but gated (B055 conquest guard, B024 speed ceilings) and
+  // ship in a later change.
+  // From 64 on, ids are no longer grouped by category: the display groups in
+  // badgeCatalog.ts order them.
+  tenRuns: BigInt(64),
+  twentyFiveRuns: BigInt(65),
+  regular: BigInt(66),
+  sovereign: BigInt(67),
+  titan: BigInt(69),
+  colossus: BigInt(70),
+  behemoth: BigInt(71),
+  leviathan: BigInt(72),
+  mythic: BigInt(73),
+  trekker: BigInt(78),
+  sweep: BigInt(81),
+  landslide: BigInt(82),
+  blitz: BigInt(83),
+  neighborhood: BigInt(84),
+  skirmish: BigInt(85),
+  roamer: BigInt(86),
+  fiveK: BigInt(87),
+  warmUp: BigInt(88),
+  storm: BigInt(89),
+  hurricane: BigInt(90),
+  downpour: BigInt(91),
+  stroll: BigInt(94),
 } as const;
 
 export type MintBadgesResult =

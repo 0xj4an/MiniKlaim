@@ -1108,7 +1108,7 @@ export const dictionaries = {
     "me.badges.claim.errorDailyCap":
       "Llegaste al límite de hoy de reclamos gratis de insignias. Reclama el resto mañana, o ten un poco de saldo en tu wallet para pagar tú la comisión de red.",
     "me.badges.claim.errorNeedsFee":
-      "Este reclamo necesita una pequeña comisión de red y tu wallet no tiene saldo para pagarla. Termina una corrida en este teléfono para reclamar gratis, o agrega un poco de saldo.",
+      "Este reclamo necesita una pequeña comisión de red y tu wallet no tiene saldo para pagarla. Termina una ruta en este teléfono para reclamar gratis, o agrega un poco de saldo.",
     "me.badges.claim.fee":
       "Comisión de red de unos ${usd}, que sale de tu saldo.",
     "me.rewards.header": "💰 Recompensas",

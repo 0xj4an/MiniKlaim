@@ -1,12 +1,18 @@
 import { cellToParent } from "h3-js";
-import { and, count, desc, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, count, desc, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Address } from "viem";
 import { db } from "@/lib/db";
-import { hexes, runs } from "@/lib/db/schema";
+import { hexes, runs, users } from "@/lib/db/schema";
 import { addressesForPlayer } from "@/lib/players";
 import { conquestsOf } from "@/lib/playerConquests";
-import { type BadgeStats, eligibleFromStats } from "@/lib/onchain/badgeRules";
+import {
+  type BadgeStats,
+  bestWeekDays,
+  eligibleFromStats,
+  REGULAR_RUN_HEXES,
+} from "@/lib/onchain/badgeRules";
 import { getPlayerStreaks } from "@/lib/runs/streak";
+import { isValidTimeZone, localDay } from "@/lib/runs/streakMath";
 
 export { badgeProgress, BADGE_RULES, eligibleFromStats } from "@/lib/onchain/badgeRules";
 export type { BadgeProgress, BadgeStats } from "@/lib/onchain/badgeRules";
@@ -57,6 +63,8 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
     conquests,
     countryRows,
     streaks,
+    bigRunRows,
+    userZones,
   ] = await Promise.all([
     db
       .select({ h3Id: hexes.h3Id })
@@ -90,7 +98,37 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
         and(inArray(hexes.ownerAddress, linked), isNotNull(hexes.country)),
       ),
     getPlayerStreaks(lower),
+    // Runs that count toward Regular (66): ended, with 10+ blocks. Bucketed
+    // into local days below, in the zone each run was played in, like the
+    // streak (lib/runs/streak.ts explains why not in SQL).
+    db
+      .select({ endedAt: runs.endedAt, timeZone: runs.timeZone })
+      .from(runs)
+      .where(
+        and(
+          inArray(runs.userAddress, linked),
+          isNotNull(runs.endedAt),
+          gte(runs.hexesClaimed, REGULAR_RUN_HEXES),
+        ),
+      ),
+    db
+      .select({ timeZone: users.timeZone })
+      .from(users)
+      .where(and(inArray(users.address, linked), isNotNull(users.timeZone))),
   ]);
+  // A run without its own zone falls back to the player's, then to UTC.
+  const fallbackZone =
+    userZones.map((u) => u.timeZone).find(isValidTimeZone) ?? "UTC";
+  const bigRunDays = bigRunRows.flatMap((r) =>
+    r.endedAt
+      ? [
+          localDay(
+            r.endedAt.getTime(),
+            isValidTimeZone(r.timeZone) ? r.timeZone : fallbackZone,
+          ),
+        ]
+      : [],
+  );
 
   const stats: BadgeStats = {
     totalRuns: runCountRow[0]?.c ?? 0,
@@ -107,6 +145,7 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
     // streak ever counts, so a player who reached it but did not claim while it
     // was alive still gets the badge on their next claim.
     streak: streaks.best,
+    bestWeekBigRunDays: bestWeekDays(bigRunDays),
   };
   return stats;
 }
