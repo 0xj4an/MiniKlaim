@@ -53,6 +53,8 @@ describe("POST /api/support", () => {
     expect(payload.to).toEqual(["support@miniklaim.fun"]);
     expect(payload.reply_to).toBe("player@example.com");
     expect(payload.subject).toMatch(/^MiniKlaim support · Can't start a run · #[0-9A-F]{8}$/);
+    const { ticket } = await res.json();
+    expect(payload.subject.endsWith(`#${ticket}`)).toBe(true);
     expect(payload.text).toContain(
       "Wallet: 0x8f51DC0791CdDDDCE08052FfF939eb7cf0c17856",
     );

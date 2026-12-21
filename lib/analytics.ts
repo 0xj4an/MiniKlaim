@@ -335,7 +335,14 @@ type EventMap = {
   challenge_opened: { challenge: string; pending_result: boolean };
   // Support form (in-app form posted to /api/support).
   support_form_opened: { source?: "direct_link" };
-  support_sent: { topic: string; chars: number; screenshot: boolean };
+  support_sent: {
+    topic: string;
+    chars: number;
+    screenshot: boolean;
+    has_wallet: boolean;
+    /** The id in the ticket's subject, so the mail leads to the player's events. */
+    ticket: string;
+  };
   support_failed: { status: number };
   // "Mint your blocks as NFTs" (Hexes v2).
   nft_mint_started: { count: number };

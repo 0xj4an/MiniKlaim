@@ -139,7 +139,14 @@ function SupportForm({ onClose }: { onClose: () => void }) {
       const res = await fetch("/api/support", { method: "POST", body });
       if (res.ok) {
         saveEmail(email.trim());
-        track("support_sent", { topic, chars: text.trim().length, screenshot: screenshot !== null });
+        const sent = (await res.json().catch(() => ({}))) as { ticket?: string };
+        track("support_sent", {
+          topic,
+          chars: text.trim().length,
+          screenshot: screenshot !== null,
+          has_wallet: Boolean(address),
+          ticket: sent.ticket ?? "unknown",
+        });
         setStatus("sent");
         return;
       }
