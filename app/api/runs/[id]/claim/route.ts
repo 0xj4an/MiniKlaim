@@ -227,6 +227,11 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
     });
     items.splice(0, items.length, ...inside);
     if (lateMisses.length > 0) {
+      // Kept per run so Trust and Safety can sum it per wallet (B061).
+      await db
+        .update(runs)
+        .set({ lateRefused: sql`${runs.lateRefused} + ${lateMisses.length}` })
+        .where(eq(runs.id, id));
       log.warn("late blocks crossed outside the run", {
         runId: id,
         player: run.userAddress,

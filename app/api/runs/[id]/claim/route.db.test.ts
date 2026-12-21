@@ -229,6 +229,7 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
       const got = await results(res);
       expect(got.map((r) => r.rejected)).toEqual(Array(5).fill({ reason: "late-crossing", detail: "after-limit" }));
       expect((await theRun()).lateClaims).toBe(0);
+      expect((await theRun()).lateRefused).toBe(5);
     });
 
     it("a resent batch overlapping blocks that landed still lands its new blocks", async () => {
@@ -250,6 +251,7 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
       expect(refused.map((r) => r.h3).sort()).toEqual(road.slice(15, 20).sort());
       expect(refused.every((r) => r.rejected?.detail === "before-last")).toBe(true);
       expect(got.filter((r) => r.rejected && r.rejected.reason !== "late-crossing")).toEqual([]);
+      expect((await theRun()).lateRefused).toBe(5);
       const landed = await db!
         .select({ owner: hexes.ownerAddress })
         .from(hexes)
@@ -308,6 +310,7 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
       expect(res.status).toBe(200);
       expect((await results(res)).filter((r) => r.rejected).length).toBe(0);
       expect((await theRun()).lateClaims).toBe(10);
+      expect((await theRun()).lateRefused).toBe(0);
     });
 
     it("an auto-closed run refuses blocks crossed after the close or before its last block", async () => {
@@ -317,6 +320,7 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
       const before = await results(await send([{ h3: road[10], ageMs: 151 * 60_000 }]));
       expect(before[0].rejected).toEqual({ reason: "late-crossing", detail: "before-last" });
       expect((await theRun()).lateClaims).toBe(0);
+      expect((await theRun()).lateRefused).toBe(4);
       await db!.delete(runs).where(eq(runs.id, RUN));
       await ended({ endMin: 150, lastMin: 150, autoClosedMin: 370 });
       expect((await send(walk(3, 360))).status).toBe(410);
