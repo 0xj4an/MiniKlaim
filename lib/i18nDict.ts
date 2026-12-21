@@ -645,7 +645,6 @@ export const dictionaries = {
     "challenge.howToFirst": "One run that claims a block earns all of them.",
     "challenge.result.pending": "The week is closed. Draw soon.",
     "challenge.result.done": "Draw done: {n} winners of {amount} each.",
-    "challenge.result.won": "You won {amount}! Claim it in your profile.",
     "challenge.result.rolled":
       "Nobody qualified: the pool moves to the next challenge.",
     "treasure.found.h": "You found a treasure!",
@@ -1594,7 +1593,6 @@ export const dictionaries = {
     "challenge.result.pending": "La semana cerró. El sorteo es pronto.",
     "challenge.result.done":
       "Sorteo hecho: {n} ganadores de {amount} cada uno.",
-    "challenge.result.won": "¡Ganaste {amount}! Reclámalo en tu perfil.",
     "challenge.result.rolled":
       "Nadie cumplió: el pool pasa al siguiente reto.",
     "treasure.found.h": "¡Encontraste un tesoro!",
