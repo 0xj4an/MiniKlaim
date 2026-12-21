@@ -11,6 +11,7 @@ import {
 } from "@/lib/supportMail";
 import { parseSupportContext } from "@/lib/supportContext";
 import { allowSupportRequest } from "@/lib/supportRateLimit";
+import { allowAutoReply } from "@/lib/supportAutoReplyLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -82,7 +83,8 @@ export async function POST(request: Request) {
     };
   }
 
-  const key = `${clientIp(request)}|${parsed.data.wallet ?? parsed.data.email.toLowerCase()}`;
+  const ip = clientIp(request);
+  const key = `${ip}|${parsed.data.wallet ?? parsed.data.email.toLowerCase()}`;
   if (!allowSupportRequest(key)) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
@@ -123,9 +125,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "send_failed" }, { status: 502 });
   }
 
-  // The player's copy: the ticket id and the FAQ. Best effort only: the
-  // ticket already reached support, so a failure here never fails the form.
-  if (parsed.data.email) {
+  // The player's copy: the ticket id and the FAQ, never the player's own
+  // text, so it cannot carry a message to someone else. Best effort only:
+  // the ticket already reached support, so a failure or a limit here never
+  // fails the form. The limits keep support@ from mailing an inbox that was
+  // typed in by someone else, over and over (#550 QA).
+  const autoReply = parsed.data.email
+    ? allowAutoReply(parsed.data.email, ip)
+    : null;
+  if (autoReply && !autoReply.ok) {
+    log.warn("support auto-reply skipped by limit", { why: autoReply.why });
+  }
+  if (parsed.data.email && autoReply?.ok) {
     try {
       const reply = buildSupportAutoReply(ticketId, parsed.data.locale);
       const res = await fetch("https://api.resend.com/emails", {

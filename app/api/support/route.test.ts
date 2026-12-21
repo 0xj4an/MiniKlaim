@@ -1,15 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSupportRateLimit } from "@/lib/supportRateLimit";
+import { resetAutoReplyLimit } from "@/lib/supportAutoReplyLimit";
 import { POST } from "./route";
 
-function form(fields: Record<string, string | File>): Request {
+function form(
+  fields: Record<string, string | File>,
+  ip = "203.0.113.7",
+): Request {
   const body = new FormData();
   for (const [k, v] of Object.entries(fields)) body.set(k, v);
   return new Request("https://www.miniklaim.fun/api/support", {
     method: "POST",
     body,
     headers: {
-      "x-forwarded-for": "203.0.113.7",
+      "x-forwarded-for": ip,
       "user-agent": "Mozilla/5.0 (Linux; Android 15)",
     },
   });
@@ -29,6 +33,7 @@ describe("POST /api/support", () => {
 
   beforeEach(() => {
     resetSupportRateLimit();
+    resetAutoReplyLimit();
     process.env.RESEND_API_KEY = "re_test";
     fetchMock
       .mockReset()
@@ -74,6 +79,33 @@ describe("POST /api/support", () => {
     expect(reply.subject).toBe(`Recibimos tu mensaje · #${ticket}`);
     expect(reply.text).toContain(`#${ticket}`);
     expect(reply.text).toContain("https://miniklaim.fun/about");
+  });
+
+  it("keeps the player's own text out of the auto-reply", async () => {
+    await POST(form({ ...valid, description: "Buy cheap pills at spam.example" }));
+    const reply = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(reply.text).not.toContain("spam.example");
+    expect(reply.subject).not.toContain("spam.example");
+  });
+
+  it("accepts every ticket but auto-replies to one address only 3 times an hour", async () => {
+    const autoReplies = () =>
+      fetchMock.mock.calls.filter(
+        ([, init]) => JSON.parse(init.body).from.startsWith("MiniKlaim Support"),
+      ).length;
+    for (let i = 0; i < 6; i++) {
+      const res = await POST(
+        form(
+          { ...valid, email: i % 2 ? "Victim+x@example.com" : "victim@example.com", wallet: `0x${String(i).padStart(40, "0")}` },
+          `198.51.100.${i}`,
+        ),
+      );
+      expect(res.status).toBe(200);
+      expect((await res.json()).ok).toBe(true);
+    }
+    // 6 tickets to support, 3 auto-replies.
+    expect(fetchMock).toHaveBeenCalledTimes(9);
+    expect(autoReplies()).toBe(3);
   });
 
   it("still answers ok when the auto-reply fails", async () => {
