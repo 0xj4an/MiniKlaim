@@ -16,7 +16,7 @@ export const LATE_CROSSING_SLACK_MS = 2 * 60_000;
 /** Most late blocks any run may take, whatever the phone declares. */
 export const LATE_MAX_BLOCKS = 5_000;
 /** Distance between neighbouring H3 res-12 blocks, metres (centre to centre). */
-const BLOCK_STEP_M = 17;
+export const BLOCK_STEP_M = 17;
 
 export type LateRun = {
   endedAt: Date;
@@ -37,22 +37,32 @@ export function lateEnd(run: Pick<LateRun, "endedAt" | "autoClosedAt">): Date {
   return run.autoClosedAt && run.autoClosedAt > run.endedAt ? run.autoClosedAt : run.endedAt;
 }
 
+/** Speed bound used for the idle-gap cap: the mode's ceiling, finite. */
+export function idleCeilingKmh(mode: string | null): number {
+  const ceiling = isMoveMode(mode) ? DECLARED_MAX_KMH[mode] : UNDECLARED_MAX_KMH;
+  return Number.isFinite(ceiling) ? ceiling : CAPTURE_MAX_KMH;
+}
+
 /**
  * Blocks a run closed by the server could plausibly have crossed while it
- * was quiet: the idle gap at the declared mode's ceiling.
+ * was quiet: the idle gap at the declared mode's ceiling. Computed once, at
+ * the close (lib/runs/autoClose.ts stamps it into late_allowance), because
+ * every late batch moves last_claim_at and a gap measured from it would
+ * shrink while the queue drains.
  */
 export function idleGapCap(run: Pick<LateRun, "autoClosedAt" | "lastClaimAt" | "startedAt" | "declaredMode">): number {
   if (!run.autoClosedAt) return 0;
   const from = run.lastClaimAt ?? run.startedAt;
   const hours = Math.max(0, run.autoClosedAt.getTime() - from.getTime()) / 3_600_000;
-  const ceiling = isMoveMode(run.declaredMode) ? DECLARED_MAX_KMH[run.declaredMode] : UNDECLARED_MAX_KMH;
-  const kmh = Number.isFinite(ceiling) ? ceiling : CAPTURE_MAX_KMH;
-  return Math.min(LATE_MAX_BLOCKS, Math.ceil((hours * kmh * 1000) / BLOCK_STEP_M));
+  return Math.min(LATE_MAX_BLOCKS, Math.ceil((hours * idleCeilingKmh(run.declaredMode) * 1000) / BLOCK_STEP_M));
 }
 
-/** How many late blocks the run may take in all. */
+/**
+ * How many late blocks the run may take in all: late_allowance, which is
+ * the queue the phone declared at /finish, or for a run the server closed
+ * the idle-gap cap stamped at the close. Never recomputed from the live row.
+ */
 export function lateCap(run: LateRun): number {
-  if (run.autoClosedAt) return idleGapCap(run);
   return Math.min(LATE_MAX_BLOCKS, Math.max(0, run.lateAllowance ?? 0));
 }
 

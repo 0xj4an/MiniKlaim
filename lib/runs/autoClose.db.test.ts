@@ -4,6 +4,7 @@ import postgres from "postgres";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { runs, users } from "@/lib/db/schema";
 import { ACTIVE_IDLE_HOURS, ORPHAN_IDLE_HOURS, closeIdleRuns } from "@/lib/runs/autoClose";
+import { LATE_MAX_BLOCKS, idleGapCap } from "@/lib/runs/lateClaims";
 
 // TEST_DATABASE_URL=postgresql://... npx vitest run lib/runs/autoClose
 const url = process.env.TEST_DATABASE_URL;
@@ -17,10 +18,11 @@ const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000);
 const ID = (n: number) => `b0340000-0000-4000-8000-00000000000${n}`;
 const IDS = [1, 2, 3, 4, 5].map(ID);
 
-async function run(n: number, startedH: number, lastClaimH: number | null, user = A) {
+async function run(n: number, startedH: number, lastClaimH: number | null, user = A, declaredMode: string | null = null) {
   await db!.insert(runs).values({
     id: ID(n),
     userAddress: user,
+    declaredMode,
     startedAt: hoursAgo(startedH),
     lastClaimAt: lastClaimH === null ? null : hoursAgo(lastClaimH),
   });
@@ -73,5 +75,18 @@ describe.skipIf(!db)("closeIdleRuns (database)", () => {
     expect((await get(1)).endedAt).toBeNull();
     expect((await get(2)).endedAt?.getTime()).toBe(hoursAgo(7).getTime());
     expect((await get(3)).endedAt?.getTime()).toBe(hoursAgo(1).getTime());
+  });
+
+  it("stamps the late-block cap once, at the close, from the idle gap and the mode", async () => {
+    await run(1, 5, 2.2, A, "foot");
+    await run(2, 3, null, A, "plane");
+    await closeIdleRuns(db!, { idleHours: ACTIVE_IDLE_HOURS, userAddress: A, now: NOW });
+    const one = await get(1);
+    // 2.2 h idle at 25 km/h, one block per 17 m.
+    expect(one.lateAllowance).toBe(Math.ceil((2.2 * 25 * 1000) / 17));
+    expect(one.lateAllowance).toBe(
+      idleGapCap({ autoClosedAt: NOW, lastClaimAt: hoursAgo(2.2), startedAt: hoursAgo(5), declaredMode: "foot" }),
+    );
+    expect((await get(2)).lateAllowance).toBe(LATE_MAX_BLOCKS);
   });
 });

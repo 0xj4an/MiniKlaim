@@ -51,11 +51,20 @@ describe("lateVerdict", () => {
       autoClosedAt: minAgo(60),
       lateAllowance: null,
     });
-    const v = lateVerdict(run, NOW);
-    // Crossings up to the close itself, no slack.
-    expect(v).toMatchObject({ ok: true, limitAt: minAgo(60) });
     // 140 min idle on foot at 25 km/h is about 58 km, about 3,400 blocks.
-    expect(idleGapCap(run)).toBe(Math.ceil(((140 / 60) * 25 * 1000) / 17));
+    const cap = idleGapCap(run);
+    expect(cap).toBe(Math.ceil(((140 / 60) * 25 * 1000) / 17));
+    // The close stamps that cap into late_allowance; crossings run up to
+    // the close itself, no slack.
+    const stamped = { ...run, lateAllowance: cap };
+    expect(lateVerdict(stamped, NOW)).toEqual({ ok: true, remaining: cap, limitAt: minAgo(60) });
+  });
+
+  it("an auto-closed run's cap does not shrink as late batches move its last block", () => {
+    const run = finished({ endedAt: minAgo(200), lastClaimAt: minAgo(200), autoClosedAt: minAgo(60), lateAllowance: 590 });
+    // 560 blocks in, the last of them crossed 61 min ago: 30 still to come.
+    const drained = { ...run, lastClaimAt: minAgo(61), lateClaims: 560 };
+    expect(lateVerdict(drained, NOW)).toMatchObject({ ok: true, remaining: 30 });
   });
 
   it("caps any run at LATE_MAX_BLOCKS, also a plane", () => {

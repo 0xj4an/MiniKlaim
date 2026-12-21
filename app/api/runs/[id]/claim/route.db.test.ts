@@ -5,6 +5,8 @@ import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { challenges, hexActions, hexes, runs, users } from "@/lib/db/schema";
 import { hashRunToken, RUN_TOKEN_HEADER } from "@/lib/onchain/sponsorRules";
+import { closeIdleRuns } from "@/lib/runs/autoClose";
+import { idleGapCap } from "@/lib/runs/lateClaims";
 
 // The whole claim route against a disposable database with the migrations
 // applied:
@@ -18,7 +20,7 @@ const A = "0x00000000000000000000000000000000000c1a1a";
 const RUN = "c1a1c1a1-0000-0000-0000-000000000001";
 const TOKEN = "test-run-token";
 // A straight road in Mumbai, one block per ~17 m.
-const road = Array.from({ length: 400 }, (_, i) =>
+const road = Array.from({ length: 700 }, (_, i) =>
   latLngToCell(19.06, 72.83 + i * 0.00017, 12),
 ).filter((h, i, a) => a.indexOf(h) === i);
 
@@ -169,6 +171,11 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
     // Ten blocks down the road on foot, then the run ended.
     async function ended(opts: { endMin: number; lastMin?: number; allowance?: number | null; autoClosedMin?: number }) {
       const last = opts.lastMin ?? opts.endMin;
+      const autoClosedAt = opts.autoClosedMin === undefined ? null : minAgo(opts.autoClosedMin);
+      // A run the server closed carries the idle-gap cap stamped at the close.
+      const stamped = autoClosedAt
+        ? idleGapCap({ autoClosedAt, lastClaimAt: minAgo(last), startedAt: minAgo(last + 10), declaredMode: "foot" })
+        : 50;
       await db!.insert(runs).values({
         id: RUN,
         claimTokenHash: hashRunToken(TOKEN),
@@ -178,8 +185,8 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
         lastH3: road[9],
         lastClaimAt: minAgo(last),
         endedAt: minAgo(opts.endMin),
-        autoClosedAt: opts.autoClosedMin === undefined ? null : minAgo(opts.autoClosedMin),
-        lateAllowance: opts.allowance === undefined ? 50 : opts.allowance,
+        autoClosedAt,
+        lateAllowance: opts.allowance === undefined ? stamped : opts.allowance,
       });
     }
     // Blocks 10..10+n crossed on foot from the last claim, the newest at `newestMin` ago.
@@ -238,7 +245,7 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
     });
 
     it("an auto-closed run takes what the phone crossed while it was quiet", async () => {
-      await ended({ endMin: 150, lastMin: 150, autoClosedMin: 20, allowance: null });
+      await ended({ endMin: 150, lastMin: 150, autoClosedMin: 20 });
       const res = await send(walk(10, 140));
       expect(res.status).toBe(200);
       expect((await results(res)).filter((r) => r.rejected).length).toBe(0);
@@ -246,20 +253,54 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
     });
 
     it("an auto-closed run refuses blocks crossed after the close or before its last block", async () => {
-      await ended({ endMin: 150, lastMin: 150, autoClosedMin: 20, allowance: null });
+      await ended({ endMin: 150, lastMin: 150, autoClosedMin: 20 });
       expect((await send(walk(3, 19))).status).toBe(410);
       expect((await send([{ h3: road[10], ageMs: 151 * 60_000 }])).status).toBe(410);
       await db!.delete(runs).where(eq(runs.id, RUN));
-      await ended({ endMin: 150, lastMin: 150, autoClosedMin: 370, allowance: null });
+      await ended({ endMin: 150, lastMin: 150, autoClosedMin: 370 });
       expect((await send(walk(3, 360))).status).toBe(410);
     });
 
     it("an auto-closed run caps at the idle gap times the mode ceiling", async () => {
       // One minute idle on foot at 25 km/h: about 25 blocks.
-      await ended({ endMin: 30, lastMin: 30, autoClosedMin: 29, allowance: null });
+      await ended({ endMin: 30, lastMin: 30, autoClosedMin: 29 });
       const got = await results(await send(walk(40, 29.2).map((b, i) => ({ ...b, ageMs: (29.9 - i * 0.015) * 60_000 }))));
       expect(got.filter((r) => r.rejected?.reason === "late-cap").length).toBe(40 - 25);
       expect((await theRun()).lateClaims).toBe(25);
+    });
+
+    it("an auto-closed run drains a 2 h walking queue in 10 batches, every block landing", async () => {
+      // On foot, last block 150 min ago, then the phone lost the network and
+      // the server closed the run for being idle.
+      const lastAt = minAgo(150);
+      await db!.insert(runs).values({
+        id: RUN,
+        claimTokenHash: hashRunToken(TOKEN),
+        userAddress: A,
+        startedAt: minAgo(160),
+        declaredMode: "foot",
+        lastH3: road[9],
+        lastClaimAt: lastAt,
+      });
+      const closedAt = new Date();
+      expect((await closeIdleRuns(db!, { idleHours: 2, userAddress: A, now: closedAt })).length).toBe(1);
+      // 590 blocks walked at about 4.3 km/h, the last one 2 min before the close.
+      const N = 590;
+      const firstT = lastAt.getTime() + 60_000;
+      const lastT = closedAt.getTime() - 2 * 60_000;
+      const queue = road.slice(10, 10 + N).map((h3, i) => ({ h3, t: firstT + ((lastT - firstT) * i) / (N - 1) }));
+      expect(queue.length).toBe(N);
+      for (let b = 0; b < 10; b++) {
+        const batch = queue.slice(b * 59, (b + 1) * 59);
+        const now = Date.now();
+        const res = await send(batch.map(({ h3, t }) => ({ h3, ageMs: now - t })));
+        expect(res.status).toBe(200);
+        expect((await results(res)).filter((r) => r.rejected).length).toBe(0);
+      }
+      const r = await theRun();
+      expect(r.lateClaims).toBe(N);
+      expect(r.hexesClaimed).toBe(N);
+      expect(r.lastH3).toBe(road[10 + N - 1]);
     });
 
     it("blocks landing after a challenge closed do not change it", async () => {
