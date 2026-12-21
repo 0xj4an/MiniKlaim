@@ -22,6 +22,8 @@ export type SetUsernameResult = {
   takenBy?: string;
   /** This phone cannot prove it owns the wallet, so the name cannot change. */
   proofNeeded?: boolean;
+  /** HTTP status of a refused save; missing when the request never got an answer. */
+  status?: number;
 };
 
 export type UseUser = {
@@ -98,6 +100,7 @@ export function useUser(address: string | null): UseUser {
           return {
             ok: false,
             error,
+            status: res.status,
             ...("error" in data && data.code === "taken"
               ? { takenBy: data.owner ?? "" }
               : {}),
