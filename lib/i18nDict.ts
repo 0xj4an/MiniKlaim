@@ -61,11 +61,14 @@ export const dictionaries = {
     "home.env.telegram.h": "Open in your browser",
     "home.env.telegram.body":
       "MiniKlaim needs a wallet. Telegram's built-in browser can't run wallets.",
-    "home.env.telegram.copy": "📋 Copy link",
-    "home.env.telegram.copied": "✅ Copied",
+    "home.env.telegram.copy": "Copy link",
+    "home.env.telegram.copied": "Copied",
+    "home.env.desktop.h": "Play on your phone",
+    "home.env.desktop.body":
+      "MiniKlaim captures the blocks you walk, ride or drive through, so it runs on a phone: inside MiniPay or a mobile wallet's browser.",
     "home.env.noWallet.h": "Open in your wallet",
     "home.env.noWallet.body":
-      "Mobile browsers don't expose your wallet. Tap below to open MiniKlaim inside MetaMask. Other wallets: paste this URL in their built-in browser.",
+      "This browser has no wallet. Open MiniKlaim inside MetaMask, or paste this link in your wallet's browser.",
     "home.env.noWallet.openMm": "Open in MetaMask",
     "home.env.noWallet.installMm": "Don't have one? Install MetaMask",
     "home.env.noWallet.minipay":
@@ -1024,11 +1027,14 @@ export const dictionaries = {
     "home.env.telegram.h": "Abre desde tu navegador",
     "home.env.telegram.body":
       "MiniKlaim necesita una wallet. El navegador de Telegram no las soporta.",
-    "home.env.telegram.copy": "📋 Copiar enlace",
-    "home.env.telegram.copied": "✅ Copiado",
+    "home.env.telegram.copy": "Copiar enlace",
+    "home.env.telegram.copied": "Copiado",
+    "home.env.desktop.h": "Juega desde tu celular",
+    "home.env.desktop.body":
+      "MiniKlaim captura las cuadras por donde caminas, pedaleas o manejas, así que funciona en el celular: dentro de MiniPay o del navegador de una wallet móvil.",
     "home.env.noWallet.h": "Abre desde tu wallet",
     "home.env.noWallet.body":
-      "Los navegadores móviles no exponen tu wallet. Toca abajo para abrir MiniKlaim dentro de MetaMask. Otras wallets: pega el URL en su navegador integrado.",
+      "Este navegador no tiene wallet. Abre MiniKlaim dentro de MetaMask o pega este enlace en el navegador de tu wallet.",
     "home.env.noWallet.openMm": "Abrir en MetaMask",
     "home.env.noWallet.installMm": "¿No tienes una? Instala MetaMask",
     "home.env.noWallet.minipay":
