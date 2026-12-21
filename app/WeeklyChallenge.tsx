@@ -10,7 +10,7 @@ import { formatPrize } from "@/lib/drops/format";
 import { ChallengeComeback } from "@/app/ChallengeComeback";
 import { PrizeClaim, type PrizeStatus } from "@/app/ChallengePrize";
 import { ChallengeReminder } from "@/app/ChallengeReminder";
-import { HexRing, Pips } from "@/app/Hex";
+import { HexAlert, HexRing, Pips } from "@/app/Hex";
 import { comebackDue } from "@/lib/challenges/comeback";
 import { entryStanding } from "@/lib/challenges/standing";
 import { useLocale } from "@/lib/i18n";
@@ -245,6 +245,18 @@ export function WeeklyChallenge() {
     .filter((n): n is string => !!n);
   const prevCount = prev?.result?.winners?.length ?? 0;
 
+  // Only qualified players can win, and the draw stops when they run out
+  // (drawWinners), so the line never promises more winners than players.
+  const jarLine = t(
+    c.entrants <= c.winners
+      ? c.entrants === 1
+        ? "challenge.jar.all.one"
+        : "challenge.jar.all"
+      : "challenge.jar",
+  )
+    .replace("{n}", String(c.entrants))
+    .replace("{w}", String(Math.min(c.entrants, c.winners)));
+
   const missions: HexMissionData[] = c.badgeIds.map((id) => {
     const status: HexMissionData["status"] = held.has(id)
       ? "held"
@@ -252,9 +264,11 @@ export function WeeklyChallenge() {
         ? "claim"
         : "missing";
     const p = status === "missing" ? progress.get(id) : undefined;
+    const copy = badgeCopy(id, locale === "es" ? "es" : "en");
     return {
       id,
-      name: badgeCopy(id, locale === "es" ? "es" : "en").name,
+      name: copy.name,
+      desc: copy.description || undefined,
       status,
       fraction: p ? p.have / p.need : 0,
       short:
@@ -389,7 +403,12 @@ export function WeeklyChallenge() {
         )}
       </button>
 
-      <Sheet open={open} onClose={closeSheet} closeLabel={t("challenge.close")}>
+      <Sheet
+        open={open}
+        onClose={closeSheet}
+        closeLabel={t("challenge.close")}
+        labelledBy="challenge-sheet-title"
+      >
         <div className="flex flex-col gap-4">
           {prev && prevMine?.entered && (
             <section
@@ -449,7 +468,10 @@ export function WeeklyChallenge() {
           )}
           <div className="flex flex-col gap-3">
             <div>
-              <h2 className="mk-title text-[1.75rem] text-zinc-900">
+              <h2
+                id="challenge-sheet-title"
+                className="mk-title text-[1.75rem] text-zinc-900"
+              >
                 {locale === "es" ? c.title.es : c.title.en}
               </h2>
               <p className="mt-1 text-[13px] text-zinc-500">
@@ -481,16 +503,20 @@ export function WeeklyChallenge() {
                   {formatPrize(c.token, c.pool, locale)}
                 </p>
                 <p className="mt-0.5 text-[13px] leading-tight text-zinc-800">
-                  {t("challenge.jar")
-                    .replace("{n}", String(c.entrants))
-                    .replace("{w}", String(c.winners))}
+                  {jarLine}
                 </p>
               </div>
             </div>
           </div>
           {typeof c.qualified === "number" && c.entrants > 0 && (
             <p className="text-center text-xs text-zinc-600">
-              {t(hasMissions ? "challenge.qualifiedMissions" : "challenge.qualified")
+              {t(
+                hasMissions
+                  ? c.entrants === 1
+                    ? "challenge.qualifiedMissions.one"
+                    : "challenge.qualifiedMissions"
+                  : "challenge.qualified",
+              )
                 .replace("{n}", String(c.qualified))
                 .replace("{m}", String(c.entrants))}
             </p>
@@ -524,6 +550,7 @@ export function WeeklyChallenge() {
             <MissionRows
               items={[...missions, ...runMissions]}
               claimLabel={t("challenge.reminder.ctaClaim")}
+              badgeLabel={t("challenge.m.badgeChip")}
             />
             <p className="text-center text-xs text-zinc-500">
               {t(hasMissions ? "challenge.ruleMissions" : "challenge.rule")}
@@ -555,17 +582,22 @@ export function WeeklyChallenge() {
                   : t("challenge.result.pending")}
             </p>
           ) : entered && standing && standing.state !== "in" ? (
-            <div className="flex flex-col items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2">
-              <p className="text-center text-sm font-semibold text-amber-900">
-                ⚠️{" "}
-                {t(
-                  hasMissions ? "challenge.notInYetMissions" : "challenge.notInYet",
-                ).replace(
-                  "{n}",
-                  String(standing.missing),
-                )}
+            <div className="flex flex-col rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-left">
+              <p className="flex items-start gap-2 text-[15px] leading-snug font-semibold text-amber-950">
+                <HexAlert className="mt-0.5 h-[18px] w-5 shrink-0 text-amber-700" />
+                <span>
+                  {t(
+                    hasMissions
+                      ? standing.missing === 1
+                        ? "challenge.notInYetMissions.one"
+                        : "challenge.notInYetMissions"
+                      : standing.missing === 1
+                        ? "challenge.notInYet.one"
+                        : "challenge.notInYet",
+                  ).replace("{n}", String(standing.missing))}
+                </span>
               </p>
-              <p className="text-center text-xs text-amber-900">
+              <p className="mt-1 text-[13px] leading-snug text-amber-900">
                 {t(
                   standing.state === "claim"
                     ? "challenge.reminder.claim"
@@ -576,7 +608,7 @@ export function WeeklyChallenge() {
               </p>
               <Link
                 href={standing.state === "claim" ? "/me" : "/run"}
-                className="text-xs font-semibold text-violet-700 underline"
+                className="mk-btn mk-btn-sm mk-btn-reto mt-2 w-full"
               >
                 {t(
                   standing.state === "claim"
@@ -609,7 +641,7 @@ export function WeeklyChallenge() {
             // Entries are open all week, but this player can no longer meet
             // every mission before the close: no button, so nobody pays for
             // an entry with no chance. The server refuses it too.
-            <div className="flex flex-col items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2">
+            <div className="flex flex-col items-center gap-1 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3">
               <p className="text-center text-sm font-semibold text-amber-900">
                 {data?.player?.reach && !data.player.reach.ok
                   ? t("challenge.outOfTime")
