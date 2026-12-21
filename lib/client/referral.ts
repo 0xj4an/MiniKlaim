@@ -27,7 +27,7 @@ export async function submitReferral(
     });
     if (res.status === 200) {
       const body = (await res.json().catch(() => ({}))) as { saved?: unknown };
-      if (body.saved === true) track("referral_saved");
+      if (body.saved === true) track("referral_saved", { src: visit.src });
       clearRef();
       return;
     }

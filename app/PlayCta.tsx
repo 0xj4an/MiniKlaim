@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { track } from "@/lib/analytics";
 import { minipayBrowseUrl } from "@/lib/client/ref";
 import { useInMiniPay } from "@/lib/wallet/useInMiniPay";
 
@@ -12,10 +13,13 @@ import { useInMiniPay } from "@/lib/wallet/useInMiniPay";
  * home. Server markup is the plain link, so nothing differs on hydration.
  */
 export function PlayCta({
+  page,
   className,
   playLabel,
   minipayLabel,
 }: {
+  /** Which public page it sits on, for the tap event. */
+  page: "run" | "profile";
   className: string;
   playLabel: string;
   minipayLabel: string;
@@ -26,15 +30,29 @@ export function PlayCta({
     queueMicrotask(() => setHere(window.location.href));
   }, []);
 
+  const tapped = (target: "minipay" | "home") => {
+    let ref = false;
+    try {
+      ref = new URL(window.location.href).searchParams.has("ref");
+    } catch {
+      // Keep false.
+    }
+    track("share_cta_tapped", { page, target, ref });
+  };
+
   if (inMiniPay || !here) {
     return (
-      <Link href="/" className={className}>
+      <Link href="/" className={className} onClick={() => tapped("home")}>
         {playLabel}
       </Link>
     );
   }
   return (
-    <a href={minipayBrowseUrl(here)} className={className}>
+    <a
+      href={minipayBrowseUrl(here)}
+      className={className}
+      onClick={() => tapped("minipay")}
+    >
       {minipayLabel}
     </a>
   );

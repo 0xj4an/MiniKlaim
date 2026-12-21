@@ -130,6 +130,7 @@ export default async function PublicProfilePage({
       </div>
 
       <PlayCta
+        page="profile"
         className="mt-2 self-center rounded-md bg-orange-700 px-6 py-3 text-sm font-semibold text-white hover:bg-orange-800"
         playLabel={t("p.cta.play")}
         minipayLabel={t("share.playInMiniPay")}

@@ -76,6 +76,7 @@ export default async function RunPage({
 
       <p className="text-center text-sm text-zinc-600">{t("r.tagline")}</p>
       <PlayCta
+        page="run"
         className="mk-btn mx-auto px-6"
         playLabel={t("p.cta.play")}
         minipayLabel={t("share.playInMiniPay")}

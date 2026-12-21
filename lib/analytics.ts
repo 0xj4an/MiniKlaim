@@ -80,7 +80,17 @@ type EventMap = {
     ref?: boolean;
   };
   /** The server recorded who referred this new player. */
-  referral_saved: Record<string, never>;
+  referral_saved: { src: "x" | "wa" | "fb" | "other" };
+  /**
+   * The play button on a public shared page (/r run, /p profile). `target`
+   * says where it went: into MiniPay from outside, or home inside it. `ref`:
+   * the page was opened from a link that carries a sharer.
+   */
+  share_cta_tapped: {
+    page: "run" | "profile";
+    target: "minipay" | "home";
+    ref: boolean;
+  };
   /** The 29 Oct 2026 outage notice: how the player closed it. */
   recovery_notice_dismissed: { via: "cta" | "later" | "backdrop" };
   // Home-screen campaign banner. Both events carry the campaign so the next
