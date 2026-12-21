@@ -198,7 +198,15 @@ export async function POST(
     batch = batch.slice(0, reservation.count);
   }
 
-  const result = await mintBadgesBatch(lower as Address, batch, chainKey);
+  let result: Awaited<ReturnType<typeof mintBadgesBatch>>;
+  try {
+    result = await mintBadgesBatch(lower as Address, batch, chainKey);
+  } catch (e) {
+    // Give the room back now; a request that dies outright is covered by the
+    // reservation's expiry (BADGE_RESERVATION_TTL_MINUTES).
+    if (reservation) await settleBadgeReservation(db, reservation, null).catch(() => {});
+    throw e;
+  }
   if (result.ok !== true) {
     if (reservation) await settleBadgeReservation(db, reservation, null);
     log.warn("badge sponsor mint not done", {

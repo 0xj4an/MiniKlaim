@@ -163,6 +163,13 @@ export async function badgesFitToday(opts: {
 export type BadgeReservation = { id: string; count: number };
 
 /**
+ * A reservation still pending after this long was never settled: its request
+ * died between reserving and recording (a container drain skips `finally`).
+ * Broadcasting a mint takes seconds, even behind the relayer queue.
+ */
+export const BADGE_RESERVATION_TTL_MINUTES = 10;
+
+/**
  * Take room for up to `want` badges from today's badge ceiling, in one
  * transaction under an advisory lock, and hold it as a `sponsored_mints` row
  * at the estimated fee (tx_hash `pending:...`). Checking the spend and then
@@ -186,6 +193,12 @@ export async function reserveBadgeBudget(
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext('miniklaim:badge-budget'))`,
     );
+    // Give back the room of reservations nobody settled.
+    await tx.execute(sql`
+      DELETE FROM sponsored_mints
+      WHERE kind = 'badges' AND tx_hash LIKE 'pending:%'
+        AND created_at < now() - make_interval(mins => ${BADGE_RESERVATION_TTL_MINUTES})
+    `);
     const spent = (await tx.execute(sql`
       SELECT coalesce(sum(fee_wei), 0)::text AS total
       FROM sponsored_mints

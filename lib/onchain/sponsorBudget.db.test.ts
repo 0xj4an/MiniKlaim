@@ -276,4 +276,23 @@ describe.skipIf(!db)("daily sponsor ceiling (database)", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ kind: "badges", count: 2, txHash: TX });
   });
+
+  it("a reservation nobody settled expires and frees its room", async () => {
+    const gasPrice = 25_000_000_000n;
+    const capWei = 12_500_000_000_000_000n; // 3 badges, exactly
+    const r = await reserveBadgeBudget(db as never, { capWei, gasPrice, player: A, runId: null, want: 3 });
+    expect(r?.count).toBe(3);
+    expect(
+      await reserveBadgeBudget(db as never, { capWei, gasPrice, player: B, runId: null, want: 3 }),
+    ).toBeNull();
+    // The request died: its row is still pending, 11 minutes later.
+    await db!
+      .update(sponsoredMints)
+      .set({ createdAt: new Date(Date.now() - 11 * 60_000) })
+      .where(eq(sponsoredMints.id, r!.id));
+    const again = await reserveBadgeBudget(db as never, { capWei, gasPrice, player: B, runId: null, want: 3 });
+    expect(again?.count).toBe(3);
+    const left = await db!.select().from(sponsoredMints).where(eq(sponsoredMints.id, r!.id));
+    expect(left).toHaveLength(0);
+  });
 });
