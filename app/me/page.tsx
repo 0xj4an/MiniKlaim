@@ -4,12 +4,17 @@ import Link from "next/link";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { BadgeGroups } from "@/app/BadgeGroups";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import countries from "i18n-iso-countries";
 import en from "i18n-iso-countries/langs/en.json";
 import es from "i18n-iso-countries/langs/es.json";
 import { track } from "@/lib/analytics";
-import { useLocale } from "@/lib/i18n";
+import { type TranslationKey, useLocale } from "@/lib/i18n";
+import {
+  suggestUsername,
+  type UsernameIssue,
+  usernameIssue,
+} from "@/lib/users/usernameRules";
 import { isMoveMode, moveMode } from "@/lib/runs/moveMode";
 
 countries.registerLocale(en);
@@ -300,6 +305,27 @@ function BigStat({ label, value }: { label: string; value: number }) {
   );
 }
 
+function usernameIssueText(
+  t: (key: TranslationKey) => string,
+  issue: UsernameIssue,
+): string {
+  switch (issue.kind) {
+    case "space":
+      return t("me.username.err.space");
+    case "symbol":
+      return t("me.username.err.symbol").replace(
+        "{chars}",
+        issue.chars.map((c) => `"${c}"`).join(" "),
+      );
+    case "caps":
+      return t("me.username.err.caps");
+    case "long":
+      return t("me.username.err.long").replace("{n}", String(issue.n));
+    case "short":
+      return t("me.username.err.short");
+  }
+}
+
 function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
   const { user, isLoading, setUsername } = userInfo;
   const { t } = useLocale();
@@ -307,6 +333,34 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  // The rule is checked 300 ms after the last keystroke, on what was typed
+  // then; "too short" waits for blur or Save.
+  const [checked, setChecked] = useState("");
+  const [final, setFinal] = useState(false);
+  const checkTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (checkTimer.current !== null) window.clearTimeout(checkTimer.current);
+    },
+    [],
+  );
+  const issue = checked ? usernameIssue(checked, { final }) : null;
+  const suggestion = issue ? suggestUsername(checked) : null;
+  const issueText = issue ? usernameIssueText(t, issue) : null;
+
+  function typed(raw: string, now = false) {
+    // Capitals are not an error: the field lowercases as the player types.
+    const value = raw.toLowerCase();
+    setInput(value);
+    setFinal(false);
+    if (error) setError(null);
+    if (checkTimer.current !== null) window.clearTimeout(checkTimer.current);
+    if (now) {
+      setChecked(value);
+      return;
+    }
+    checkTimer.current = window.setTimeout(() => setChecked(value), 300);
+  }
 
   if (isLoading) {
     return <p className="text-sm text-zinc-500">{t("common.loading")}</p>;
@@ -322,6 +376,8 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
           <button
             onClick={() => {
               setInput(user.username ?? "");
+              setChecked("");
+              setFinal(false);
               setError(null);
               setIsEditing(true);
             }}
@@ -337,9 +393,16 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
 
   async function onSave() {
     if (!input.trim()) return;
+    const trimmed = input.trim();
+    // The whole rule, "too short" included, before anything is sent.
+    if (usernameIssue(trimmed, { final: true })) {
+      if (checkTimer.current !== null) window.clearTimeout(checkTimer.current);
+      setChecked(trimmed);
+      setFinal(true);
+      return;
+    }
     setIsSaving(true);
     setError(null);
-    const trimmed = input.trim();
     const isFirstTime = !user?.username;
     const result = await setUsername(trimmed);
     setIsSaving(false);
@@ -360,7 +423,9 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
           ? t("me.username.taken").replace("{wallet}", result.takenBy || "0x…")
           : result.proofNeeded
             ? t("me.username.proofNeeded")
-            : (result.error ?? "Something went wrong"),
+            : result.status === 400
+              ? t("me.username.invalid")
+              : t("me.username.err.server"),
       );
     }
   }
@@ -380,12 +445,16 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
         <input
           type="text"
           value={input}
-          onChange={(e) => {
-            setInput(e.target.value);
-            if (error) setError(null);
+          onChange={(e) => typed(e.target.value)}
+          onBlur={() => {
+            if (!input) return;
+            if (checkTimer.current !== null) window.clearTimeout(checkTimer.current);
+            setChecked(input);
+            setFinal(true);
           }}
           placeholder={t("me.username.placeholder")}
-          maxLength={20}
+          aria-invalid={issue !== null}
+          aria-describedby="username-help"
           disabled={isSaving}
           autoFocus
           autoCapitalize="none"
@@ -395,7 +464,7 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
         />
         <button
           type="submit"
-          disabled={isSaving || !input.trim()}
+          disabled={isSaving || !input.trim() || issue !== null}
           className="mk-btn mk-btn-sm mk-btn-ink px-3"
         >
           {isSaving ? t("me.username.saving") : t("me.username.save")}
@@ -406,6 +475,8 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
             onClick={() => {
               setIsEditing(false);
               setInput("");
+              setChecked("");
+              setFinal(false);
               setError(null);
             }}
             disabled={isSaving}
@@ -413,6 +484,28 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
           >
             {t("me.username.cancel")}
           </button>
+        )}
+      </div>
+      <div
+        id="username-help"
+        aria-live="polite"
+        className="flex max-w-[20rem] flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[12px]"
+      >
+        {issueText ? (
+          <>
+            <span className="text-amber-800">{issueText}</span>
+            {suggestion && (
+              <button
+                type="button"
+                onClick={() => typed(suggestion, true)}
+                className="rounded-full border-[1.5px] border-zinc-300 bg-white px-2.5 py-0.5 font-semibold text-zinc-800"
+              >
+                {t("me.username.try").replace("{name}", suggestion)}
+              </button>
+            )}
+          </>
+        ) : (
+          <span className="text-zinc-500">{t("me.username.rule")}</span>
         )}
       </div>
       {error && <p className="text-xs text-red-600">{error}</p>}
