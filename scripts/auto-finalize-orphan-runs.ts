@@ -1,27 +1,28 @@
 import { config as loadEnv } from "dotenv";
 loadEnv({ path: ".env.local" });
 loadEnv();
-import { and, isNull, lt, sql } from "drizzle-orm";
+import { lt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { flightSnapshots, runs } from "../lib/db/schema";
+import { flightSnapshots } from "../lib/db/schema";
 import { createLogger } from "../lib/logger";
+import { ORPHAN_IDLE_HOURS, closeIdleRuns } from "../lib/runs/autoClose";
 
 const log = createLogger("script:finalize-orphans");
 
 /**
- * Auto-finalize orphan runs: any run without `endedAt` and started > 6 hours
- * ago is closed with `endedAt = now()`. Real players never intend a 6h+ run
- * (marathon = 4-6h max for elites); anything past that is a dropped session
- * (app killed, phone died, network lost). Un-closed orphans block the
- * client's "pending claim" prompt and skew the per-user run count.
+ * Auto-finalize orphan runs: any open run with no block (or, without blocks,
+ * no start) in the last 6 hours is closed at its last block
+ * (lib/runs/autoClose.ts). A run that is still capturing is left alone
+ * however long it is. Anything idle that long is a dropped
+ * session (app killed, phone died, network lost). Un-closed orphans block
+ * the client's "pending claim" prompt and skew the per-user run count.
  *
- * Idempotent. Safe to run every hour via Railway cron or LaunchAgent.
+ * Idempotent. Safe to run every hour.
  *
  * Run:  npm run runs:finalize-orphans
  */
 
-const ORPHAN_AGE_HOURS = 6;
 /** Aircraft snapshots of plane runs (lib/runs/flightCheck.ts) older than this prove nothing. */
 const FLIGHT_SNAPSHOT_KEEP_HOURS = 48;
 
@@ -32,24 +33,12 @@ async function main() {
     process.exit(1);
   }
   const client = postgres(url, { max: 1 });
-  const db = drizzle(client, { schema: { runs } });
+  const db = drizzle(client);
 
-  const cutoff = new Date(Date.now() - ORPHAN_AGE_HOURS * 3600 * 1000);
-
-  const closed = await db
-    .update(runs)
-    .set({ endedAt: sql`now()` })
-    .where(and(isNull(runs.endedAt), lt(runs.startedAt, cutoff)))
-    .returning({
-      id: runs.id,
-      startedAt: runs.startedAt,
-      hexesClaimed: runs.hexesClaimed,
-      mintStatus: runs.mintStatus,
-      lastClaimAt: runs.lastClaimAt,
-    });
+  const closed = await closeIdleRuns(db, { idleHours: ORPHAN_IDLE_HOURS });
 
   if (closed.length === 0) {
-    log.info("no orphan runs found", { minAgeHours: ORPHAN_AGE_HOURS });
+    log.info("no orphan runs found", { idleHours: ORPHAN_IDLE_HOURS });
   } else {
     log.info("closed orphan runs", { count: closed.length });
     for (const r of closed) {
