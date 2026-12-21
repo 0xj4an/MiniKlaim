@@ -21,7 +21,9 @@ async function runOnce(): Promise<void> {
       storage: window.localStorage,
       token: runToken,
       skip: ownedQueues(),
-      fetchImpl: fetch,
+      // A wrapper, not window.fetch itself, which must not be called as a
+      // method of another object (QA on #529).
+      fetchImpl: (input, init) => fetch(input, init),
       now: Date.now,
       onDropped: (runId, reason, count) => {
         log.warn("queue dropped", { runId, reason, count });

@@ -93,7 +93,10 @@ export async function sweepQueues(deps: SweepDeps): Promise<SweepResult> {
       const { batch } = takeBatch(items);
       let res: Response;
       try {
-        res = await deps.fetchImpl(`/api/runs/${runId}/claim`, {
+        // Called unbound: window.fetch throws "Illegal invocation" when
+        // `this` is any other object, such as deps.
+        const fetchImpl = deps.fetchImpl;
+        res = await fetchImpl(`/api/runs/${runId}/claim`, {
           method: "POST",
           headers: { "Content-Type": "application/json", [RUN_TOKEN_HEADER]: token },
           body: JSON.stringify(claimPayload(batch, deps.now())),

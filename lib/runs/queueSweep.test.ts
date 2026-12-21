@@ -128,3 +128,23 @@ describe("sweepQueues", () => {
     expect(r.retryLater).toBe(true);
   });
 });
+
+// QA's failing case for #529 (reportes/qa/pr529-unbound-fetch.test.ts): in a
+// browser, window.fetch called with `this` set to another object throws
+// "Illegal invocation", and the sweep read that as offline forever.
+describe("queue sweep with a browser-like fetch", () => {
+  const browserLikeFetch = function (this: unknown) {
+    if (this !== undefined && this !== globalThis) {
+      throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+    }
+    return Promise.resolve(json(200, { results: [{ h3: "h1", action: "capture" }] }));
+  } as unknown as typeof fetch;
+
+  it("sends a stored queue", async () => {
+    const s = memStorage({ [queueStorageKey("r1")]: JSON.stringify(q("h1")) });
+    const { d } = deps(s, browserLikeFetch);
+    const r = await sweepQueues(d);
+    expect(r.sent).toBe(1);
+    expect(s.map.has(queueStorageKey("r1"))).toBe(false);
+  });
+});
