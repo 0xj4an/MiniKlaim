@@ -49,6 +49,47 @@ export async function computeEligibleBadgeIds(
  * Held badges are already a union across the same wallets, so this makes the
  * two sides of the comparison agree.
  */
+/**
+ * Regular (66): the most local days in one Mon-Sun week with a run of 10+
+ * blocks, across the player's linked wallets. Shared by the claim and by the
+ * profile routes (/api/users/<address>/stats, /api/profile/<username>), so a
+ * profile never shows locked a badge the claim offers. Runs are bucketed in
+ * the zone each was played in, like the streak (lib/runs/streak.ts explains
+ * why not in SQL); a run without its own zone falls back to the player's,
+ * then to UTC.
+ */
+export async function bestWeekBigRunDaysOf(linked: string[]): Promise<number> {
+  const [bigRunRows, userZones] = await Promise.all([
+    db
+      .select({ endedAt: runs.endedAt, timeZone: runs.timeZone })
+      .from(runs)
+      .where(
+        and(
+          inArray(runs.userAddress, linked),
+          isNotNull(runs.endedAt),
+          gte(runs.hexesClaimed, REGULAR_RUN_HEXES),
+        ),
+      ),
+    db
+      .select({ timeZone: users.timeZone })
+      .from(users)
+      .where(and(inArray(users.address, linked), isNotNull(users.timeZone))),
+  ]);
+  const fallbackZone =
+    userZones.map((u) => u.timeZone).find(isValidTimeZone) ?? "UTC";
+  const days = bigRunRows.flatMap((r) =>
+    r.endedAt
+      ? [
+          localDay(
+            r.endedAt.getTime(),
+            isValidTimeZone(r.timeZone) ? r.timeZone : fallbackZone,
+          ),
+        ]
+      : [],
+  );
+  return bestWeekDays(days);
+}
+
 export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
   const lower = player.toLowerCase();
 
@@ -63,8 +104,7 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
     conquests,
     countryRows,
     streaks,
-    bigRunRows,
-    userZones,
+    bestWeek,
   ] = await Promise.all([
     db
       .select({ h3Id: hexes.h3Id })
@@ -98,37 +138,8 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
         and(inArray(hexes.ownerAddress, linked), isNotNull(hexes.country)),
       ),
     getPlayerStreaks(lower),
-    // Runs that count toward Regular (66): ended, with 10+ blocks. Bucketed
-    // into local days below, in the zone each run was played in, like the
-    // streak (lib/runs/streak.ts explains why not in SQL).
-    db
-      .select({ endedAt: runs.endedAt, timeZone: runs.timeZone })
-      .from(runs)
-      .where(
-        and(
-          inArray(runs.userAddress, linked),
-          isNotNull(runs.endedAt),
-          gte(runs.hexesClaimed, REGULAR_RUN_HEXES),
-        ),
-      ),
-    db
-      .select({ timeZone: users.timeZone })
-      .from(users)
-      .where(and(inArray(users.address, linked), isNotNull(users.timeZone))),
+    bestWeekBigRunDaysOf(linked),
   ]);
-  // A run without its own zone falls back to the player's, then to UTC.
-  const fallbackZone =
-    userZones.map((u) => u.timeZone).find(isValidTimeZone) ?? "UTC";
-  const bigRunDays = bigRunRows.flatMap((r) =>
-    r.endedAt
-      ? [
-          localDay(
-            r.endedAt.getTime(),
-            isValidTimeZone(r.timeZone) ? r.timeZone : fallbackZone,
-          ),
-        ]
-      : [],
-  );
 
   const stats: BadgeStats = {
     totalRuns: runCountRow[0]?.c ?? 0,
@@ -145,7 +156,7 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
     // streak ever counts, so a player who reached it but did not claim while it
     // was alive still gets the badge on their next claim.
     streak: streaks.best,
-    bestWeekBigRunDays: bestWeekDays(bigRunDays),
+    bestWeekBigRunDays: bestWeek,
   };
   return stats;
 }

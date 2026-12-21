@@ -19,6 +19,7 @@ type PublicProfile = {
   cityCount: number;
   conquests: number;
   countryCount: number;
+  bestWeekBigRunDays?: number;
 };
 
 async function fetchProfile(username: string): Promise<PublicProfile | null> {
