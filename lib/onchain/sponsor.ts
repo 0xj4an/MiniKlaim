@@ -163,6 +163,27 @@ export async function sponsoredLast24h(
   return row?.total ?? 0;
 }
 
+/**
+ * When the oldest sponsored blocks of the last 24 h drop out of the window,
+ * which frees that much of the daily allowance again. Null when nothing was
+ * sponsored in the window (the allowance is whole).
+ */
+export async function hexAllowanceFreesAt(db: Db, address: string | string[]): Promise<Date | null> {
+  const wallets = (Array.isArray(address) ? address : [address]).map((a) => a.toLowerCase());
+  const [row] = await db
+    .select({ oldest: sql<string | null>`min(${sponsoredMints.createdAt})` })
+    .from(sponsoredMints)
+    .where(
+      and(
+        inArray(sponsoredMints.userAddress, wallets),
+        eq(sponsoredMints.kind, "hexes"),
+        gt(sponsoredMints.createdAt, sql`now() - interval '24 hours'`),
+      ),
+    );
+  if (!row?.oldest) return null;
+  return new Date(new Date(row.oldest).getTime() + 24 * 3_600_000);
+}
+
 export async function recordSponsored(
   db: Db,
   entry: {

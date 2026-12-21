@@ -6,6 +6,13 @@ import { captureBatch, hexesPublicClient } from "@/lib/onchain/hexes";
 
 const log = createLogger("onchain:settleBacklog");
 
+/**
+ * The retry job settles runs that ended at least this long ago, so a run
+ * over the daily allowance is on-chain within about a day without the
+ * player doing anything.
+ */
+export const BACKLOG_MIN_AGE_HOURS = 24;
+
 /** Relayer chunk on Hexes v2 (~3k gas per recorded hex, ~12M gas per tx). */
 export const SETTLE_CHUNK = 4000;
 
@@ -28,8 +35,11 @@ export type SettleResult = {
 
 /**
  * Settle finished runs' unsettled hexes through the relayer, whatever their
- * mint status (capped, denied, never reported), except runs the player
- * declined. Hexes v2 only: a recorded hex costs ~3k gas, so this is cents.
+ * mint status (capped, denied, declined, never reported). Declined used to be
+ * skipped, from when players paid their own claims; since claims are on the
+ * relayer, "declined" is a player closing the pay-yourself sheet after the
+ * daily allowance ran out, and skipping it left those blocks off-chain for
+ * good. Hexes v2 only: a recorded hex costs ~3k gas, so this is cents.
  * Rows go to `sponsored_mints` with kind `backlog`; the daily sponsor
  * allowance is not touched. Each tx carries the ERC-8021 attribution tag
  * (captureBatch appends it). Idempotent: every pass re-reads
@@ -46,7 +56,6 @@ export async function settleBacklog(
     SELECT h.owner_address AS owner, COUNT(*)::int AS n
     FROM hexes h JOIN runs r ON r.id = h.run_id
     WHERE h.minted_at IS NULL AND r.ended_at < now() - ${opts.minAge}::interval
-      AND COALESCE(r.mint_status, '') <> 'declined'
     GROUP BY 1 ORDER BY 2 DESC`;
   const pending = owners.reduce((a, o) => a + o.n, 0);
   const result: SettleResult = { owners: owners.length, pending, settled: 0, txs: 0 };
@@ -61,7 +70,6 @@ export async function settleBacklog(
         SELECT h.h3_id, h.run_id FROM hexes h JOIN runs r ON r.id = h.run_id
         WHERE h.owner_address = ${o.owner} AND h.minted_at IS NULL
           AND r.ended_at < now() - ${opts.minAge}::interval
-          AND COALESCE(r.mint_status, '') <> 'declined'
         ORDER BY h.h3_id LIMIT ${Math.min(SETTLE_CHUNK, budget)}`;
       if (rows.length === 0) break;
       const ids = rows.map((r) => r.h3_id);

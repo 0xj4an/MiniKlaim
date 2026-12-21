@@ -9,13 +9,16 @@ import { db } from "@/lib/db";
 import { hexes, runs } from "@/lib/db/schema";
 import { createLogger } from "@/lib/logger";
 import { parseChainKey } from "@/lib/onchain/chains";
+import { BACKLOG_MIN_AGE_HOURS } from "@/lib/onchain/settleBacklog";
 import {
+  hexAllowanceFreesAt,
   playerCanPay,
   relayerFundsClaims,
   setMintStatus,
   sponsorRunHexes,
 } from "@/lib/onchain/sponsor";
 import { RUN_TOKEN_HEADER, runTokenMatches } from "@/lib/onchain/sponsorRules";
+import { addressesForPlayer } from "@/lib/players";
 
 const log = createLogger("api:runs:sponsor-mint");
 
@@ -126,9 +129,22 @@ export async function POST(
         { status: 503 },
       );
     }
+    // Over the daily allowance: tell the client why, when the allowance
+    // frees, and that the backlog pass puts these blocks on-chain by itself
+    // a day after the run ended, so the claim screen can say so instead of
+    // inviting taps that keep getting 429.
+    const cap =
+      result.status === "sponsor_capped"
+        ? {
+            freesAt: (
+              await hexAllowanceFreesAt(db, await addressesForPlayer(player))
+            )?.toISOString() ?? null,
+            autoMintAt: new Date(run.endedAt.getTime() + BACKLOG_MIN_AGE_HOURS * 3_600_000).toISOString(),
+          }
+        : null;
     if (result.status === "sponsor_capped" && result.minted === 0) {
       return NextResponse.json(
-        { error: "daily limit", reason: "daily_cap", left: result.left },
+        { error: "daily limit", reason: "daily_cap", left: result.left, ...cap },
         { status: 429 },
       );
     }
@@ -138,6 +154,7 @@ export async function POST(
       minted: result.minted,
       left: result.left,
       capped: result.status === "sponsor_capped",
+      ...(cap ?? {}),
       txHash: result.txHash,
     });
   } finally {

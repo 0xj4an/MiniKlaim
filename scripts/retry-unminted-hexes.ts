@@ -12,7 +12,7 @@ import {
   setMintStatus,
   sponsorRunHexes,
 } from "../lib/onchain/sponsor";
-import { settleBacklog } from "../lib/onchain/settleBacklog";
+import { BACKLOG_MIN_AGE_HOURS, settleBacklog } from "../lib/onchain/settleBacklog";
 import { OFFERS_BEFORE_SPONSOR } from "../lib/onchain/sponsorRules";
 
 const log = createLogger("script:retry-unminted");
@@ -30,8 +30,8 @@ const log = createLogger("script:retry-unminted");
  * per-wallet allowance applies to both.
  *
  * Then it settles the backlog: hexes of runs that ended more than a day ago
- * and are still not on-chain (sponsor_capped, never claimed), so they never
- * pile up again. Declined runs are left alone. Capped per pass.
+ * and are still not on-chain (sponsor_capped, declined, never claimed), so
+ * they never pile up again. Capped per pass.
  *
  * Run:  npm run runs:retry-unminted
  * Env:  DATABASE_URL, SERVER_SIGNER_PRIVATE_KEY, NEXT_PUBLIC_CELO_HEXES_ADDRESS.
@@ -174,7 +174,7 @@ async function pruneHexActions(db: ReturnType<typeof drizzle>) {
   }
 }
 
-const BACKLOG_MIN_AGE = "24 hours";
+const BACKLOG_MIN_AGE = `${BACKLOG_MIN_AGE_HOURS} hours`;
 const BACKLOG_MAX_HEXES_PER_PASS = 20_000;
 
 async function settleOldBacklog(client: postgres.Sql) {
