@@ -1,5 +1,6 @@
 "use client";
 
+import { HexCheck, HexRing } from "@/app/Hex";
 import { track } from "@/lib/analytics";
 import { shareTo } from "@/lib/client/share";
 import type { ClaimTreasuresState } from "@/lib/drops/useClaimTreasures";
@@ -35,8 +36,8 @@ export function PrizeClaim({
   if (status === "claimed" || prize.state === "sent") {
     return (
       <>
-        <p className="text-sm font-medium">
-          ✅{" "}
+        <p className="text-sm font-medium [text-wrap:balance]">
+          <HexCheck className="mr-1.5 inline-block h-[18px] w-5 align-middle text-guard" />
           {t(
             status === "claimed"
               ? "challenge.prev.claimed"
@@ -61,7 +62,12 @@ export function PrizeClaim({
     );
   }
   if (status === "pending") {
-    return <p className="text-sm font-medium">⏳ {t("challenge.prev.sent")}</p>;
+    return (
+      <p className="text-sm font-medium [text-wrap:balance]">
+        <HexRing className="mr-1.5 inline-block h-[18px] w-5 align-middle text-zinc-400" />
+        {t("challenge.prev.sent")}
+      </p>
+    );
   }
   if (status === "claimable") {
     return (
