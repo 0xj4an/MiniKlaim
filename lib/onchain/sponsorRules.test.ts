@@ -14,6 +14,10 @@ import {
   newRunToken,
   remainingHexAllowance,
   runTokenMatches,
+  hexesWithinBudget,
+  receiptFeeWei,
+  sponsorDailyCeloCap,
+  SPONSOR_PLAYER_SHARE,
 } from "@/lib/onchain/sponsorRules";
 
 // FeeCurrencyDirectory rate for USDm/USDT adapters on Celo, Oct 2026:
@@ -157,5 +161,98 @@ describe("parseMintLimit", () => {
     ]) {
       expect(parseMintLimit(body)).toBeNull();
     }
+  });
+});
+
+describe("daily CELO ceiling (B021)", () => {
+  const CELO = 10n ** 18n;
+  // 25 gwei: 0.0001 CELO per recorded hex, 0.005 CELO base per tx.
+  const GWEI25 = 25_000_000_000n;
+  const prev = process.env.SPONSOR_DAILY_CELO_CAP;
+  afterEach(() => {
+    if (prev === undefined) delete process.env.SPONSOR_DAILY_CELO_CAP;
+    else process.env.SPONSOR_DAILY_CELO_CAP = prev;
+  });
+
+  it("is off unless set to a positive number", () => {
+    delete process.env.SPONSOR_DAILY_CELO_CAP;
+    expect(sponsorDailyCeloCap()).toBeNull();
+    for (const v of ["", " ", "0", "-3", "abc"]) {
+      process.env.SPONSOR_DAILY_CELO_CAP = v;
+      expect(sponsorDailyCeloCap()).toBeNull();
+    }
+    process.env.SPONSOR_DAILY_CELO_CAP = "12.5";
+    expect(sponsorDailyCeloCap()).toBe(12.5);
+  });
+
+  it("fits what is left of the day after the base cost", () => {
+    const fit = hexesWithinBudget({
+      capWei: 10n * CELO,
+      spentWei: 0n,
+      playerSpentWei: 0n,
+      gasPrice: GWEI25,
+      recorded: true,
+    });
+    // Player share binds first: 2.5 CELO, minus 0.005 base, at 0.0001 each.
+    expect(SPONSOR_PLAYER_SHARE).toBe(0.25);
+    expect(fit).toEqual({ hexes: 24_950, by: "player" });
+  });
+
+  it("stops at the day's ceiling whoever spent it", () => {
+    const fit = hexesWithinBudget({
+      capWei: 10n * CELO,
+      spentWei: 10n * CELO,
+      playerSpentWei: 0n,
+      gasPrice: GWEI25,
+      recorded: true,
+    });
+    expect(fit).toEqual({ hexes: 0, by: "global" });
+  });
+
+  it("stops one player at 25% while the day still has room", () => {
+    const fit = hexesWithinBudget({
+      capWei: 10n * CELO,
+      spentWei: 3n * CELO,
+      playerSpentWei: (10n * CELO) / 4n,
+      gasPrice: GWEI25,
+      recorded: true,
+    });
+    expect(fit).toEqual({ hexes: 0, by: "player" });
+  });
+
+  it("fits nothing when the room does not cover the base cost or the gas price is unknown", () => {
+    const base = {
+      capWei: CELO,
+      spentWei: CELO - 1_000_000_000_000_000n,
+      playerSpentWei: 0n,
+      recorded: true,
+    };
+    expect(hexesWithinBudget({ ...base, gasPrice: GWEI25 }).hexes).toBe(0);
+    expect(hexesWithinBudget({ ...base, spentWei: 0n, gasPrice: 0n }).hexes).toBe(0);
+  });
+
+  it("prices unrecorded hexes at the mint rate", () => {
+    const fit = hexesWithinBudget({
+      capWei: 4n * CELO,
+      spentWei: 0n,
+      playerSpentWei: 0n,
+      gasPrice: GWEI25,
+      recorded: false,
+    });
+    // 1 CELO share - 0.005 base, at 35k gas x 25 gwei = 0.000875 CELO each.
+    expect(fit.hexes).toBe(1137);
+  });
+
+  it("reads a tx's cost from its receipt, with any L1 fee", () => {
+    expect(receiptFeeWei({ gasUsed: 100_000n, effectiveGasPrice: GWEI25 })).toBe(
+      2_500_000_000_000_000n,
+    );
+    expect(
+      receiptFeeWei({ gasUsed: 100_000n, effectiveGasPrice: GWEI25, l1Fee: 7n }),
+    ).toBe(2_500_000_000_000_007n);
+    expect(
+      receiptFeeWei({ gasUsed: 1n, effectiveGasPrice: 1n, l1Fee: "0x10" }),
+    ).toBe(17n);
+    expect(receiptFeeWei({ gasUsed: 5n, effectiveGasPrice: null, l1Fee: null })).toBe(0n);
   });
 });

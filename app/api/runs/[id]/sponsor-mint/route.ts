@@ -126,6 +126,20 @@ export async function POST(
         { status: 503 },
       );
     }
+    if (result.status === "sponsor_deferred") {
+      // Over today's sponsor ceiling (B021). Not a 429: the client reads that
+      // as "the player pays", and a deferred claim is never the player's
+      // bill. The blocks stay theirs and the backlog mints them tomorrow.
+      log.info("sponsor mint deferred", { runId: id, ...result });
+      return NextResponse.json({
+        ok: true,
+        minted: result.minted,
+        left: result.left,
+        capped: false,
+        deferred: true,
+        txHash: result.txHash,
+      });
+    }
     if (result.status === "sponsor_capped" && result.minted === 0) {
       return NextResponse.json(
         { error: "daily limit", reason: "daily_cap", left: result.left },
