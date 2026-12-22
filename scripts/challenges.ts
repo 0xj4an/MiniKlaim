@@ -22,6 +22,8 @@ import { DROP_TOKENS, type DropTokenSymbol, dropsAddress, dropTokenByAddress } f
 import { dropIdToUint } from "../lib/drops/ids";
 import { onchainBadgeIdsHeldOrThrow } from "../lib/onchain/badges";
 import { addressesForPlayer } from "../lib/players";
+import { completersOf, weeksToBuild, writeWeek } from "../lib/freeTrack/store";
+import { freeBuildRetryMs } from "../lib/freeTrack/rules";
 
 /**
  * Weekly challenge admin.
@@ -543,6 +545,44 @@ async function alignFeeRecipient(pending: Challenge[], now: Date) {
   await report("challenge_fee_recipient", { challenge: fresh[0].id, from: current, to: want, tx });
 }
 
+/**
+ * Failed free-week builds in a row and when the next try may run, kept in a
+ * file like the sync mark: each settle pass is a new process.
+ */
+const freeMark = (id: string) => join(tmpdir(), `miniklaim-free-track-${id.replace(/[^a-z0-9-]/gi, "_")}`);
+function freeFailures(id: string): { failures: number; nextAt: number } {
+  try {
+    const v = JSON.parse(readFileSync(freeMark(id), "utf8"));
+    return { failures: Number(v.failures) || 0, nextAt: Number(v.nextAt) || 0 };
+  } catch {
+    return { failures: 0, nextAt: 0 };
+  }
+}
+
+/** B060: build every closed free week not built yet (lib/freeTrack/store.ts). */
+async function buildFreeWeeks(now: Date) {
+  for (const c of await weeksToBuild(db, now)) {
+    const mark = freeFailures(c.id);
+    if (now.getTime() < mark.nextAt) continue;
+    try {
+      const done = await completersOf(db, c, (w) => onchainBadgeIdsHeldOrThrow(w as Address));
+      await writeWeek(db, c.id, done);
+      await report("free_track_week_built", { challenge: c.id, completers: done.length });
+    } catch (e) {
+      const failures = mark.failures + 1;
+      const wait = freeBuildRetryMs(failures);
+      writeFileSync(freeMark(c.id), JSON.stringify({ failures, nextAt: now.getTime() + wait }));
+      await report("free_track_build_failed", {
+        challenge: c.id,
+        failures,
+        retry_in_s: Math.round(wait / 1000),
+        error: (e instanceof Error ? e.message : String(e)).slice(0, 300),
+      });
+      throw e;
+    }
+  }
+}
+
 async function settle() {
   Sentry.init({ dsn: process.env.NEXT_PUBLIC_SENTRY_DSN, enabled: Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN) && execute });
   const pending = await db
@@ -558,6 +598,12 @@ async function settle() {
       // Never fatal: without it the draw reads the whole week itself.
       await presync(c, now).catch((e) => console.log("presync failed", c.id, e instanceof Error ? e.message : e));
     }
+    // B060: write the free week's completers once it closed. Never fatal:
+    // the next pass tries again, and scripts/free-track.ts build can too.
+    await buildFreeWeeks(now).catch((e) => {
+      console.log("free track build failed", e instanceof Error ? e.message : e);
+      Sentry.captureException(e, { tags: { area: "challenge-settle", step: "free-track" } });
+    });
     // Never fatal either: the next pass, 30 seconds later, tries again.
     await alignFeeRecipient(pending, now).catch((e) => {
       console.log("fee recipient failed", e instanceof Error ? e.message : e);

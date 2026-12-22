@@ -39,7 +39,10 @@ export const players = pgTable("players", {
   // clicked, as the client reports it. Null when unknown.
   referredSrc: text("referred_src"),
   referredClickedAt: timestamp("referred_clicked_at", { withTimezone: true }),
-});
+}, (t) => [
+  // A crew is read by its recruiter (lib/crew).
+  index("players_referred_by_idx").on(t.referredByPlayer),
+]);
 
 export const playerWallets = pgTable(
   "player_wallets",
@@ -532,6 +535,42 @@ export const challengeEntries = pgTable(
 export type Challenge = typeof challenges.$inferSelect;
 export type ChallengeEntry = typeof challengeEntries.$inferSelect;
 
+/**
+ * B060 free weekly track: one row per challenge week built after its close
+ * (lib/freeTrack/store.ts). Completions count for badges 95-99 only once
+ * `reviewed_at` is set by scripts/free-track.ts review, after Trust and
+ * Safety signed the week off.
+ */
+export const freeTrackWeeks = pgTable("free_track_weeks", {
+  challengeId: text("challenge_id")
+    .primaryKey()
+    .references(() => challenges.id),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
+  completers: integer("completers").notNull(),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+});
+
+/**
+ * Who finished a free week: the player id when linked, else the wallet.
+ * `excluded` is set at review for a player Trust and Safety left out.
+ */
+export const freeTrackCompletions = pgTable(
+  "free_track_completions",
+  {
+    challengeId: text("challenge_id")
+      .notNull()
+      .references(() => freeTrackWeeks.challengeId),
+    playerKey: text("player_key").notNull(),
+    wallets: text("wallets").array().notNull(),
+    excluded: boolean("excluded").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.challengeId, t.playerKey] }),
+    index("free_track_completions_player_idx").on(t.playerKey),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Run = typeof runs.$inferSelect;
@@ -611,5 +650,37 @@ export const leagueMembers = pgTable(
     primaryKey({ columns: [t.weekStart, t.memberKey] }),
     index("league_members_group_idx").on(t.groupId),
     index("league_members_key_idx").on(t.memberKey),
+  ],
+);
+
+// Crew v1 (B016): one row per closed week, written by scripts/crew-week.ts.
+// The public "Top crews" board shows the last week with reviewed_at set
+// (scripts/crew-review.ts, after Trust and Safety's sign-off).
+export const crewWeeks = pgTable("crew_weeks", {
+  weekStart: date("week_start").primaryKey(),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+});
+
+// Each crew's frozen figures for a closed week (lib/crew/rules.ts). Held
+// crews are kept with their reasons for the review and never shown.
+export const crewWeekly = pgTable(
+  "crew_weekly",
+  {
+    weekStart: date("week_start")
+      .notNull()
+      .references(() => crewWeeks.weekStart, { onDelete: "cascade" }),
+    recruiterPlayer: uuid("recruiter_player")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    score: integer("score").notNull(),
+    size: integer("size").notNull(),
+    counted: integer("counted").notNull(),
+    held: boolean("held").notNull().default(false),
+    holdReasons: text("hold_reasons").array().notNull().default(sql`'{}'::text[]`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.weekStart, t.recruiterPlayer] }),
+    index("crew_weekly_week_score_idx").on(t.weekStart, t.score),
   ],
 );

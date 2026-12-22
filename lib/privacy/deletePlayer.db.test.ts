@@ -141,6 +141,7 @@ describe.skipIf(!db)("deletePlayer (database)", () => {
     expect(res.plan.usernames).toEqual(["b053alice"]);
     expect(res.plan.remove).toEqual({
       flight_snapshots: 1,
+      free_track_completions: 0,
       hex_losses: 2,
       hex_actions: 1,
       hexes: 2,

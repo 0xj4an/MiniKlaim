@@ -30,6 +30,8 @@ export type UserStats = {
   /** Best run that went through today's speed ceilings (badges 74-77, 89, 90, 92, 93). Absent on old servers. */
   bestCheckedRunHexes?: number;
   bestCheckedRunDistanceMeters?: number;
+  leaguePodiums?: number;
+  freeWeeksCompleted?: number;
   /** Thumbnail of the player's land. Absent on old servers, null with no blocks. */
   mini?: { cells: Array<[number, number]>; blocks: number } | null;
 };

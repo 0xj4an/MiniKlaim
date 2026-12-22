@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BADGE_IDS } from "@/lib/onchain/badges";
 import { BADGE_META, BADGE_META_ES, badgeSvg } from "@/lib/onchain/badgeArt";
-import { BADGE_GROUPS, evaluateBadges } from "@/lib/onchain/badgeCatalog";
+import { BADGE_GROUPS, badgeGroups, evaluateBadges } from "@/lib/onchain/badgeCatalog";
 import {
   badgeProgress,
   BADGE_RULES,
@@ -19,6 +19,8 @@ const zero: BadgeStats = {
   cityCount: 0,
   conquests: 0,
   fairConquests: 0,
+  leaguePodiums: 0,
+  freeWeeksCompleted: 0,
   countryCount: 0,
   streak: 0,
   bestWeekBigRunDays: 0,
@@ -83,9 +85,29 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       expect(ids).not.toContain(gated);
       expect(BADGE_META[gated]).toBeUndefined();
     }
-    for (const live of [64, 65, 66, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 68, 79, 80]) {
+    for (const live of [64, 65, 66, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 68, 79, 80, 100, 101, 102, 95, 96, 97, 98, 99]) {
       expect(ids).toContain(live);
     }
+  });
+
+  it("weekly challenge badges unlock at 1, 4, 12, 26 and 52 weeks", () => {
+    const at = (s: Partial<BadgeStats>) => eligibleFromStats({ ...zero, ...s }).map(Number);
+    expect(at({ freeWeeksCompleted: 0 })).not.toContain(95);
+    expect(at({ freeWeeksCompleted: 1 })).toContain(95);
+    expect(at({ freeWeeksCompleted: 3 })).not.toContain(96);
+    expect(at({ freeWeeksCompleted: 4 })).toEqual(expect.arrayContaining([95, 96]));
+    expect(at({ freeWeeksCompleted: 51 })).not.toContain(99);
+    expect(at({ freeWeeksCompleted: 52 })).toEqual(expect.arrayContaining([95, 96, 97, 98, 99]));
+  });
+
+  it("league podium badges unlock at 1, 5 and 20 podiums", () => {
+    const at = (s: Partial<BadgeStats>) => eligibleFromStats({ ...zero, ...s }).map(Number);
+    expect(at({ leaguePodiums: 0 })).not.toContain(100);
+    expect(at({ leaguePodiums: 1 })).toContain(100);
+    expect(at({ leaguePodiums: 4 })).not.toContain(101);
+    expect(at({ leaguePodiums: 5 })).toEqual(expect.arrayContaining([100, 101]));
+    expect(at({ leaguePodiums: 19 })).not.toContain(102);
+    expect(at({ leaguePodiums: 20 })).toEqual(expect.arrayContaining([100, 101, 102]));
   });
 
   it("renames 11 and 17", () => {
@@ -162,8 +184,11 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       bestCheckedRunHexes: 2_600,
       bestCheckedRunDistanceMeters: 260_000,
       fairConquests: 2_600,
+      leaguePodiums: 5,
+      freeWeeksCompleted: 4,
     };
-    const fromCatalog = evaluateBadges(s, "en")
+    // After the leagues and the free track open, so 95-102 are listed (badgeGroups).
+    const fromCatalog = evaluateBadges(s, "en", new Date("2027-01-11T00:00:00Z"))
       .filter((b) => b.unlocked)
       .map((b) => b.onchainId)
       .sort((a, b) => a - b);
@@ -181,6 +206,8 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       bestCheckedRunHexes: 2_600,
       bestCheckedRunDistance: 260_000,
       fairConquests: 2_600,
+      leaguePodiums: 5,
+      freeWeeksCompleted: 4,
     })
       .map(Number)
       .sort((a, b) => a - b);
@@ -202,5 +229,15 @@ describe("bestWeekDays (Regular, 66)", () => {
   it("ignores duplicates and bad input", () => {
     expect(bestWeekDays(["2026-12-22", "2026-12-22", "nope"])).toBe(1);
     expect(bestWeekDays([])).toBe(0);
+  });
+});
+
+describe("league badge group", () => {
+  it("stays hidden until the leagues open", () => {
+    const ids = (d: string) => badgeGroups(new Date(d)).flatMap((g) => g.ids);
+    expect(ids("2027-01-03T23:59:59Z")).not.toContain(100);
+    expect(ids("2027-01-04T00:00:00Z")).toEqual(expect.arrayContaining([100, 101, 102]));
+    expect(ids("2027-01-10T23:59:59Z")).not.toContain(95);
+    expect(ids("2027-01-11T00:00:00Z")).toEqual(expect.arrayContaining([95, 96, 97, 98, 99]));
   });
 });

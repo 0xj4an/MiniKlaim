@@ -148,3 +148,14 @@ export async function ownerKeyHeaders(
   const key = await ensureOwnerKey(address, "action");
   return key ? { [OWNER_KEY_HEADER]: key } : {};
 }
+
+/**
+ * Headers carrying the key this phone already holds, without asking the
+ * server for one. For reads that are only worth showing to a proven phone
+ * (the crew card): a wallet without a key is not sent through the owner-key
+ * request on every page load (B063 asks only on rename or link).
+ */
+export function heldOwnerKeyHeaders(address: string): Record<string, string> {
+  const key = load()[address.toLowerCase()];
+  return key ? { [OWNER_KEY_HEADER]: key } : {};
+}
