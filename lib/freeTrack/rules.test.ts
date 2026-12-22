@@ -4,6 +4,7 @@ import {
   countsForFreeTrack,
   FREE_TRACK_BUILD_GRACE_MS,
   FREE_TRACK_FROM,
+  freeBuildRetryMs,
   nextFreeTier,
   readyToBuild,
 } from "./rules";
@@ -36,6 +37,13 @@ describe("free weekly track", () => {
     expect(nextFreeTier(2)).toEqual({ id: 96, weeks: 4, left: 2 });
     expect(nextFreeTier(51)).toEqual({ id: 99, weeks: 52, left: 1 });
     expect(nextFreeTier(52)).toBeNull();
+  });
+
+  it("waits longer after each failed build, up to an hour", () => {
+    expect(freeBuildRetryMs(0)).toBe(0);
+    expect(freeBuildRetryMs(1)).toBe(60_000);
+    expect(freeBuildRetryMs(3)).toBe(240_000);
+    expect(freeBuildRetryMs(20)).toBe(3_600_000);
   });
 
   it("asks for the week's badges too", () => {

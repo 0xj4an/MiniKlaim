@@ -14,6 +14,17 @@ export const FREE_TRACK_FROM = new Date("2027-01-11T00:00:00Z");
  */
 export const FREE_TRACK_BUILD_GRACE_MS = 15 * 60 * 1000;
 
+/**
+ * Wait before the next build try after `failures` failed ones in a row:
+ * 1 minute, doubling, at most 1 hour. The settle loop runs every 30 seconds,
+ * and a build reads every runner of the week, so a failing build must not
+ * repeat at that pace (Reviewer, #599).
+ */
+export function freeBuildRetryMs(failures: number): number {
+  if (failures <= 0) return 0;
+  return Math.min(60 * 60_000, 60_000 * 2 ** (failures - 1));
+}
+
 /** Badge tiers by reviewed weeks completed: ids 95-99. */
 export const FREE_TRACK_TIERS: ReadonlyArray<{ id: number; weeks: number }> = [
   { id: 95, weeks: 1 },
