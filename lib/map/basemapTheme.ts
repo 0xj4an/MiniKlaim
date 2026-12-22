@@ -19,7 +19,8 @@ export const BASEMAP_THEME = {
     road: "#1C2338",
     roadMajor: "#222B45",
     casing: "#121829",
-    building: "#18203A",
+    building: "#161D31",
+    buildingEdge: "#222B45",
     boundary: "#263049",
     label: "#9AA4BD",
     halo: "#121829",
@@ -43,7 +44,11 @@ export function darkPaintFor(type: string, id: string): Paint[] | null {
   if (type === "background") return [{ prop: "background-color", value: d.background }];
   if (type === "fill") {
     if (/water|ocean|lake|river/.test(lid)) return [{ prop: "fill-color", value: d.water }];
-    if (/building/.test(lid)) return [{ prop: "fill-color", value: d.building }];
+    if (/building/.test(lid))
+      return [
+        { prop: "fill-color", value: d.building },
+        { prop: "fill-outline-color", value: d.buildingEdge },
+      ];
     return [{ prop: "fill-color", value: d.green }];
   }
   if (type === "line") {
