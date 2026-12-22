@@ -1,6 +1,8 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { runs } from "@/lib/db/schema";
+import { BLOCK_STEP_M, LATE_MAX_BLOCKS, idleCeilingKmh } from "@/lib/runs/lateClaims";
+import { MOVE_MODES } from "@/lib/runs/moveMode";
 
 type Db = PgDatabase<PgQueryResultHKT, Record<string, never>>;
 
@@ -16,13 +18,14 @@ export type ClosedRun = {
   hexesClaimed: number;
   mintStatus: string | null;
   lastClaimAt: Date | null;
+  lateAllowance: number | null;
 };
 
 /**
  * Close open runs with no activity (last block, or the start when there is
  * none) for `idleHours`. The run ends at its last block, or `idleHours` after
- * the start when it has none, so the duration in history stays honest. A
- * long run that keeps capturing stays open.
+ * the start when it has none, so the duration in history stays honest, and
+ * it is marked auto_closed_at. A long run that keeps capturing stays open.
  */
 export async function closeIdleRuns(
   database: Db,
@@ -31,10 +34,19 @@ export async function closeIdleRuns(
   const now = opts.now ?? new Date();
   const cutoff = new Date(now.getTime() - opts.idleHours * 3_600_000);
   const hours = sql.raw(String(Math.trunc(opts.idleHours)));
+  // The idle-gap cap for late blocks (lib/runs/lateClaims.ts idleGapCap),
+  // frozen now: the gap from the last block (or the start) to this close at
+  // the declared mode's ceiling. Mode names and ceilings are constants.
+  const ceilingKmh = sql.raw(
+    `case ${MOVE_MODES.map((m) => `when declared_mode = '${m}' then ${idleCeilingKmh(m)}`).join(" ")} else ${idleCeilingKmh(null)} end`,
+  );
+  const gapHours = sql`greatest(0, extract(epoch from (${now.toISOString()}::timestamptz - coalesce(${runs.lastClaimAt}, ${runs.startedAt})))) / 3600.0`;
   return database
     .update(runs)
     .set({
       endedAt: sql`coalesce(${runs.lastClaimAt}, ${runs.startedAt} + interval '${hours} hours')`,
+      autoClosedAt: now,
+      lateAllowance: sql`least(${LATE_MAX_BLOCKS}, ceil(${gapHours} * ${ceilingKmh} * 1000 / ${BLOCK_STEP_M}))::int`,
     })
     .where(
       and(
@@ -50,5 +62,6 @@ export async function closeIdleRuns(
       hexesClaimed: runs.hexesClaimed,
       mintStatus: runs.mintStatus,
       lastClaimAt: runs.lastClaimAt,
+      lateAllowance: runs.lateAllowance,
     });
 }

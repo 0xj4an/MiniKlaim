@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "@/app/Icon";
 import { badgeSvg } from "@/lib/onchain/badgeArt";
-import { BADGE_GROUPS, type EvaluatedBadge } from "@/lib/onchain/badgeCatalog";
+import { badgeGroups, type EvaluatedBadge } from "@/lib/onchain/badgeCatalog";
 
 const COPY = {
   en: { level: "Level", of: "of", next: "Next:", done: "All earned" },
@@ -21,10 +22,22 @@ export function BadgeArt({
   return (
     <span
       aria-hidden
-      className={`inline-block shrink-0 ${unlocked ? "" : "opacity-40 grayscale"}`}
+      className="relative inline-block shrink-0"
       style={{ width: size, height: size }}
-      dangerouslySetInnerHTML={{ __html: badgeSvg(id, size) }}
-    />
+    >
+      <span
+        className={`block h-full w-full ${unlocked ? "" : "opacity-35"}`}
+        dangerouslySetInnerHTML={{ __html: badgeSvg(id, size) }}
+      />
+      {!unlocked && (
+        <span
+          className="absolute -right-0.5 -bottom-0.5 flex items-center justify-center rounded-full bg-mk-surface text-mk-sub"
+          style={{ width: size * 0.45, height: size * 0.45 }}
+        >
+          <Icon name="lock" className="h-[70%] w-[70%]" />
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -58,8 +71,8 @@ export function BadgeGroups({
     });
 
   return (
-    <div className="flex flex-col divide-y divide-zinc-200">
-      {BADGE_GROUPS.map((group) => {
+    <div className="flex flex-col divide-y divide-mk-line">
+      {badgeGroups().map((group) => {
         const items = group.ids
           .map((id) => byId.get(id))
           .filter((b): b is EvaluatedBadge => !!b);
@@ -86,31 +99,31 @@ export function BadgeGroups({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-[15px] leading-tight font-semibold text-zinc-900">
+                    <span className="min-w-0 break-words text-[15px] leading-tight font-semibold text-mk-text">
                       {name}
                     </span>
                     {challengeLabel &&
                       items.some((b) =>
                         challengeIds?.includes(b.onchainId),
                       ) && (
-                        <span className="shrink-0 rounded-full bg-violet-100 px-1.5 py-px text-[12px] font-semibold text-violet-700">
+                        <span className="shrink-0 rounded-full bg-mk-reto-tint px-1.5 py-px text-[12px] font-semibold text-mk-reto-text">
                           {challengeLabel}
                         </span>
                       )}
                   </span>
-                  <span className="shrink-0 text-[13px] text-zinc-500 tabular-nums">
+                  <span className="shrink-0 text-[13px] text-mk-sub tabular-nums">
                     {copy.level} {earned.length} {copy.of} {items.length}
                   </span>
                 </span>
-                <span className="my-0.5 h-1 w-full overflow-hidden rounded-full bg-zinc-200">
+                <span className="my-0.5 h-1 w-full overflow-hidden rounded-full bg-mk-well">
                   <span
-                    className="block h-full rounded-full bg-orange-500"
+                    className="block h-full rounded-full bg-mk-orange"
                     style={{ width: `${pct}%` }}
                   />
                 </span>
-                <span className="truncate text-[13px] text-zinc-500">
+                <span className="truncate text-[13px] text-mk-sub">
                   {top ? (
-                    <span className="font-semibold text-zinc-800">
+                    <span className="font-semibold text-mk-text">
                       {top.name}
                     </span>
                   ) : null}
@@ -128,7 +141,7 @@ export function BadgeGroups({
                 stroke="currentColor"
                 strokeWidth="2"
                 aria-hidden
-                className={`shrink-0 text-zinc-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                className={`shrink-0 text-mk-sub transition-transform ${isOpen ? "rotate-180" : ""}`}
               >
                 <polyline points="6 9 12 15 18 9" />
               </svg>
@@ -138,7 +151,7 @@ export function BadgeGroups({
                 {items.map((b) => (
                   <div
                     key={b.onchainId}
-                    className={`flex items-center justify-between gap-3 ${b.unlocked ? "text-zinc-900" : "text-zinc-500"}`}
+                    className={`flex items-center justify-between gap-3 ${b.unlocked ? "text-mk-text" : "text-mk-sub"}`}
                   >
                     <span className="flex items-center gap-2">
                       <BadgeArt id={b.onchainId} unlocked={b.unlocked} />
@@ -146,7 +159,7 @@ export function BadgeGroups({
                         {b.name}
                       </span>
                     </span>
-                    <span className="text-right text-xs text-zinc-500">
+                    <span className="text-right text-xs text-mk-sub">
                       {b.description}
                     </span>
                   </div>
@@ -174,22 +187,25 @@ export function CompactBadgeGroups({
 }) {
   const earned = new Set(earnedIds);
   return (
-    <div className="grid grid-cols-4 gap-x-1 gap-y-2">
-      {BADGE_GROUPS.map((group) => {
+    // Three per row; a short last row sits centered, whatever the group count
+    // (Design 2026-12-22). px-0.5 on each tile gives the old gap-x-1, which a
+    // wrapping row of w-1/3 tiles cannot take as a gap without overflowing.
+    <div className="flex flex-wrap justify-center gap-y-2">
+      {badgeGroups().map((group) => {
         const got = group.ids.filter((id) => earned.has(id));
         const top = got[got.length - 1];
         const name = locale === "es" ? group.es : group.en;
         return (
           <div
             key={group.en}
-            className="flex flex-col items-center gap-0.5 text-center"
+            className="flex w-1/3 flex-col items-center gap-0.5 px-0.5 text-center"
             title={name}
           >
             <BadgeArt id={top ?? group.ids[0]} unlocked={top !== undefined} />
-            <span className="w-full truncate text-[12px] leading-tight text-zinc-600">
+            <span className="min-h-[2lh] w-full break-words text-[12px] leading-tight text-mk-sub">
               {name}
             </span>
-            <span className="font-mono text-[12px] leading-none text-zinc-400">
+            <span className="font-mono text-[12px] leading-none text-mk-sub">
               {got.length}/{group.ids.length}
             </span>
           </div>

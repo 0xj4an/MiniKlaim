@@ -174,6 +174,136 @@ export function remainingHexAllowance(
   return Math.max(0, cap - Math.max(0, usedLast24h));
 }
 
+/**
+ * Daily ceiling, in CELO, on what the relayer spends minting claimed blocks:
+ * sponsored claims and the backlog, counted per UTC day from the fee of each
+ * confirmed tx (`sponsored_mints.fee_wei`). Unset, empty, zero or not a
+ * number means no ceiling, which is how it behaved before (B021). Only
+ * block claims count: badges have their own ceiling
+ * (`SPONSOR_BADGE_DAILY_CELO_CAP`), and NFTs and challenge txs have caps of
+ * their own.
+ *
+ * Over the ceiling a claim is deferred, never charged: the blocks stay
+ * unminted and the backlog mints them once a new day has room, oldest first.
+ *
+ * A soft ceiling: a fee is recorded only once its receipt is in, so txs
+ * still in flight (a few tenths of a CELO each, the backlog's included) are
+ * not yet counted and the day can end slightly over. Set it with that margin.
+ */
+export function sponsorDailyCeloCap(): number | null {
+  const raw = process.env.SPONSOR_DAILY_CELO_CAP?.trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * A separate daily ceiling, in CELO, on the gas of sponsored badge mints
+ * (`SPONSOR_BADGE_DAILY_CELO_CAP`). The claim ceiling above counts only
+ * blocks; this one keeps a wave of badges (a new catalog makes thousands
+ * claimable at once from what players already did) from draining the relayer
+ * below the floor, which would stop free claims for everyone. Unset, empty,
+ * zero or not a number means no ceiling, which is how it behaved before.
+ *
+ * Over it the player is told the free badges are done for today: the badge
+ * stays earned, and they can claim it free tomorrow or pay for it now. Soft
+ * in the same way as the claim ceiling: a mint still in flight is counted at
+ * its estimate until its receipt replaces it.
+ */
+export function sponsorBadgeDailyCeloCap(): number | null {
+  const raw = process.env.SPONSOR_BADGE_DAILY_CELO_CAP?.trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Gas of one relayer mintBatch of `count` badges, the same estimate as the claim fee. */
+export function estimateBadgeMintGas(count: number): bigint {
+  return GAS_BASE + GAS_PER_BADGE * BigInt(Math.max(0, count));
+}
+
+/**
+ * How many badges still fit in what is left of today's badge ceiling. No
+ * per-player share: the per-player limit is already `dailyBadgeCap` badges a
+ * day. A gas price of zero or below fits nothing, as for blocks.
+ */
+export function badgesWithinBudget(o: {
+  capWei: bigint;
+  spentWei: bigint;
+  gasPrice: bigint;
+}): number {
+  if (o.gasPrice <= 0n || o.capWei <= 0n) return 0;
+  const room = o.capWei - o.spentWei;
+  const base = GAS_BASE * o.gasPrice;
+  if (room <= base) return 0;
+  const n = (room - base) / (GAS_PER_BADGE * o.gasPrice);
+  const max = BigInt(Number.MAX_SAFE_INTEGER);
+  return Number(n > max ? max : n);
+}
+
+/**
+ * Share of the daily ceiling one player may take, across linked wallets.
+ * On 21 Dec 2026 three players took 65% of the day's claim gas; this keeps
+ * one long ride from spending everyone's day.
+ */
+export const SPONSOR_PLAYER_SHARE = 0.25;
+
+export type BudgetFit = {
+  /** Hexes that fit in what is left of today's ceiling. */
+  hexes: number;
+  /** Which room ran out first: the whole day's or this player's share. */
+  by: "global" | "player";
+};
+
+/**
+ * How many hexes still fit today, given what was already spent. Uses the
+ * same per-hex gas estimate as the claim fee, which leans high, so the
+ * ceiling is undershot rather than overshot. A gas price of zero or below
+ * fits nothing: the caller defers instead of spending against a number
+ * nobody could read.
+ */
+export function hexesWithinBudget(o: {
+  capWei: bigint;
+  spentWei: bigint;
+  playerSpentWei: bigint;
+  gasPrice: bigint;
+  recorded: boolean;
+  share?: number;
+}): BudgetFit {
+  const shareBp = BigInt(Math.round((o.share ?? SPONSOR_PLAYER_SHARE) * 10_000));
+  const globalRoom = o.capWei - o.spentWei;
+  const playerRoom = (o.capWei * shareBp) / 10_000n - o.playerSpentWei;
+  const by = playerRoom < globalRoom ? "player" : "global";
+  const room = by === "player" ? playerRoom : globalRoom;
+  if (o.gasPrice <= 0n || o.capWei <= 0n) return { hexes: 0, by };
+  const base = GAS_BASE * o.gasPrice;
+  if (room <= base) return { hexes: 0, by };
+  const perHex = (o.recorded ? GAS_PER_HEX_RECORDED : GAS_PER_HEX) * o.gasPrice;
+  const n = (room - base) / perHex;
+  const max = BigInt(Number.MAX_SAFE_INTEGER);
+  return { hexes: Number(n > max ? max : n), by };
+}
+
+/**
+ * What a confirmed tx cost the relayer, in CELO wei: execution gas at the
+ * effective price, plus the L1 data fee when the receipt carries one.
+ */
+export function receiptFeeWei(r: {
+  gasUsed: bigint;
+  effectiveGasPrice?: bigint | null;
+  l1Fee?: unknown;
+}): bigint {
+  const l2 = r.gasUsed * (r.effectiveGasPrice ?? 0n);
+  const raw = r.l1Fee;
+  const l1 =
+    typeof raw === "bigint"
+      ? raw
+      : typeof raw === "string" && /^0x[0-9a-f]+$/i.test(raw)
+        ? BigInt(raw)
+        : 0n;
+  return l2 + l1;
+}
+
 export function newRunToken(): string {
   return randomBytes(24).toString("base64url");
 }
@@ -195,6 +325,16 @@ export function runTokenMatches(
 
 export const RUN_TOKEN_HEADER = "x-run-token";
 
+/**
+ * How long the run sponsor route waits for the receipt once the relayer has
+ * sent the first tx, before it answers 202 with the tx hash and finishes in
+ * the background (B081). A client that drops the connection during a long
+ * wait otherwise shows an error for a claim that was mined (#7008C187).
+ */
+export function sponsorSentWaitMs(): number {
+  return intFromEnv("SPONSOR_SENT_WAIT_MS", 5000);
+}
+
 /** Visits that must show an unminted run before the relayer steps in. */
 export const OFFERS_BEFORE_SPONSOR = 3;
 /** Two prompts closer together than this count as one visit. */
@@ -206,4 +346,5 @@ export type MintStatus =
   | "sponsored"
   | "sponsor_denied"
   | "sponsor_capped"
-  | "sponsor_failed";
+  | "sponsor_failed"
+  | "sponsor_deferred";

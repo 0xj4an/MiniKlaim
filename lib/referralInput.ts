@@ -1,8 +1,8 @@
 export const REFERRAL_SOURCES = ["x", "wa", "fb", "other"] as const;
 export type ReferralSource = (typeof REFERRAL_SOURCES)[number];
 
-/** A click older than this is not trusted as the one that brought the player. */
-export const CLICK_MAX_AGE_MS = 30 * 24 * 3_600_000;
+/** A click older than this is not trusted as the one that brought the player (B016: 7 days). */
+export const CLICK_MAX_AGE_MS = 7 * 24 * 3_600_000;
 /** Phone clocks drift: a click this far ahead of the server is still "now". */
 export const CLICK_CLOCK_SKEW_MS = 5 * 60_000;
 
@@ -15,7 +15,7 @@ export function referralSource(raw: unknown): ReferralSource | null {
 
 /**
  * When the link was clicked: an ISO time or epoch milliseconds, within the
- * last 30 days and not in the future. Anything else is null.
+ * last 7 days and not in the future. Anything else is null.
  */
 export function referralClickedAt(raw: unknown, now: Date): Date | null {
   if (typeof raw !== "string" && typeof raw !== "number") return null;

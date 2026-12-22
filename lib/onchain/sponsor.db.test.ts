@@ -16,11 +16,12 @@ const B = "0x00000000000000000000000000000000000d0d02";
 const TX = `0x${"ab".repeat(32)}`;
 
 let sponsoredLast24h: typeof import("./sponsor").sponsoredLast24h;
+let hexAllowanceFreesAt: typeof import("./sponsor").hexAllowanceFreesAt;
 
 describe.skipIf(!db)("sponsoredLast24h (database)", () => {
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
-    ({ sponsoredLast24h } = await import("./sponsor"));
+    ({ sponsoredLast24h, hexAllowanceFreesAt } = await import("./sponsor"));
   });
 
   beforeEach(async () => {
@@ -67,5 +68,19 @@ describe.skipIf(!db)("sponsoredLast24h (database)", () => {
       { userAddress: A, kind: "tokens", count: 5, txHash: TX },
     ]);
     expect(await sponsoredLast24h(db as never, A, "tokens")).toBe(5);
+  });
+
+  it("says when the daily block allowance starts to free: the oldest block in the window plus a day", async () => {
+    const h = (n: number) => new Date(Date.now() - n * 3_600_000);
+    await db!.insert(sponsoredMints).values([
+      { userAddress: A, kind: "hexes", count: 600, txHash: TX, createdAt: h(20) },
+      { userAddress: B, kind: "hexes", count: 400, txHash: TX, createdAt: h(5) },
+      { userAddress: A, kind: "hexes", count: 900, txHash: TX, createdAt: h(30) },
+      { userAddress: A, kind: "badges", count: 1, txHash: TX, createdAt: h(22) },
+    ]);
+    const at = await hexAllowanceFreesAt(db as never, [A, B]);
+    expect(Math.abs(at!.getTime() - (h(20).getTime() + 24 * 3_600_000))).toBeLessThan(1000);
+    expect((await hexAllowanceFreesAt(db as never, B))!.getTime()).toBeGreaterThan(at!.getTime());
+    expect(await hexAllowanceFreesAt(db as never, "0x00000000000000000000000000000000000d0d09")).toBeNull();
   });
 });

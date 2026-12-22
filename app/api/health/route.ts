@@ -5,6 +5,7 @@ import { CHAINS, SUPPORTED_CHAIN_KEYS } from "@/lib/onchain/chains";
 import { missingServerEnv } from "@/lib/envRequired";
 import { isSignerConfigured, signerAddresses } from "@/lib/onchain/signer";
 import { relayerFunding } from "@/lib/onchain/sponsor";
+import { sponsorToday } from "@/lib/onchain/sponsorBudget";
 
 export const dynamic = "force-dynamic";
 
@@ -84,6 +85,10 @@ export async function GET() {
   // is not an outage and deliberately does not change `status`: the game
   // keeps working, the claim just stops being free.
   const funding = await relayerFunding("celo").catch(() => null);
+  // Claim gas spent today (UTC) against SPONSOR_DAILY_CELO_CAP, runs
+  // waiting for room under it, and badge mint gas against
+  // SPONSOR_BADGE_DAILY_CELO_CAP. capCelo null means no ceiling. 60s cache.
+  const today = dbOk ? await sponsorToday(db).catch(() => null) : null;
 
   const body = {
     status: healthy ? "ok" : "degraded",
@@ -101,6 +106,7 @@ export async function GET() {
           sponsors_claims: funding.fundsClaims,
         }
       : null,
+    sponsor_today: today,
     chains,
   };
 

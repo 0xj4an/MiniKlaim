@@ -2,8 +2,10 @@ import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { runs } from "@/lib/db/schema";
+import { seatAfterRun } from "@/lib/league/read";
 import { createLogger } from "@/lib/logger";
 import { RUN_TOKEN_HEADER, runTokenMatches } from "@/lib/onchain/sponsorRules";
+import { declaredPending } from "@/lib/runs/lateClaims";
 import { finalMoveMode } from "@/lib/runs/moveMode";
 import { leftoverDistance } from "@/lib/runs/validation";
 
@@ -32,10 +34,13 @@ export async function PATCH(
   const { id } = await params;
   const text = await request.text();
   let extra = 0;
+  // Blocks still queued on the phone: the most this run may take late.
+  let pending: number | null = null;
   if (text) {
     try {
-      const body = JSON.parse(text) as { distanceMeters?: unknown };
+      const body = JSON.parse(text) as { distanceMeters?: unknown; pending?: unknown };
       extra = leftoverDistance(body.distanceMeters);
+      pending = declaredPending(body.pending);
     } catch {
       extra = 0;
     }
@@ -63,6 +68,7 @@ export async function PATCH(
     .update(runs)
     .set({
       endedAt: sql`now()`,
+      ...(pending !== null ? { lateAllowance: pending } : {}),
       ...(extra > 0
         ? { distanceMeters: sql`${runs.distanceMeters} + ${extra}` }
         : {}),
@@ -112,6 +118,10 @@ export async function PATCH(
   if ((mode === "train" || mode === "plane") && updated.hexesClaimed > 0) {
     await watchFastTravel(updated.userAddress, id, mode, updated.hexesClaimed);
   }
+
+  // Seat a first run of the week in the league without holding the answer;
+  // seatAfterRun never throws.
+  void seatAfterRun(updated.userAddress);
 
   log.info("run finished", {
     id: updated.id,

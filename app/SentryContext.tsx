@@ -4,10 +4,12 @@ import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 import { useAccount, useChainId } from "wagmi";
 import { clientWalletHost } from "@/lib/client/walletHost";
+import { useLocale } from "@/lib/i18n";
 
 export function SentryContext() {
   const { address } = useAccount();
   const chainId = useChainId();
+  const { locale } = useLocale();
 
   useEffect(() => {
     if (address) {
@@ -27,6 +29,10 @@ export function SentryContext() {
   useEffect(() => {
     Sentry.setTag("wallet_host", clientWalletHost());
   }, []);
+
+  useEffect(() => {
+    Sentry.setTag("app_locale", locale);
+  }, [locale]);
 
   return null;
 }

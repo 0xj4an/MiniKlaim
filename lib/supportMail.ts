@@ -1,3 +1,5 @@
+import { type SupportContext, supportContextLines } from "@/lib/supportContext";
+
 export const SUPPORT_EMAIL = "support@miniklaim.fun";
 
 /** Short commit of the deployed build, baked in at build time. */
@@ -106,7 +108,12 @@ export function newTicketId(): string {
  */
 export function buildSupportEmail(
   req: SupportRequest,
-  meta: { userAgent?: string | null; screenshot?: boolean; ticketId?: string },
+  meta: {
+    userAgent?: string | null;
+    screenshot?: boolean;
+    ticketId?: string;
+    context?: SupportContext | null;
+  },
 ): { subject: string; text: string } {
   const ticket = meta.ticketId ?? newTicketId();
   return {
@@ -123,6 +130,7 @@ export function buildSupportEmail(
       `App: ${req.appVersion ?? "unknown"}`,
       `Lang: ${req.locale ?? "unknown"}`,
       `Screenshot: ${meta.screenshot ? "attached" : "none"}`,
+      ...(meta.context ? supportContextLines(meta.context) : []),
       "Sent from the in-app support form.",
     ].join("\n"),
   };
@@ -141,6 +149,7 @@ export function supportMailto(opts: {
   wallet?: string | null;
   userAgent?: string;
   locale?: string;
+  context?: SupportContext | null;
 }): string {
   const subject = opts.topicLabel ? `${opts.subject} · ${opts.topicLabel}` : opts.subject;
   const lines = [
@@ -152,6 +161,7 @@ export function supportMailto(opts: {
     `Device: ${opts.userAgent ?? "unknown"}`,
     `App: ${APP_VERSION}`,
     ...(opts.locale ? [`Lang: ${opts.locale}`] : []),
+    ...(opts.context ? supportContextLines(opts.context) : []),
   ];
   const params = `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
   return `mailto:${SUPPORT_EMAIL}?${params}`;

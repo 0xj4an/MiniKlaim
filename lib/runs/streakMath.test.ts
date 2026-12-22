@@ -149,7 +149,12 @@ describe("legacy IANA aliases", () => {
     ];
     const now = Date.parse("2026-11-07T06:00:00Z");
     expect(computeStreak(kolkata, now, "Asia/Calcutta")).toBe(11);
-    expect(computeStreak(utc, now, "UTC")).toBe(1);
+    // Since 21 Dec 2026 nine straight days earn a rest day, which now
+    // bridges the UTC hole: the streak survives but the missing day does
+    // not count, so UTC still comes out one short of the player's zone.
+    expect(computeStreak(utc, now, "UTC")).toBe(10);
+    // Without the run of days that earns a rest day, UTC breaks outright.
+    expect(computeStreak(utc.slice(0, 6), now, "UTC")).toBe(1);
   });
 
   it("falls back to UTC only for a zone no runtime understands", () => {
@@ -171,74 +176,76 @@ function daysEnding(last: string, count: number): string[] {
 describe("rest days", () => {
   it("keeps 0xj4an's streak over the Monday he missed", () => {
     // 26 Oct to 15 Nov 2026 played, 16 Nov missed, 17 Nov played at 04:08 in
-    // Bogota. Strict counting showed 1.
+    // Bogota. Strict counting showed 1. Three weeks earn three rest days.
     const played = daysEnding("2026-11-15", 21);
     const beforePlaying = Date.parse("2026-11-17T08:00:00Z");
     expect(streakState(played, beforePlaying, "America/Bogota")).toEqual({
       current: 21,
       best: 21,
-      restDays: 1,
+      restDays: 2,
       restDaysCovering: 1,
     });
     const afterPlaying = Date.parse("2026-11-17T09:10:00Z");
     expect(streakState(["2026-11-17", ...played], afterPlaying, "America/Bogota")).toEqual({
       current: 22,
       best: 22,
-      restDays: 1,
+      restDays: 2,
       restDaysCovering: 0,
     });
   });
 
-  it("gives none in the first week: seven days still have to be seven in a row", () => {
+  it("a week in a row earns the first one; six days do not", () => {
     const now = Date.parse("2026-11-10T12:00:00Z");
     const week = daysEnding("2026-11-08", 7);
-    expect(streakState(week, now)).toMatchObject({ current: 0, best: 7, restDays: 0 });
+    expect(streakState(week, now)).toMatchObject({ current: 7, best: 7, restDays: 0, restDaysCovering: 1 });
     // Six days, a gap, then one more: the gap is not covered.
     expect(computeBestStreak(["2026-11-10", ...daysEnding("2026-11-08", 6)])).toBe(6);
   });
 
-  it("earns one every ten days played in a row", () => {
+  it("earns one every seven days played in a row", () => {
     const now = Date.parse("2026-11-10T12:00:00Z");
-    expect(streakState(daysEnding("2026-11-10", 9), now).restDays).toBe(0);
-    expect(streakState(daysEnding("2026-11-10", 10), now).restDays).toBe(1);
-    expect(streakState(daysEnding("2026-11-10", 29), now).restDays).toBe(2);
+    expect(streakState(daysEnding("2026-11-10", 6), now).restDays).toBe(0);
+    expect(streakState(daysEnding("2026-11-10", 7), now).restDays).toBe(1);
+    expect(streakState(daysEnding("2026-11-10", 20), now).restDays).toBe(2);
+    expect(streakState(daysEnding("2026-11-10", 21), now).restDays).toBe(3);
   });
 
-  it("holds three at most", () => {
+  it("holds five at most", () => {
     const now = Date.parse("2026-11-10T12:00:00Z");
-    expect(streakState(daysEnding("2026-11-10", 30), now).restDays).toBe(3);
-    expect(streakState(daysEnding("2026-11-10", 65), now).restDays).toBe(3);
+    expect(streakState(daysEnding("2026-11-10", 34), now).restDays).toBe(4);
+    expect(streakState(daysEnding("2026-11-10", 35), now).restDays).toBe(5);
+    expect(streakState(daysEnding("2026-11-10", 65), now).restDays).toBe(5);
   });
 
   it("counts the days played, not the rest days", () => {
-    // Ten days, one missed, five more.
+    // Ten days, one missed, five more: the 14th day played earns another.
     const days = [...daysEnding("2026-11-16", 5), ...daysEnding("2026-11-10", 10)];
     const now = Date.parse("2026-11-16T12:00:00Z");
     expect(streakState(days, now)).toEqual({
       current: 15,
       best: 15,
-      restDays: 0,
+      restDays: 1,
       restDaysCovering: 0,
     });
   });
 
   it("ends when the days missed outnumber the rest days held", () => {
-    // Ten days earn one rest day; two days missed in a row is one too many.
-    const days = [...daysEnding("2026-11-16", 4), ...daysEnding("2026-11-10", 10)];
+    // Seven days earn one rest day; two days missed in a row is one too many.
+    const days = [...daysEnding("2026-11-16", 4), ...daysEnding("2026-11-10", 7)];
     const now = Date.parse("2026-11-16T12:00:00Z");
-    expect(streakState(days, now)).toMatchObject({ current: 4, best: 10, restDays: 0 });
+    expect(streakState(days, now)).toMatchObject({ current: 4, best: 7, restDays: 0 });
   });
 
-  it("covers a long weekend with three, and no more", () => {
-    const month = daysEnding("2026-11-10", 30);
-    expect(streakState(month, Date.parse("2026-11-14T12:00:00Z"))).toMatchObject({
-      current: 30,
+  it("covers five missed days with five held, and no more", () => {
+    const five = daysEnding("2026-11-10", 35);
+    expect(streakState(five, Date.parse("2026-11-16T12:00:00Z"))).toMatchObject({
+      current: 35,
       restDays: 0,
-      restDaysCovering: 3,
+      restDaysCovering: 5,
     });
-    expect(streakState(month, Date.parse("2026-11-15T12:00:00Z"))).toMatchObject({
+    expect(streakState(five, Date.parse("2026-11-17T12:00:00Z"))).toMatchObject({
       current: 0,
-      best: 30,
+      best: 35,
       restDays: 0,
     });
   });
@@ -253,10 +260,10 @@ describe("rest days", () => {
   });
 
   it("says how far the next rest day is", () => {
-    expect(daysToNextRestDay(1)).toBe(9);
-    expect(daysToNextRestDay(9)).toBe(1);
-    expect(daysToNextRestDay(10)).toBe(10);
-    expect(daysToNextRestDay(22)).toBe(8);
+    expect(daysToNextRestDay(1)).toBe(6);
+    expect(daysToNextRestDay(6)).toBe(1);
+    expect(daysToNextRestDay(7)).toBe(7);
+    expect(daysToNextRestDay(22)).toBe(6);
   });
 });
 

@@ -12,8 +12,10 @@ import {
   setMintStatus,
   sponsorRunHexes,
 } from "../lib/onchain/sponsor";
-import { settleBacklog } from "../lib/onchain/settleBacklog";
+import { BACKLOG_MIN_AGE_HOURS, settleBacklog } from "../lib/onchain/settleBacklog";
 import { OFFERS_BEFORE_SPONSOR } from "../lib/onchain/sponsorRules";
+import { pruneRekeyChallenges } from "../lib/ownerKeyRekeyPrune";
+import { settlePendingSponsorTxs } from "../lib/onchain/sponsorPending";
 
 const log = createLogger("script:retry-unminted");
 
@@ -30,8 +32,8 @@ const log = createLogger("script:retry-unminted");
  * per-wallet allowance applies to both.
  *
  * Then it settles the backlog: hexes of runs that ended more than a day ago
- * and are still not on-chain (sponsor_capped, never claimed), so they never
- * pile up again. Declined runs are left alone. Capped per pass.
+ * and are still not on-chain (sponsor_capped, declined, never claimed), so
+ * they never pile up again. Capped per pass.
  *
  * Run:  npm run runs:retry-unminted
  * Env:  DATABASE_URL, SERVER_SIGNER_PRIVATE_KEY, NEXT_PUBLIC_CELO_HEXES_ADDRESS.
@@ -54,6 +56,20 @@ async function main() {
   await checkRelayerBalance("celo");
   await pruneHexActions(db);
   await pruneHexLosses(db);
+  await pruneChallenges(db);
+
+  // Sponsor txs whose sender stopped waiting (a deploy, a crash): record the
+  // mined ones and free the blocks of the rest (B082). Before the selection
+  // below, so a mined run is not picked up and sent again.
+  const settled = await settlePendingSponsorTxs(db).catch((e: unknown) => {
+    log.error("pending sponsor txs not settled", {
+      error: e instanceof Error ? e.message.slice(0, 160) : String(e),
+    });
+    return null;
+  });
+  if (settled && settled.mined + settled.reverted + settled.dropped + settled.waiting > 0) {
+    log.warn("pending sponsor txs", settled);
+  }
 
   // ISO string: postgres-js does not bind Date instances in db.execute.
   const cutoff = new Date(Date.now() - MIN_AGE_MIN * 60_000).toISOString();
@@ -98,6 +114,7 @@ async function main() {
   let failed = 0;
   let capped = 0;
   let denied = 0;
+  let deferred = 0;
   for (const job of jobs) {
     if (!job.failed) {
       // Offered enough times. Only pay if the player still cannot.
@@ -131,6 +148,9 @@ async function main() {
       break;
     }
     if (result.status === "sponsor_capped") capped += 1;
+    // Over the daily ceiling or the player's share of it: the backlog mints
+    // these once there is room. Another player's run may still fit.
+    if (result.status === "sponsor_deferred") deferred += 1;
   }
 
   log.warn("retry complete", {
@@ -139,9 +159,22 @@ async function main() {
     failed,
     capped,
     denied,
+    deferred,
   });
   if (failed === 0) await settleOldBacklog(client);
   await client.end();
+}
+
+/** Re-key challenges: unused ones go, and IPs are cleared, after 30 days. */
+async function pruneChallenges(db: ReturnType<typeof drizzle>) {
+  try {
+    const res = await pruneRekeyChallenges(db);
+    if (res.deleted || res.cleared) log.info("rekey challenges pruned", res);
+  } catch (e) {
+    log.warn("rekey challenges prune failed", {
+      error: e instanceof Error ? e.message : String(e),
+    });
+  }
 }
 
 /** The loss notice looks back two weeks at most; older rows are of no use. */
@@ -174,7 +207,7 @@ async function pruneHexActions(db: ReturnType<typeof drizzle>) {
   }
 }
 
-const BACKLOG_MIN_AGE = "24 hours";
+const BACKLOG_MIN_AGE = `${BACKLOG_MIN_AGE_HOURS} hours`;
 const BACKLOG_MAX_HEXES_PER_PASS = 20_000;
 
 async function settleOldBacklog(client: postgres.Sql) {

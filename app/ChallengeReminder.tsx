@@ -1,9 +1,9 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CloseButton } from "@/app/CloseButton";
-import { HexAlert } from "@/app/Hex";
 import { track } from "@/lib/analytics";
 import {
   type EntryStanding,
@@ -71,7 +71,7 @@ export function ChallengeReminder({
       onClick={() => act("later")}
     >
       <div
-        className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
+        className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <CloseButton
@@ -79,11 +79,11 @@ export function ChallengeReminder({
           label={t("challenge.reminder.later")}
           className="absolute top-3 right-3"
         />
-        <p className="flex items-center justify-center gap-2 px-8 text-center text-base font-bold text-zinc-900">
-          <HexAlert className="h-[18px] w-5 shrink-0 text-amber-700" />
+        <p className="px-8 text-center text-base font-bold text-mk-text">
+          <Icon name="cup" className="mr-1 inline h-5 w-5 align-[-4px] text-mk-sun-deep" />
           {t("challenge.reminder.title")}
         </p>
-        <p className="mt-2 text-center text-sm text-zinc-600">
+        <p className="mt-2 text-center text-sm text-mk-sub">
           {t(
             missions
               ? one
@@ -96,7 +96,7 @@ export function ChallengeReminder({
             .replace("{n}", String(standing.missing))
             .replace("{m}", String(total))}
         </p>
-        <p className="mt-2 text-center text-sm font-medium text-zinc-900">
+        <p className="mt-2 text-center text-sm font-medium text-mk-text">
           {t(
             claim
               ? one
@@ -111,13 +111,13 @@ export function ChallengeReminder({
                   : "challenge.reminder.run",
           )}
         </p>
-        <p className="mt-1 text-center text-xs text-zinc-500">
+        <p className="mt-1 text-center text-xs text-mk-sub">
           {t("challenge.endsAt").replace("{date}", closesLabel)}
         </p>
         <Link
           href={claim ? "/me" : "/run"}
           onClick={() => act("go")}
-          className="mk-btn mk-btn-reto mt-5 w-full"
+          className="mk-btn mk-btn-reto mt-5 w-full px-4"
         >
           {t(
             claim

@@ -2,7 +2,7 @@
   "name": "miniklaim",
   "version": "0.0.1",
   "private": true,
-  "description": "Run it. Klaim it. A territory-capture MiniPay app on Celo. Cross blocks any way you move (walk, run, bike, drive).",
+  "description": "Cross it. It's yours. A territory-capture MiniPay app on Celo. Cross blocks any way you move (walk, run, bike, drive).",
   "type": "module",
   "scripts": {
     "dev": "next dev",
@@ -25,7 +25,12 @@
     "runs:finalize-orphans": "tsx scripts/auto-finalize-orphan-runs.ts",
     "runs:retry-unminted": "tsx scripts/retry-unminted-hexes.ts",
     "runs:settle-backlog": "tsx scripts/settle-backlog.ts",
+    "league:build": "tsx scripts/league-build.ts",
+    "league:review": "tsx scripts/league-review.ts",
+    "crew:week": "tsx scripts/crew-week.ts",
+    "crew:review": "tsx scripts/crew-review.ts",
     "challenges:settle": "tsx scripts/challenges.ts settle --execute",
+    "free-track": "tsx scripts/free-track.ts",
     "db:backfill-cities": "tsx scripts/backfill-cities.ts"
   },
   "dependencies": {

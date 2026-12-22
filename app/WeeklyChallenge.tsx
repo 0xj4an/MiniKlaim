@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { Address } from "viem";
@@ -10,6 +11,8 @@ import { formatPrize } from "@/lib/drops/format";
 import { ChallengeComeback } from "@/app/ChallengeComeback";
 import { PrizeClaim, type PrizeStatus } from "@/app/ChallengePrize";
 import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
+import { WinnerCrewOffer } from "@/app/CrewPieces";
+import { type FreeTrack, FreeTrackLine } from "@/app/FreeTrackLine";
 import { ChallengeReminder } from "@/app/ChallengeReminder";
 import { HexAlert, HexRing, Pips } from "@/app/Hex";
 import { comebackDue } from "@/lib/challenges/comeback";
@@ -87,6 +90,8 @@ type Payload = {
     progress?: Progress[];
     /** Where the player stands on each mission, in order. Null: could not be read. */
     missions?: MissionState[] | null;
+    /** B060 free weekly track. Null or absent: this week does not count. */
+    free?: FreeTrack | null;
     previous?: {
       entered: boolean;
       won: boolean;
@@ -152,7 +157,11 @@ export function WeeklyChallenge() {
           });
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        // Settle as "no challenge" so the placeholder below collapses once
+        // instead of pulsing for ever.
+        if (!cancelled) setData((d) => d ?? { challenge: null });
+      });
     return () => {
       cancelled = true;
     };
@@ -182,6 +191,16 @@ export function WeeklyChallenge() {
   const [open, setOpen] = useState(false);
   const closeSheet = useCallback(() => setOpen(false), []);
 
+  // Hold the tile's place until the first answer, so Home does not jump
+  // when it lands (B042 H2). No challenge: it collapses once, after that.
+  if (!data) {
+    return (
+      <div
+        aria-hidden
+        className="h-[66px] w-full animate-pulse rounded-2xl bg-mk-well"
+      />
+    );
+  }
   if (!c) return null;
   // Paused: the whole card goes, not just its button. Entering is the only
   // thing it is for, and a challenge you cannot enter is an advert for a
@@ -198,6 +217,14 @@ export function WeeklyChallenge() {
   const price = formatPrize(c.token, c.entryAmount, locale);
   // Unknown (read failed) shows the one-tap copy; the hook asks for the approval if it turns out missing.
   const needsApproval = allowance !== null && allowance < BigInt(c.entryAmount);
+  // A free-track player who cannot pay the entry (balance read by the API,
+  // no prompt): the free line leads and Enter steps back to a secondary
+  // button (B060). Unknown balance, or no free track: the card as before.
+  const freeFirst =
+    !!data?.player?.free &&
+    data.player.balance !== null &&
+    data.player.balance !== undefined &&
+    BigInt(data.player.balance) < BigInt(c.entryAmount);
   const approveLabel = approveTotal
     ? formatPrize(c.token, approveTotal.toString(), locale)
     : price;
@@ -380,9 +407,9 @@ export function WeeklyChallenge() {
         }}
         className="mk-tile relative flex w-full items-center gap-3 px-3 py-3 text-left"
       >
-        <HexRing className="h-7 w-[26px] shrink-0 text-reto" />
+        <HexRing className="h-7 w-[26px] shrink-0 text-mk-reto-text" />
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="truncate text-base leading-tight font-semibold text-zinc-900">
+          <span className="truncate text-base leading-tight font-semibold text-mk-text">
             {resultPending
               ? t("challenge.teaser.result")
               : t("challenge.kicker")}
@@ -391,9 +418,9 @@ export function WeeklyChallenge() {
             <Pips
               n={totalMissions}
               on={heldCount}
-              className="text-reto"
+              className="text-mk-reto-text"
             />
-            <span className="truncate text-[13px] leading-none text-zinc-500">
+            <span className="truncate text-[13px] leading-none text-mk-sub">
               {t("challenge.teaser.count")
                 .replace("{n}", String(heldCount))
                 .replace("{m}", String(totalMissions))}
@@ -401,10 +428,10 @@ export function WeeklyChallenge() {
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
-          <span className="mk-num text-2xl leading-none text-gold">
+          <span className="mk-num text-2xl leading-none text-mk-text">
             {formatPrize(c.token, c.pool, locale)}
           </span>
-          <span className="text-[13px] leading-none text-zinc-500">
+          <span className="text-[13px] leading-none text-mk-sub">
             {closed
               ? t("challenge.teaser.closedShort")
               : entered
@@ -415,7 +442,7 @@ export function WeeklyChallenge() {
         {resultPending && (
           <span
             aria-hidden
-            className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-white bg-red-500"
+            className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-mk-surface bg-mk-stop"
           />
         )}
       </button>
@@ -450,10 +477,10 @@ export function WeeklyChallenge() {
             <section
               className={`relative flex flex-col items-center gap-2 overflow-hidden rounded-2xl border px-4 py-3 text-center ${
                 !revealed && prevMine.prize !== "claimed"
-                  ? "border-violet-200 bg-violet-50 text-violet-950"
+                  ? "border-mk-reto bg-mk-reto-tint text-mk-reto-text"
                   : prevMine.won
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-950"
-                    : "border-zinc-200 bg-white text-zinc-800"
+                    ? "border-mk-guard bg-mk-guard-tint text-mk-guard-text"
+                    : "border-mk-line bg-mk-surface text-mk-text"
               }`}
             >
               <p className="text-xs font-semibold tracking-wide uppercase opacity-80">
@@ -480,7 +507,7 @@ export function WeeklyChallenge() {
                 <>
                   {burst && <Confetti />}
                   <p className="prize-pop text-2xl font-black">
-                    🎉{" "}
+                    <Icon name="cup" className="mr-1.5 inline h-6 w-6 align-[-3px] text-mk-sun-deep" />
                     {t("challenge.prev.won").replace("{amount}", prevPerWinner)}
                   </p>
                   <PrizeClaim
@@ -489,6 +516,7 @@ export function WeeklyChallenge() {
                     amount={prevPerWinner}
                     prize={prize}
                     onClaimed={load}
+                    after={<WinnerCrewOffer address={address} />}
                   />
                 </>
               ) : (
@@ -506,11 +534,11 @@ export function WeeklyChallenge() {
             <div>
               <h2
                 id="challenge-sheet-title"
-                className="mk-title text-[1.75rem] text-zinc-900"
+                className="mk-title text-[1.75rem] text-mk-text"
               >
                 {locale === "es" ? c.title.es : c.title.en}
               </h2>
-              <p className="mt-1 text-[13px] text-zinc-500">
+              <p className="mt-1 text-[13px] text-mk-sub">
                 {closed
                   ? t("challenge.closedAt").replace(
                       "{date}",
@@ -532,20 +560,20 @@ export function WeeklyChallenge() {
                     )}
               </p>
             </div>
-            <div className="flex items-center gap-3 rounded-2xl bg-amber-100 px-4 py-3">
-              <HexRing className="h-[33px] w-[30px] shrink-0 text-gold" />
+            <div className="flex items-center gap-3 rounded-2xl bg-mk-warn px-4 py-3">
+              <HexRing className="h-[33px] w-[30px] shrink-0 text-mk-sun-deep" />
               <div className="min-w-0">
-                <p className="mk-num text-[2.5rem] leading-[0.95] text-gold">
+                <p className="mk-num text-[2.5rem] leading-[0.95] text-mk-warn-text">
                   {formatPrize(c.token, c.pool, locale)}
                 </p>
-                <p className="mt-0.5 text-[13px] leading-tight text-zinc-800">
+                <p className="mt-0.5 text-[13px] leading-tight text-mk-text">
                   {jarLine}
                 </p>
               </div>
             </div>
           </div>
           {typeof c.qualified === "number" && c.entrants > 0 && (
-            <p className="text-center text-xs text-zinc-600">
+            <p className="text-center text-xs text-mk-sub">
               {t(
                 hasMissions
                   ? c.entrants === 1
@@ -558,7 +586,7 @@ export function WeeklyChallenge() {
             </p>
           )}
           {prev && !prevMine?.entered && prevCount > 0 && prevPerWinner && (
-            <p className="text-[13px] leading-snug text-zinc-500">
+            <p className="text-[13px] leading-snug text-mk-sub">
               {t("challenge.prev.proof")
                 .replace("{n}", String(prevCount))
                 .replace("{amount}", prevPerWinner)}
@@ -589,15 +617,24 @@ export function WeeklyChallenge() {
               badgeLabel={t("challenge.m.badgeChip")}
               onClaim={(id) => askClaim("sheet", id)}
             />
-            <p className="text-center text-xs text-zinc-500">
+            <p className="text-center text-xs text-mk-sub">
               {t(hasMissions ? "challenge.ruleMissions" : "challenge.rule")}
             </p>
           </div>
 
+          {data?.player?.free && (
+            <FreeTrackLine
+              challengeId={c.id}
+              free={data.player.free}
+              closed={closed}
+              showBoth={entriesOpen && !entered}
+            />
+          )}
+
           {closed && won && perWinner ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-center text-emerald-950">
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-mk-guard bg-mk-guard-tint px-4 py-3 text-center text-mk-guard-text">
               <p className="text-2xl font-black">
-                🎉{" "}
+                <Icon name="cup" className="mr-1.5 inline h-6 w-6 align-[-3px] text-mk-sun-deep" />
                 {t("challenge.prev.won").replace("{amount}", perWinner)}
               </p>
               <PrizeClaim
@@ -606,10 +643,11 @@ export function WeeklyChallenge() {
                 amount={perWinner}
                 prize={prize}
                 onClaimed={load}
+                after={<WinnerCrewOffer address={address} />}
               />
             </div>
           ) : closed ? (
-            <p className="text-center text-sm font-medium text-violet-950">
+            <p className="text-center text-sm font-medium text-mk-reto-text">
               {c.status === "rolled"
                 ? t("challenge.result.rolled")
                 : c.result?.winners && perWinner
@@ -619,9 +657,9 @@ export function WeeklyChallenge() {
                   : t("challenge.result.pending")}
             </p>
           ) : entered && standing && standing.state !== "in" ? (
-            <div className="flex flex-col rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-left">
-              <p className="flex items-start gap-2 text-[15px] leading-snug font-semibold text-amber-950">
-                <HexAlert className="mt-0.5 h-[18px] w-5 shrink-0 text-amber-700" />
+            <div className="flex flex-col rounded-2xl border border-mk-warn-edge bg-mk-warn px-4 py-3 text-left">
+              <p className="flex items-start gap-2 text-[15px] leading-snug font-semibold text-mk-warn-text">
+                <HexAlert className="mt-0.5 h-[18px] w-5 shrink-0 text-mk-warn-text" />
                 <span>
                   {t(
                     hasMissions
@@ -634,7 +672,7 @@ export function WeeklyChallenge() {
                   ).replace("{n}", String(standing.missing))}
                 </span>
               </p>
-              <p className="mt-1 text-[13px] leading-snug text-amber-900">
+              <p className="mt-1 text-[13px] leading-snug text-mk-warn-text">
                 {t(
                   standing.state === "claim"
                     ? standing.missing === 1
@@ -663,7 +701,7 @@ export function WeeklyChallenge() {
               </Link>
             </div>
           ) : entered ? (
-            <p className="rounded-xl bg-violet-100 px-3 py-2.5 text-center text-[15px] font-semibold text-violet-800">
+            <p className="rounded-xl bg-mk-reto-tint px-3 py-2.5 text-center text-[15px] font-semibold text-mk-reto-text">
               {t(
                 standing
                   ? hasMissions
@@ -679,8 +717,8 @@ export function WeeklyChallenge() {
             // Entries are open all week, but this player can no longer meet
             // every mission before the close: no button, so nobody pays for
             // an entry with no chance. The server refuses it too.
-            <div className="flex flex-col items-center gap-1 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3">
-              <p className="text-center text-sm font-semibold text-amber-900">
+            <div className="flex flex-col items-center gap-1 rounded-2xl border border-mk-warn-edge bg-mk-warn px-4 py-3">
+              <p className="text-center text-sm font-semibold text-mk-warn-text">
                 {data?.player?.reach && !data.player.reach.ok
                   ? t("challenge.outOfTime")
                       .replace("{need}", String(data.player.reach.need))
@@ -690,8 +728,8 @@ export function WeeklyChallenge() {
             </div>
           ) : entriesOpen ? (
             <>
-              {address && (
-                <p className="text-center text-xs text-zinc-600">
+              {address && !freeFirst && (
+                <p className="text-center text-xs text-mk-sub">
                   {needsApproval
                     ? t("challenge.approveWhy")
                         .replace("{approve}", approveLabel)
@@ -705,7 +743,11 @@ export function WeeklyChallenge() {
                 disabled={
                   !address || state === "approving" || state === "entering"
                 }
-                className="mk-btn mk-btn-reto w-full px-6 disabled:opacity-60"
+                className={
+                  freeFirst
+                    ? "mk-btn mk-btn-sm mk-btn-ghost w-full px-6 disabled:opacity-60"
+                    : "mk-btn mk-btn-reto w-full px-6 disabled:opacity-60"
+                }
               >
                 {state === "approving"
                   ? t("challenge.approving")
@@ -717,9 +759,17 @@ export function WeeklyChallenge() {
               </button>
               {state === "no-funds" && (
                 <div className="flex flex-col items-center gap-1">
-                  <p className="text-center text-xs text-red-700">
-                    {t("challenge.noFunds").replace("{amount}", price)}
-                  </p>
+                  {/* With the free track the dead end becomes a way in: the
+                      missions count this week without paying (B060). */}
+                  {data?.player?.free ? (
+                    <p className="text-center text-xs font-semibold text-mk-text">
+                      {t("free.noFunds")}
+                    </p>
+                  ) : (
+                    <p className="text-center text-xs text-mk-danger">
+                      {t("challenge.noFunds").replace("{amount}", price)}
+                    </p>
+                  )}
                   <a
                     href={ADD_CASH_URL}
                     onClick={() =>
@@ -729,31 +779,31 @@ export function WeeklyChallenge() {
                   >
                     {t("challenge.addCash").replace("{amount}", price)}
                   </a>
-                  <p className="text-center text-xs text-violet-800">
+                  <p className="text-center text-xs text-mk-reto-text">
                     {t("challenge.addCashThen")}
                   </p>
                 </div>
               )}
               {state === "rejected" && (
-                <p className="text-center text-xs text-amber-800">
+                <p className="text-center text-xs text-mk-warn-text">
                   {t("challenge.approveRejected")
                     .replace("{approve}", approveLabel)
                     .replace("{amount}", price)}
                 </p>
               )}
               {state === "error" && (
-                <p className="text-center text-xs text-red-700">
+                <p className="text-center text-xs text-mk-danger">
                   {t("challenge.failed")}
                 </p>
               )}
               {state === "closed" && (
-                <p className="text-center text-xs text-red-700">
+                <p className="text-center text-xs text-mk-danger">
                   {t("challenge.entriesClosed")}
                 </p>
               )}
             </>
           ) : (
-            <p className="text-center text-xs text-violet-700">
+            <p className="text-center text-xs text-mk-reto-text">
               {t("challenge.entriesClosed")}
             </p>
           )}

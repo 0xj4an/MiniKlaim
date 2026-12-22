@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { minipayLinkRedeemEnabled } from "@/lib/link/redeemFlag";
 import { getChain, parseChainKey } from "@/lib/onchain/chains";
-import { requestHasOwnerKey } from "@/lib/ownerKey";
+import { requestOwnerKeyState } from "@/lib/ownerKey";
 import { createLinkCode } from "@/lib/players";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +21,14 @@ export async function POST(request: Request) {
   // The code pulls whichever wallet redeems it into this wallet's player, so
   // only the phone that owns this wallet may create one. The redeeming wallet
   // proves itself with its own transaction.
-  if (!(await requestHasOwnerKey(request, lower))) {
+  const keyState = await requestOwnerKeyState(request, lower);
+  if (keyState !== "ok") {
     return NextResponse.json(
-      { error: "this phone cannot link this wallet", code: "proof-needed" },
+      {
+        error: "this phone cannot link this wallet",
+        code: "proof-needed",
+        ...(keyState === "replaced" ? { replaced: true } : {}),
+      },
       { status: 403 },
     );
   }

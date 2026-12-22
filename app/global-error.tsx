@@ -20,10 +20,10 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body className="bg-white text-zinc-900">
+      <body className="bg-mk-surface text-mk-text">
         <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
           <h1 className="mk-title text-[1.75rem]">Something broke</h1>
-          <p className="text-sm text-zinc-600">
+          <p className="text-sm text-mk-sub">
             We couldn&apos;t load this page. Try again, or head back home.
           </p>
           <div className="flex gap-3">
@@ -35,7 +35,7 @@ export default function GlobalError({
             </button>
             <Link
               href="/"
-              className="rounded-md bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-900"
+              className="rounded-md bg-mk-well px-4 py-2 text-sm font-medium text-mk-text"
             >
               Home
             </Link>

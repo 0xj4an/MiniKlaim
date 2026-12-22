@@ -39,7 +39,14 @@ export const players = pgTable("players", {
   // clicked, as the client reports it. Null when unknown.
   referredSrc: text("referred_src"),
   referredClickedAt: timestamp("referred_clicked_at", { withTimezone: true }),
-});
+  // SHA-256 of a random id the app makes once per phone (lib/installId.ts),
+  // last seen on a crew join or crew view. Crews hold a member whose phone is
+  // the recruiter's or another member's (lib/crew/rules.ts, same-device).
+  installHash: text("install_hash"),
+}, (t) => [
+  // A crew is read by its recruiter (lib/crew).
+  index("players_referred_by_idx").on(t.referredByPlayer),
+]);
 
 export const playerWallets = pgTable(
   "player_wallets",
@@ -95,6 +102,32 @@ export const users = pgTable("users", {
     .defaultNow(),
 });
 
+// One-time challenges for re-keying a wallet by an onchain proof
+// (lib/ownerKeyRekey.ts). secretHash is sha256 of a secret the phone keeps
+// until it redeems; usedAt is set once, in the same transaction that
+// replaces users.owner_key_hash.
+export const ownerKeyChallenges = pgTable(
+  "owner_key_challenges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    address: text("address").notNull(),
+    chainId: integer("chain_id").notNull(),
+    secretHash: text("secret_hash").notNull(),
+    ip: text("ip"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    txHash: text("tx_hash"),
+    hadKey: boolean("had_key"),
+  },
+  (t) => [
+    index("owner_key_challenges_address_idx").on(t.address, t.createdAt),
+    index("owner_key_challenges_ip_idx").on(t.ip, t.createdAt),
+  ],
+);
+
 export const runs = pgTable(
   "runs",
   {
@@ -106,6 +139,21 @@ export const runs = pgTable(
       .notNull()
       .defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
+    // Set when the server closed the run for lack of activity
+    // (lib/runs/autoClose.ts), never by /finish.
+    autoClosedAt: timestamp("auto_closed_at", { withTimezone: true }),
+    // Late claims (lib/runs/lateClaims.ts): blocks the phone still had queued
+    // when the run ended may land for a while after. lateAllowance is the
+    // queue size the phone declared at /finish (null: none declared);
+    // lateClaims counts blocks taken late; lateAfterClose those of them that
+    // landed after a challenge this run counts for had closed, which the
+    // challenge then leaves out. lateRefused counts late blocks refused one
+    // by one as crossed outside the run (late-crossing), so a player who
+    // keeps sending blocks from outside their runs shows up per wallet.
+    lateAllowance: integer("late_allowance"),
+    lateClaims: integer("late_claims").notNull().default(0),
+    lateAfterClose: integer("late_after_close").notNull().default(0),
+    lateRefused: integer("late_refused").notNull().default(0),
     // IANA zone the phone reported when this run started. The streak cuts
     // this run's day in it, so a later trip does not move past days. Null
     // for runs from before 17 Nov 2026 that had no saved zone, and from
@@ -308,7 +356,33 @@ export const hexLosses = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("hex_losses_victim_idx").on(t.victim, t.createdAt)],
+  (t) => [
+    index("hex_losses_victim_idx").on(t.victim, t.createdAt),
+    // The capture-log reads by actor (B055 companion rule, lib/fairConquests).
+    index("hex_losses_actor_idx").on(t.actor, t.createdAt),
+  ],
+);
+
+/**
+ * A relayer tx for a run's blocks that was sent and has no recorded outcome
+ * yet (B082). Written the moment the tx is sent, deleted once its receipt is
+ * settled (mined: blocks marked and the spend recorded; reverted or dropped:
+ * nothing). While a row is here its blocks are in flight: no voucher and no
+ * second sponsor tx may send them again, or they would count twice onchain.
+ * A deploy that kills the wait leaves the row behind, and the retry job
+ * settles it from the receipt.
+ */
+export const sponsorPendingTxs = pgTable(
+  "sponsor_pending_txs",
+  {
+    txHash: text("tx_hash").primaryKey(),
+    runId: uuid("run_id").notNull(),
+    userAddress: text("user_address").notNull(),
+    chainKey: text("chain_key").notNull(),
+    h3Ids: text("h3_ids").array().notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sponsor_pending_txs_run_idx").on(t.runId)],
 );
 
 /**
@@ -325,12 +399,18 @@ export const sponsoredMints = pgTable(
     kind: text("kind").notNull(),
     count: integer("count").notNull(),
     txHash: text("tx_hash").notNull(),
+    // What the tx cost the relayer, in CELO wei (gas used x effective price,
+    // plus any L1 fee). Null for rows written before B021 and for badge and
+    // NFT mints, which do not wait for the receipt.
+    feeWei: numeric("fee_wei", { precision: 78, scale: 0 }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [
     index("sponsored_mints_user_created_idx").on(t.userAddress, t.createdAt),
+    // Today's spend across every player (SPONSOR_DAILY_CELO_CAP).
+    index("sponsored_mints_created_idx").on(t.createdAt),
   ],
 );
 
@@ -481,6 +561,42 @@ export const challengeEntries = pgTable(
 export type Challenge = typeof challenges.$inferSelect;
 export type ChallengeEntry = typeof challengeEntries.$inferSelect;
 
+/**
+ * B060 free weekly track: one row per challenge week built after its close
+ * (lib/freeTrack/store.ts). Completions count for badges 95-99 only once
+ * `reviewed_at` is set by scripts/free-track.ts review, after Trust and
+ * Safety signed the week off.
+ */
+export const freeTrackWeeks = pgTable("free_track_weeks", {
+  challengeId: text("challenge_id")
+    .primaryKey()
+    .references(() => challenges.id),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
+  completers: integer("completers").notNull(),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+});
+
+/**
+ * Who finished a free week: the player id when linked, else the wallet.
+ * `excluded` is set at review for a player Trust and Safety left out.
+ */
+export const freeTrackCompletions = pgTable(
+  "free_track_completions",
+  {
+    challengeId: text("challenge_id")
+      .notNull()
+      .references(() => freeTrackWeeks.challengeId),
+    playerKey: text("player_key").notNull(),
+    wallets: text("wallets").array().notNull(),
+    excluded: boolean("excluded").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.challengeId, t.playerKey] }),
+    index("free_track_completions_player_idx").on(t.playerKey),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Run = typeof runs.$inferSelect;
@@ -491,3 +607,106 @@ export type Player = typeof players.$inferSelect;
 export type NewPlayer = typeof players.$inferInsert;
 export type PlayerWallet = typeof playerWallets.$inferSelect;
 export type NewPlayerWallet = typeof playerWallets.$inferInsert;
+
+// --- Weekly leagues (B066) --------------------------------------------------
+// Every Monday 00:00Z the players who ran in the last 4 weeks are ranked by
+// blocks and cut into groups of about 30 (lib/league/rules.ts). A member is a
+// linked-wallet player, keyed by its player id, or by the wallet address for
+// a wallet that has no player row yet (most runners never needed one).
+export const leagueWeeks = pgTable("league_weeks", {
+  weekStart: date("week_start").primaryKey(),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
+  singleLeague: boolean("single_league").notNull().default(false),
+  // Set when the week's final ranks were written (at the next Monday build).
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  // Set by scripts/league-review.ts once Trust and Safety signed the week's
+  // podiums off (Wednesday mark). Podiums count for badges only after it.
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+});
+
+export const leagueGroups = pgTable(
+  "league_groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    weekStart: date("week_start")
+      .notNull()
+      .references(() => leagueWeeks.weekStart, { onDelete: "cascade" }),
+    // diamond, gold, silver, bronze, novice, or single (fewer than 40 players).
+    level: text("level").notNull(),
+    // 0 for the top level; novice groups are below bronze.
+    levelRank: integer("level_rank").notNull(),
+    // 1, 2, ... within the level ("Silver 2").
+    idx: integer("idx").notNull(),
+    // Order of the group from the top of the week, 0 first.
+    position: integer("position").notNull(),
+  },
+  (t) => [
+    uniqueIndex("league_groups_week_level_idx").on(t.weekStart, t.level, t.idx),
+  ],
+);
+
+export const leagueMembers = pgTable(
+  "league_members",
+  {
+    weekStart: date("week_start")
+      .notNull()
+      .references(() => leagueWeeks.weekStart, { onDelete: "cascade" }),
+    // Player id, or the wallet address for a wallet with no player row.
+    memberKey: text("member_key").notNull(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => leagueGroups.id, { onDelete: "cascade" }),
+    // Blocks in the 4 weeks before the week, as used for the cut. Null for
+    // players who joined a novice group mid-week.
+    volume: integer("volume"),
+    // The level last week's podium finished in, when it moved this player up.
+    promotedFrom: text("promoted_from"),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+    // Written when the week closes. finalRank is null for a member with no
+    // run that week.
+    finalRank: integer("final_rank"),
+    score: integer("score"),
+    daysPlayed: integer("days_played"),
+    reachedAt: timestamp("reached_at", { withTimezone: true }),
+    // A podium T&S held at the review: it still ranks and moves up, but does
+    // not count for a badge until the owner decides.
+    badgeHeld: boolean("badge_held").notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.weekStart, t.memberKey] }),
+    index("league_members_group_idx").on(t.groupId),
+    index("league_members_key_idx").on(t.memberKey),
+  ],
+);
+
+// Crew v1 (B016): one row per closed week, written by scripts/crew-week.ts.
+// The public "Top crews" board shows the last week with reviewed_at set
+// (scripts/crew-review.ts, after Trust and Safety's sign-off).
+export const crewWeeks = pgTable("crew_weeks", {
+  weekStart: date("week_start").primaryKey(),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+});
+
+// Each crew's frozen figures for a closed week (lib/crew/rules.ts). Held
+// crews are kept with their reasons for the review and never shown.
+export const crewWeekly = pgTable(
+  "crew_weekly",
+  {
+    weekStart: date("week_start")
+      .notNull()
+      .references(() => crewWeeks.weekStart, { onDelete: "cascade" }),
+    recruiterPlayer: uuid("recruiter_player")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    score: integer("score").notNull(),
+    size: integer("size").notNull(),
+    counted: integer("counted").notNull(),
+    held: boolean("held").notNull().default(false),
+    holdReasons: text("hold_reasons").array().notNull().default(sql`'{}'::text[]`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.weekStart, t.recruiterPlayer] }),
+    index("crew_weekly_week_score_idx").on(t.weekStart, t.score),
+  ],
+);
