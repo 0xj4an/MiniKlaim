@@ -859,32 +859,41 @@ export const dictionaries = {
     "privacy.title": "Privacy",
     "privacy.stored.h": "What we store",
     "privacy.stored.intro":
-      "MiniKlaim is a public-by-design territory game. To make it work we store, on our database:",
+      "MiniKlaim is a public game. To run it we store, in our database:",
     "privacy.stored.l1":
-      "Your wallet address (Ethereum-format, 42 chars). This is your identity in the game.",
-    "privacy.stored.l2":
-      "Your runner name (optional, the alias you pick on the home page).",
+      "Your wallet address, and any other wallet you link. This is your identity in the game.",
+    "privacy.stored.l2": "Your runner name, if you pick one.",
     "privacy.stored.l3":
-      "The blocks you capture, with timestamps and which run captured them.",
+      "The blocks you capture (about 20 m across), with the time and the run that captured them.",
     "privacy.stored.l4":
-      "Run records (start time, end time, block count, distance).",
+      "Your runs: start and end time, distance, block count, how you said you moved, and your phone's time zone (for streaks).",
+    "privacy.stored.l5":
+      "For plane runs only: the aircraft near you and your position at that moment, kept 48 hours to check the flight.",
+    "privacy.stored.l6":
+      "Weekly challenge entries and prizes. These are also public on Celo.",
     "privacy.notStored.h": "What we do NOT store",
     "privacy.notStored.l1":
-      "Raw GPS tracks. We only save which blocks you crossed, not the full line of where you ran.",
+      "Your exact GPS line. We keep the blocks you crossed, which shows roughly where you moved, not every point.",
     "privacy.notStored.l2":
-      "Your phone number, email, real name, or any off-chain identity unless you choose to volunteer it via your runner name.",
+      "Your phone number or real name. Your email only reaches us if you write to support (see below).",
     "privacy.notStored.l3":
       "Private keys or seed phrases. Wallet authentication happens via your browser wallet; we never see secrets.",
     "privacy.public.h": "What is public",
     "privacy.public.body":
-      "Block ownership, runner names, run totals, and the leaderboard are visible to anyone visiting the app. If you do not want a public identifier, do not set a runner name; the app will fall back to your truncated wallet address.",
+      "Block ownership, runner names, run totals, and the leaderboard are visible to anyone visiting the app. If you do not want a public identifier, do not set a runner name; the app will fall back to your truncated wallet address. Challenge entries, prizes and saved blocks are on the Celo blockchain, which anyone can read and nobody can delete.",
     "privacy.deletion.h": "Deletion",
     "privacy.deletion.before": "To delete your data, contact",
     "privacy.deletion.after":
-      "with your wallet address. We will remove your account and your captured blocks within 7 days.",
+      "with your wallet address. Within 7 days we remove your account and your captured blocks, and start deleting your data in PostHog and Sentry. Those two services can take up to 30 days to finish. Records already on the Celo blockchain cannot be removed.",
+    "privacy.support.h": "Support messages",
+    "privacy.support.body":
+      "When you use the support form, your message, your email, your wallet if connected, your phone model and browser, the app language and any screenshot are emailed to our support inbox through Resend, our email provider. They are not saved in the game database. Ask us and we delete them.",
+    "privacy.analytics.h": "Analytics and error reports",
+    "privacy.analytics.body":
+      "We use PostHog to see how the app is used: screens, taps, game actions, load speed and errors. Some visits are recorded as a screen replay to find bugs; what you type is hidden in them, and the run screen is not recorded. We use Sentry to receive error reports. Both get your wallet address as your ID, and some details about your phone and connection. We never send them your GPS position. Neither is used for ads, and we do not sell data.",
     "privacy.cookies.h": "Cookies",
     "privacy.cookies.body":
-      "MiniKlaim uses a single cookie (`wagmi.store`) to remember your wallet connection across page reloads. No analytics, advertising, or third-party trackers.",
+      "MiniKlaim uses these cookies: wagmi.store (keeps your wallet connected), miniklaim.locale (your language), mk_named (whether you already picked a name) and PostHog's analytics cookie (see above). No advertising cookies.",
     "terms.title": "Terms",
     "terms.what.h": "What it is",
     "terms.what.body":
@@ -1832,32 +1841,41 @@ export const dictionaries = {
     "privacy.title": "Privacidad",
     "privacy.stored.h": "Qué guardamos",
     "privacy.stored.intro":
-      "MiniKlaim es un juego de territorio público por diseño. Para que funcione guardamos, en nuestra base de datos:",
+      "MiniKlaim es un juego público. Para que funcione guardamos en nuestra base de datos:",
     "privacy.stored.l1":
-      "Tu dirección de wallet (formato Ethereum, 42 caracteres). Es tu identidad en el juego.",
-    "privacy.stored.l2":
-      "Tu nombre de corredor (opcional, el alias que eliges en la página de inicio).",
+      "Tu dirección de wallet y cualquier otra wallet que vincules. Es tu identidad en el juego.",
+    "privacy.stored.l2": "Tu nombre de jugador, si eliges uno.",
     "privacy.stored.l3":
-      "Las cuadras que capturas, con la hora y la ruta que las capturó.",
+      "Las cuadras que capturas (unos 20 m de ancho), con la hora y la ruta que las capturó.",
     "privacy.stored.l4":
-      "Registros de rutas (hora de inicio, hora de fin, cuadras, distancia).",
+      "Tus rutas: hora de inicio y fin, distancia, número de cuadras, cómo dijiste que te movías y la zona horaria del celular (para las rachas).",
+    "privacy.stored.l5":
+      "Solo en rutas en avión: los aviones cerca de ti y tu posición en ese momento, guardados 48 horas para comprobar el vuelo.",
+    "privacy.stored.l6":
+      "Entradas y premios de los retos semanales. También son públicos en Celo.",
     "privacy.notStored.h": "Qué NO guardamos",
     "privacy.notStored.l1":
-      "El rastro GPS completo. Solo guardamos las cuadras por donde pasaste, no la línea entera de tu ruta.",
+      "Tu línea exacta de GPS. Guardamos las cuadras que cruzaste, que muestran más o menos por dónde te moviste, no cada punto.",
     "privacy.notStored.l2":
-      "Tu número de teléfono, correo, nombre real ni ninguna identidad fuera de la blockchain, a menos que la entregues voluntariamente en tu nombre de corredor.",
+      "Tu número de teléfono ni tu nombre real. Tu email solo nos llega si escribes a soporte (ver abajo).",
     "privacy.notStored.l3":
       "Llaves privadas ni frases semilla. La autenticación se hace en tu wallet del navegador; nunca vemos secretos.",
     "privacy.public.h": "Qué es público",
     "privacy.public.body":
-      "La propiedad de cuadras, los nombres de corredor, los totales de rutas y la tabla son visibles para cualquiera que abra la app. Si no quieres un identificador público, no pongas un nombre de corredor; la app mostrará tu dirección abreviada.",
+      "La propiedad de cuadras, los nombres de jugador, los totales de rutas y la tabla son visibles para cualquiera que abra la app. Si no quieres un identificador público, no pongas un nombre de jugador; la app mostrará tu dirección abreviada. Las entradas a retos, los premios y las cuadras guardadas están en la blockchain de Celo, que cualquiera puede leer y nadie puede borrar.",
     "privacy.deletion.h": "Eliminación",
     "privacy.deletion.before": "Para borrar tus datos, escribe a",
     "privacy.deletion.after":
-      "con tu dirección de wallet. Eliminaremos tu cuenta y las cuadras que capturaste en menos de 7 días.",
+      "con tu dirección de wallet. En 7 días eliminamos tu cuenta y las cuadras que capturaste, y empezamos a borrar tus datos en PostHog y Sentry. Esos dos servicios pueden tardar hasta 30 días en terminar. Lo que ya está en la blockchain de Celo no se puede borrar.",
+    "privacy.support.h": "Mensajes a soporte",
+    "privacy.support.body":
+      "Cuando usas el formulario de soporte, tu mensaje, tu email, tu wallet si está conectada, el modelo de tu celular y navegador, el idioma de la app y cualquier captura se envían por email a nuestro buzón de soporte a través de Resend, nuestro proveedor de email. No se guardan en la base de datos del juego. Si nos lo pides, los borramos.",
+    "privacy.analytics.h": "Analítica y reportes de errores",
+    "privacy.analytics.body":
+      "Usamos PostHog para ver cómo se usa la app: pantallas, toques, acciones del juego, velocidad de carga y errores. Algunas visitas se graban como repetición de pantalla para encontrar errores; lo que escribes queda oculto y la pantalla de ruta no se graba. Usamos Sentry para recibir reportes de errores. Los dos reciben la dirección de tu wallet como identificador y algunos datos de tu teléfono y tu conexión. Nunca les enviamos tu posición GPS. Ninguno se usa para publicidad y no vendemos datos.",
     "privacy.cookies.h": "Cookies",
     "privacy.cookies.body":
-      "MiniKlaim usa una sola cookie (`wagmi.store`) para recordar tu conexión de wallet entre recargas. No hay analitica, publicidad ni rastreadores de terceros.",
+      "MiniKlaim usa estas cookies: wagmi.store (mantiene tu wallet conectada), miniklaim.locale (tu idioma), mk_named (si ya elegiste un nombre) y la cookie de analítica de PostHog (ver arriba). No hay cookies de publicidad.",
     "terms.title": "Términos",
     "terms.what.h": "Qué es",
     "terms.what.body":
