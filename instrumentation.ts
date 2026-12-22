@@ -64,9 +64,10 @@ export async function register() {
         message: e instanceof Error ? e.message : String(e),
       });
     }
-    // /stats analytics takes 4 to 10 s to build: build it at boot too, so
-    // the first visitor after a deploy gets a copy at once (B023). Not
-    // awaited, like the world list.
+    // /stats analytics takes 4 to 10 s to build: build it shortly after
+    // boot too, so the first visitor after a deploy gets a copy at once
+    // (B023). It waits 2 to 3 minutes first and runs 2 queries at a time,
+    // so a switchover does not load the database. Not awaited.
     try {
       const { warmAnalytics } = await import("./lib/stats/analytics");
       void warmAnalytics();

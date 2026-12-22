@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { createSharedCache } from "@/lib/sharedCache";
 import { db } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
@@ -6,6 +6,34 @@ import { badgesContractAddress } from "@/lib/onchain/badges";
 import { hexesContractAddress } from "@/lib/onchain/hexes";
 
 type Row<T> = T;
+
+/**
+ * Run at most `max` of the given tasks at once, in the order they were
+ * asked for. The analytics build fires about 22 aggregates; all at once they
+ * crowd out player traffic on the shared database, worst at boot when both
+ * containers build together during a switchover (Reviewer on B023).
+ */
+export function limitConcurrency(max: number) {
+  let active = 0;
+  const waiting: Array<() => void> = [];
+  const next = () => {
+    active -= 1;
+    waiting.shift()?.();
+  };
+  return function run<T>(task: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const start = () => {
+        active += 1;
+        task().then(resolve, reject).finally(next);
+      };
+      if (active < max) start();
+      else waiting.push(start);
+    });
+  };
+}
+
+/** Aggregates of one build running against the database at the same time. */
+export const ANALYTICS_QUERY_CONCURRENCY = 2;
 
 /**
  * Public analytics dashboard endpoint. Powers `/stats` page and the MiniPay
@@ -21,48 +49,50 @@ type Row<T> = T;
  * - Country distribution (top 10 by hex count) for geography charts.
  */
 export async function computeAnalytics() {
+  const run = limitConcurrency(ANALYTICS_QUERY_CONCURRENCY);
+  const exec = (query: SQL) => run(() => db.execute(query));
   const queries = await Promise.all([
     // Lifetime.
-    db.execute(sql`SELECT COUNT(*)::int AS c FROM users`),
-    db.execute(sql`SELECT COUNT(*)::int AS c FROM hexes`),
-    db.execute(
+    exec(sql`SELECT COUNT(*)::int AS c FROM users`),
+    exec(sql`SELECT COUNT(*)::int AS c FROM hexes`),
+    exec(
       sql`SELECT COUNT(*)::int AS c FROM runs WHERE ended_at IS NOT NULL`,
     ),
-    db.execute(
+    exec(
       sql`SELECT COALESCE(SUM(distance_meters), 0)::int AS c FROM runs`,
     ),
     // Activity windows (DAU, WAU, MAU).
-    db.execute(
+    exec(
       sql`SELECT COUNT(DISTINCT user_address)::int AS c FROM runs WHERE started_at >= now() - interval '24 hours'`,
     ),
-    db.execute(
+    exec(
       sql`SELECT COUNT(DISTINCT user_address)::int AS c FROM runs WHERE started_at >= now() - interval '7 days'`,
     ),
-    db.execute(
+    exec(
       sql`SELECT COUNT(DISTINCT user_address)::int AS c FROM runs WHERE started_at >= now() - interval '30 days'`,
     ),
     // Runs volume windows.
-    db.execute(
+    exec(
       sql`SELECT COUNT(*)::int AS c FROM runs WHERE ended_at >= now() - interval '24 hours'`,
     ),
-    db.execute(
+    exec(
       sql`SELECT COUNT(*)::int AS c FROM runs WHERE ended_at >= now() - interval '7 days'`,
     ),
     // On-chain.
-    db.execute(
+    exec(
       sql`SELECT COUNT(*)::int AS c FROM hexes WHERE minted_at IS NOT NULL`,
     ),
-    db.execute(
+    exec(
       sql`SELECT COUNT(DISTINCT mint_tx_hash)::int AS c FROM hexes WHERE mint_tx_hash IS NOT NULL`,
     ),
-    db.execute(
+    exec(
       sql`SELECT COUNT(DISTINCT owner_address)::int AS c FROM hexes WHERE minted_at IS NOT NULL`,
     ),
     // On-chain activity windows.
-    db.execute(
+    exec(
       sql`SELECT COUNT(DISTINCT mint_tx_hash)::int AS c FROM hexes WHERE minted_at >= now() - interval '24 hours' AND mint_tx_hash IS NOT NULL`,
     ),
-    db.execute(
+    exec(
       sql`SELECT COUNT(DISTINCT mint_tx_hash)::int AS c FROM hexes WHERE minted_at >= now() - interval '7 days' AND mint_tx_hash IS NOT NULL`,
     ),
     // Retention: D1/D7/D30 over the last 60 days of cohorts (D30: 90 to 30).
@@ -75,7 +105,7 @@ export async function computeAnalytics() {
     // much as a 300-player one and skipped days where nobody came back (the
     // LEFT JOIN left them null): D30 read 6% while the cohorts said under 2%.
     // A cohort only counts once its day N has fully passed.
-    db.execute(sql`
+    exec(sql`
       WITH first_runs AS (
         SELECT user_address, DATE_TRUNC('day', MIN(started_at)) AS cohort_day
         FROM runs
@@ -107,7 +137,7 @@ export async function computeAnalytics() {
       FROM cohorts c
       LEFT JOIN d1 ON d1.cohort_day = c.cohort_day
     `),
-    db.execute(sql`
+    exec(sql`
       WITH first_runs AS (
         SELECT user_address, DATE_TRUNC('day', MIN(started_at)) AS cohort_day
         FROM runs
@@ -139,7 +169,7 @@ export async function computeAnalytics() {
       FROM cohorts c
       LEFT JOIN d7 ON d7.cohort_day = c.cohort_day
     `),
-    db.execute(sql`
+    exec(sql`
       WITH first_runs AS (
         SELECT user_address, DATE_TRUNC('day', MIN(started_at)) AS cohort_day
         FROM runs
@@ -172,7 +202,7 @@ export async function computeAnalytics() {
       LEFT JOIN d30 ON d30.cohort_day = c.cohort_day
     `),
     // Top countries by hex count (for geography chart).
-    db.execute(sql`
+    exec(sql`
       SELECT country, COUNT(*)::int AS count
       FROM hexes
       WHERE country IS NOT NULL
@@ -181,7 +211,7 @@ export async function computeAnalytics() {
     `),
     // Runs by how they were done. Stored move_mode, else the same speed
     // buckets as lib/runs/moveMode.ts. Only runs that captured something.
-    db.execute(sql`
+    exec(sql`
       WITH r AS (
         SELECT
           hexes_claimed,
@@ -207,7 +237,7 @@ export async function computeAnalytics() {
       GROUP BY 1
     `),
     // Typical run (moved at least 30 m and captured something) and records.
-    db.execute(sql`
+    exec(sql`
       SELECT
         COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (ended_at - started_at))), 0)::float AS median_secs,
         COALESCE(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY distance_meters), 0)::float AS median_meters,
@@ -218,7 +248,7 @@ export async function computeAnalytics() {
       WHERE ended_at IS NOT NULL AND hexes_claimed > 0 AND distance_meters >= 30
     `),
     // Runs per day, last 14 days (UTC).
-    db.execute(sql`
+    exec(sql`
       SELECT TO_CHAR(g.d, 'YYYY-MM-DD') AS "day", COALESCE(x.n, 0)::int AS runs
       FROM generate_series(
         DATE_TRUNC('day', NOW()) - INTERVAL '13 days',
@@ -235,9 +265,9 @@ export async function computeAnalytics() {
       ORDER BY g.d
     `),
     // Blocks taken from another player, all time.
-    db.execute(sql`SELECT COALESCE(SUM(conquests), 0)::int AS c FROM users`),
+    exec(sql`SELECT COALESCE(SUM(conquests), 0)::int AS c FROM users`),
     // Cities within top countries.
-    db.execute(sql`
+    exec(sql`
       SELECT country, city, COUNT(*)::int AS count
       FROM hexes
       WHERE country IS NOT NULL AND city IS NOT NULL
@@ -398,8 +428,33 @@ export function getAnalytics(): Promise<Analytics> {
 
 const log = createLogger("stats:analytics");
 
-/** Build the first copy at boot, so the first visitor after a deploy does not wait. */
-export async function warmAnalytics(): Promise<void> {
+/**
+ * Wait before the boot warm: about 2 min after ready plus up to 1 min of
+ * jitter, so the two containers of a switchover do not build at the same
+ * moment, and not while the new container takes its first traffic.
+ */
+export const WARM_DELAY_MS = 2 * 60_000;
+export const WARM_JITTER_MS = 60_000;
+
+/**
+ * Build the first copy shortly after boot, so the first visitor after a
+ * deploy does not wait. A visitor who comes before it builds the copy
+ * themselves, which the warm then reuses.
+ */
+export async function warmAnalytics(
+  opts: { delayMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<void> {
+  const delayMs =
+    opts.delayMs ?? WARM_DELAY_MS + Math.floor(Math.random() * WARM_JITTER_MS);
+  const sleep =
+    opts.sleep ??
+    ((ms: number) =>
+      new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, ms);
+        // Never keep the process alive just for the warm.
+        (t as { unref?: () => void }).unref?.();
+      }));
+  if (delayMs > 0) await sleep(delayMs);
   const started = Date.now();
   log.warn("analytics warm started");
   try {
