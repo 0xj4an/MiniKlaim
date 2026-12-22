@@ -2,6 +2,7 @@ import type * as maplibregl from "maplibre-gl";
 import {
   BLOCK_EDGE,
   BLOCK_EDGE_DARK,
+  blockDrop,
   HEX_COLORS,
   OTHERS_FILL,
   OTHERS_FILL_DARK,
@@ -58,6 +59,12 @@ export function applyBlockTheme(map: maplibregl.Map, theme: ResolvedTheme): void
     const source = "source" in layer ? layer.source : undefined;
     if (!props || typeof source !== "string") continue;
     if (style.sources?.[source]?.type !== "geojson") continue;
+    if (layer.id.endsWith("-drop") && layer.type === "line") {
+      const drop = blockDrop(theme);
+      if (map.getPaintProperty(layer.id, "line-color") !== drop)
+        map.setPaintProperty(layer.id, "line-color", drop);
+      continue;
+    }
     for (const prop of props) {
       const now: unknown = map.getPaintProperty(layer.id, prop);
       const next = swapBlockValue(now, theme);

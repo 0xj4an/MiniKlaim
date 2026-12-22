@@ -83,3 +83,24 @@ describe("swapBlockValue top-10 colors", () => {
     expect(swapBlockValue(dark, "light")).toEqual(light);
   });
 });
+
+describe("applyBlockTheme drop layers", () => {
+  it("paints the drop deep orange in dark and ink in light", () => {
+    const paint: Record<string, unknown> = { "line-color": BLOCK_EDGE };
+    const map = {
+      getStyle: () => ({
+        version: 8,
+        sources: { blocks: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+        layers: [{ id: "claimed-hex-drop", type: "line", source: "blocks" }],
+      }),
+      getPaintProperty: (_id: string, prop: string) => paint[prop],
+      setPaintProperty: (_id: string, prop: string, value: unknown) => {
+        paint[prop] = value;
+      },
+    } as unknown as maplibregl.Map;
+    applyBlockTheme(map, "dark");
+    expect(paint["line-color"]).toBe("#B83C0C");
+    applyBlockTheme(map, "light");
+    expect(paint["line-color"]).toBe(BLOCK_EDGE);
+  });
+});

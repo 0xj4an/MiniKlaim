@@ -49,6 +49,17 @@ export function blockEdge(theme: ResolvedTheme): string {
   return theme === "dark" ? BLOCK_EDGE_DARK : BLOCK_EDGE;
 }
 
+/** The drop under your own blocks in dark: the orange's deep shade. */
+export const BLOCK_DROP_DARK = "#B83C0C";
+
+/** The drop under your own blocks: ink in light, deep orange in dark. */
+export function blockDrop(theme: ResolvedTheme): string {
+  return theme === "dark" ? BLOCK_DROP_DARK : BLOCK_EDGE;
+}
+
+/** The flag on the newest block of the run (--mk-sun). */
+export const FLAG_SUN = "#FFC233";
+
 /** Other players' fill opacity at level 1 in a theme. */
 export function othersFill(theme: ResolvedTheme): number {
   return theme === "dark" ? OTHERS_FILL_DARK : OTHERS_FILL;

@@ -32,6 +32,8 @@ export type ClaimedHexProperties = {
   topRank: number;
   /** Someone else's block the player took a level off in this run. */
   hitInRun: boolean;
+  /** The run's newest capture: it carries the sun flag. */
+  isNewest?: boolean;
 };
 export type ClaimedHexFeature = Feature<Polygon, ClaimedHexProperties>;
 export type ClaimedHexFeatureCollection = FeatureCollection<

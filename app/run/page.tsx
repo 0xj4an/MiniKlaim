@@ -66,6 +66,7 @@ import { viewportFromCenter } from "@/lib/map/viewport";
 import { useMapStyle } from "@/lib/map/useMapStyle";
 import { applyBlockTheme, bindBlockTheme } from "@/lib/map/blockTheme";
 import { applyBasemapTheme } from "@/lib/map/basemapTheme";
+import { FLAG_IMAGE, setFlagImage } from "@/lib/map/flagImage";
 import { useTheme } from "@/lib/theme";
 import { useMapTier } from "@/lib/map/useMapTier";
 import { useMaplibre } from "@/lib/map/useMaplibre";
@@ -81,6 +82,7 @@ import GridMap from "@/app/GridMap";
 import {
   HEX_COLORS,
   LEVEL_DARK,
+  blockDrop,
   blockEdge,
   othersFill,
   levelColor,
@@ -264,6 +266,7 @@ export default function RunPage() {
     if (mapRef.current) {
       applyBasemapTheme(mapRef.current, theme);
       applyBlockTheme(mapRef.current, theme);
+      setFlagImage(mapRef.current, theme);
     }
   }, [theme]);
   // Read inside callbacks that must not be rebuilt when the tier arrives.
@@ -782,6 +785,17 @@ export default function RunPage() {
       reinforcedH3Ref.current,
       attackedLeftRef.current,
     );
+    // The run's newest capture carries the sun flag (a Set keeps the order
+    // captures were added in).
+    let newest: string | null = null;
+    for (const h3 of runH3Ref.current) newest = h3;
+    if (newest) {
+      for (const f of collection.features)
+        if (f.properties.hex === newest && f.properties.isMine) {
+          f.properties.isNewest = true;
+          break;
+        }
+    }
     if (map) {
       paintedDotsRef.current = dots;
       liveGeoSource(map, "claimed-hexes")?.setData(
@@ -2317,6 +2331,25 @@ export default function RunPage() {
         ["get", "topColor"],
         levelColor(HEX_COLORS.others, LEVEL_DARK.others),
       ];
+      // The drop under your own blocks (manual: own blocks sit on an ink
+      // drop in light, deep orange in dark), drawn first so the fill and
+      // edge sit on it. Theme swaps go through applyBlockTheme ("-drop").
+      map.addLayer({
+        id: "claimed-hex-drop",
+        type: "line",
+        source: "claimed-hexes",
+        filter: [
+          "all",
+          ["any", ["get", "isMine"], ["get", "isRun"]],
+          ["!", ["get", "isPending"]],
+        ],
+        paint: {
+          "line-color": blockDrop(themeRef.current),
+          "line-width": 2.5,
+          "line-translate": [0, 2],
+          "line-translate-anchor": "viewport",
+        },
+      });
       map.addLayer({
         id: "claimed-hex-fill",
         type: "fill",
@@ -2442,6 +2475,21 @@ export default function RunPage() {
           "line-color": HEX_COLORS.reinforced,
           "line-width": 4.5,
           "line-opacity": 0.95,
+        },
+      });
+      // The sun flag on the run's newest capture.
+      setFlagImage(map, themeRef.current);
+      map.addLayer({
+        id: "claimed-hex-flag",
+        type: "symbol",
+        source: "claimed-hexes",
+        filter: ["==", ["get", "isNewest"], true],
+        layout: {
+          "icon-image": FLAG_IMAGE,
+          "icon-anchor": "bottom-left",
+          "icon-offset": [-4, 0],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
         },
       });
       // Spent for today: a dashed white rim, so the player can tell before

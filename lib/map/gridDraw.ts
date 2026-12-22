@@ -1,13 +1,18 @@
-import type { ClaimedHexFeatureCollection } from "@/lib/map/hex";
+import type {
+  ClaimedHexFeatureCollection,
+  ClaimedHexProperties,
+} from "@/lib/map/hex";
 import { topColorDark } from "@/lib/map/topColors";
 import {
   BLOCK_EDGE,
   BLOCK_EDGE_DARK,
+  blockDrop,
   HEX_COLORS,
   LEVEL_DARK,
   othersFill,
   RIVAL_DARK,
 } from "@/lib/map/hexColors";
+import { drawFlag } from "@/lib/map/flagImage";
 import { project, type LngLat, type Size } from "@/lib/map/mercator";
 
 /**
@@ -47,6 +52,8 @@ export type DrawContext = {
   fill(): void;
   stroke(): void;
   arc(x: number, y: number, r: number, from: number, to: number): void;
+  lineJoin?: CanvasLineJoin;
+  lineCap?: CanvasLineCap;
 };
 
 export type GridScene = {
@@ -139,19 +146,38 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
   drawReference(ctx, scene, GRIDLINE[theme]);
 
   let drawn = 0;
+  let flagAt: { x: number; y: number } | null = null;
   for (const feature of scene.hexes.features) {
     const ring = feature.geometry?.coordinates?.[0];
     if (!ring || ring.length < 3) continue;
 
+    const points = ring.map((p) =>
+      project(p as LngLat, scene.center, scene.zoom, scene.size),
+    );
+    const own: Partial<ClaimedHexProperties> = feature.properties ?? {};
+    // Own blocks sit on a drop: the edge again, 2 px lower, under the fill.
+    if ((own.isMine || own.isRun) && !own.isPending) {
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      points.forEach((p, i) =>
+        i === 0 ? ctx.moveTo(p.x, p.y + 2) : ctx.lineTo(p.x, p.y + 2),
+      );
+      ctx.strokeStyle = blockDrop(theme);
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    if (own.isNewest) {
+      const n = points.length - 1;
+      flagAt = {
+        x: points.slice(0, n).reduce((a, p) => a + p.x, 0) / n,
+        y: points.slice(0, n).reduce((a, p) => a + p.y, 0) / n,
+      };
+    }
+
     ctx.beginPath();
     let visible = false;
-    for (let i = 0; i < ring.length; i++) {
-      const point = project(
-        ring[i] as LngLat,
-        scene.center,
-        scene.zoom,
-        scene.size,
-      );
+    for (let i = 0; i < points.length; i++) {
+      const point = points[i];
       if (i === 0) ctx.moveTo(point.x, point.y);
       else ctx.lineTo(point.x, point.y);
       if (
@@ -202,6 +228,12 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
         : 1;
     ctx.stroke();
     drawn++;
+  }
+
+  // The sun flag on the run's newest capture, pole foot on its center.
+  if (flagAt) {
+    ctx.globalAlpha = 1;
+    drawFlag(ctx, flagAt.x - 2, flagAt.y + 2, 1, theme);
   }
 
   if (scene.position) {
