@@ -14,6 +14,7 @@ import {
 } from "../lib/onchain/sponsor";
 import { BACKLOG_MIN_AGE_HOURS, settleBacklog } from "../lib/onchain/settleBacklog";
 import { OFFERS_BEFORE_SPONSOR } from "../lib/onchain/sponsorRules";
+import { pruneRekeyChallenges } from "../lib/ownerKeyRekeyPrune";
 
 const log = createLogger("script:retry-unminted");
 
@@ -54,6 +55,7 @@ async function main() {
   await checkRelayerBalance("celo");
   await pruneHexActions(db);
   await pruneHexLosses(db);
+  await pruneChallenges(db);
 
   // ISO string: postgres-js does not bind Date instances in db.execute.
   const cutoff = new Date(Date.now() - MIN_AGE_MIN * 60_000).toISOString();
@@ -147,6 +149,18 @@ async function main() {
   });
   if (failed === 0) await settleOldBacklog(client);
   await client.end();
+}
+
+/** Re-key challenges: unused ones go, and IPs are cleared, after 30 days. */
+async function pruneChallenges(db: ReturnType<typeof drizzle>) {
+  try {
+    const res = await pruneRekeyChallenges(db);
+    if (res.deleted || res.cleared) log.info("rekey challenges pruned", res);
+  } catch (e) {
+    log.warn("rekey challenges prune failed", {
+      error: e instanceof Error ? e.message : String(e),
+    });
+  }
 }
 
 /** The loss notice looks back two weeks at most; older rows are of no use. */
