@@ -111,7 +111,7 @@ export function PendingClaimPrompt({
       onClick={close}
     >
       <div
-        className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
+        className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <CloseButton
@@ -119,14 +119,14 @@ export function PendingClaimPrompt({
           label={t("pendingClaim.later")}
           className="absolute top-3 right-3"
         />
-        <p className="px-8 text-center text-base font-bold text-zinc-900">
+        <p className="px-8 text-center text-base font-bold text-mk-text">
           {t("pendingClaim.title")}
         </p>
-        <p className="mt-2 text-center text-sm text-zinc-500">
+        <p className="mt-2 text-center text-sm text-mk-sub">
           {t("pendingClaim.body")}
         </p>
         {pending.length > 1 && (
-          <p className="mt-1 text-center text-xs font-medium text-orange-700">
+          <p className="mt-1 text-center text-xs font-medium text-mk-orange-text">
             {t("pendingClaim.total")
               .replace("{runs}", String(pending.length))
               .replace("{blocks}", String(totalBlocks))}
@@ -134,25 +134,25 @@ export function PendingClaimPrompt({
         )}
         <div className="mt-4 flex justify-center gap-8 text-center">
           <div>
-            <div className="mk-num text-2xl text-zinc-900">
+            <div className="mk-num text-2xl text-mk-text">
               {next.pendingHexes ?? next.hexesClaimed}
             </div>
-            <div className="text-[12px] tracking-wide text-zinc-500 uppercase">
+            <div className="text-[12px] tracking-wide text-mk-sub uppercase">
               {t("pendingClaim.blocks")}
             </div>
           </div>
           <div>
-            <div className="mk-num flex items-center justify-center gap-1 text-2xl text-zinc-900">
+            <div className="mk-num flex items-center justify-center gap-1 text-2xl text-mk-text">
               <MoveModeIcon mode={runMoveMode(next)} />
               {distLabel}
             </div>
-            <div className="text-[12px] tracking-wide text-zinc-500 uppercase">
+            <div className="text-[12px] tracking-wide text-mk-sub uppercase">
               {t("pendingClaim.distance")}
             </div>
           </div>
         </div>
         {state === "error" && (
-          <p className="mt-3 text-center text-xs text-red-600">
+          <p className="mt-3 text-center text-xs text-mk-danger">
             {t("pendingClaim.error")}
           </p>
         )}
@@ -169,7 +169,7 @@ export function PendingClaimPrompt({
           type="button"
           onClick={close}
           disabled={state === "pending"}
-          className="mt-2 w-full py-2 text-sm font-medium text-zinc-500 hover:text-zinc-700 disabled:opacity-60"
+          className="mt-2 w-full py-2 text-sm font-medium text-mk-sub hover:text-mk-sub disabled:opacity-60"
         >
           {t("pendingClaim.later")}
         </button>

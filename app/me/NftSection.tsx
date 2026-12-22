@@ -64,7 +64,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
 
   return (
     <div className="flex flex-col gap-2 px-4 py-3 text-sm">
-      <p className="text-center text-xs font-semibold text-zinc-800">
+      <p className="text-center text-xs font-semibold text-mk-text">
         {t("me.nfts.header")}
       </p>
       {/* One wallet's count sat under a profile that counts every wallet
@@ -109,7 +109,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                 />
               )}
             </ul>
-            <p className="pl-[5.125rem] text-xs leading-tight break-all text-zinc-500">
+            <p className="pl-[5.125rem] text-xs leading-tight break-all text-mk-sub">
               {w.address}
             </p>
           </li>
@@ -121,24 +121,24 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
             locale={locale}
           />
         )}
-        <li className="mt-0.5 flex items-baseline gap-2.5 border-t border-zinc-200 pt-2">
-          <span className="mk-num w-[4.5rem] shrink-0 text-right text-xl leading-none text-zinc-900">
+        <li className="mt-0.5 flex items-baseline gap-2.5 border-t border-mk-line pt-2">
+          <span className="mk-num w-[4.5rem] shrink-0 text-right text-xl leading-none text-mk-text">
             {groupNumber(total, locale)}
           </span>
-          <span className="text-sm font-semibold text-zinc-900">
+          <span className="text-sm font-semibold text-mk-text">
             {t("me.nfts.row.total")}
           </span>
         </li>
       </ul>
       {otherLeft > 0 && (
-        <p className="text-xs leading-snug text-zinc-600">
+        <p className="text-xs leading-snug text-mk-sub">
           {t("me.nfts.row.recordedOtherHint")}
         </p>
       )}
 
       {status.nextBatch > 0 ? (
         <>
-          <p className="text-center text-xs text-zinc-500">
+          <p className="text-center text-xs text-mk-sub">
             {t("me.nfts.explain")}
           </p>
           {freeToday > 0 ? (
@@ -156,7 +156,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                       freeToday.toLocaleString(),
                     )}
               </button>
-              <p className="text-center text-[12px] text-zinc-400">
+              <p className="text-center text-[12px] text-mk-sub">
                 {t("me.nfts.freeNote")}
               </p>
             </>
@@ -181,7 +181,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                 <button
                   onClick={() => void mint(status.smallBatch ?? undefined)}
                   disabled={busy}
-                  className="mx-auto text-xs text-zinc-600 underline underline-offset-2 disabled:opacity-60"
+                  className="mx-auto text-xs text-mk-sub underline underline-offset-2 disabled:opacity-60"
                 >
                   {label(
                     t("me.nfts.mintSmall"),
@@ -191,7 +191,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                 </button>
               )}
               {status.plan && status.plan.signatures > 1 && (
-                <p className="text-center text-[12px] text-zinc-400">
+                <p className="text-center text-[12px] text-mk-sub">
                   {(status.plan.usd === null
                     ? t("me.nfts.planNoPrice")
                     : t("me.nfts.plan").replace(
@@ -213,14 +213,14 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
       ) : (
         otherLeft === 0 &&
         unrecorded === 0 && (
-          <p className="text-center text-xs text-zinc-500">
+          <p className="text-center text-xs text-mk-sub">
             {t("me.nfts.allMinted")}
           </p>
         )
       )}
 
       {state === "done" && lastMinted > 0 && (
-        <p className="text-center text-xs text-green-700">
+        <p className="text-center text-xs text-mk-guard-text">
           {t("me.nfts.done").replace("{count}", lastMinted.toLocaleString())}
         </p>
       )}
@@ -229,7 +229,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
           refused: a wallet that asked, failed, and a screen that looked the
           same (26 Nov 2026). */}
       {state === "no_fee" && (
-        <p role="status" className="text-center text-xs text-red-600">
+        <p role="status" className="text-center text-xs text-mk-danger">
           {freeToday > 0
             ? t("me.nfts.noFeeFree").replace(
                 "{count}",
@@ -239,12 +239,12 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
         </p>
       )}
       {state === "refused" && (
-        <p className="text-center text-xs text-amber-700">
+        <p className="text-center text-xs text-mk-warn-text">
           {t("me.nfts.refused")}
         </p>
       )}
       {state === "error" && (
-        <p className="text-center text-xs text-red-600">{t("me.nfts.error")}</p>
+        <p className="text-center text-xs text-mk-danger">{t("me.nfts.error")}</p>
       )}
     </div>
   );
@@ -262,10 +262,10 @@ function Line({
 }) {
   return (
     <li className="flex items-baseline gap-2.5">
-      <span className="mk-num w-[4.5rem] shrink-0 text-right text-lg leading-none text-zinc-900">
+      <span className="mk-num w-[4.5rem] shrink-0 text-right text-lg leading-none text-mk-text">
         {groupNumber(n, locale)}
       </span>
-      <span className="text-sm text-zinc-700">{label}</span>
+      <span className="text-sm text-mk-sub">{label}</span>
     </li>
   );
 }

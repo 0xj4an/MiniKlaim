@@ -2484,7 +2484,7 @@ export default function RunPage() {
         source: "position",
         paint: {
           "circle-radius": 8,
-          "circle-color": "#FF6B35",
+          "circle-color": "#F2541B",
           "circle-stroke-color": "#FFFFFF",
           "circle-stroke-width": 3,
         },
@@ -2572,7 +2572,7 @@ export default function RunPage() {
           const link = document.createElement("a");
           link.href = `/p/${props.ownerUsername}`;
           link.textContent = `@${props.ownerUsername}`;
-          link.style.color = "#FF6B35";
+          link.style.color = "var(--mk-orange-text)";
           link.style.textDecoration = "underline";
           el.appendChild(link);
         } else {
@@ -2695,7 +2695,7 @@ export default function RunPage() {
           canvas sizes itself from it. */}
       <div
         ref={containerRef}
-        className="z-0 bg-zinc-100"
+        className="z-0 bg-mk-well"
         style={{
           position: "absolute",
           top: 0,
@@ -2710,7 +2710,7 @@ export default function RunPage() {
           failure notice: the streets are missing on purpose and the player
           should not be left wondering whether the app is broken. */}
       {isGrid && !mapNoticeClosed && (
-        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-white/95 p-3 text-sm text-zinc-800 shadow-md">
+        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-mk-surface/95 p-3 text-sm text-mk-text shadow-md">
           <p className="flex-1">{t("map.gridNote")}</p>
           <CloseButton
             onClick={() => {
@@ -2721,7 +2721,7 @@ export default function RunPage() {
         </div>
       )}
       {mapUnavailable && !isGrid && !mapNoticeClosed && (
-        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-white/95 p-3 text-sm text-zinc-800 shadow-md">
+        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-mk-surface/95 p-3 text-sm text-mk-text shadow-md">
           <p className="flex-1">{t("map.webglFailed")}</p>
           <CloseButton
             onClick={() => {
@@ -2733,14 +2733,14 @@ export default function RunPage() {
       )}
       <Link
         href="/"
-        className="mk-tile absolute top-3 left-3 z-10 px-3 py-1.5 text-sm font-semibold text-zinc-900"
+        className="mk-tile absolute top-3 left-3 z-10 px-3 py-1.5 text-sm font-semibold text-mk-text"
       >
         ← {t("common.back")}
       </Link>
       {mounted && address && user?.username && (
-        <div className="mk-flat absolute top-3 right-3 z-10 px-3 py-1.5 text-sm text-zinc-700">
+        <div className="mk-flat absolute top-3 right-3 z-10 px-3 py-1.5 text-sm text-mk-sub">
           <span>
-            <span className="text-zinc-500">@</span>
+            <span className="text-mk-sub">@</span>
             <span className="font-medium">{user.username}</span>
           </span>
         </div>
@@ -2768,7 +2768,7 @@ export default function RunPage() {
               : "run.map.orientation.heading",
           )}
           aria-pressed={orientation === "heading"}
-          className="mk-tile absolute right-3 z-20 flex h-11 w-11 items-center justify-center text-zinc-800"
+          className="mk-tile absolute right-3 z-20 flex h-11 w-11 items-center justify-center text-mk-text"
           style={
             isActive
               ? {
@@ -2782,15 +2782,15 @@ export default function RunPage() {
           {orientation === "north" ? (
             // A compass needle, north half in the app's orange, with an N.
             <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
-              <polygon points="12,5 15.5,13 8.5,13" fill="#FF6B35" />
-              <polygon points="12,21 15.5,13 8.5,13" fill="#a1a1aa" />
+              <polygon points="12,5 15.5,13 8.5,13" fill="#F2541B" />
+              <polygon points="12,21 15.5,13 8.5,13" style={{ fill: "var(--mk-sub)" }} />
               <text
                 x="12"
                 y="4.2"
                 textAnchor="middle"
                 fontSize="5.5"
                 fontWeight="700"
-                fill="#18181b"
+                style={{ fill: "var(--mk-text)" }}
               >
                 N
               </text>
@@ -2800,8 +2800,8 @@ export default function RunPage() {
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
               <polygon
                 points="12,2.5 19.5,20.5 12,16.5 4.5,20.5"
-                fill="#FF6B35"
-                stroke="#FF6B35"
+                fill="#F2541B"
+                stroke="#F2541B"
                 strokeWidth="1.5"
                 strokeLinejoin="round"
               />
@@ -2833,7 +2833,7 @@ export default function RunPage() {
         // Orange while the camera is not following: the player moved the
         // map away, and this is the way back.
         className={`mk-tile absolute right-3 z-20 flex h-11 w-11 items-center justify-center ${
-          following ? "text-zinc-800" : "text-orange-700"
+          following ? "text-mk-text" : "text-mk-orange-text"
         }`}
         style={
           isActive
@@ -2889,7 +2889,7 @@ export default function RunPage() {
       {runId && tooFast && (
         <div
           role="status"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-red-300 bg-red-50 p-3 text-center text-xs font-medium text-red-900 shadow-md"
+          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-danger shadow-md"
         >
           {t(tooFast)}
         </div>
@@ -2897,7 +2897,7 @@ export default function RunPage() {
       {runId && gpsStuck && !tooFast && !claimRefused && (
         <div
           role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-amber-300 bg-amber-50 p-3 text-center text-xs font-medium text-amber-900 shadow-md"
+          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-mk-warn-edge bg-mk-warn p-3 text-center text-xs font-medium text-mk-warn-text shadow-md"
         >
           {t("run.gps.stuck")}
         </div>
@@ -2905,7 +2905,7 @@ export default function RunPage() {
       {runId && claimRefused && (
         <div
           role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-red-300 bg-red-50 p-3 text-center text-xs font-medium text-red-900 shadow-md"
+          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-danger shadow-md"
         >
           {t("run.claimRefused")}
         </div>

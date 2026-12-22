@@ -14,10 +14,10 @@ export default function PrivacyPage() {
         <span className="w-16" />
       </header>
 
-      <p className="text-xs text-zinc-500">{t("common.lastUpdated")} 2026-12-21.</p>
+      <p className="text-xs text-mk-sub">{t("common.lastUpdated")} 2026-12-21.</p>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("privacy.stored.h")}
         </h2>
         <p>{t("privacy.stored.intro")}</p>
@@ -31,8 +31,8 @@ export default function PrivacyPage() {
         </ul>
       </section>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("privacy.notStored.h")}
         </h2>
         <ul className="ml-6 list-disc">
@@ -42,40 +42,40 @@ export default function PrivacyPage() {
         </ul>
       </section>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("privacy.public.h")}
         </h2>
         <p>{t("privacy.public.body")}</p>
       </section>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("privacy.deletion.h")}
         </h2>
         <p>
           {t("privacy.deletion.before")}{" "}
-          <SupportLink label={t("support.link.inline")} className="text-blue-600 underline" />{" "}
+          <SupportLink label={t("support.link.inline")} className="text-mk-orange-text underline" />{" "}
           {t("privacy.deletion.after")}
         </p>
       </section>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("privacy.support.h")}
         </h2>
         <p>{t("privacy.support.body")}</p>
       </section>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("privacy.analytics.h")}
         </h2>
         <p>{t("privacy.analytics.body")}</p>
       </section>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("privacy.cookies.h")}
         </h2>
         <p>{t("privacy.cookies.body")}</p>

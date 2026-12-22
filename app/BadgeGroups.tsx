@@ -58,7 +58,7 @@ export function BadgeGroups({
     });
 
   return (
-    <div className="flex flex-col divide-y divide-zinc-200">
+    <div className="flex flex-col divide-y divide-mk-line">
       {BADGE_GROUPS.map((group) => {
         const items = group.ids
           .map((id) => byId.get(id))
@@ -86,31 +86,31 @@ export function BadgeGroups({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-[15px] leading-tight font-semibold text-zinc-900">
+                    <span className="truncate text-[15px] leading-tight font-semibold text-mk-text">
                       {name}
                     </span>
                     {challengeLabel &&
                       items.some((b) =>
                         challengeIds?.includes(b.onchainId),
                       ) && (
-                        <span className="shrink-0 rounded-full bg-violet-100 px-1.5 py-px text-[12px] font-semibold text-violet-700">
+                        <span className="shrink-0 rounded-full bg-mk-reto-tint px-1.5 py-px text-[12px] font-semibold text-mk-reto-text">
                           {challengeLabel}
                         </span>
                       )}
                   </span>
-                  <span className="shrink-0 text-[13px] text-zinc-500 tabular-nums">
+                  <span className="shrink-0 text-[13px] text-mk-sub tabular-nums">
                     {copy.level} {earned.length} {copy.of} {items.length}
                   </span>
                 </span>
-                <span className="my-0.5 h-1 w-full overflow-hidden rounded-full bg-zinc-200">
+                <span className="my-0.5 h-1 w-full overflow-hidden rounded-full bg-mk-well">
                   <span
-                    className="block h-full rounded-full bg-orange-500"
+                    className="block h-full rounded-full bg-mk-orange"
                     style={{ width: `${pct}%` }}
                   />
                 </span>
-                <span className="truncate text-[13px] text-zinc-500">
+                <span className="truncate text-[13px] text-mk-sub">
                   {top ? (
-                    <span className="font-semibold text-zinc-800">
+                    <span className="font-semibold text-mk-text">
                       {top.name}
                     </span>
                   ) : null}
@@ -128,7 +128,7 @@ export function BadgeGroups({
                 stroke="currentColor"
                 strokeWidth="2"
                 aria-hidden
-                className={`shrink-0 text-zinc-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                className={`shrink-0 text-mk-sub transition-transform ${isOpen ? "rotate-180" : ""}`}
               >
                 <polyline points="6 9 12 15 18 9" />
               </svg>
@@ -138,7 +138,7 @@ export function BadgeGroups({
                 {items.map((b) => (
                   <div
                     key={b.onchainId}
-                    className={`flex items-center justify-between gap-3 ${b.unlocked ? "text-zinc-900" : "text-zinc-500"}`}
+                    className={`flex items-center justify-between gap-3 ${b.unlocked ? "text-mk-text" : "text-mk-sub"}`}
                   >
                     <span className="flex items-center gap-2">
                       <BadgeArt id={b.onchainId} unlocked={b.unlocked} />
@@ -146,7 +146,7 @@ export function BadgeGroups({
                         {b.name}
                       </span>
                     </span>
-                    <span className="text-right text-xs text-zinc-500">
+                    <span className="text-right text-xs text-mk-sub">
                       {b.description}
                     </span>
                   </div>
@@ -186,10 +186,10 @@ export function CompactBadgeGroups({
             title={name}
           >
             <BadgeArt id={top ?? group.ids[0]} unlocked={top !== undefined} />
-            <span className="w-full truncate text-[12px] leading-tight text-zinc-600">
+            <span className="w-full truncate text-[12px] leading-tight text-mk-sub">
               {name}
             </span>
-            <span className="font-mono text-[12px] leading-none text-zinc-400">
+            <span className="font-mono text-[12px] leading-none text-mk-sub">
               {got.length}/{group.ids.length}
             </span>
           </div>

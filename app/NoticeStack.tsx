@@ -78,7 +78,7 @@ export function NoticeStack({ children }: { children: ReactNode }) {
           {filled.map((i) => (
             <span
               key={i}
-              className={`h-1.5 w-1.5 rounded-full ${i === active ? "bg-zinc-900" : "bg-zinc-300"}`}
+              className={`h-1.5 w-1.5 rounded-full ${i === active ? "bg-mk-ink" : "bg-mk-line"}`}
             />
           ))}
         </button>

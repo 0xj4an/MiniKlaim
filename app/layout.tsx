@@ -26,7 +26,7 @@ const barlow = localFont({
   variable: "--font-barlow",
   display: "swap",
   preload: false,
-  fallback: ["system-ui", "Roboto", "Arial", "sans-serif"],
+  fallback: ["system-ui", "Roboto", "sans-serif"],
 });
 const barlowCondensed = localFont({
   src: [
@@ -39,7 +39,7 @@ const barlowCondensed = localFont({
   variable: "--font-barlow-condensed",
   display: "swap",
   preload: true,
-  fallback: ["Roboto Condensed", "Arial Narrow", "system-ui", "sans-serif"],
+  fallback: ["Roboto Condensed", "system-ui", "sans-serif"],
 });
 const FONTS = `${barlow.variable} ${barlowCondensed.variable}`;
 
@@ -82,7 +82,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#E64A12",
+  themeColor: "#F2541B",
   colorScheme: "light",
   viewportFit: "cover",
 };
@@ -101,13 +101,13 @@ export default async function RootLayout({
     const { t } = await serverT();
     return (
       <html lang="en" className={FONTS} style={{ colorScheme: "light" }}>
-        <body className="bg-zinc-100 text-zinc-900">
+        <body className="bg-mk-bg text-mk-text">
           <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
             <LogoMark size={72} />
-            <h1 className="mk-title text-[1.75rem] text-zinc-900">
+            <h1 className="mk-title text-[1.75rem] text-mk-text">
               {t("maintenance.title")}
             </h1>
-            <p className="max-w-xs text-sm leading-relaxed text-zinc-600">
+            <p className="max-w-xs text-sm leading-relaxed text-mk-sub">
               {t("maintenance.body")}
             </p>
           </main>
@@ -118,7 +118,7 @@ export default async function RootLayout({
 
   return (
     <html lang="en" className={FONTS} style={{ colorScheme: "light" }}>
-      <body className="bg-zinc-100 text-zinc-900">
+      <body className="bg-mk-bg text-mk-text">
         <Providers initialState={initialState}>
           <FarcasterReady />
           <QueueSweep />

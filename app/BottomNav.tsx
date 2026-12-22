@@ -44,7 +44,7 @@ export function BottomNav() {
 
   return (
     <nav
-      className="fixed right-0 bottom-0 left-0 z-30 border-t-[1.5px] border-zinc-200 bg-white"
+      className="fixed right-0 bottom-0 left-0 z-30 border-t-[1.5px] border-mk-line bg-mk-surface"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0)" }}
       aria-label="Primary"
       data-tab-order="home-you-community-stats-help"
@@ -60,7 +60,7 @@ export function BottomNav() {
               key={tab.href}
               href={tab.href}
               className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[12px] leading-tight font-semibold tracking-tight transition-colors max-[359px]:text-[11.5px] max-[359px]:font-medium ${
-                isActive ? "text-orange-700" : "text-zinc-500"
+                isActive ? "text-mk-orange-text" : "text-mk-sub"
               }`}
               aria-current={isActive ? "page" : undefined}
             >
@@ -84,7 +84,7 @@ export function BottomNav() {
           aria-label={
             locale === "en" ? "Cambiar a espanol" : "Switch to English"
           }
-          className="flex w-11 shrink-0 flex-col items-center justify-center gap-0.5 border-l-[1.5px] border-zinc-200 py-2 text-[12px] leading-tight font-medium text-zinc-500"
+          className="flex w-11 shrink-0 flex-col items-center justify-center gap-0.5 border-l-[1.5px] border-mk-line py-2 text-[12px] leading-tight font-medium text-mk-sub"
         >
           <GlobeIcon className="h-[22px] w-[22px]" />
           {/*

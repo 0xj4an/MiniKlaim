@@ -393,7 +393,7 @@ export function Destination({
           type="button"
           onClick={openPicker}
           aria-label={t("run.nav.open")}
-          className="absolute top-[3.5rem] left-4 z-[9] flex h-10 max-w-[calc(100%-13rem)] items-center gap-2 rounded-full bg-white/95 pr-4 pl-3 text-sm font-medium text-zinc-700 shadow-md backdrop-blur hover:bg-white"
+          className="absolute top-[3.5rem] left-4 z-[9] flex h-10 max-w-[calc(100%-13rem)] items-center gap-2 rounded-full bg-mk-surface/95 pr-4 pl-3 text-sm font-medium text-mk-sub shadow-md backdrop-blur hover:bg-mk-surface"
         >
           <svg
             width="18"
@@ -404,7 +404,7 @@ export function Destination({
             strokeWidth="2.25"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="shrink-0 text-blue-700"
+            className="shrink-0 text-mk-orange-text"
             aria-hidden
           >
             <circle cx="11" cy="11" r="7" />
@@ -417,11 +417,11 @@ export function Destination({
       {phase.kind === "active" && (
         <div
           role="status"
-          className={`absolute inset-x-4 z-10 rounded-md bg-white/95 px-3 py-2 shadow-md backdrop-blur ${bannerTop}`}
+          className={`absolute inset-x-4 z-10 rounded-md bg-mk-surface/95 px-3 py-2 shadow-md backdrop-blur ${bannerTop}`}
         >
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 text-sm leading-snug font-semibold text-zinc-900">
+              <p className="line-clamp-2 text-sm leading-snug font-semibold text-mk-text">
                 {rerouting
                   ? t("run.nav.rerouting")
                   : progress?.nextStep
@@ -432,7 +432,7 @@ export function Destination({
                     : t("run.nav.start")}
               </p>
               <div className="mt-0.5 flex items-baseline gap-2">
-                <p className="min-w-0 flex-1 truncate text-xs text-zinc-600">
+                <p className="min-w-0 flex-1 truncate text-xs text-mk-sub">
                   {phase.place.title}
                   {progress
                     ? ` - ${t("run.nav.left")
@@ -456,7 +456,7 @@ export function Destination({
                 </p>
                 {/* The provider's name, as its free plan asks. The full line
                     is on the search sheet; here every pixel is the route. */}
-                <span className="shrink-0 text-[10px] text-zinc-500">
+                <span className="shrink-0 text-[10px] text-mk-sub">
                   Geoapify
                 </span>
               </div>
@@ -475,9 +475,9 @@ export function Destination({
       {phase.kind === "arrived" && (
         <div
           role="status"
-          className={`absolute inset-x-4 z-10 flex items-center gap-2 rounded-md bg-white/95 px-3 py-2 shadow-md backdrop-blur ${bannerTop}`}
+          className={`absolute inset-x-4 z-10 flex items-center gap-2 rounded-md bg-mk-surface/95 px-3 py-2 shadow-md backdrop-blur ${bannerTop}`}
         >
-          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-900">
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-mk-text">
             {t("run.nav.arrived")}: {phase.place.title}
           </p>
           <CloseButton
@@ -495,18 +495,18 @@ export function Destination({
           className="absolute inset-0 z-40 flex flex-col bg-black/40"
         >
           <div
-            className="mx-auto flex max-h-full w-full max-w-md flex-col gap-3 rounded-b-2xl bg-white p-4 shadow-xl"
+            className="mx-auto flex max-h-full w-full max-w-md flex-col gap-3 rounded-b-2xl bg-mk-surface p-4 shadow-xl"
             style={{ paddingTop: "calc(env(safe-area-inset-top) + 1rem)" }}
           >
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <h2
                   id="nav-title"
-                  className="text-base font-bold text-zinc-900"
+                  className="text-base font-bold text-mk-text"
                 >
                   {t("run.nav.title")}
                 </h2>
-                <p className="mt-0.5 text-xs text-zinc-600">
+                <p className="mt-0.5 text-xs text-mk-sub">
                   {t("run.nav.hint")}
                 </p>
               </div>
@@ -527,7 +527,7 @@ export function Destination({
               placeholder={t("run.nav.placeholder")}
               aria-label={t("run.nav.placeholder")}
               maxLength={80}
-              className="h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-base text-zinc-900 outline-none focus:border-blue-600"
+              className="h-11 w-full rounded-md border border-mk-line bg-mk-surface px-3 text-base text-mk-text outline-none focus:border-mk-orange"
             />
 
             <div
@@ -546,8 +546,8 @@ export function Destination({
                   }}
                   className={`h-9 flex-1 rounded-full border text-xs font-semibold ${
                     mode === m
-                      ? "border-blue-600 bg-blue-600 text-white"
-                      : "border-zinc-300 bg-white text-zinc-700"
+                      ? "border-mk-orange bg-mk-orange text-white"
+                      : "border-mk-line bg-mk-surface text-mk-sub"
                   }`}
                 >
                   {t(`run.nav.mode.${m}`)}
@@ -557,28 +557,28 @@ export function Destination({
 
             <div className="min-h-[3rem] overflow-y-auto" aria-live="polite">
               {routing ? (
-                <p className="py-3 text-sm text-zinc-600">
+                <p className="py-3 text-sm text-mk-sub">
                   {t("run.nav.routing")}
                 </p>
               ) : problemText ? (
-                <p role="alert" className="py-3 text-sm text-red-700">
+                <p role="alert" className="py-3 text-sm text-mk-danger">
                   {problemText}
                 </p>
               ) : searching ? (
-                <p className="py-3 text-sm text-zinc-600">
+                <p className="py-3 text-sm text-mk-sub">
                   {t("run.nav.searching")}
                 </p>
               ) : places === null ? (
-                <p className="py-3 text-sm text-zinc-500">
+                <p className="py-3 text-sm text-mk-sub">
                   {t("run.nav.typeMore")}
                 </p>
               ) : places.length === 0 ? (
-                <p className="py-3 text-sm text-zinc-600">
+                <p className="py-3 text-sm text-mk-sub">
                   {t("run.nav.noResults")}
                 </p>
               ) : null}
               {!routing && places && places.length > 0 && (
-                <ul className="divide-y divide-zinc-200">
+                <ul className="divide-y divide-mk-line">
                   {places.map((place) => (
                     <li key={`${place.lat},${place.lng},${place.title}`}>
                       <button
@@ -586,11 +586,11 @@ export function Destination({
                         onClick={() => void choose(place)}
                         className="flex min-h-[48px] w-full flex-col justify-center py-2 text-left"
                       >
-                        <span className="truncate text-sm font-semibold text-zinc-900">
+                        <span className="truncate text-sm font-semibold text-mk-text">
                           {place.title}
                         </span>
                         {place.detail && (
-                          <span className="truncate text-xs text-zinc-600">
+                          <span className="truncate text-xs text-mk-sub">
                             {place.detail}
                           </span>
                         )}
@@ -601,7 +601,7 @@ export function Destination({
               )}
             </div>
 
-            <p className="text-[10px] text-zinc-500">
+            <p className="text-[10px] text-mk-sub">
               {t("run.nav.attribution")}
             </p>
           </div>

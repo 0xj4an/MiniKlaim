@@ -65,11 +65,11 @@ export function RunTally({
   // One line of text, the height of the line this replaced: on the run
   // screen the map is the game and every row here is a row of map lost.
   return (
-    <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3.5 text-[13px] leading-tight text-zinc-500">
+    <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3.5 text-[13px] leading-tight text-mk-sub">
       {stats.map((s) => (
         <span key={s.key} className="flex items-center gap-1 whitespace-nowrap">
           <Hexagon color={s.color} size={9} />
-          <span className="mk-num text-[17px] leading-none text-zinc-900">
+          <span className="mk-num text-[17px] leading-none text-mk-text">
             {s.n}
           </span>
           {s.label}

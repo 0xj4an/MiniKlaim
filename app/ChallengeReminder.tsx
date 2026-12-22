@@ -69,7 +69,7 @@ export function ChallengeReminder({
       onClick={() => act("later")}
     >
       <div
-        className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
+        className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <CloseButton
@@ -77,15 +77,15 @@ export function ChallengeReminder({
           label={t("challenge.reminder.later")}
           className="absolute top-3 right-3"
         />
-        <p className="px-8 text-center text-base font-bold text-zinc-900">
+        <p className="px-8 text-center text-base font-bold text-mk-text">
           🏆 {t("challenge.reminder.title")}
         </p>
-        <p className="mt-2 text-center text-sm text-zinc-600">
+        <p className="mt-2 text-center text-sm text-mk-sub">
           {t(missions ? "challenge.reminder.bodyMissions" : "challenge.reminder.body")
             .replace("{n}", String(standing.missing))
             .replace("{m}", String(total))}
         </p>
-        <p className="mt-2 text-center text-sm font-medium text-zinc-900">
+        <p className="mt-2 text-center text-sm font-medium text-mk-text">
           {t(
             claim
               ? "challenge.reminder.claim"
@@ -94,13 +94,13 @@ export function ChallengeReminder({
                 : "challenge.reminder.run",
           )}
         </p>
-        <p className="mt-1 text-center text-xs text-zinc-500">
+        <p className="mt-1 text-center text-xs text-mk-sub">
           {t("challenge.endsAt").replace("{date}", closesLabel)}
         </p>
         <Link
           href={claim ? "/me" : "/run"}
           onClick={() => act("go")}
-          className="mt-5 block w-full rounded-full bg-violet-700 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-violet-800"
+          className="mt-5 block w-full rounded-full bg-mk-reto px-4 py-3 text-center text-sm font-semibold text-white hover:bg-mk-reto"
         >
           {t(claim ? "challenge.reminder.ctaClaim" : "challenge.reminder.ctaRun")}
         </Link>
