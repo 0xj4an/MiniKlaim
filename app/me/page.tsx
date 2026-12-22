@@ -788,7 +788,9 @@ function RunsList({
       </p>
       {visible.map((run) => {
         const start = new Date(run.startedAt);
-        const dateLabel = start.toLocaleString(undefined, {
+        // The app's language, not the phone's: ES chosen on an English
+        // phone read "Dec 22, 04:04 AM" (QA, PR 595).
+        const dateLabel = start.toLocaleString(locale, {
           month: "short",
           day: "numeric",
           hour: "2-digit",

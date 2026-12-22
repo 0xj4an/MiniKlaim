@@ -1045,6 +1045,9 @@ export const dictionaries = {
     "p.badges.header": "Badges",
     "community.sheet.badges": "Badges",
     "community.sheet.profile": "View full profile",
+    "community.sheet.blocks": "Blocks",
+    "community.sheet.runs": "Runs",
+    "community.sheet.countries": "Countries",
     "p.badges.of": "of",
     "dashboard.metadata.desc":
       "Live on-chain stats across every chain MiniKlaim runs on.",
@@ -2137,6 +2140,9 @@ export const dictionaries = {
     "p.badges.header": "Insignias",
     "community.sheet.badges": "Insignias",
     "community.sheet.profile": "Ver perfil completo",
+    "community.sheet.blocks": "Cuadras",
+    "community.sheet.runs": "Rutas",
+    "community.sheet.countries": "Países",
     "p.badges.of": "de",
     "dashboard.metadata.desc":
       "Estadísticas on-chain en vivo de cada chain donde MiniKlaim corre.",
