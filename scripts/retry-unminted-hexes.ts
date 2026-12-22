@@ -15,6 +15,7 @@ import {
 import { BACKLOG_MIN_AGE_HOURS, settleBacklog } from "../lib/onchain/settleBacklog";
 import { OFFERS_BEFORE_SPONSOR } from "../lib/onchain/sponsorRules";
 import { pruneRekeyChallenges } from "../lib/ownerKeyRekeyPrune";
+import { settlePendingSponsorTxs } from "../lib/onchain/sponsorPending";
 
 const log = createLogger("script:retry-unminted");
 
@@ -56,6 +57,19 @@ async function main() {
   await pruneHexActions(db);
   await pruneHexLosses(db);
   await pruneChallenges(db);
+
+  // Sponsor txs whose sender stopped waiting (a deploy, a crash): record the
+  // mined ones and free the blocks of the rest (B082). Before the selection
+  // below, so a mined run is not picked up and sent again.
+  const settled = await settlePendingSponsorTxs(db).catch((e: unknown) => {
+    log.error("pending sponsor txs not settled", {
+      error: e instanceof Error ? e.message.slice(0, 160) : String(e),
+    });
+    return null;
+  });
+  if (settled && settled.mined + settled.reverted + settled.dropped + settled.waiting > 0) {
+    log.warn("pending sponsor txs", settled);
+  }
 
   // ISO string: postgres-js does not bind Date instances in db.execute.
   const cutoff = new Date(Date.now() - MIN_AGE_MIN * 60_000).toISOString();

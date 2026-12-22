@@ -95,7 +95,7 @@ describe.skipIf(!db)("/api/runs/:id/sponsor-mint, slow receipt (database)", () =
 
     // The client's own wait ran out; the mint is still going.
     const during = await (await call(GET, "GET")).json();
-    expect(during).toEqual({ unminted: 2, mintStatus: null, txHash: null, inProgress: true });
+    expect(during).toEqual({ unminted: 2, mintStatus: null, txHash: null, pendingTx: null, inProgress: true });
     const again = await call(POST, "POST");
     expect(again.status).toBe(409);
     expect(sponsorRunHexes).toHaveBeenCalledTimes(1);
@@ -105,7 +105,7 @@ describe.skipIf(!db)("/api/runs/:id/sponsor-mint, slow receipt (database)", () =
     await sponsorRunHexes.mock.results[0].value;
     await new Promise((r) => setTimeout(r, 20));
     const after = await (await call(GET, "GET")).json();
-    expect(after).toEqual({ unminted: 0, mintStatus: "sponsored", txHash: TX, inProgress: false });
+    expect(after).toEqual({ unminted: 0, mintStatus: "sponsored", txHash: TX, pendingTx: null, inProgress: false });
   });
 
   it("answers 200 as before when the receipt comes in time", async () => {
