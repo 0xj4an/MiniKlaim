@@ -92,6 +92,20 @@ if (typeof window !== "undefined") {
       .matchMedia("(prefers-color-scheme: dark)")
       .addEventListener?.("change", onPhoneChange);
   }
+  // Next can add theme-color tags to <head> after the first paint (streamed
+  // viewport metadata). Paint any tag that arrives late with the current
+  // theme, so a forced pick never leaves one with the other theme's color.
+  if (typeof MutationObserver === "function") {
+    new MutationObserver((records) => {
+      if (!hydrated) return;
+      const added = records.some((r) =>
+        [...r.addedNodes].some(
+          (n) => n instanceof HTMLMetaElement && n.name === "theme-color",
+        ),
+      );
+      if (added) apply(state);
+    }).observe(document.head, { childList: true });
+  }
 }
 
 function setPick(pick: ThemePick): void {
