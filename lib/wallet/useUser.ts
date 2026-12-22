@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { setPersonUsername } from "@/lib/analytics";
 import { createLogger } from "@/lib/logger";
+import { fetchUser, type UserStatus } from "@/lib/wallet/fetchUser";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import { ensureOwnerKey, forgetOwnerKey, ownerKeyHeaders } from "@/lib/wallet/ownerKey";
 import { shouldAskOwnerKeyOnLoad } from "@/lib/wallet/ownerKeyRefusal";
@@ -32,44 +33,54 @@ export type SetUsernameResult = {
 export type UseUser = {
   user: User | null;
   isLoading: boolean;
+  /**
+   * "unknown" when the server never answered: the player may have a name,
+   * so do not offer a first one (see needsFirstName). retry asks again.
+   */
+  status: UserStatus;
+  retry: () => void;
   setUsername: (username: string) => Promise<SetUsernameResult>;
 };
 
 export function useUser(address: string | null): UseUser {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [status, setStatus] = useState<UserStatus>("idle");
+  const [attempt, setAttempt] = useState(0);
   const chainKey = useActiveChainKey();
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       if (!address) {
-        if (!cancelled) setUser(null);
+        if (!cancelled) {
+          setUser(null);
+          setStatus("idle");
+        }
         return;
       }
       setIsLoading(true);
+      setStatus("loading");
       try {
-        // A 503 means the server ran out of time, not that there is no
-        // player: ask again a couple of times, and never read it as
-        // { user: null } (that would offer a first name to a named player).
-        let res = await fetch(`/api/users/${address.toLowerCase()}?chain=${chainKey}`);
-        for (let i = 0; res.status === 503 && i < 2 && !cancelled; i++) {
-          await new Promise((r) => setTimeout(r, 3_000));
-          res = await fetch(`/api/users/${address.toLowerCase()}?chain=${chainKey}`);
+        const result = await fetchUser(address, chainKey, { cancelled: () => cancelled });
+        if (cancelled) return;
+        if (result.status === "unknown") {
+          // No player shown (an earlier one may be another wallet's), and
+          // the screens show "try again" instead of a first-name form.
+          log.error("fetch user failed", { message: result.error });
+          setUser(null);
+          setStatus("unknown");
+          return;
         }
-        if (!res.ok) throw new Error(`status ${res.status}`);
-        const data = (await res.json()) as { user: User | null };
-        if (!cancelled) setUser(data.user);
-        setPersonUsername(data.user?.username);
+        setUser(result.user);
+        setStatus("known");
+        setPersonUsername(result.user?.username);
         // Get the owner key while the wallet is new: a wallet with nothing
         // yet gets one for free, and naming it later needs it. Any other
         // wallet is asked only when it renames or links, since the answer
         // on load was a refusal nobody acted on (B063).
-        if (shouldAskOwnerKeyOnLoad(data.user)) void ensureOwnerKey(address, "load");
-      } catch (e) {
-        log.error("fetch user failed", {
-          message: e instanceof Error ? e.message : String(e),
-        });
+        if (shouldAskOwnerKeyOnLoad(result.user)) void ensureOwnerKey(address, "load");
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -77,7 +88,7 @@ export function useUser(address: string | null): UseUser {
     return () => {
       cancelled = true;
     };
-  }, [address, chainKey]);
+  }, [address, chainKey, attempt]);
 
   const setUsername = useCallback<UseUser["setUsername"]>(
     async (username) => {
@@ -127,6 +138,7 @@ export function useUser(address: string | null): UseUser {
           };
         }
         setUser(data.user);
+        setStatus("known");
         setPersonUsername(data.user.username);
         log.info("username updated", { username: data.user.username });
         return { ok: true };
@@ -139,5 +151,5 @@ export function useUser(address: string | null): UseUser {
     [address, chainKey],
   );
 
-  return { user, isLoading, setUsername };
+  return { user, isLoading, status, retry, setUsername };
 }
