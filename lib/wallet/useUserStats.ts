@@ -32,6 +32,9 @@ export type UserStats = {
   bestCheckedRunDistanceMeters?: number;
   leaguePodiums?: number;
   freeWeeksCompleted?: number;
+  countedRecruits?: number;
+  crewBlocks?: number;
+  crewMember?: number;
   /** Thumbnail of the player's land. Absent on old servers, null with no blocks. */
   mini?: { cells: Array<[number, number]>; blocks: number } | null;
 };

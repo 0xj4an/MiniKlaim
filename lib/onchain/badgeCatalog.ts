@@ -6,6 +6,8 @@ import {
 } from "@/lib/onchain/badgeRules";
 import { LEAGUE_PUBLIC_FROM } from "@/lib/league/publicGate";
 import { FREE_TRACK_FROM } from "@/lib/freeTrack/rules";
+import { CREW_PUBLIC_FROM } from "@/lib/crew/publicGate";
+import { crewBadgesLive } from "@/lib/onchain/crewBadgeGate";
 
 // Stats needed to evaluate which badges a player has unlocked. Both the owner
 // view (/me, UserStats) and the public profile (/p, PublicProfile) satisfy it.
@@ -39,6 +41,10 @@ export type BadgeStats = {
   leaguePodiums?: number;
   /** Free weekly track weeks completed and reviewed (B060): badges 95-99. */
   freeWeeksCompleted?: number;
+  /** Crew (B019): badges 56-63. Absent or 0 while they are closed. */
+  countedRecruits?: number;
+  crewBlocks?: number;
+  crewMember?: number;
 };
 
 export type EvaluatedBadge = {
@@ -53,6 +59,8 @@ export type EvaluatedBadge = {
 // ladder they belong to.
 const LEAGUE_BADGE_IDS = [100, 101, 102];
 const FREE_WEEK_BADGE_IDS = [95, 96, 97, 98, 99];
+const RECRUITER_BADGE_IDS = [56, 57, 58, 59];
+const CREW_BADGE_IDS = [63, 60, 61, 62];
 
 export type BadgeGroup = { en: string; es: string; ids: number[] };
 
@@ -88,6 +96,10 @@ export const BADGE_GROUPS: BadgeGroup[] = [
   // podiums, which reward placing (Design 2026-12-22).
   { en: "Weekly challenges", es: "Retos semanales", ids: FREE_WEEK_BADGE_IDS },
   { en: "Leagues", es: "Ligas", ids: LEAGUE_BADGE_IDS },
+  // Crew: friends counted, and the crew's blocks (member first). Two metrics,
+  // two ladders.
+  { en: "Recruiter", es: "Reclutador", ids: RECRUITER_BADGE_IDS },
+  { en: "Crew", es: "Crew", ids: CREW_BADGE_IDS },
 ];
 
 /**
@@ -101,7 +113,9 @@ export function badgeGroups(now: Date = new Date()): BadgeGroup[] {
   return BADGE_GROUPS.filter(
     (g) =>
       (g.ids !== LEAGUE_BADGE_IDS || t >= LEAGUE_PUBLIC_FROM.getTime()) &&
-      (g.ids !== FREE_WEEK_BADGE_IDS || t >= FREE_TRACK_FROM.getTime()),
+      (g.ids !== FREE_WEEK_BADGE_IDS || t >= FREE_TRACK_FROM.getTime()) &&
+      ((g.ids !== RECRUITER_BADGE_IDS && g.ids !== CREW_BADGE_IDS) ||
+        (crewBadgesLive(now) && t >= CREW_PUBLIC_FROM.getTime())),
   );
 }
 
@@ -138,6 +152,9 @@ export function evaluateBadges(
     bestCheckedRunDistance: s.bestCheckedRunDistanceMeters ?? 0,
     leaguePodiums: s.leaguePodiums ?? 0,
     freeWeeksCompleted: s.freeWeeksCompleted ?? 0,
+    countedRecruits: s.countedRecruits ?? 0,
+    crewBlocks: s.crewBlocks ?? 0,
+    crewMember: s.crewMember ?? 0,
   };
   return badgeGroups(now).flatMap((g) => g.ids).map((onchainId) => {
     const rule = RULE_BY_ID.get(onchainId);
