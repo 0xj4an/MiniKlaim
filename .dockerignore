@@ -1,5 +1,5 @@
 # What the build context leaves out. The GitHub Actions image goes to a
-# private package (ghcr.io/0xj4an/miniklaim-app), and the local fallback build
+# private package (ghcr.io/0xj4an/miniklaim), and the local fallback build
 # runs from the VPS clone, which also holds private folders kept out of git
 # through .git/info/exclude. Nothing below is needed to build.
 .git
