@@ -1,3 +1,5 @@
+import { withSrc } from "@/lib/client/ref";
+
 /**
  * Share a caption to X, Facebook or Instagram from inside a wallet WebView.
  *
@@ -77,21 +79,26 @@ async function copy(caption: string): Promise<boolean> {
   }
 }
 
-/** Must be called straight from the click handler (no await before it). */
+/**
+ * Must be called straight from the click handler (no await before it).
+ * A ref link gets `src=` for the path that carried it: x or fb for the web
+ * intent, wa for the system sheet (WhatsApp is where most of it goes),
+ * other for a copied caption.
+ */
 export async function shareTo(
   channel: ShareChannel,
   text: string,
   url: string,
 ): Promise<ShareMethod> {
-  const caption = `${text} ${url}`;
   if (channel !== "instagram") {
+    const intentUrl = withSrc(url, channel === "x" ? "x" : "fb");
     // Open first: any await before window.open loses the user gesture.
-    if (openNow(shareIntentUrl(channel, text, url))) {
-      void copy(caption);
+    if (openNow(shareIntentUrl(channel, text, intentUrl))) {
+      void copy(`${text} ${intentUrl}`);
       return "intent";
     }
   }
   // Instagram has no web share link; the sheet lists the app when installed.
-  if (await systemSheet(text, url)) return "sheet";
-  return (await copy(caption)) ? "copied" : "none";
+  if (await systemSheet(text, withSrc(url, "wa"))) return "sheet";
+  return (await copy(`${text} ${withSrc(url, "other")}`)) ? "copied" : "none";
 }

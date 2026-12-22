@@ -74,7 +74,23 @@ type EventMap = {
   // Onboarding is a single static 3-step card, so there is nothing to page
   // through. Only fire on dismiss with the exit path so we can tell engaged
   // users (tapped the CTA) from disengaged (clicked the backdrop).
-  onboarding_completed: { via: "cta" | "backdrop" };
+  onboarding_completed: {
+    via: "cta" | "backdrop";
+    /** The player arrived through a shared link carrying ?ref=. */
+    ref?: boolean;
+  };
+  /** The server recorded who referred this new player. */
+  referral_saved: { src: "x" | "wa" | "fb" | "other" };
+  /**
+   * The play button on a public shared page (/r run, /p profile). `target`
+   * says where it went: into MiniPay from outside, or home inside it. `ref`:
+   * the page was opened from a link that carries a sharer.
+   */
+  share_cta_tapped: {
+    page: "run" | "profile";
+    target: "minipay" | "home";
+    ref: boolean;
+  };
   /** The 29 Oct 2026 outage notice: how the player closed it. */
   recovery_notice_dismissed: { via: "cta" | "later" | "backdrop" };
   // Home-screen campaign banner. Both events carry the campaign so the next
