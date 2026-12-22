@@ -3,16 +3,42 @@ import { NextResponse } from "next/server";
 import type { Address } from "viem";
 import { db } from "@/lib/db";
 import { hexes, runs } from "@/lib/db/schema";
+import { msFromEnv, TIMED_OUT, withDeadline } from "@/lib/deadline";
 import { createLogger } from "@/lib/logger";
 import { computeEligibleBadgeIds } from "@/lib/onchain/badgeEligibility";
 import { BadgeHoldingsUnavailable } from "@/lib/onchain/badgeHoldings";
 import { badgeIdsHeldByPlayerAnyChain } from "@/lib/onchain/playerHeldBadges";
-import { parseChainKey } from "@/lib/onchain/chains";
+import { type ChainKey, parseChainKey } from "@/lib/onchain/chains";
 import { signClaimAllVoucher } from "@/lib/onchain/claimAllVoucher";
 
 const log = createLogger("api:runs:claimAllVoucher");
 
 export const dynamic = "force-dynamic";
+
+/**
+ * The most this route holds a request (B084). On 22 Dec 2026 it answered a
+ * 200 after 48 s, when the phone had long given up. Past this it answers
+ * 202 { status: "pending", retryAfter } and the client asks again.
+ */
+const routeBudgetMs = () => msFromEnv("VOUCHER_ROUTE_BUDGET_MS", 10_000);
+/**
+ * The most the badge part (lifetime stats, holdings on every badge chain) may
+ * take. Past this the voucher settles the run's blocks only; its badges come
+ * with a later claim, as when a chain's holdings cannot be read.
+ */
+const badgeBudgetMs = () => msFromEnv("VOUCHER_BADGE_BUDGET_MS", 6_000);
+/** Seconds the client waits before asking again after a 202. */
+const RETRY_AFTER_S = 3;
+/** How long a finished voucher waits for the client's next ask. */
+const KEEP_RESULT_MS = 30_000;
+
+type Answer = { status: number; body: unknown };
+
+/**
+ * Voucher work per run and chain, shared by the first ask and its retries, so
+ * a retry picks up the same work instead of starting it again.
+ */
+const jobs = new Map<string, Promise<Answer>>();
 
 /**
  * Issue the single EIP-712 voucher that settles a whole run through
@@ -24,6 +50,9 @@ export const dynamic = "force-dynamic";
  *
  * Returns 409 when there is nothing to settle and 503 when the router is not
  * deployed on this chain; the client falls back to the two-tx path on 503.
+ * Returns 202 { status: "pending", retryAfter } when the voucher is not ready
+ * within the route's budget: asking again is safe (same work, and the nonce
+ * is deterministic) and answers the voucher once it is ready.
  */
 export async function POST(
   request: Request,
@@ -34,6 +63,37 @@ export async function POST(
     new URL(request.url).searchParams.get("chain"),
   );
 
+  const key = `${id}:${chainKey}`;
+  let job = jobs.get(key);
+  if (!job) {
+    const started = Date.now();
+    job = buildVoucher(id, chainKey);
+    jobs.set(key, job);
+    const forget = () => setTimeout(() => jobs.get(key) === job && jobs.delete(key), KEEP_RESULT_MS);
+    job.then(
+      (answer) => {
+        const ms = Date.now() - started;
+        if (ms > routeBudgetMs()) log.warn("claimAll voucher over budget", { runId: id, ms, status: answer.status });
+        forget();
+      },
+      () => jobs.delete(key),
+    );
+  }
+
+  const answer = await withDeadline(job, routeBudgetMs());
+  if (answer === TIMED_OUT) {
+    log.warn("claimAll voucher pending", { runId: id, chainKey });
+    return NextResponse.json(
+      { status: "pending", retryAfter: RETRY_AFTER_S },
+      { status: 202, headers: { "Retry-After": String(RETRY_AFTER_S) } },
+    );
+  }
+  // Handed out: the next ask builds afresh (a new badge may have been earned).
+  if (jobs.get(key) === job) jobs.delete(key);
+  return NextResponse.json(answer.body, { status: answer.status });
+}
+
+async function buildVoucher(id: string, chainKey: ChainKey): Promise<Answer> {
   const [run] = await db
     .select({ userAddress: runs.userAddress })
     .from(runs)
@@ -41,42 +101,35 @@ export async function POST(
     .limit(1);
 
   if (!run) {
-    return NextResponse.json({ error: "run not found" }, { status: 404 });
+    return { status: 404, body: { error: "run not found" } };
   }
 
   const player = run.userAddress as Address;
 
   // Only hexes not yet settled. Hexes v2 records rather than tracking each id,
   // so resending a settled hex would count it twice in the on-chain metrics.
-  const hexRows = await db
+  const hexesRead = db
     .select({ h3Id: hexes.h3Id })
     .from(hexes)
     .where(and(eq(hexes.runId, id), isNull(hexes.mintedAt)));
+  const badgesRead = withDeadline(badgesToOffer(id, player, chainKey), badgeBudgetMs());
+  const [hexRows, badges] = await Promise.all([hexesRead, badgesRead]);
   const h3Ids = hexRows.map((r) => r.h3Id);
-
-  // Subtract badges held on any linked wallet, not only this address.
-  // mintBatch only skips the address in the tx, so a badge already on the
-  // player's other wallet would be offered again here. Other chains count
-  // too: a badge is minted once, on one chain.
-  const eligible = await computeEligibleBadgeIds(player);
   let badgeIds: bigint[];
-  try {
-    const held = new Set(await badgeIdsHeldByPlayerAnyChain(player, chainKey));
-    badgeIds = eligible.filter((b) => !held.has(Number(b)));
-  } catch (e) {
-    if (!(e instanceof BadgeHoldingsUnavailable)) throw e;
-    // The run's blocks still settle; its badges wait for a later claim,
-    // when the other chain can be read again.
-    log.warn("claimAll voucher without badges: holdings unreadable", {
+  if (badges === TIMED_OUT) {
+    // The run's blocks still settle now; its badges wait for a later claim.
+    log.warn("claimAll voucher without badges: badge read over budget", {
       runId: id,
       chainKey,
-      unreadable: e.chainKey,
+      budgetMs: badgeBudgetMs(),
     });
     badgeIds = [];
+  } else {
+    badgeIds = badges;
   }
 
   if (h3Ids.length === 0 && badgeIds.length === 0) {
-    return NextResponse.json({ error: "nothing to claim" }, { status: 409 });
+    return { status: 409, body: { error: "nothing to claim" } };
   }
 
   const result = await signClaimAllVoucher(
@@ -91,11 +144,32 @@ export async function POST(
       runId: id,
       reason: result.reason,
     });
-    return NextResponse.json(
-      { error: "voucher unavailable", reason: result.reason },
-      { status: 503 },
-    );
+    return { status: 503, body: { error: "voucher unavailable", reason: result.reason } };
   }
 
-  return NextResponse.json(result.voucher);
+  return { status: 200, body: result.voucher };
+}
+
+/**
+ * Badges the player has earned and does not hold. Held means on any linked
+ * wallet, not only this address: mintBatch only skips the address in the tx,
+ * so a badge already on the player's other wallet would be offered again
+ * here. Other chains count too: a badge is minted once, on one chain.
+ */
+async function badgesToOffer(id: string, player: Address, chainKey: ChainKey): Promise<bigint[]> {
+  const eligible = await computeEligibleBadgeIds(player);
+  try {
+    const held = new Set(await badgeIdsHeldByPlayerAnyChain(player, chainKey));
+    return eligible.filter((b) => !held.has(Number(b)));
+  } catch (e) {
+    if (!(e instanceof BadgeHoldingsUnavailable)) throw e;
+    // The run's blocks still settle; its badges wait for a later claim,
+    // when the other chain can be read again.
+    log.warn("claimAll voucher without badges: holdings unreadable", {
+      runId: id,
+      chainKey,
+      unreadable: e.chainKey,
+    });
+    return [];
+  }
 }
