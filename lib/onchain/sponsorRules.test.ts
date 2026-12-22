@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  badgesWithinBudget,
   dailyBadgeCap,
   dailyHexCap,
+  estimateBadgeMintGas,
   dailyTokenCap,
   estimateClaimGas,
   estimateMintTokensGas,
@@ -16,6 +18,7 @@ import {
   runTokenMatches,
   hexesWithinBudget,
   receiptFeeWei,
+  sponsorBadgeDailyCeloCap,
   sponsorDailyCeloCap,
   SPONSOR_PLAYER_SHARE,
 } from "@/lib/onchain/sponsorRules";
@@ -254,5 +257,53 @@ describe("daily CELO ceiling (B021)", () => {
       receiptFeeWei({ gasUsed: 1n, effectiveGasPrice: 1n, l1Fee: "0x10" }),
     ).toBe(17n);
     expect(receiptFeeWei({ gasUsed: 5n, effectiveGasPrice: null, l1Fee: null })).toBe(0n);
+  });
+});
+
+describe("daily CELO ceiling on sponsored badges", () => {
+  const CELO = 10n ** 18n;
+  // 25 gwei: 0.005 CELO base per tx, 0.0025 CELO per badge.
+  const GWEI25 = 25_000_000_000n;
+  const prev = process.env.SPONSOR_BADGE_DAILY_CELO_CAP;
+  afterEach(() => {
+    if (prev === undefined) delete process.env.SPONSOR_BADGE_DAILY_CELO_CAP;
+    else process.env.SPONSOR_BADGE_DAILY_CELO_CAP = prev;
+  });
+
+  it("is off unless set to a positive number, apart from the claim ceiling", () => {
+    delete process.env.SPONSOR_BADGE_DAILY_CELO_CAP;
+    expect(sponsorBadgeDailyCeloCap()).toBeNull();
+    for (const v of ["", " ", "0", "-5", "five"]) {
+      process.env.SPONSOR_BADGE_DAILY_CELO_CAP = v;
+      expect(sponsorBadgeDailyCeloCap()).toBeNull();
+    }
+    process.env.SPONSOR_BADGE_DAILY_CELO_CAP = "5";
+    expect(sponsorBadgeDailyCeloCap()).toBe(5);
+    const claims = process.env.SPONSOR_DAILY_CELO_CAP;
+    delete process.env.SPONSOR_DAILY_CELO_CAP;
+    expect(sponsorDailyCeloCap()).toBeNull();
+    if (claims !== undefined) process.env.SPONSOR_DAILY_CELO_CAP = claims;
+  });
+
+  it("estimates a batch the same way as the claim fee", () => {
+    expect(estimateBadgeMintGas(3)).toBe(500_000n);
+    expect(estimateBadgeMintGas(3)).toBe(estimateClaimGas(0, 3));
+    expect(estimateBadgeMintGas(-1)).toBe(200_000n);
+  });
+
+  it("fits what is left of the day after the base cost", () => {
+    // 5 CELO, nothing spent: (5 - 0.005) / 0.0025 = 1,998 badges.
+    expect(badgesWithinBudget({ capWei: 5n * CELO, spentWei: 0n, gasPrice: GWEI25 })).toBe(1_998);
+    // 0.0125 CELO left: (0.0125 - 0.005) / 0.0025 = 3.
+    expect(
+      badgesWithinBudget({ capWei: 5n * CELO, spentWei: 5n * CELO - 12_500_000_000_000_000n, gasPrice: GWEI25 }),
+    ).toBe(3);
+  });
+
+  it("fits nothing once spent, over, or when the price is unknown", () => {
+    expect(badgesWithinBudget({ capWei: 5n * CELO, spentWei: 5n * CELO, gasPrice: GWEI25 })).toBe(0);
+    expect(badgesWithinBudget({ capWei: 5n * CELO, spentWei: 6n * CELO, gasPrice: GWEI25 })).toBe(0);
+    expect(badgesWithinBudget({ capWei: 5n * CELO, spentWei: 0n, gasPrice: 0n })).toBe(0);
+    expect(badgesWithinBudget({ capWei: 0n, spentWei: 0n, gasPrice: GWEI25 })).toBe(0);
   });
 });
