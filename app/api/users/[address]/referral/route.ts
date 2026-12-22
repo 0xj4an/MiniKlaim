@@ -15,9 +15,10 @@ export const dynamic = "force-dynamic";
  * Save who shared the link that brought this new player: body
  * { ref, src?, clickedAt? } with the sharer's username, where the link was
  * opened from (x, wa, fb, other) and when it was clicked (ISO time or epoch
- * ms, last 30 days). A bad src is "other" and a bad clickedAt is dropped.
- * Answers { saved } (false when it does not apply: unknown name, own name,
- * already saved, the player has run before or existed before the click).
+ * ms, last 7 days). A bad src is "other"; a missing, stale or bad clickedAt
+ * is not saved (crew v1, B016). Answers { saved } (false when it does not
+ * apply: unknown name, own name, already saved, no click time, a run in the
+ * last 30 days, or a new player made before the click).
  */
 export async function POST(
   request: Request,
