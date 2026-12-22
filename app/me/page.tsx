@@ -635,7 +635,7 @@ function Achievements({ stats }: { stats: UserStats }) {
 
   return (
     <>
-      <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
+      <div id="badges" className="flex scroll-mt-4 flex-col gap-1 mk-flat px-4 py-3 text-sm">
         <p className="mb-1 text-center text-xs text-mk-sub">
           {t("me.badges.header")} {unlockedCount} {t("me.badges.of")}{" "}
           {achievements.length}

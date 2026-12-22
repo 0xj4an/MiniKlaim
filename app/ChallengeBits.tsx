@@ -52,6 +52,7 @@ export function Sheet({
   onClose,
   closeLabel,
   labelledBy,
+  topGap,
   children,
 }: {
   open: boolean;
@@ -59,6 +60,11 @@ export function Sheet({
   closeLabel: string;
   /** Id of the element that names the dialog. */
   labelledBy?: string;
+  /**
+   * Let the sheet rise to this many px from the top of the screen instead
+   * of stopping under the home band (a sheet whose action must fit).
+   */
+  topGap?: number;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -80,6 +86,7 @@ export function Sheet({
       onClose={onClose}
       closeLabel={closeLabel}
       labelledBy={labelledBy}
+      topGap={topGap}
     >
       {children}
     </SheetPanel>
@@ -109,14 +116,20 @@ function SheetPanel({
   onClose,
   closeLabel,
   labelledBy,
+  topGap,
   children,
 }: {
   onClose: () => void;
   closeLabel: string;
   labelledBy?: string;
+  topGap?: number;
   children: React.ReactNode;
 }) {
-  const [maxHeight] = useState(() => sheetMaxHeight(bandBottom()));
+  const [maxHeight] = useState(() =>
+    topGap === undefined
+      ? sheetMaxHeight(bandBottom())
+      : `calc(100dvh - env(safe-area-inset-top) - ${topGap}px)`,
+  );
   const [scrolled, setScrolled] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -141,7 +154,9 @@ function SheetPanel({
         aria-modal="true"
         aria-labelledby={labelledBy}
         style={{ maxHeight }}
-        className="sheet-up relative mx-auto flex max-h-[85vh] w-full max-w-md flex-col rounded-t-3xl bg-mk-surface shadow-2xl"
+        className={`sheet-up relative mx-auto flex w-full max-w-md flex-col rounded-t-3xl bg-mk-surface shadow-2xl ${
+          topGap === undefined ? "max-h-[85vh]" : ""
+        }`}
       >
         <div
           className={`grid h-12 shrink-0 grid-cols-[44px_1fr_44px] items-center rounded-t-3xl bg-mk-surface px-1 ${

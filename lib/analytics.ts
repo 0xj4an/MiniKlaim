@@ -98,6 +98,15 @@ type EventMap = {
   // one is measurable on its own instead of being pooled with this one.
   /** Day streak shown on the home screen, before they choose to play. */
   home_streak_shown: { streak: number; rest_days?: number; rest_covering?: number };
+  // Weekly leagues (B066).
+  /** The league card on the home screen, once per page view. */
+  league_card_viewed: { level: string; rank: number | null; of: number; dry_run: boolean };
+  /** The league screen opened, from the home card or a link. */
+  league_board_opened: { level: string; rank: number | null; of: number; from: "card" | "direct" };
+  /** The Sunday result sheet shown on Monday. */
+  league_result_viewed: { level: string; rank: number | null; of: number; podium: boolean };
+  /** "See my badge" tapped on the result sheet. */
+  league_badge_tapped: { level: string; rank: number | null };
   campaign_banner_clicked: { campaign: string };
   campaign_banner_dismissed: { campaign: string };
 
