@@ -958,7 +958,7 @@ export const dictionaries = {
     "privacy.stored.l4":
       "Your runs: start and end time, distance, block count, how you said you moved, and your phone's time zone (for streaks).",
     "privacy.stored.l5":
-      "For plane runs only: the aircraft near you and your position at that moment, including the height your phone reports, kept 48 hours to check the flight.",
+      "For plane runs only: the aircraft near you and your position at that moment, kept 48 hours to check the flight.",
     "privacy.stored.l6":
       "Weekly challenge entries and prizes. These are also public on Celo.",
     "privacy.stored.l7":
@@ -2112,7 +2112,7 @@ export const dictionaries = {
     "privacy.stored.l4":
       "Tus rutas: hora de inicio y fin, distancia, número de cuadras, cómo dijiste que te movías y la zona horaria del celular (para las rachas).",
     "privacy.stored.l5":
-      "Solo en rutas en avión: los aviones cerca de ti y tu posición en ese momento, incluida la altura que da tu celular, guardados 48 horas para comprobar el vuelo.",
+      "Solo en rutas en avión: los aviones cerca de ti y tu posición en ese momento, guardados 48 horas para comprobar el vuelo.",
     "privacy.stored.l6":
       "Entradas y premios de los retos semanales. También son públicos en Celo.",
     "privacy.stored.l7":
