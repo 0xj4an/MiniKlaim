@@ -7,7 +7,7 @@ import postgres from "postgres";
 import type { Address } from "viem";
 import { challenges, freeTrackCompletions, freeTrackWeeks } from "../lib/db/schema";
 import { completersOf, writeWeek } from "../lib/freeTrack/store";
-import { countsForFreeTrack } from "../lib/freeTrack/rules";
+import { countsForFreeTrack, FREE_TRACK_BUILD_GRACE_MS, readyToBuild } from "../lib/freeTrack/rules";
 import { onchainBadgeIdsHeldOrThrow } from "../lib/onchain/badges";
 
 /**
@@ -66,7 +66,12 @@ async function status() {
 async function build(id: string) {
   const c = await load(id);
   if (!countsForFreeTrack(c)) throw new Error(`${id} is not a free week (before w54 or no missions)`);
-  if (Date.now() < c.closesAt.getTime()) throw new Error(`${id} has not closed yet`);
+  if (!readyToBuild(c, new Date())) {
+    // Runs that ended before the close can still be uploading (QA, #599).
+    throw new Error(`${id} builds ${FREE_TRACK_BUILD_GRACE_MS / 60_000} minutes after its close, not before`);
+  }
+  const [built] = await db.select().from(freeTrackWeeks).where(eq(freeTrackWeeks.challengeId, id));
+  if (built) return console.log(`${id} was already built at ${built.builtAt.toISOString()}; nothing to do`);
   const done = await completersOf(db, c, (w) => onchainBadgeIdsHeldOrThrow(w as Address));
   for (const p of done) console.log(p.key, p.wallets.join(","));
   console.log(`${done.length} completers`);
