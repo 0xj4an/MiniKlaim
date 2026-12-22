@@ -2331,8 +2331,8 @@ export default function RunPage() {
         ["get", "topColor"],
         levelColor(HEX_COLORS.others, LEVEL_DARK.others),
       ];
-      // The drop under your own blocks (manual: own blocks sit on an ink
-      // drop in light, deep orange in dark), drawn first so the fill and
+      // The drop under your own blocks (--mk-block-drop: ink in light,
+      // #7A2506 in dark), drawn first so the fill and
       // edge sit on it. Theme swaps go through applyBlockTheme ("-drop").
       map.addLayer({
         id: "claimed-hex-drop",

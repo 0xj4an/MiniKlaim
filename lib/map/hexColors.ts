@@ -49,10 +49,10 @@ export function blockEdge(theme: ResolvedTheme): string {
   return theme === "dark" ? BLOCK_EDGE_DARK : BLOCK_EDGE;
 }
 
-/** The drop under your own blocks in dark: the orange's deep shade. */
-export const BLOCK_DROP_DARK = "#B83C0C";
+/** The drop under your own blocks in dark (--mk-block-drop, dark). */
+export const BLOCK_DROP_DARK = "#7A2506";
 
-/** The drop under your own blocks: ink in light, deep orange in dark. */
+/** The drop under your own blocks (--mk-block-drop) in a theme. */
 export function blockDrop(theme: ResolvedTheme): string {
   return theme === "dark" ? BLOCK_DROP_DARK : BLOCK_EDGE;
 }

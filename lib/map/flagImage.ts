@@ -40,7 +40,8 @@ export function drawFlag(
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.lineWidth = 2 * scale;
-  ctx.strokeStyle = flagEdge(theme);
+  // Pennant edge: ink in light, sun-deep in dark (kit templates).
+  ctx.strokeStyle = theme === "dark" ? "#A87A0C" : BLOCK_EDGE;
   ctx.fillStyle = FLAG_SUN;
   ctx.beginPath();
   ctx.moveTo(px(6), py(4));
@@ -49,6 +50,7 @@ export function drawFlag(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.strokeStyle = flagEdge(theme);
   ctx.beginPath();
   ctx.moveTo(px(6), py(21));
   ctx.lineTo(px(6), py(4));

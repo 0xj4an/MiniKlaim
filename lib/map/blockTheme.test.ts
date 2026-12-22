@@ -85,7 +85,7 @@ describe("swapBlockValue top-10 colors", () => {
 });
 
 describe("applyBlockTheme drop layers", () => {
-  it("paints the drop deep orange in dark and ink in light", () => {
+  it("paints the drop #7A2506 in dark and ink in light", () => {
     const paint: Record<string, unknown> = { "line-color": BLOCK_EDGE };
     const map = {
       getStyle: () => ({
@@ -99,7 +99,7 @@ describe("applyBlockTheme drop layers", () => {
       },
     } as unknown as maplibregl.Map;
     applyBlockTheme(map, "dark");
-    expect(paint["line-color"]).toBe("#B83C0C");
+    expect(paint["line-color"]).toBe("#7A2506");
     applyBlockTheme(map, "light");
     expect(paint["line-color"]).toBe(BLOCK_EDGE);
   });
