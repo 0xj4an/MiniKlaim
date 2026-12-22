@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import localFont from "next/font/local";
 import { cookieToInitialState } from "wagmi";
 import "./globals.css";
@@ -7,9 +7,11 @@ import { wagmiConfig } from "@/lib/wallet/config";
 import dynamic from "next/dynamic";
 import { Providers } from "./providers";
 import { QueueSweep } from "./QueueSweep";
+import { RefCapture } from "./RefCapture";
 import { LogoMark } from "./Logo";
 import { serverT } from "@/lib/i18nServer";
 import { MAINTENANCE } from "@/lib/maintenance";
+import { THEME_COLOR, THEME_COOKIE, themeHeadScript } from "@/lib/themeShared";
 
 // The game's type: Barlow, drawn from road signs and licence plates, for a
 // game played on streets. Three files, latin only, served from the app
@@ -25,7 +27,7 @@ const barlow = localFont({
   variable: "--font-barlow",
   display: "swap",
   preload: false,
-  fallback: ["system-ui", "Roboto", "Arial", "sans-serif"],
+  fallback: ["system-ui", "Roboto", "sans-serif"],
 });
 const barlowCondensed = localFont({
   src: [
@@ -38,7 +40,7 @@ const barlowCondensed = localFont({
   variable: "--font-barlow-condensed",
   display: "swap",
   preload: true,
-  fallback: ["Roboto Condensed", "Arial Narrow", "system-ui", "sans-serif"],
+  fallback: ["Roboto Condensed", "system-ui", "sans-serif"],
 });
 const FONTS = `${barlow.variable} ${barlowCondensed.variable}`;
 
@@ -53,7 +55,7 @@ const BottomNav = dynamic(() =>
   import("./BottomNav").then((m) => m.BottomNav),
 );
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.miniklaim.fun",
   ),
@@ -77,12 +79,31 @@ export const metadata: Metadata = {
   },
 };
 
+/**
+ * The share text (link previews on X, WhatsApp, Telegram) in the reader's
+ * language, from the cookie or Accept-Language. The page description stays
+ * as it was.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await serverT();
+  const share = t("meta.share");
+  return {
+    ...baseMetadata,
+    openGraph: { ...baseMetadata.openGraph, description: share },
+    twitter: { ...baseMetadata.twitter, description: share },
+  };
+}
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#E64A12",
-  colorScheme: "light",
+  // Brand orange in light, the dark background in dark. A forced pick in
+  // Tu > Ajustes repaints both tags (lib/theme).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
+  ],
   viewportFit: "cover",
 };
 
@@ -95,18 +116,35 @@ export default async function RootLayout({
     wagmiConfig,
     (await headers()).get("cookie"),
   );
+  // A forced theme is known on the server, so the page arrives in it. In
+  // auto the head script resolves the phone setting before paint, and the
+  // tokens' prefers-color-scheme rules cover a page without script.
+  const themePick = (await cookies()).get(THEME_COOKIE)?.value;
+  const serverTheme =
+    themePick === "light" || themePick === "dark" ? themePick : undefined;
+  const head = (
+    <head>
+      <script dangerouslySetInnerHTML={{ __html: themeHeadScript }} />
+    </head>
+  );
 
   if (MAINTENANCE) {
     const { t } = await serverT();
     return (
-      <html lang="en" className={FONTS} style={{ colorScheme: "light" }}>
-        <body className="bg-zinc-100 text-zinc-900">
+      <html
+        lang="en"
+        className={`${FONTS} bg-mk-bg`}
+        data-theme={serverTheme}
+        suppressHydrationWarning
+      >
+        {head}
+        <body className="bg-mk-bg text-mk-text">
           <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
             <LogoMark size={72} />
-            <h1 className="mk-title text-[1.75rem] text-zinc-900">
+            <h1 className="mk-title text-[1.75rem] text-mk-text">
               {t("maintenance.title")}
             </h1>
-            <p className="max-w-xs text-sm leading-relaxed text-zinc-600">
+            <p className="max-w-xs text-sm leading-relaxed text-mk-sub">
               {t("maintenance.body")}
             </p>
           </main>
@@ -116,11 +154,18 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang="en" className={FONTS} style={{ colorScheme: "light" }}>
-      <body className="bg-zinc-100 text-zinc-900">
+    <html
+        lang="en"
+        className={`${FONTS} bg-mk-bg`}
+        data-theme={serverTheme}
+        suppressHydrationWarning
+      >
+        {head}
+      <body className="bg-mk-bg text-mk-text">
         <Providers initialState={initialState}>
           <FarcasterReady />
           <QueueSweep />
+          <RefCapture />
           {children}
           <BottomNav />
         </Providers>

@@ -165,6 +165,65 @@ describe("airborneStep", () => {
     expect(res.anchorH3).toBe(east(0));
   });
 
+  describe("the run's first batch is measured from its first block (B024)", () => {
+    const first = (startedSecBefore: number, km: number, now = at) =>
+      airborneStep({
+        state: none,
+        endH3: east(km),
+        now,
+        pathMeters: km * 1000,
+        start: { h3: east(0), at: sec(-startedSecBefore), meters: 0 },
+      });
+
+    it("100 blocks 5 s after start at 280 km/h straight is airborne at once", () => {
+      // 8943574c, moto, 17 Dec: the first batch kept 107 blocks at 280.
+      const res = first(5, 1.7);
+      expect(res.airborne).toBe(true);
+      expect(res.early).toBe(true);
+    });
+
+    it("a fast first batch inside the window gives the declared-mode check a speed", () => {
+      // 1.5 km straight in the first 10 s: not a flight by reach, but no moto.
+      const res = first(10, 0.9);
+      expect(res.airborne).toBe(false);
+      expect(res.earlyKmh).toBeGreaterThan(90);
+    });
+
+    it("a first batch at walking speed is not flagged", () => {
+      const res = first(20, 0.03);
+      expect(res.airborne).toBe(false);
+      expect(res.earlyKmh ?? 0).toBeLessThan(25);
+      expect(res.anchorH3).toBe(east(0));
+    });
+
+    it("a run that sat idle 10 min and then drove reads slow, never fast", () => {
+      // Started indoors, first block after 10 min, a car burst of 2 km.
+      const res = first(600, 2);
+      expect(res.airborne).toBe(false);
+      expect(res.kmh!).toBeLessThan(15);
+      expect(res.pathKmh!).toBeLessThan(15);
+    });
+
+    it("a resumed run keeps its own anchor, never the run start", () => {
+      const anchored: AirState = { anchorH3: east(5), anchorAt: sec(-20), airborne: false, anchorMeters: 5000 };
+      const res = airborneStep({
+        state: anchored,
+        endH3: east(5.1),
+        now: at,
+        pathMeters: 5100,
+        start: { h3: east(0), at: sec(-3600), meters: 0 },
+      });
+      expect(res.anchorH3).toBe(east(5));
+      expect(res.anchorAt).toEqual(sec(-20));
+    });
+
+    it("without a start (old callers) the first batch only anchors, as before", () => {
+      const res = airborneStep({ state: none, endH3: east(1.7), now: at, pathMeters: 1700 });
+      expect(res.airborne).toBe(false);
+      expect(res.anchorH3).toBe(east(1.7));
+    });
+  });
+
   it("a car at 60 km/h whose GPS fixes arrive in bursts still captures (18 Oct)", () => {
     // Batches land 1.2 s apart by server clock but carry ~15 s of driving.
     // Per-batch speed read this as 823 km/h; over the window it is ~60.

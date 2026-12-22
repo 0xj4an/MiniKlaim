@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  sponsorDeferred,
+  badgeRefusalWhy,
   sponsorRefusalFor,
   sponsorWantsPlayerToPay,
 } from "./sponsorOutcome";
@@ -45,5 +47,33 @@ describe("sponsorWantsPlayerToPay", () => {
     for (const s of [200, 201, 400, 404, 409, 500]) {
       expect(sponsorWantsPlayerToPay(s)).toBe(false);
     }
+  });
+});
+
+describe("sponsorDeferred", () => {
+  it("reads the server's deferred claim", () => {
+    expect(
+      sponsorDeferred({ ok: true, minted: 0, deferred: true, capped: false }),
+    ).toBe(true);
+  });
+  it("is false for a normal mint, an error body or no body", () => {
+    expect(sponsorDeferred({ ok: true, minted: 12, capped: false })).toBe(false);
+    expect(sponsorDeferred({ deferred: "true" })).toBe(false);
+    expect(sponsorDeferred(null)).toBe(false);
+    expect(sponsorDeferred("deferred")).toBe(false);
+  });
+});
+
+describe("badgeRefusalWhy", () => {
+  it("tells the shared daily budget apart from the player's own cap", () => {
+    expect(badgeRefusalWhy(429, "budget_cap")).toBe("budget_cap");
+    expect(badgeRefusalWhy(429, "daily_cap")).toBe("daily_cap");
+  });
+  it("reads a 429 without a reason as the player's cap", () => {
+    expect(badgeRefusalWhy(429, undefined)).toBe("daily_cap");
+  });
+  it("keeps the status for anything else", () => {
+    expect(badgeRefusalWhy(503, undefined)).toBe("sponsor_503");
+    expect(badgeRefusalWhy(403, "no_token")).toBe("sponsor_403");
   });
 });

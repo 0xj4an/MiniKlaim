@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   TOP_COLORS,
+  TOP_COLORS_DARK,
+  topColorDark,
   rankForTopColor,
   topColorForRank,
   topColorMap,
@@ -38,9 +40,18 @@ describe("topColorMap", () => {
       HEX_COLORS.mine,
       HEX_COLORS.run,
       HEX_COLORS.others,
+      "#0F9A72",
+      "#FFC233",
     ]) {
       expect(all.has(reserved.toLowerCase())).toBe(false);
     }
+  });
+
+  it("has a dark value for each rank", () => {
+    expect(new Set(TOP_COLORS_DARK).size).toBe(10);
+    TOP_COLORS.forEach((c, i) => expect(topColorDark(c)).toBe(TOP_COLORS_DARK[i]));
+    expect(topColorDark("")).toBe("");
+    expect(topColorDark("#123456")).toBe("");
   });
 });
 

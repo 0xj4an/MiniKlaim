@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
   REFUSED_FOR_MS,
+  forgetRefusal,
   refusedRecently,
   rememberRefusal,
+  shouldAskOwnerKeyOnLoad,
 } from "@/lib/wallet/ownerKeyRefusal";
 
 function fakeStore(initial?: string) {
@@ -81,5 +83,37 @@ describe("owner key refusal memo", () => {
     };
     expect(() => rememberRefusal(broken, WALLET, T0)).not.toThrow();
     expect(refusedRecently(broken, WALLET, T0)).toBe(false);
+  });
+});
+
+describe("forgetRefusal", () => {
+  test("a proven phone is asked again, other wallets keep their memo", () => {
+    const store = fakeStore();
+    const now = 1_000_000;
+    rememberRefusal(store, "0xAA", now);
+    rememberRefusal(store, "0xbb", now);
+    forgetRefusal(store, "0xaa");
+    expect(refusedRecently(store, "0xaa", now + 1)).toBe(false);
+    expect(refusedRecently(store, "0xbb", now + 1)).toBe(true);
+  });
+});
+
+describe("shouldAskOwnerKeyOnLoad", () => {
+  test("asks for a wallet the server does not know yet", () => {
+    expect(shouldAskOwnerKeyOnLoad(null)).toBe(true);
+  });
+
+  test("asks for a wallet with no name and no runs", () => {
+    expect(shouldAskOwnerKeyOnLoad({ username: null, lastRunAt: null })).toBe(true);
+  });
+
+  test("does not ask on load once the wallet has a name", () => {
+    expect(shouldAskOwnerKeyOnLoad({ username: "ana", lastRunAt: null })).toBe(false);
+  });
+
+  test("does not ask on load once the wallet has run", () => {
+    expect(
+      shouldAskOwnerKeyOnLoad({ username: null, lastRunAt: "2026-12-01T10:00:00.000Z" }),
+    ).toBe(false);
   });
 });

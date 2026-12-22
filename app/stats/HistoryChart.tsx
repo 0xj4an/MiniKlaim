@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useLocale } from "@/lib/i18n";
+import { groupNumber } from "@/lib/formatNumber";
 import { createLogger } from "@/lib/logger";
 import {
   linePath,
@@ -48,12 +49,12 @@ export function HistoryChart(props: Props) {
       className="group flex flex-col mk-flat"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-medium text-zinc-700 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-xs font-medium text-mk-sub [&::-webkit-details-marker]:hidden">
         {t("stats.history.overTime")}
         <svg
           aria-hidden
           viewBox="0 0 24 24"
-          className="h-4 w-4 text-zinc-500 transition-transform group-open:rotate-180"
+          className="h-4 w-4 text-mk-sub transition-transform group-open:rotate-180"
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
@@ -100,15 +101,15 @@ function History({ url, metrics, note, partialLast = true }: Props) {
   const shown = useMemo(() => (days ? sliceRange(days, range) : []), [days, range]);
   if (failed) {
     return (
-      <div className="flex flex-col items-center gap-2 border-t border-zinc-200 px-3 py-4 text-center">
-        <p className="text-xs text-zinc-500">{t("stats.history.failed")}</p>
+      <div className="flex flex-col items-center gap-2 border-t border-mk-line px-3 py-4 text-center">
+        <p className="text-xs text-mk-sub">{t("stats.history.failed")}</p>
         <button
           type="button"
           onClick={() => {
             setFailed(false);
             setAttempt((n) => n + 1);
           }}
-          className="rounded-full bg-zinc-100 px-3 py-1 text-[12px] font-semibold text-zinc-700"
+          className="rounded-full bg-mk-well px-3 py-1 text-[12px] font-semibold text-mk-sub"
         >
           {t("stats.history.retry")}
         </button>
@@ -118,13 +119,13 @@ function History({ url, metrics, note, partialLast = true }: Props) {
   if (!days) {
     return (
       <div className="flex justify-center pb-6 pt-2">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-zinc-200 border-t-orange-600"></div>
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-mk-line border-t-mk-orange"></div>
       </div>
     );
   }
   if (shown.length < 2) {
     return (
-      <p className="border-t border-zinc-200 px-3 py-4 text-center text-xs text-zinc-500">
+      <p className="border-t border-mk-line px-3 py-4 text-center text-xs text-mk-sub">
         {t("stats.history.empty")}
       </p>
     );
@@ -145,7 +146,7 @@ function History({ url, metrics, note, partialLast = true }: Props) {
       timeZone: "UTC",
     });
   const fmt = (m: HistoryMetric, v: number | null) =>
-    v === null ? "-" : m.format ? m.format(v) : v.toLocaleString();
+    v === null ? "-" : m.format ? m.format(v) : groupNumber(v, locale, 1);
 
   const pick = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -155,7 +156,7 @@ function History({ url, metrics, note, partialLast = true }: Props) {
   const xPct = (at / last) * 100;
 
   return (
-    <div className="flex flex-col gap-3 border-t border-zinc-200 p-3">
+    <div className="flex flex-col gap-3 border-t border-mk-line p-3">
       <div className="flex items-center justify-end gap-2">
         <div className="flex gap-1" role="group" aria-label={t("stats.history.range")}>
           {RANGES.map((r) => (
@@ -168,7 +169,7 @@ function History({ url, metrics, note, partialLast = true }: Props) {
               }}
               aria-pressed={range === r}
               className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums ${
-                range === r ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-600"
+                range === r ? "bg-mk-ink text-mk-on-ink" : "bg-mk-well text-mk-sub"
               }`}
             >
               {r === "all" ? t("stats.history.all") : `${r}d`}
@@ -177,10 +178,10 @@ function History({ url, metrics, note, partialLast = true }: Props) {
         </div>
       </div>
 
-      <p className="text-center text-[12px] font-semibold text-zinc-700">
+      <p className="text-center text-[12px] font-semibold text-mk-sub">
         {fmtDay(point.day, true)}
         {partialLast && at === last && (
-          <span className="font-normal text-zinc-400"> ({t("stats.history.today")})</span>
+          <span className="font-normal text-mk-sub"> ({t("stats.history.today")})</span>
         )}
       </p>
 
@@ -207,16 +208,16 @@ function History({ url, metrics, note, partialLast = true }: Props) {
         ))}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 w-px bg-zinc-400/70"
+          className="pointer-events-none absolute inset-y-0 w-px bg-mk-line/70"
           style={{ left: `${xPct}%` }}
         />
       </div>
 
-      <div className="flex justify-between text-[12px] text-zinc-400">
+      <div className="flex justify-between text-[12px] text-mk-sub">
         <span>{fmtDay(shown[0].day)}</span>
         <span>{fmtDay(shown[last].day)}</span>
       </div>
-      <p className="text-[12px] leading-snug text-zinc-400">{note}</p>
+      <p className="text-[12px] leading-snug text-mk-sub">{note}</p>
 
       {/* sr-only on a wrapper: a table ignores width: 1px and grows to its
           content, so on its own it widened the page on small phones. */}
@@ -270,13 +271,13 @@ function Panel({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between">
-        <span className="text-xs font-semibold text-zinc-700">
+        <span className="text-xs font-semibold text-mk-sub">
           {label}
-          <span className="ml-1.5 font-normal tabular-nums text-zinc-400">
+          <span className="ml-1.5 font-normal tabular-nums text-mk-sub">
             {maxLabel} {fmt(max)}
           </span>
         </span>
-        <span className="mk-num text-lg leading-none text-zinc-900">{fmt(v)}</span>
+        <span className="mk-num text-lg leading-none text-mk-text">{fmt(v)}</span>
       </div>
       <div className="relative h-14">
         <svg
@@ -285,18 +286,18 @@ function Panel({
           className="absolute inset-0 h-full w-full overflow-visible"
           aria-hidden
         >
-          <line x1={0} x2={W} y1={0} y2={0} className="stroke-zinc-200" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
-          <line x1={0} x2={W} y1={H} y2={H} className="stroke-zinc-300" vectorEffect="non-scaling-stroke" />
-          <path d={area} className="fill-mine/10" />
-          <path d={line} fill="none" className="stroke-mine" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <line x1={0} x2={W} y1={0} y2={0} className="stroke-mk-line" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
+          <line x1={0} x2={W} y1={H} y2={H} className="stroke-mk-line" vectorEffect="non-scaling-stroke" />
+          <path d={area} className="fill-mk-orange/10" />
+          <path d={line} fill="none" className="stroke-mk-orange" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           {partial && (
-            <path d={partial} fill="none" className="stroke-mine" strokeWidth={2} strokeDasharray="3 3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path d={partial} fill="none" className="stroke-mk-orange" strokeWidth={2} strokeDasharray="3 3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           )}
         </svg>
         {v !== null && (
           <span
             aria-hidden
-            className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-mine"
+            className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-mk-surface bg-mk-orange"
             style={{ left: `${(at / last) * 100}%`, top: `${(1 - v / scale) * 100}%` }}
           />
         )}

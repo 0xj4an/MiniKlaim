@@ -1,6 +1,7 @@
 "use client";
 
-import { CloseButton } from "@/app/CloseButton";
+import { Sheet } from "@/app/ChallengeBits";
+import { Icon } from "@/app/Icon";
 import { useLocale } from "@/lib/i18n";
 
 /**
@@ -9,58 +10,64 @@ import { useLocale } from "@/lib/i18n";
  * primary action; starting anyway is still one tap, as it is for everyone
  * else after the 12 s signal wait.
  *
- * Same overlay as ChallengeReminder (z-40, bottom sheet on phones). The close
- * X and the backdrop mean "wait".
+ * The same sheet as the weekly challenge. The close X, the backdrop and
+ * Escape all mean "wait".
  */
 export function FirstRunCoach({
+  accuracyM,
   onWait,
   onStartAnyway,
 }: {
+  /** The phone's current accuracy in metres, when it has reported one. */
+  accuracyM: number | null;
   onWait: () => void;
   onStartAnyway: () => void;
 }) {
   const { t } = useLocale();
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center"
-      onClick={onWait}
+    <Sheet
+      open
+      onClose={onWait}
+      closeLabel={t("run.coach.wait")}
+      labelledBy="first-run-coach-title"
+      topGap={72}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="first-run-coach-title"
-        className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <CloseButton
-          onClick={onWait}
-          label={t("run.coach.wait")}
-          className="absolute top-3 right-3"
-        />
-        <p
+      <div className="flex flex-col items-center text-center">
+        <span
+          aria-hidden
+          className="bg-mk-me-tint text-mk-orange-text flex h-12 w-12 items-center justify-center rounded-2xl"
+        >
+          <Icon name="pin" className="h-7 w-7" />
+        </span>
+        <h2
           id="first-run-coach-title"
-          className="px-8 text-center text-base font-bold text-zinc-900"
+          className="mk-title text-mk-text mt-3 text-[1.5rem] leading-tight"
         >
           {t("run.coach.title")}
-        </p>
-        <p className="mt-2 text-center text-sm text-zinc-600">
+        </h2>
+        <p className="text-mk-sub mt-2 max-w-[19rem] text-[15px] leading-snug">
           {t("run.coach.body")}
         </p>
+        {accuracyM !== null && (
+          <span className="bg-mk-well text-mk-sub mt-3 rounded-full px-3 py-1 text-[13px] leading-none font-semibold">
+            {t("run.coach.now").replace("{m}", String(accuracyM))}
+          </span>
+        )}
         <button
           type="button"
           onClick={onWait}
-          className="mt-5 block w-full rounded-full bg-violet-700 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-violet-800"
+          className="mk-btn mt-5 w-full px-4"
         >
           {t("run.coach.wait")}
         </button>
         <button
           type="button"
           onClick={onStartAnyway}
-          className="mt-2 block w-full px-4 py-2 text-center text-sm font-medium text-zinc-600"
+          className="mk-btn mk-btn-sm mk-btn-ghost mt-3 px-4"
         >
           {t("run.start.anyway")}
         </button>
       </div>
-    </div>
+    </Sheet>
   );
 }

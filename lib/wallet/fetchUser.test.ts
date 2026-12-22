@@ -1,0 +1,67 @@
+import { describe, expect, it, vi } from "vitest";
+import { fetchUser, needsFirstName, USER_FETCH_TRIES } from "./fetchUser";
+import type { User } from "./useUser";
+
+const named: User = { address: "0xabc", username: "runner", createdAt: "2026-12-01T00:00:00Z", lastRunAt: null };
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const noSleep = async () => {};
+
+describe("fetchUser", () => {
+  it("answers known with the player", async () => {
+    const fetchImpl = vi.fn(async () => json(200, { user: named }));
+    expect(await fetchUser("0xABC", "celo", { fetchImpl, sleep: noSleep })).toEqual({ status: "known", user: named });
+    expect(fetchImpl).toHaveBeenCalledWith("/api/users/0xabc?chain=celo");
+  });
+
+  it("answers known with null for a new wallet", async () => {
+    const fetchImpl = vi.fn(async () => json(200, { user: null }));
+    expect(await fetchUser("0xabc", "celo", { fetchImpl, sleep: noSleep })).toEqual({ status: "known", user: null });
+  });
+
+  it("asks again after a 503 and uses the answer that comes", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json(503, { error: "slow, try again" }))
+      .mockResolvedValueOnce(json(200, { user: named }));
+    expect(await fetchUser("0xabc", "celo", { fetchImpl, sleep: noSleep })).toEqual({ status: "known", user: named });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("three 503s give unknown, never user null", async () => {
+    const fetchImpl = vi.fn(async () => json(503, { error: "slow, try again" }));
+    const r = await fetchUser("0xabc", "celo", { fetchImpl, sleep: noSleep });
+    expect(r.status).toBe("unknown");
+    expect(fetchImpl).toHaveBeenCalledTimes(USER_FETCH_TRIES);
+  });
+
+  it("a network error or a 500 gives unknown", async () => {
+    const offline = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    expect((await fetchUser("0xabc", "celo", { fetchImpl: offline, sleep: noSleep })).status).toBe("unknown");
+    const broken = vi.fn(async () => json(500, { error: "boom" }));
+    expect((await fetchUser("0xabc", "celo", { fetchImpl: broken, sleep: noSleep })).status).toBe("unknown");
+    expect(broken).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops retrying once the caller is gone", async () => {
+    const fetchImpl = vi.fn(async () => json(503, {}));
+    await fetchUser("0xabc", "celo", { fetchImpl, sleep: noSleep, cancelled: () => true });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("needsFirstName", () => {
+  it("asks only when the server said there is no name", () => {
+    expect(needsFirstName("known", null)).toBe(true);
+    expect(needsFirstName("known", { ...named, username: null })).toBe(true);
+    expect(needsFirstName("known", named)).toBe(false);
+  });
+
+  it("never asks while loading or when the server did not answer", () => {
+    expect(needsFirstName("unknown", null)).toBe(false);
+    expect(needsFirstName("loading", null)).toBe(false);
+    expect(needsFirstName("idle", null)).toBe(false);
+  });
+});

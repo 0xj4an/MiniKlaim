@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { HexCheck, HexRing } from "@/app/Hex";
 import { useEffect, useRef, useState } from "react";
 import { BadgeArt } from "@/app/BadgeGroups";
@@ -51,6 +52,7 @@ export function Sheet({
   onClose,
   closeLabel,
   labelledBy,
+  topGap,
   children,
 }: {
   open: boolean;
@@ -58,6 +60,11 @@ export function Sheet({
   closeLabel: string;
   /** Id of the element that names the dialog. */
   labelledBy?: string;
+  /**
+   * Let the sheet rise to this many px from the top of the screen instead
+   * of stopping under the home band (a sheet whose action must fit).
+   */
+  topGap?: number;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -79,6 +86,7 @@ export function Sheet({
       onClose={onClose}
       closeLabel={closeLabel}
       labelledBy={labelledBy}
+      topGap={topGap}
     >
       {children}
     </SheetPanel>
@@ -108,14 +116,20 @@ function SheetPanel({
   onClose,
   closeLabel,
   labelledBy,
+  topGap,
   children,
 }: {
   onClose: () => void;
   closeLabel: string;
   labelledBy?: string;
+  topGap?: number;
   children: React.ReactNode;
 }) {
-  const [maxHeight] = useState(() => sheetMaxHeight(bandBottom()));
+  const [maxHeight] = useState(() =>
+    topGap === undefined
+      ? sheetMaxHeight(bandBottom())
+      : `calc(100dvh - env(safe-area-inset-top) - ${topGap}px)`,
+  );
   const [scrolled, setScrolled] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -140,21 +154,23 @@ function SheetPanel({
         aria-modal="true"
         aria-labelledby={labelledBy}
         style={{ maxHeight }}
-        className="sheet-up relative mx-auto flex max-h-[85vh] w-full max-w-md flex-col rounded-t-3xl bg-white shadow-2xl"
+        className={`sheet-up relative mx-auto flex w-full max-w-md flex-col rounded-t-3xl bg-mk-surface shadow-2xl ${
+          topGap === undefined ? "max-h-[85vh]" : ""
+        }`}
       >
         <div
-          className={`grid h-12 shrink-0 grid-cols-[44px_1fr_44px] items-center rounded-t-3xl bg-white px-1 ${
-            scrolled ? "border-b border-zinc-200" : ""
+          className={`grid h-12 shrink-0 grid-cols-[44px_1fr_44px] items-center rounded-t-3xl bg-mk-surface px-1 ${
+            scrolled ? "border-b border-mk-line" : ""
           }`}
         >
           <span />
-          <span className="h-1.5 w-11 justify-self-center rounded-full bg-zinc-300" />
+          <span className="h-1.5 w-11 justify-self-center rounded-full bg-mk-line" />
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-zinc-600"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-mk-sub"
           >
             <svg
               width="20"
@@ -196,15 +212,19 @@ export function Chest({
       aria-label={label}
       className="flex flex-col items-center gap-1 rounded-xl px-6 py-2"
     >
-      <span aria-hidden className="chest-wobble text-7xl leading-none">
-        🎁
-      </span>
-      <span className="text-sm font-semibold text-violet-800">{label}</span>
+      <Icon name="gift" className="chest-wobble h-20 w-20 text-mk-reto-text" />
+      <span className="text-sm font-semibold text-mk-reto-text">{label}</span>
     </button>
   );
 }
 
-const CONFETTI = ["#7c3aed", "#10b981", "#f59e0b", "#ec4899", "#3b82f6"];
+const CONFETTI = [
+  "var(--mk-orange)",
+  "var(--mk-sun)",
+  "var(--mk-reto)",
+  "var(--mk-guard)",
+  "var(--mk-rival)",
+];
 
 /** A short burst of confetti over the parent (which must be `relative`). */
 export function Confetti() {
@@ -267,7 +287,7 @@ export function MissionRows({
   badgeLabel?: string;
 }) {
   return (
-    <ul className="border-t border-zinc-200">
+    <ul className="border-t border-mk-line">
       {items.map((m) => {
         const pct = Math.round(
           (m.status === "missing" ? Math.max(0, Math.min(1, m.fraction)) : 1) *
@@ -276,12 +296,12 @@ export function MissionRows({
         return (
           <li
             key={m.id}
-            className="flex items-start gap-3 border-b border-zinc-200 py-3"
+            className="flex items-start gap-3 border-b border-mk-line py-3"
           >
             {m.status === "held" ? (
-              <HexCheck className="mt-0.5 h-6 w-[22px] shrink-0 text-reto" />
+              <HexCheck className="mt-0.5 h-6 w-[22px] shrink-0 text-mk-reto-text" />
             ) : m.icon === "run" ? (
-              <HexRing className="mt-0.5 h-6 w-[22px] shrink-0 text-zinc-400" />
+              <HexRing className="mt-0.5 h-6 w-[22px] shrink-0 text-mk-sub" />
             ) : (
               <span className="mt-0.5 shrink-0">
                 <BadgeArt id={m.id} unlocked={m.status !== "missing"} size={24} />
@@ -290,16 +310,16 @@ export function MissionRows({
             <span className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="flex items-start justify-between gap-2">
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[15px] leading-snug font-medium text-zinc-900">
+                  <span className="text-[15px] leading-snug font-medium text-mk-text">
                     {m.icon !== "run" && badgeLabel && (
-                      <span className="mr-1.5 inline-block rounded-full bg-zinc-100 px-2 py-0.5 align-[1px] text-[11px] leading-none font-semibold text-zinc-600">
+                      <span className="mr-1.5 inline-block rounded-full bg-mk-well px-2 py-0.5 align-[1px] text-[11px] leading-none font-semibold text-mk-sub">
                         {badgeLabel}
                       </span>
                     )}
                     {m.name}
                   </span>
                   {m.desc && m.icon !== "run" && (
-                    <span className="text-[13px] leading-snug text-zinc-500">
+                    <span className="text-[13px] leading-snug text-mk-sub">
                       {m.desc}
                     </span>
                   )}
@@ -307,23 +327,23 @@ export function MissionRows({
                 {m.status === "claim" ? (
                   <a
                     href="/me"
-                    className="shrink-0 self-start rounded-full bg-violet-100 px-2.5 py-1 text-[13px] font-semibold text-reto"
+                    className="mk-btn mk-btn-sm mk-btn-reto shrink-0 self-start px-3 text-base"
                   >
                     {claimLabel}
                   </a>
                 ) : (
                   <span
-                    className={`min-w-[2.5rem] shrink-0 self-start pt-0.5 text-right text-[13px] tabular-nums ${m.status === "held" ? "font-semibold text-guard" : "text-zinc-500"}`}
+                    className={`min-w-[2.5rem] shrink-0 self-start pt-0.5 text-right text-[13px] tabular-nums ${m.status === "held" ? "font-semibold text-mk-guard-text" : "text-mk-sub"}`}
                   >
                     {m.short}
                   </span>
                 )}
               </span>
               {m.status !== "held" && (
-                <span className="block h-1.5 overflow-hidden rounded-full bg-zinc-200">
+                <span className="block h-1.5 overflow-hidden rounded-full bg-mk-well">
                   <span
                     className={`block h-full rounded-full ${
-                      m.status === "claim" ? "bg-amber-500" : "bg-violet-600"
+                      m.status === "claim" ? "bg-mk-sun" : "bg-mk-reto"
                     }`}
                     style={{ width: `${pct}%` }}
                   />

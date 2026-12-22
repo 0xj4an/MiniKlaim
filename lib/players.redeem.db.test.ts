@@ -13,7 +13,7 @@ const W2 = "0x00000000000000000000000000000000000000f2";
 const CODE = "TESTLNK1";
 
 // The chain answer: a successful 0-value tx to the verifier from `from`.
-const chainTx = vi.hoisted(() => ({ from: "" }));
+const chainTx = vi.hoisted(() => ({ from: "", input: "" }));
 vi.mock("viem", async (orig) => {
   const real = await orig<typeof import("viem")>();
   return {
@@ -23,7 +23,7 @@ vi.mock("viem", async (orig) => {
       getTransaction: async () => ({
         from: chainTx.from,
         to: (await import("@/lib/onchain/chains")).getChain("celo").linkVerifier,
-        input: real.keccak256(real.toBytes("TESTLNK1")),
+        input: chainTx.input || real.keccak256(real.toBytes("TESTLNK1")),
       }),
     }),
   };
@@ -48,6 +48,16 @@ describe.skipIf(!url)("redeemLinkCode", () => {
       await client`delete from players where id = ${player}`;
       await client.end();
     }
+  });
+
+  it("does not take a re-key tx as a link", async () => {
+    const { redeemLinkCode } = await import("./players");
+    const { rekeyPayload } = await import("./ownerKeyRekeyRules");
+    chainTx.from = W2;
+    chainTx.input = rekeyPayload(42220, W2, "5b0f6f7e-4a2b-4c1d-9e8f-0123456789ab");
+    const res = await redeemLinkCode(CODE, "celo", keccak256(toBytes("tx0")));
+    chainTx.input = "";
+    expect(res).toEqual({ ok: false, reason: "tx-wrong-data" });
   });
 
   it("refuses a code redeemed in the wallet that made it, and keeps the code", async () => {
