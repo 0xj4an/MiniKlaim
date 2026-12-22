@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { challenges, hexActions, hexes, runs, users } from "@/lib/db/schema";
 import { cellToLatLng } from "h3-js";
 import { checkAirborneBatch, snapshotGround, type FlightProof } from "@/lib/runs/flightCheck";
-import { BEARING_MIN_KM, bearingDeg, distanceKm } from "@/lib/runs/flightMatch";
+import { BEARING_MIN_KM, bearingDeg, distanceKm, phoneAltitudeOf } from "@/lib/runs/flightMatch";
 import { flightCallsToday } from "@/lib/runs/flightSources";
 import { cityForHex } from "@/lib/geo/city";
 import { countryForHex } from "@/lib/geo/country";
@@ -140,6 +140,9 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
       accuracy?: number;
       /** How long the block waited on the phone before this upload, ms. */
       ageMs?: number;
+      /** Plane runs only (B025b): coords.altitude and altitudeAccuracy, metres. Not stored. */
+      altitude?: unknown;
+      altitudeAccuracy?: unknown;
     }>;
   };
 
@@ -429,6 +432,9 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
       bearing,
       // Rule 7 looks at the runs of every linked wallet of the player.
       player: [...playerAddresses],
+      // Rule 5: the phone's altitude at the batch end, metres to feet. Used
+      // for this check only, never stored; missing or junk skips the rule.
+      phone: phoneAltitudeOf(items),
     }).catch((e: unknown) => {
       log.error("declared flight check failed", {
         runId: id,
