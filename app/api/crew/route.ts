@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAddress } from "viem";
+import { ensureCrewWeek } from "@/lib/crew/autoWeek";
 import { crewVisible } from "@/lib/crew/publicGate";
 import { crewFor, playerIdOf } from "@/lib/crew/read";
 import { INSTALL_ID_HEADER, installHash } from "@/lib/installId";
@@ -13,7 +14,8 @@ export const dynamic = "force-dynamic";
  * joined (B016). Private, so it needs this phone's owner key for the wallet.
  * Hold reasons never leave the server: a held crew only shows underReview.
  * Before CREW_PUBLIC_FROM, 404 outside the preview list. An x-install-id
- * header records the phone (hash only) for the same-device hold.
+ * header records the phone (hash only) for the same-device hold. The first
+ * crew read after Monday 00:00Z also stores the week that closed (B080).
  */
 export async function GET(request: Request) {
   const address = (new URL(request.url).searchParams.get("address") ?? "").toLowerCase();
@@ -23,6 +25,7 @@ export async function GET(request: Request) {
   if (!crewVisible(address)) {
     return NextResponse.json({ error: "not-found" }, { status: 404 });
   }
+  void ensureCrewWeek();
   if (!(await requestHasOwnerKey(request, address))) {
     return NextResponse.json(
       { error: "this phone cannot act for this wallet", code: "proof-needed" },

@@ -42,6 +42,11 @@ export async function writeCrewWeek(
   now: Date = new Date(),
 ): Promise<{ ok: true; crews: number } | { reason: "not-closed" | "already-built" }> {
   if (week >= crewWeekOf(now)) return { reason: "not-closed" };
+  // Cheap check first: a crew read calls this after every server start.
+  const built = (await db.execute(
+    sql`SELECT 1 FROM crew_weeks WHERE week_start = ${week}::date`,
+  )) as unknown as unknown[];
+  if (built.length > 0) return { reason: "already-built" };
   const rows = await crewWeekRows(week);
   return db.transaction(async (tx) => {
     const ins = (await tx.execute(sql`

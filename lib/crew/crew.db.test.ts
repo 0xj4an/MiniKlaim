@@ -157,6 +157,20 @@ describe.skipIf(!url)("crew v1 (database)", () => {
     await client!`update crew_weekly set held = false where recruiter_player = ${ids.r}`;
   });
 
+  it("stores the closed week at the first crew read after Monday, once", async () => {
+    const { ensureCrewWeek, resetCrewWeekForTests } = await import("./autoWeek");
+    resetCrewWeekForTests();
+    const monday = new Date("2031-01-20T00:00:01Z");
+    await Promise.all([ensureCrewWeek(monday), ensureCrewWeek(monday)]);
+    resetCrewWeekForTests(); // a second server
+    await ensureCrewWeek(new Date("2031-01-20T00:05:00Z"));
+    const weeks = await client!`select reviewed_at from crew_weeks where week_start = '2031-01-13'`;
+    expect(weeks).toHaveLength(1);
+    expect(weeks[0].reviewed_at).toBeNull();
+    const [n] = await client!`select count(*)::int as n from crew_weekly where week_start = '2031-01-13'`;
+    expect(n.n).toBeGreaterThan(0);
+  });
+
   it("deleting a recruiter drops their crew rows and clears the members' link", async () => {
     await client!`delete from player_wallets where player_id = ${ids.o}`;
     await client!`delete from players where id = ${ids.o}`;
