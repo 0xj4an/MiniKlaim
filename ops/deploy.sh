@@ -28,9 +28,14 @@ COMPOSE_DIR="/home/0xj4an/docker/0xj4an-personal"
 if [ "${DEPLOY_REEXEC:-}" != "1" ]; then
   COPY="$(mktemp /tmp/miniklaim-deploy.XXXXXX.sh)"
   cat "$0" > "$COPY"
-  trap 'rm -f "$COPY"' EXIT
   DEPLOY_REEXEC=1 exec bash "$COPY" "$@"
 fi
+# The copy removes itself when it ends. A trap set before the exec above
+# would be lost with the shell it belongs to, so it is set here, in the copy,
+# and only for a file this script made (never the clone's own deploy.sh).
+case "$0" in
+  /tmp/miniklaim-deploy.*.sh) trap 'rm -f "$0"' EXIT ;;
+esac
 
 cd "$CLONE"
 git fetch origin
