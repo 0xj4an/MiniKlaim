@@ -7,7 +7,7 @@ import { latLngToCell } from "h3-js";
 // for gl1), so this import must never pull a bundle at module scope.
 import type * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import Link from "next/link";
+import { HomeLink } from "@/app/HomeLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { track, trackLimited } from "@/lib/analytics";
 import { isMoveMode, type MoveMode, moveMode } from "@/lib/runs/moveMode";
@@ -2808,12 +2808,9 @@ export default function RunPage() {
           />
         </div>
       )}
-      <Link
-        href="/"
-        className="mk-tile absolute top-3 left-3 z-10 px-3 py-1.5 text-sm font-semibold text-mk-text"
-      >
-        ← {t("common.back")}
-      </Link>
+      <div className="absolute top-3 left-3 z-10">
+        <HomeLink />
+      </div>
       {mounted && address && user?.username && (
         <div className="mk-flat absolute top-3 right-3 z-10 px-3 py-1.5 text-sm text-mk-sub">
           <span>

@@ -253,6 +253,13 @@
       "when": 1797915137132,
       "tag": "0035_owner_key_challenges",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797919573626,
+      "tag": "0036_hex_losses_actor_idx",
+      "breakpoints": true
     }
   ]
 }

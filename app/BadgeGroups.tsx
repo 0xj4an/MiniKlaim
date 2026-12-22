@@ -187,7 +187,7 @@ export function CompactBadgeGroups({
 }) {
   const earned = new Set(earnedIds);
   return (
-    <div className="grid grid-cols-4 gap-x-1 gap-y-2">
+    <div className="grid grid-cols-3 gap-x-1 gap-y-2">
       {BADGE_GROUPS.map((group) => {
         const got = group.ids.filter((id) => earned.has(id));
         const top = got[got.length - 1];
