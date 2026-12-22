@@ -8,6 +8,7 @@ import {
   type MemberInput,
   memberView,
   rankOf,
+  weekRange,
   weekScore,
 } from "@/lib/crew/rules";
 
@@ -46,7 +47,35 @@ type MemberRow = {
   joined_at: Date;
   clicked_at: Date | null;
   name: string | null;
+  device_keys: string[] | null;
 };
+
+/** Owner key hashes (one per phone) of a player's wallets. */
+const DEVICE_KEYS = (player: SQL) => sql`(SELECT array_agg(DISTINCT u.owner_key_hash)
+  FROM player_wallets w JOIN users u ON u.address = w.address
+  WHERE w.player_id = ${player} AND u.owner_key_hash IS NOT NULL)`;
+
+async function deviceKeysOf(playerIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (playerIds.length === 0) return out;
+  const found = await rows<{ id: string; keys: string[] | null }>(sql`
+    SELECT p.id::text AS id, ${DEVICE_KEYS(sql`p.id`)} AS keys
+    FROM players p WHERE p.id::text IN (${list(playerIds)})`);
+  for (const r of found) out.set(r.id, r.keys ?? []);
+  return out;
+}
+
+/** The automatic holds of one crew (rules.holdReasons). */
+function crewHolds(ms: MemberRow[], recruiterKeys: string[]): string[] {
+  return holdReasons(
+    ms.map((m) => ({
+      joinedAt: new Date(m.joined_at),
+      clickedAt: m.clicked_at ? new Date(m.clicked_at) : null,
+      deviceKeys: m.device_keys ?? [],
+    })),
+    recruiterKeys,
+  );
+}
 
 /** Every player who joined one of these crews, with a display name. */
 async function membersOf(recruiters: string[] | "all"): Promise<MemberRow[]> {
@@ -62,7 +91,8 @@ async function membersOf(recruiters: string[] | "all"): Promise<MemberRow[]> {
       p.referred_clicked_at AS clicked_at,
       (SELECT u.username FROM player_wallets w JOIN users u ON u.address = w.address
         WHERE w.player_id = p.id AND u.username IS NOT NULL
-        ORDER BY w.is_primary DESC LIMIT 1) AS name
+        ORDER BY w.is_primary DESC LIMIT 1) AS name,
+      ${DEVICE_KEYS(sql`p.id`)} AS device_keys
     FROM players p WHERE ${where}`);
 }
 
@@ -113,17 +143,13 @@ export async function allCrews(week: string, now: Date): Promise<CrewFigures[]> 
     l.push(m);
     byCrew.set(m.recruiter, l);
   }
+  const keys = await deviceKeysOf([...byCrew.keys()]);
   return [...byCrew.entries()].map(([recruiter, ms]) => {
     const ins = inputs(ms, runs);
     return {
       recruiter,
       members: ins,
-      holds: holdReasons(
-        ms.map((m) => ({
-          joinedAt: new Date(m.joined_at),
-          clickedAt: m.clicked_at ? new Date(m.clicked_at) : null,
-        })),
-      ),
+      holds: crewHolds(ms, keys.get(recruiter) ?? []),
       score: weekScore(ins, week, now),
     };
   });
@@ -205,7 +231,9 @@ export async function crewFor(
 /**
  * Badges 56-63 (B019), for Onchain: counted recruits and the crew's capped
  * lifetime blocks for a recruiter, and whether the player is a counted member
- * of a crew. Held crews give nothing.
+ * of a crew. Only weeks Trust and Safety reviewed count: figures stop at the
+ * end of the last reviewed week (none reviewed: nothing). A crew held now
+ * (automatic holds) or held at any review gives nothing.
  */
 export async function crewBadgeStats(
   playerId: string,
@@ -214,23 +242,30 @@ export async function crewBadgeStats(
   const [me] = await rows<{ recruiter: string | null }>(
     sql`SELECT referred_by_player::text AS recruiter FROM players WHERE id::text = ${playerId}`,
   );
+  const out = { countedRecruits: 0, crewBlocks: 0, crewMember: false };
+  const [last] = await rows<{ week: string | null }>(sql`
+    SELECT max(week_start)::text AS week FROM crew_weeks WHERE reviewed_at IS NOT NULL`);
+  if (!last?.week) return out;
+  const cutoff = new Date(weekRange(last.week).end.getTime() - 1);
+  const at = now < cutoff ? now : cutoff;
   const ids = [playerId, ...(me?.recruiter ? [me.recruiter] : [])];
   const members = await membersOf(ids);
   const runs = await cleanRunsOf(members);
-  const week = crewWeekOf(now);
+  const keys = await deviceKeysOf(ids);
+  const reviewHeld = new Set(
+    (
+      await rows<{ id: string }>(sql`
+        SELECT DISTINCT recruiter_player::text AS id FROM crew_weekly
+        WHERE held AND recruiter_player::text IN (${list(ids)})`)
+    ).map((r) => r.id),
+  );
+  const week = crewWeekOf(at);
   const crewOf = (recruiter: string) => {
     const ms = members.filter((m) => m.recruiter === recruiter);
-    const held =
-      holdReasons(
-        ms.map((m) => ({
-          joinedAt: new Date(m.joined_at),
-          clickedAt: m.clicked_at ? new Date(m.clicked_at) : null,
-        })),
-      ).length > 0;
-    return { held, views: inputs(ms, runs).map((m) => memberView(m, week, now)) };
+    const held = reviewHeld.has(recruiter) || crewHolds(ms, keys.get(recruiter) ?? []).length > 0;
+    return { held, views: inputs(ms, runs).map((m) => memberView(m, week, at)) };
   };
   const own = crewOf(playerId);
-  const out = { countedRecruits: 0, crewBlocks: 0, crewMember: false };
   if (!own.held) {
     out.countedRecruits = own.views.filter((v) => v.countedAt).length;
     out.crewBlocks = own.views.reduce((s, v) => s + v.lifetimeBlocks, 0);
