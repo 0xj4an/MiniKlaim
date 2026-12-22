@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { MAINTENANCE } from "@/lib/maintenance";
+import { hasBadRunId } from "@/lib/runs/runId";
 
 const rateLimits = new Map<
   string,
@@ -31,6 +32,12 @@ export function middleware(request: NextRequest) {
     pathname === "/api/ready"
   ) {
     return NextResponse.next();
+  }
+
+  // A run route with an id that is not a uuid can match no run: answer 400
+  // here instead of letting the query throw a 500 (B027).
+  if (hasBadRunId(pathname)) {
+    return NextResponse.json({ error: "invalid_run_id" }, { status: 400 });
   }
 
   if (
