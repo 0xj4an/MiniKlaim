@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { runs } from "@/lib/db/schema";
 import { BLOCK_STEP_M, LATE_MAX_BLOCKS, idleCeilingKmh } from "@/lib/runs/lateClaims";
+import { labelEndedRun } from "@/lib/runs/labelRun";
 import { MOVE_MODES } from "@/lib/runs/moveMode";
 
 type Db = PgDatabase<PgQueryResultHKT, Record<string, never>>;
@@ -19,6 +20,11 @@ export type ClosedRun = {
   mintStatus: string | null;
   lastClaimAt: Date | null;
   lateAllowance: number | null;
+  userAddress: string;
+  distanceMeters: number;
+  serverDistanceMeters: number;
+  declaredMode: string | null;
+  maxSustainedKmh: number | null;
 };
 
 /**
@@ -26,6 +32,8 @@ export type ClosedRun = {
  * none) for `idleHours`. The run ends at its last block, or `idleHours` after
  * the start when it has none, so the duration in history stays honest, and
  * it is marked auto_closed_at. A long run that keeps capturing stays open.
+ * Each closed run then gets its move mode and the fast-travel watch, like a
+ * run the phone finished (B085: these used to keep move_mode null).
  */
 export async function closeIdleRuns(
   database: Db,
@@ -41,7 +49,7 @@ export async function closeIdleRuns(
     `case ${MOVE_MODES.map((m) => `when declared_mode = '${m}' then ${idleCeilingKmh(m)}`).join(" ")} else ${idleCeilingKmh(null)} end`,
   );
   const gapHours = sql`greatest(0, extract(epoch from (${now.toISOString()}::timestamptz - coalesce(${runs.lastClaimAt}, ${runs.startedAt})))) / 3600.0`;
-  return database
+  const closed = await database
     .update(runs)
     .set({
       endedAt: sql`coalesce(${runs.lastClaimAt}, ${runs.startedAt} + interval '${hours} hours')`,
@@ -63,5 +71,12 @@ export async function closeIdleRuns(
       mintStatus: runs.mintStatus,
       lastClaimAt: runs.lastClaimAt,
       lateAllowance: runs.lateAllowance,
+      userAddress: runs.userAddress,
+      distanceMeters: runs.distanceMeters,
+      serverDistanceMeters: runs.serverDistanceMeters,
+      declaredMode: runs.declaredMode,
+      maxSustainedKmh: runs.maxSustainedKmh,
     });
+  for (const run of closed) await labelEndedRun(database, run, "auto-close");
+  return closed;
 }
