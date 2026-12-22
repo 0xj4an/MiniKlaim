@@ -633,6 +633,13 @@ export const dictionaries = {
     "challenge.reminder.run":
       "One run that claims a block earns them. Then claim them.",
     "challenge.reminder.ctaClaim": "Claim my badges",
+    "challenge.reminder.ctaClaim.one": "Claim my badge",
+    "challenge.reminder.body.one":
+      "You paid the entry for the weekly challenge, but 1 of its {m} badges is still missing. Only players holding all of them enter the draw.",
+    "challenge.reminder.claim.one":
+      "You already earned it: claim it and you are in.",
+    "challenge.reminder.run.one":
+      "One run that claims a block earns it. Then claim it.",
     "challenge.reminder.ctaRun": "Start a run",
     "challenge.reminder.later": "Later",
     "challenge.comeback.title": "This week's challenge is open",
@@ -669,9 +676,10 @@ export const dictionaries = {
     "challenge.qualifiedMissions.one":
       "{n} of 1 entrant has completed every mission so far.",
     "challenge.notInYetMissions":
-      "You paid the entry, but you are not in the draw yet: {n} missions to go.",
+      "You paid the entry, but you are not in the draw yet: {n} to go.",
     "challenge.notInYetMissions.one":
-      "You paid the entry, but you are not in the draw yet: 1 mission to go.",
+      "You paid the entry, but you are not in the draw yet: 1 to go.",
+    "challenge.nudge.claimBadge": "Claim your {badge} badge to enter",
     "challenge.inDrawMissions": "You are in the draw: every mission is done.",
     "challenge.enteredMissions":
       "You are in the draw if every mission is done at the close.",
@@ -679,6 +687,10 @@ export const dictionaries = {
       "You paid the entry for the weekly challenge, but {n} of its {m} missions are still open. Only players who complete all of them enter the draw.",
     "challenge.reminder.runMissions":
       "Keep playing: every run this week moves them.",
+    "challenge.reminder.runMissions.one":
+      "Keep playing: every run this week moves it.",
+    "challenge.reminder.bodyMissions.one":
+      "You paid the entry for the weekly challenge, but 1 of its {m} missions is still open. Only players who complete all of them enter the draw.",
     "challenge.noFunds": "You need {amount} in your wallet to enter.",
     "challenge.addCash": "Add {amount} in MiniPay",
     "challenge.addCashThen": "Then come back and tap Enter.",
@@ -1743,6 +1755,13 @@ export const dictionaries = {
     "challenge.reminder.run":
       "Una ruta que capture una cuadra te las da. Después reclámalas.",
     "challenge.reminder.ctaClaim": "Reclamar mis insignias",
+    "challenge.reminder.ctaClaim.one": "Reclamar mi insignia",
+    "challenge.reminder.body.one":
+      "Pagaste la entrada del reto semanal, pero te falta 1 de sus {m} insignias. Solo entra al sorteo quien las tiene todas.",
+    "challenge.reminder.claim.one":
+      "Ya te la ganaste: reclámala y quedas dentro.",
+    "challenge.reminder.run.one":
+      "Una ruta que capture una cuadra te la da. Después reclámala.",
     "challenge.reminder.ctaRun": "Empezar una ruta",
     "challenge.reminder.later": "Después",
     "challenge.comeback.title": "El reto de esta semana está abierto",
@@ -1779,9 +1798,10 @@ export const dictionaries = {
     "challenge.qualifiedMissions.one":
       "{n} de 1 inscrito ya completó todas las misiones.",
     "challenge.notInYetMissions":
-      "Pagaste la entrada, pero aún no estás en el sorteo: te faltan {n} misiones.",
+      "Pagaste la entrada, pero aún no estás en el sorteo: faltan {n}.",
     "challenge.notInYetMissions.one":
-      "Pagaste la entrada, pero aún no estás en el sorteo: te falta 1 misión.",
+      "Pagaste la entrada, pero aún no estás en el sorteo: falta 1.",
+    "challenge.nudge.claimBadge": "Reclama tu insignia {badge} para entrar",
     "challenge.inDrawMissions": "Ya estás en el sorteo: completaste todas las misiones.",
     "challenge.enteredMissions":
       "Estás en el sorteo si completas todas las misiones antes del cierre.",
@@ -1789,6 +1809,10 @@ export const dictionaries = {
       "Pagaste la entrada del reto semanal, pero te faltan {n} de sus {m} misiones. Solo entra al sorteo quien las completa todas.",
     "challenge.reminder.runMissions":
       "Sigue jugando: cada ruta de esta semana las mueve.",
+    "challenge.reminder.runMissions.one":
+      "Sigue jugando: cada ruta de esta semana la mueve.",
+    "challenge.reminder.bodyMissions.one":
+      "Pagaste la entrada del reto semanal, pero te falta 1 de sus {m} misiones. Solo entra al sorteo quien las completa todas.",
     "challenge.noFunds": "Necesitas {amount} en tu wallet para entrar.",
     "challenge.addCash": "Cargar {amount} en MiniPay",
     "challenge.addCashThen": "Luego vuelve y toca Entrar.",

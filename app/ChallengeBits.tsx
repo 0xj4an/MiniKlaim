@@ -280,9 +280,12 @@ export function MissionRows({
   items,
   claimLabel,
   badgeLabel,
+  onClaim,
 }: {
   items: HexMissionData[];
   claimLabel: string;
+  /** Opens the badge claim flow in place; without it the chip links to /me. */
+  onClaim?: (badgeId: number) => void;
   /** Small chip before a badge mission's name. */
   badgeLabel?: string;
 }) {
@@ -324,7 +327,15 @@ export function MissionRows({
                     </span>
                   )}
                 </span>
-                {m.status === "claim" ? (
+                {m.status === "claim" && onClaim ? (
+                  <button
+                    type="button"
+                    onClick={() => onClaim(m.id)}
+                    className="shrink-0 self-start rounded-full bg-violet-100 px-2.5 py-1 text-[13px] font-semibold text-reto"
+                  >
+                    {claimLabel}
+                  </button>
+                ) : m.status === "claim" ? (
                   <a
                     href="/me"
                     className="mk-btn mk-btn-sm mk-btn-reto shrink-0 self-start px-3 text-base"
