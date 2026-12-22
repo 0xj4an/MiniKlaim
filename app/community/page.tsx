@@ -428,7 +428,7 @@ function TopColorDot({ rank }: { rank: number }) {
     <span
       aria-hidden
       className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-mk-surface"
-      style={{ backgroundColor: color }}
+      style={{ backgroundColor: `var(--mk-top-${rank})` }}
     />
   );
 }

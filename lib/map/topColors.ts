@@ -1,21 +1,45 @@
 /**
  * One color per player in the top 10 of the leaderboard, painted on their
- * blocks instead of the gray used for other players, and shown next to their
- * name on /community. Rank 1 gets the first color. None of them is orange
- * (your own blocks), red (this run) or gray (everyone else).
+ * blocks instead of the rival pink, and shown next to their name on
+ * /community. Rank 1 gets the first color. Kit tokens --mk-top-1 to 10:
+ * none is mine orange, rival pink, guard green or the sun flag.
  */
 export const TOP_COLORS = [
-  "#2563EB", // blue
-  "#16A34A", // green
-  "#9333EA", // purple
-  "#DB2777", // pink
-  "#0891B2", // cyan
-  "#CA8A04", // gold
-  "#65A30D", // lime
-  "#1E3A8A", // navy
-  "#C026D3", // magenta
-  "#0F766E", // dark teal
+  "#2D6BE0",
+  "#7A45E0",
+  "#0E8FA6",
+  "#B07A0A",
+  "#4B8B1F",
+  "#8A5A3C",
+  "#1F86C9",
+  "#5B4FA8",
+  "#A23E48",
+  "#4E6A85",
 ] as const;
+
+/** The same ten in dark, by rank. */
+export const TOP_COLORS_DARK = [
+  "#5B8EF0",
+  "#A07CF0",
+  "#3BC0D6",
+  "#D9A53A",
+  "#7DBF4A",
+  "#C08A68",
+  "#5AB4EE",
+  "#8C82D6",
+  "#D27079",
+  "#8AA3BC",
+] as const;
+
+/**
+ * The dark value of a top-10 color, or "" for anything else. Block features
+ * carry both (topColor, topColorDark); the map's theme swap picks the field.
+ */
+export function topColorDark(color: string | null | undefined): string {
+  if (!color) return "";
+  const i = (TOP_COLORS as readonly string[]).indexOf(color);
+  return i < 0 ? "" : TOP_COLORS_DARK[i];
+}
 
 export const TOP_COLOR_COUNT = TOP_COLORS.length;
 

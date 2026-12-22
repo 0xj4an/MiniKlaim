@@ -23,6 +23,9 @@ export function swapBlockValue(value: unknown, theme: ResolvedTheme): unknown {
     if (theme === "light" && up === BLOCK_EDGE_DARK) return BLOCK_EDGE;
     if (theme === "dark" && up === HEX_COLORS.others) return RIVAL_DARK;
     if (theme === "light" && up === RIVAL_DARK) return HEX_COLORS.others;
+    // Top-10 colors are feature data: swap which field the paint reads.
+    if (theme === "dark" && value === "topColor") return "topColorDark";
+    if (theme === "light" && value === "topColorDark") return "topColor";
     return value;
   }
   if (theme === "dark" && value === OTHERS_FILL) return OTHERS_FILL_DARK;
@@ -36,6 +39,7 @@ const PROPS: Record<string, PaintProp[]> = {
   fill: ["fill-color", "fill-opacity"],
   line: ["line-color"],
   circle: ["circle-color"],
+  symbol: ["text-halo-color"],
 };
 
 export function applyBlockTheme(map: maplibregl.Map, theme: ResolvedTheme): void {

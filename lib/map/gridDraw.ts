@@ -1,4 +1,5 @@
 import type { ClaimedHexFeatureCollection } from "@/lib/map/hex";
+import { topColorDark } from "@/lib/map/topColors";
 import {
   BLOCK_EDGE,
   BLOCK_EDGE_DARK,
@@ -112,7 +113,8 @@ export function fillFor(props: {
   if (props.isReinforced) return HEX_COLORS.reinforced;
   const t = (levelOf(props.strength) - 1) / 9;
   if (props.isMine) return mixHex(HEX_COLORS.mine, LEVEL_DARK.mine, t);
-  if (props.topColor) return props.topColor;
+  if (props.topColor)
+    return theme === "dark" ? topColorDark(props.topColor) || props.topColor : props.topColor;
   return mixHex(theme === "dark" ? RIVAL_DARK : HEX_COLORS.others, LEVEL_DARK.others, t);
 }
 

@@ -74,3 +74,12 @@ describe("applyBlockTheme on first load", () => {
     expect(paint["line-color"]).toBe(BLOCK_EDGE_DARK);
   });
 });
+
+describe("swapBlockValue top-10 colors", () => {
+  it("reads the dark field in dark and back", () => {
+    const light = ["case", ["!=", ["get", "topColor"], ""], ["get", "topColor"], "#52525b"];
+    const dark = swapBlockValue(light, "dark");
+    expect(dark).toEqual(["case", ["!=", ["get", "topColorDark"], ""], ["get", "topColorDark"], "#52525b"]);
+    expect(swapBlockValue(dark, "light")).toEqual(light);
+  });
+});
