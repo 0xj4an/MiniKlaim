@@ -27,6 +27,9 @@ export type UserStats = {
   countryCount: number;
   /** Most days in one week with a 10+ block run (Regular, 66). Absent on old servers. */
   bestWeekBigRunDays?: number;
+  /** Best run that went through today's speed ceilings (badges 74-77, 89, 90, 92, 93). Absent on old servers. */
+  bestCheckedRunHexes?: number;
+  bestCheckedRunDistanceMeters?: number;
   /** Thumbnail of the player's land. Absent on old servers, null with no blocks. */
   mini?: { cells: Array<[number, number]>; blocks: number } | null;
 };
