@@ -33,27 +33,74 @@ function angleGap(a: number, b: number): number {
   return d > 180 ? 360 - d : d;
 }
 
-/** A live point match: the aircraft within this of the player. */
-export const LIVE_RADIUS_KM = 15;
-export const SPEED_LOW = 0.6;
-export const SPEED_HIGH = 1.5;
+/**
+ * B025 tolerances, signed off by Trust and Safety on 2026-12-22
+ * (equipo/reportes/trust-and-safety/2026-12-22-B025-flight-tolerance.md).
+ * A passenger's GPS sits within about 1 km of their aircraft's ADS-B fix, so
+ * 15 km let any traffic on a busy approach match.
+ */
+/** A live point match: the aircraft within this of the player, plus age slack. */
+export const LIVE_RADIUS_KM = 5;
+/** Aircraft ground speed over the run's measured speed (wind at cruise and phone noise). */
+export const SPEED_LOW = 0.75;
+export const SPEED_HIGH = 1.33;
+/** At or above this an airliner is at cruise: the run must be this fast. */
+export const HIGH_ALT_FT = 20_000;
+export const HIGH_ALT_MIN_KMH = 600;
+/** Below this it flies at most 250 kt (plus wind): the run cannot be faster. */
+export const LOW_ALT_FT = 10_000;
+export const LOW_ALT_MAX_KMH = 560;
+/** Phone altitude, when the client sends it. */
+export const PHONE_ALT_ACCURACY_M = 150;
+export const PHONE_ALT_GAP_FT = 3_000;
+export const PHONE_GROUND_FT = 1_000;
+export const AIRCRAFT_AIRBORNE_FT = 5_000;
 export const TRACK_MAX_DEG = 45;
 /** Below this the run's own bearing is noise and is not compared. */
 export const BEARING_MIN_KM = 2;
 
+/** The phone's own altitude at the fix (coords.altitude), in feet. */
+export type PhoneAltitude = { ft: number; accuracyM: number | null };
+
 /**
- * The aircraft that fits a run position seen live, or null. Airborne only;
- * the slack grows with how old the aircraft's fix is. Once a run has matched
- * an aircraft, only that same one counts (`stickTo`).
+ * Could a passenger moving at `kmh` (the server's measured speed) be on board
+ * this aircraft? Rules 2 to 5 of the B025 spec. Rule 1 (no measured speed, no
+ * proof) is the caller's: `kmh` here is always a number.
  */
-export function liveMatch(params: {
+export function passengerFits(a: Aircraft, kmh: number, phone?: PhoneAltitude | null): boolean {
+  if (a.onGround || a.altFt === null || a.gsKmh === null) return false;
+  if (!(kmh > 0)) return false;
+  const ratio = a.gsKmh / kmh;
+  if (ratio < SPEED_LOW || ratio > SPEED_HIGH) return false;
+  if (a.altFt >= HIGH_ALT_FT && kmh < HIGH_ALT_MIN_KMH) return false;
+  if (a.altFt < LOW_ALT_FT && kmh > LOW_ALT_MAX_KMH) return false;
+  if (phone) {
+    const sure = phone.accuracyM !== null && phone.accuracyM <= PHONE_ALT_ACCURACY_M;
+    if (sure && Math.abs(phone.ft - a.altFt) > PHONE_ALT_GAP_FT) return false;
+    if (phone.ft < PHONE_GROUND_FT && a.altFt > AIRCRAFT_AIRBORNE_FT) return false;
+  }
+  return true;
+}
+
+export type LiveFit = { aircraft: Aircraft; km: number };
+
+/**
+ * The aircraft that fits a run position seen live, with its distance, or
+ * null. Airborne only; the slack grows with how old the aircraft's fix is.
+ * A first match needs the run's measured speed (rule 1) and an aircraft a
+ * passenger could be on (passengerFits). Once a run has matched an aircraft,
+ * only that same one counts (`stickTo`) and being next to it is enough.
+ */
+export function liveFit(params: {
   at: Point;
   kmh: number | null;
   bearing: number | null;
   aircraft: Aircraft[];
   stickTo?: string | null;
-}): Aircraft | null {
-  let best: { a: Aircraft; km: number } | null = null;
+  phone?: PhoneAltitude | null;
+}): LiveFit | null {
+  if (!params.stickTo && (params.kmh === null || !(params.kmh > 0))) return null;
+  let best: LiveFit | null = null;
   for (const a of params.aircraft) {
     if (a.onGround) continue;
     if (params.stickTo && a.hex !== params.stickTo) continue;
@@ -61,16 +108,43 @@ export function liveMatch(params: {
     const slackKm = ((a.gsKmh ?? 0) * ageSec) / 3600;
     const km = distanceKm(params.at, a);
     if (km > LIVE_RADIUS_KM + slackKm) continue;
-    if (params.stickTo) return a;
-    if (params.kmh !== null && a.gsKmh !== null) {
-      if (a.gsKmh < SPEED_LOW * params.kmh || a.gsKmh > SPEED_HIGH * params.kmh) continue;
-    }
+    if (params.stickTo) return { aircraft: a, km };
+    if (!passengerFits(a, params.kmh as number, params.phone)) continue;
     if (params.bearing !== null && a.track !== null && angleGap(params.bearing, a.track) > TRACK_MAX_DEG) {
       continue;
     }
-    if (!best || km < best.km) best = { a, km };
+    if (!best || km < best.km) best = { aircraft: a, km };
   }
-  return best?.a ?? null;
+  return best;
+}
+
+/** liveFit without the distance. */
+export function liveMatch(params: Parameters<typeof liveFit>[0]): Aircraft | null {
+  return liveFit(params)?.aircraft ?? null;
+}
+
+/**
+ * Rule 7, one aircraft per trip: a proof on a new aircraft within this long
+ * of a proof on another one needs that other aircraft seen on the ground in
+ * between (it landed).
+ */
+export const SAME_TRIP_MS = 3 * 3_600_000;
+
+/** The other aircraft that proved this player's runs within SAME_TRIP_MS before `now`. */
+export function otherTripAircraft(
+  previous: Array<{ hex: string; at: Date }>,
+  hex: string,
+  now: Date,
+): Array<{ hex: string; at: Date }> {
+  const latest = new Map<string, Date>();
+  for (const p of previous) {
+    if (p.hex === hex) continue;
+    const age = now.getTime() - p.at.getTime();
+    if (age < 0 || age > SAME_TRIP_MS) continue;
+    const seen = latest.get(p.hex);
+    if (!seen || p.at > seen) latest.set(p.hex, p.at);
+  }
+  return [...latest].map(([h, at]) => ({ hex: h, at }));
 }
 
 /** Bookends: the same aircraft this close to the player at both ends (airports are a few km long). */

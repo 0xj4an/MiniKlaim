@@ -16,6 +16,7 @@ import {
   SUPPORT_SCREENSHOT_MAX_BYTES,
   SUPPORT_TOPICS,
   type SupportTopic,
+  sendErrorInfo,
   supportMailto,
 } from "@/lib/supportMail";
 import { useWallet } from "@/lib/wallet/useWallet";
@@ -153,7 +154,8 @@ function SupportForm({ onClose }: { onClose: () => void }) {
     body.set("context", JSON.stringify(readSupportContext()));
     body.set("website", website);
     if (detail.trim()) body.set("detail", detail.trim());
-    if (showShot && screenshot) body.set("screenshot", screenshot);
+    const withShot = showShot && screenshot !== null;
+    if (withShot) body.set("screenshot", screenshot);
     try {
       const res = await fetch("/api/support", { method: "POST", body });
       if (res.ok) {
@@ -170,10 +172,18 @@ function SupportForm({ onClose }: { onClose: () => void }) {
         setStatus("sent");
         return;
       }
-      track("support_failed", { status: res.status });
+      track("support_failed", { status: res.status, screenshot: withShot });
       setStatus(res.status === 429 ? "rate_limited" : "error");
-    } catch {
-      track("support_failed", { status: 0 });
+    } catch (err) {
+      // No answer at all: say what threw, so the next case can be told
+      // apart (offline, aborted, a body the browser refused to send).
+      track("support_failed", {
+        status: 0,
+        screenshot: withShot,
+        screenshot_kb: withShot ? Math.round(screenshot.size / 1024) : undefined,
+        online: typeof navigator !== "undefined" ? navigator.onLine : undefined,
+        ...sendErrorInfo(err),
+      });
       setStatus("error");
     }
   }

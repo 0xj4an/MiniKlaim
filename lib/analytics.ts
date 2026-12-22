@@ -452,7 +452,18 @@ type EventMap = {
     /** The id in the ticket's subject, so the mail leads to the player's events. */
     ticket: string;
   };
-  support_failed: { status: number };
+  /**
+   * The support form could not send. `status` 0: no answer at all, and then
+   * `error_name` / `error_message` say what threw (B032).
+   */
+  support_failed: {
+    status: number;
+    screenshot: boolean;
+    screenshot_kb?: number;
+    online?: boolean;
+    error_name?: string;
+    error_message?: string;
+  };
   // "Mint your blocks as NFTs" (Hexes v2).
   nft_mint_started: { count: number };
   nft_mint_confirmed: { count: number; tx_hash: string };
