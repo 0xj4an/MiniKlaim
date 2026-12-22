@@ -8,6 +8,10 @@ export type BadgeStats = {
   lifetimeDistance: number;
   cityCount: number;
   conquests: number;
+  // Conquests without those taken from a player running at the same time
+  // (B055, lib/fairConquestsRule.ts). Read only by the conquest badges that
+  // the companion rule gates.
+  fairConquests: number;
   countryCount: number;
   streak: number;
 };

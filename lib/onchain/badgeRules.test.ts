@@ -10,6 +10,7 @@ const zero: BadgeStats = {
   lifetimeDistance: 0,
   cityCount: 0,
   conquests: 0,
+  fairConquests: 0,
   countryCount: 0,
   streak: 0,
 };
