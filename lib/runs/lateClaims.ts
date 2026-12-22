@@ -78,24 +78,29 @@ export function lateVerdict(run: LateRun, now: Date): LateVerdict {
   return { ok: true, remaining, limitAt };
 }
 
+export type LateCrossingMiss = "no-time" | "before-last" | "after-limit";
+
 /**
- * Every block of a late batch must have been crossed after the run's last
- * block and no later than `limitAt`. Crossing time is now - ageMs; a block
- * without an age counts as crossed now.
+ * Why one block of a late batch falls outside the run, or null when it was
+ * crossed after the run's last block and no later than `limitAt`. Crossing
+ * time is now - ageMs; a late block without an age has no crossing time.
+ *
+ * Judged block by block: a batch resent after its answer was lost overlaps
+ * blocks that already landed (at or before the run's last block), and
+ * refusing the whole batch for them lost the new blocks behind them.
  */
-export function lateCrossingsOk(params: {
-  ages: ReadonlyArray<unknown>;
+export function lateCrossingMiss(params: {
+  ageMs: unknown;
   now: Date;
   lastAt: Date;
   limitAt: Date;
-}): boolean {
-  const t = params.now.getTime();
-  for (const age of params.ages) {
-    const a = typeof age === "number" && Number.isFinite(age) && age >= 0 ? age : 0;
-    const crossed = t - a;
-    if (crossed <= params.lastAt.getTime() || crossed > params.limitAt.getTime()) return false;
-  }
-  return true;
+}): LateCrossingMiss | null {
+  const age = params.ageMs;
+  if (typeof age !== "number" || !Number.isFinite(age) || age < 0) return "no-time";
+  const crossed = params.now.getTime() - age;
+  if (crossed <= params.lastAt.getTime()) return "before-last";
+  if (crossed > params.limitAt.getTime()) return "after-limit";
+  return null;
 }
 
 /** The pending queue size a phone declares at /finish, bounded. Null when absent or not a count. */
