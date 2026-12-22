@@ -211,6 +211,14 @@ export function WeeklyChallenge() {
   const price = formatPrize(c.token, c.entryAmount, locale);
   // Unknown (read failed) shows the one-tap copy; the hook asks for the approval if it turns out missing.
   const needsApproval = allowance !== null && allowance < BigInt(c.entryAmount);
+  // A free-track player who cannot pay the entry (balance read by the API,
+  // no prompt): the free line leads and Enter steps back to a secondary
+  // button (B060). Unknown balance, or no free track: the card as before.
+  const freeFirst =
+    !!data?.player?.free &&
+    data.player.balance !== null &&
+    data.player.balance !== undefined &&
+    BigInt(data.player.balance) < BigInt(c.entryAmount);
   const approveLabel = approveTotal
     ? formatPrize(c.token, approveTotal.toString(), locale)
     : price;
@@ -679,7 +687,7 @@ export function WeeklyChallenge() {
             </div>
           ) : entriesOpen ? (
             <>
-              {address && (
+              {address && !freeFirst && (
                 <p className="text-center text-xs text-mk-sub">
                   {needsApproval
                     ? t("challenge.approveWhy")
@@ -694,7 +702,11 @@ export function WeeklyChallenge() {
                 disabled={
                   !address || state === "approving" || state === "entering"
                 }
-                className="mk-btn mk-btn-reto w-full px-6 disabled:opacity-60"
+                className={
+                  freeFirst
+                    ? "mk-btn mk-btn-sm mk-btn-ghost w-full px-6 disabled:opacity-60"
+                    : "mk-btn mk-btn-reto w-full px-6 disabled:opacity-60"
+                }
               >
                 {state === "approving"
                   ? t("challenge.approving")
