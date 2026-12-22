@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { useEffect } from "react";
 import { track } from "@/lib/analytics";
 import { useLocale } from "@/lib/i18n";
@@ -48,7 +49,8 @@ export function StreakNote({
     return (
       <div className="border-b border-mk-line py-2">
         <p className="text-[15px] leading-tight font-medium text-mk-text">
-          🔥 {t("run.streak.today").replace("{n}", String(streak))}
+          <Icon name="fire" className="mr-1 inline h-4 w-4 align-[-3px] text-mk-orange-text" />
+          {t("run.streak.today").replace("{n}", String(streak))}
         </p>
         <p className="mt-0.5 text-[13px] leading-snug text-mk-sub">
           {t("run.streak.keepAlive")}
@@ -65,7 +67,8 @@ export function StreakNote({
   return (
     <div className="border-b border-mk-line py-2">
       <p className="text-[15px] leading-tight font-medium text-mk-text">
-        🔥 {t("run.streak.today").replace("{n}", String(streak))}
+        <Icon name="fire" className="mr-1 inline h-4 w-4 align-[-3px] text-mk-orange-text" />
+          {t("run.streak.today").replace("{n}", String(streak))}
       </p>
       <p className="mt-0.5 text-[13px] leading-snug text-mk-sub">{next}</p>
     </div>

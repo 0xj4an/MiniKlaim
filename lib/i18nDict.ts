@@ -131,7 +131,7 @@ export const dictionaries = {
     "me.bestRun.suffix": "blocks",
     "me.rank.before": "You're",
     "me.rank.after": "worldwide",
-    "me.badges.header": "🏅 Badges",
+    "me.badges.header": "Badges",
     "me.badges.of": "of",
     "me.badges.toast": "Badge unlocked:",
     "home.badges.title": "You have {n} badges to claim",
@@ -155,7 +155,7 @@ export const dictionaries = {
     "me.badges.claim.errorNeedsFee":
       "This claim needs a small network fee and your wallet has no balance for it. Finish a run on this phone to claim for free, or add a little balance.",
     "me.badges.claim.fee": "Network fee about ${usd}, paid from your balance.",
-    "me.rewards.header": "💰 Rewards",
+    "me.rewards.header": "Rewards",
     "me.rewards.pending": "You have {amount} USDm from {count} unclaimed",
     "me.rewards.pendingOne": "badge",
     "me.rewards.pendingMany": "badges",
@@ -165,7 +165,7 @@ export const dictionaries = {
     "me.rewards.noPending": "No rewards to claim right now.",
     "me.rewards.poolLow": "Rewards pool topping up soon.",
     "me.rewards.error": "Could not claim. Please try again.",
-    "me.nfts.header": "🧩 Your blocks as NFTs",
+    "me.nfts.header": "Your blocks as NFTs",
     "me.nfts.row.tokens": "NFTs in this wallet",
     "me.nfts.row.recorded": "left to mint in this wallet",
     "me.nfts.row.tokensOther": "NFTs in your other wallet",
@@ -199,7 +199,7 @@ export const dictionaries = {
     "me.nfts.mintFree": "Mint {count} as NFTs for free",
     "me.nfts.freeNote":
       "With no balance for the fee, MiniKlaim pays for up to 100 NFTs a day.",
-    "me.link.title": "🔗 Link another wallet",
+    "me.link.title": "Link another wallet",
     "me.link.desc":
       "Use the same MiniKlaim identity (name, profile) across chains.",
     "me.link.generate": "Generate link code",
@@ -245,7 +245,7 @@ export const dictionaries = {
     "me.settings.theme.light": "Light",
     "me.settings.theme.dark": "Dark",
     "me.settings.theme.hint": "Automatic follows your phone.",
-    "me.username.pick": "✨ Pick a name. This is how people will see you.",
+    "me.username.pick": "Pick a name. This is how people will see you.",
     "me.username.change": "Change your name",
     "me.username.placeholder": "your name",
     "me.username.save": "Save",
@@ -787,7 +787,7 @@ export const dictionaries = {
     "about.faq.q6": "What is a rest day?",
     "about.faq.a6":
       "Every 7 days you play, you earn a rest day, up to 5 saved. If you miss a day, a rest day covers it and your streak keeps going. If you miss more days than the rest days you hold, the streak ends and your saved rest days go back to 0.",
-    "about.contact.header": "💬 Get in touch",
+    "about.contact.header": "Get in touch",
     "about.contact.body": "Bugs, ideas, anything else:",
     "about.contact.handle": "support@miniklaim.fun",
     "about.sla.header": "Support & SLA",
@@ -1126,7 +1126,7 @@ export const dictionaries = {
     "me.bestRun.suffix": "cuadras",
     "me.rank.before": "Eres el",
     "me.rank.after": "del mundo",
-    "me.badges.header": "🏅 Insignias",
+    "me.badges.header": "Insignias",
     "me.badges.of": "de",
     "me.badges.toast": "Insignia desbloqueada:",
     "home.badges.title": "Tienes {n} insignias por reclamar",
@@ -1151,7 +1151,7 @@ export const dictionaries = {
       "Este reclamo necesita una pequeña comisión de red y tu wallet no tiene saldo para pagarla. Termina una corrida en este teléfono para reclamar gratis, o agrega un poco de saldo.",
     "me.badges.claim.fee":
       "Comisión de red de unos ${usd}, que sale de tu saldo.",
-    "me.rewards.header": "💰 Recompensas",
+    "me.rewards.header": "Recompensas",
     "me.rewards.pending": "Tienes {amount} USDm de {count} sin reclamar",
     "me.rewards.pendingOne": "insignia",
     "me.rewards.pendingMany": "insignias",
@@ -1195,7 +1195,7 @@ export const dictionaries = {
     "me.nfts.mintFree": "Mintear {count} como NFT gratis",
     "me.nfts.freeNote":
       "Sin saldo para la comisión, MiniKlaim te paga hasta 100 NFT al día.",
-    "me.link.title": "🔗 Vincular otra wallet",
+    "me.link.title": "Vincular otra wallet",
     "me.link.desc":
       "Usa la misma identidad MiniKlaim (nombre, perfil) en todas las chains.",
     "me.link.generate": "Generar código",
@@ -1241,7 +1241,7 @@ export const dictionaries = {
     "me.settings.theme.light": "Claro",
     "me.settings.theme.dark": "Oscuro",
     "me.settings.theme.hint": "Automático sigue el modo de tu teléfono.",
-    "me.username.pick": "✨ Elige un nombre. Así te verán los demás jugadores.",
+    "me.username.pick": "Elige un nombre. Así te verán los demás jugadores.",
     "me.username.change": "Cambia tu nombre",
     "me.username.placeholder": "tu nombre",
     "me.username.save": "Guardar",
@@ -1785,7 +1785,7 @@ export const dictionaries = {
     "about.faq.q6": "¿Qué es un día de descanso?",
     "about.faq.a6":
       "Cada 7 días que juegas ganas un día de descanso, hasta 5 guardados. Si faltas un día, un día de descanso lo cubre y tu racha sigue. Si faltas más días de los que tienes guardados, la racha se corta y tus días de descanso vuelven a 0.",
-    "about.contact.header": "💬 Contacto",
+    "about.contact.header": "Contacto",
     "about.contact.body": "Errores, ideas, lo que sea:",
     "about.contact.handle": "support@miniklaim.fun",
     "about.sla.header": "Soporte y SLA",

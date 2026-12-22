@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { HexCheck, HexRing } from "@/app/Hex";
 import { useEffect, useRef, useState } from "react";
 import { BadgeArt } from "@/app/BadgeGroups";
@@ -196,9 +197,7 @@ export function Chest({
       aria-label={label}
       className="flex flex-col items-center gap-1 rounded-xl px-6 py-2"
     >
-      <span aria-hidden className="chest-wobble text-7xl leading-none">
-        🎁
-      </span>
+      <Icon name="gift" className="chest-wobble h-20 w-20 text-mk-reto-text" />
       <span className="text-sm font-semibold text-mk-reto-text">{label}</span>
     </button>
   );

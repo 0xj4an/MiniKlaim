@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CloseButton } from "@/app/CloseButton";
@@ -78,7 +79,8 @@ export function ChallengeReminder({
           className="absolute top-3 right-3"
         />
         <p className="px-8 text-center text-base font-bold text-mk-text">
-          🏆 {t("challenge.reminder.title")}
+          <Icon name="cup" className="mr-1 inline h-5 w-5 align-[-4px] text-mk-sun-deep" />
+          {t("challenge.reminder.title")}
         </p>
         <p className="mt-2 text-center text-sm text-mk-sub">
           {t(missions ? "challenge.reminder.bodyMissions" : "challenge.reminder.body")

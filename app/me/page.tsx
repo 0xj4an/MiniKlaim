@@ -930,7 +930,7 @@ function getCountryFlag(code: string): string {
       return String.fromCodePoint(...codePoints);
     }
   }
-  return "🌍";
+  return "";
 }
 
 function getCountryNameSimple(

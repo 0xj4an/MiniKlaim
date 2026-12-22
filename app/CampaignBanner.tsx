@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { track } from "@/lib/analytics";
 import { useLocale } from "@/lib/i18n";
 import { CAMPAIGN_URL, useCampaignBanner } from "@/lib/useCampaignBanner";
@@ -26,9 +27,7 @@ export function CampaignBanner() {
         onClick={() => track("campaign_banner_clicked", { campaign: "minipay_in_my_day" })}
         className="flex items-center gap-3 rounded-md px-4 py-3 pr-9 text-left"
       >
-        <span className="text-2xl" aria-hidden>
-          🎬
-        </span>
+        <Icon name="play" className="h-7 w-7 text-mk-orange-text" />
         <span className="flex flex-col">
           <span className="text-xs font-semibold text-mk-orange-text">
             {t("campaign.tag")}

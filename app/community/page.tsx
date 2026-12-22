@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { groupNumber } from "@/lib/formatNumber";
 import countries from "i18n-iso-countries";
 import Link from "next/link";
@@ -254,7 +255,8 @@ function Leaderboard({
               {/* Badges count */}
               {e.badges.length > 0 && (
                 <span className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-mk-warn px-1.5 py-0.5 text-[12px] font-semibold text-mk-warn-text">
-                  🏅 {e.badges.length}
+                  <Icon name="badge" className="h-3 w-3" />
+                  {e.badges.length}
                 </span>
               )}
 
@@ -320,7 +322,7 @@ function Leaderboard({
 // Helper: Get country flag emoji from ISO3 code
 function getCountryFlag(iso3: string): string {
   const iso2 = countries.alpha3ToAlpha2(iso3);
-  if (!iso2) return "🏳️";
+  if (!iso2) return "";
   const codePoints = [...iso2].map((char) => 127397 + char.charCodeAt(0));
   return String.fromCodePoint(...codePoints);
 }
