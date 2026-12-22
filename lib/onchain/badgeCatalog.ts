@@ -18,6 +18,11 @@ export type BadgeStats = {
   lifetimeDistanceMeters: number;
   cityCount: number;
   conquests: number;
+  /**
+   * Conquests without companion captures (B055), read by the gated conquest
+   * badges. Absent, those badges show locked.
+   */
+  fairConquests?: number;
   countryCount: number;
   /**
    * Most days with a 10+ block run in one Mon-Sun week (Regular, 66). The
@@ -28,8 +33,6 @@ export type BadgeStats = {
   /** Best checked run (B024), blocks and metres: badges 74-77, 89, 90, 92, 93. */
   bestCheckedRunHexes?: number;
   bestCheckedRunDistanceMeters?: number;
-  /** Conquests without those from a running companion (B055): badges 68, 79, 80. */
-  fairConquests?: number;
   /** Top-3 league finishes in reviewed weeks (B066): badges 100-102. */
   leaguePodiums?: number;
 };
@@ -99,12 +102,12 @@ export function evaluateBadges(
     lifetimeDistance: s.lifetimeDistanceMeters,
     cityCount: s.cityCount,
     conquests: s.conquests,
+    fairConquests: s.fairConquests ?? 0,
     countryCount: s.countryCount,
     streak: s.bestStreak ?? s.streak,
     bestWeekBigRunDays: s.bestWeekBigRunDays ?? 0,
     bestCheckedRunHexes: s.bestCheckedRunHexes ?? 0,
     bestCheckedRunDistance: s.bestCheckedRunDistanceMeters ?? 0,
-    fairConquests: s.fairConquests ?? 0,
     leaguePodiums: s.leaguePodiums ?? 0,
   };
   return BADGE_GROUPS.flatMap((g) => g.ids).map((onchainId) => {

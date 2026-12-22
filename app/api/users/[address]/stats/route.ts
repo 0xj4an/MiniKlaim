@@ -1,5 +1,4 @@
 import { bestCheckedRunsOf } from "@/lib/onchain/checkedRuns";
-import { fairConquestsOf } from "@/lib/fairConquests";
 import { leaguePodiums } from "@/lib/league/read";
 import { cellToParent } from "h3-js";
 import { and, count, desc, inArray, isNotNull, sql } from "drizzle-orm";
@@ -8,6 +7,7 @@ import { db } from "@/lib/db";
 import { hexes, runs } from "@/lib/db/schema";
 import { getRanking, rankForCount } from "@/lib/leaderboardRanking";
 import { bestWeekBigRunDaysOf } from "@/lib/onchain/badgeEligibility";
+import { companionCaptures, fairConquestsFrom } from "@/lib/fairConquests";
 import { addressesForPlayer } from "@/lib/players";
 import { territoryMini } from "@/lib/map/territoryMini";
 import { conquestsOf } from "@/lib/playerConquests";
@@ -33,10 +33,10 @@ export async function GET(
   const bestWeekP = bestWeekBigRunDaysOf(linked).catch(() => 0);
   // Vehicle-range badges (74-77, 89, 90, 92, 93) read checked runs only.
   const checkedP = bestCheckedRunsOf(linked).catch(() => ({ hexes: 0, distance: 0 }));
-  // Conquest top tiers (68, 79, 80) read conquests without running companions (B055).
-  const fairP = fairConquestsOf(linked).catch(() => 0);
   // League podium badges (100-102).
   const podiumsP = leaguePodiums(lower).catch(() => 0);
+  // The gated conquest badges (B055) read it, for the same reason.
+  const captureLogP = companionCaptures(linked).catch(() => null);
 
   const [
     hexResult,
@@ -130,11 +130,11 @@ export async function GET(
     lifetimeDistanceMeters: Number(lifetimeRow[0]?.total ?? 0),
     cityCount,
     conquests,
+    fairConquests: fairConquestsFrom(conquests, await captureLogP),
     countryCount: countryRows.length,
     bestWeekBigRunDays: await bestWeekP,
     bestCheckedRunHexes: (await checkedP).hexes,
     bestCheckedRunDistanceMeters: (await checkedP).distance,
-    fairConquests: await fairP,
     leaguePodiums: await podiumsP,
     // The home screen's thumbnail of the player's land (lib/map/territoryMini).
     // Built from the block list this route already reads, so it adds no query.
