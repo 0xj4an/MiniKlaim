@@ -82,7 +82,9 @@ export function CrewInviteButtons({
       {toast && (
         <div
           role="status"
-          className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4"
+          className="pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4"
+          // Bottom centre, 12 px above the nav (56 px tall plus its edge).
+          style={{ bottom: "calc(3.5rem + 1.5px + 12px + env(safe-area-inset-bottom))" }}
         >
           <span className="rounded-full bg-mk-text px-4 py-2 text-[13px] font-semibold text-mk-bg shadow-lg">
             {t("crew.copied")}
