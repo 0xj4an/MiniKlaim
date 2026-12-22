@@ -741,6 +741,7 @@ export const dictionaries = {
     "support.form.email": "Your email, so we can reply",
     "support.form.emailInvalid": "Enter a valid email address.",
     "support.form.screenshot": "Screenshot (optional)",
+    "support.form.attach": "Attach screenshot",
     "support.form.screenshotTooBig":
       "The image is too big. Use one under 5 MB.",
     "support.form.note":
@@ -1739,6 +1740,7 @@ export const dictionaries = {
     "support.form.email": "Tu correo, para responderte",
     "support.form.emailInvalid": "Escribe un correo válido.",
     "support.form.screenshot": "Captura de pantalla (opcional)",
+    "support.form.attach": "Adjuntar captura",
     "support.form.screenshotTooBig":
       "La imagen es muy pesada. Usa una de menos de 5 MB.",
     "support.form.note":

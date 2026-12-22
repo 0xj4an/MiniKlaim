@@ -8,7 +8,10 @@ describe("darkPaintFor", () => {
     ]);
     expect(darkPaintFor("fill", "water")?.[0].value).toBe("#0B1020");
     expect(darkPaintFor("fill", "landuse_park")?.[0].value).toBe("#151C30");
-    expect(darkPaintFor("fill", "building")?.[0].value).toBe("#18203A");
+    expect(darkPaintFor("fill", "building")).toEqual([
+      { prop: "fill-color", value: "#161D31" },
+      { prop: "fill-outline-color", value: "#222B45" },
+    ]);
   });
   it("tells major roads, minor roads and casings apart", () => {
     expect(darkPaintFor("line", "highway_motorway")?.[0].value).toBe("#222B45");

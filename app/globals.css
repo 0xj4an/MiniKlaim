@@ -14,6 +14,10 @@
   --color-mk-deep: var(--mk-deep);
   --color-mk-sun: var(--mk-sun);
   --color-mk-sun-deep: var(--mk-sun-deep);
+  --color-mk-silver: var(--mk-silver);
+  --color-mk-silver-deep: var(--mk-silver-deep);
+  --color-mk-bronze: var(--mk-bronze);
+  --color-mk-bronze-deep: var(--mk-bronze-deep);
   --color-mk-rival: var(--mk-rival);
   --color-mk-rival-text: var(--mk-rival-text);
   --color-mk-guard: var(--mk-guard);
@@ -105,6 +109,7 @@ html {
   --mk-btn-drop: var(--mk-edge);
   --mk-reto-drop: #4a2a9c;
   --mk-alert-drop: var(--mk-rival);
+  --mk-sun-drop: var(--mk-edge);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -112,6 +117,7 @@ html {
     --mk-btn-drop: var(--mk-deep);
     --mk-reto-drop: #4a2a9c;
     --mk-alert-drop: var(--mk-drop);
+    --mk-sun-drop: var(--mk-sun-deep);
   }
 }
 :root[data-theme="dark"] {
@@ -119,6 +125,38 @@ html {
   --mk-btn-drop: var(--mk-deep);
   --mk-reto-drop: #4a2a9c;
   --mk-alert-drop: var(--mk-drop);
+  --mk-sun-drop: var(--mk-sun-deep);
+}
+
+/* Leaderboard rank chips 1-3 (manual, Fichas): sun, silver, bronze, with
+   the number in ink #1B2140 on all three in both themes (9.7, 10.2 and
+   8.5 to 1). Light: ink edge and drop. Dark: no edge, own deep drop. */
+.mk-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: var(--mk-btn-border);
+  color: #1b2140;
+  font-family: var(--mk-font-display);
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 1;
+}
+.mk-rank-1 {
+  background: var(--mk-sun);
+  box-shadow: 0 3px 0 var(--mk-sun-drop);
+}
+.mk-rank-2 {
+  background: var(--mk-silver);
+  box-shadow: 0 3px 0 var(--mk-silver-deep);
+}
+.mk-rank-3 {
+  background: var(--mk-bronze);
+  box-shadow: 0 3px 0 var(--mk-bronze-deep);
 }
 
 /* Surfaces. Written outside Tailwind's layers on purpose, so that a

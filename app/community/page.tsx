@@ -221,7 +221,11 @@ function Leaderboard({
             <div
               className={`flex items-center gap-2 ${isMe ? "font-semibold text-mk-text" : "text-mk-sub"}`}
             >
-              <span className="w-8 text-xs text-mk-sub">#{i + 1}</span>
+              {i < 3 ? (
+                <span className={`mk-rank mk-rank-${i + 1} mr-1`}>{i + 1}</span>
+              ) : (
+                <span className="w-8 text-xs text-mk-sub">#{i + 1}</span>
+              )}
               <TopColorDot rank={i + 1} />
 
               {/* Player name - clickable */}

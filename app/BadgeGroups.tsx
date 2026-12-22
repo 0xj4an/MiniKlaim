@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "@/app/Icon";
 import { badgeSvg } from "@/lib/onchain/badgeArt";
 import { BADGE_GROUPS, type EvaluatedBadge } from "@/lib/onchain/badgeCatalog";
 
@@ -21,10 +22,22 @@ export function BadgeArt({
   return (
     <span
       aria-hidden
-      className={`inline-block shrink-0 ${unlocked ? "" : "opacity-40 grayscale"}`}
+      className="relative inline-block shrink-0"
       style={{ width: size, height: size }}
-      dangerouslySetInnerHTML={{ __html: badgeSvg(id, size) }}
-    />
+    >
+      <span
+        className={`block h-full w-full ${unlocked ? "" : "opacity-35"}`}
+        dangerouslySetInnerHTML={{ __html: badgeSvg(id, size) }}
+      />
+      {!unlocked && (
+        <span
+          className="absolute -right-0.5 -bottom-0.5 flex items-center justify-center rounded-full bg-mk-surface text-mk-sub"
+          style={{ width: size * 0.45, height: size * 0.45 }}
+        >
+          <Icon name="lock" className="h-[70%] w-[70%]" />
+        </span>
+      )}
+    </span>
   );
 }
 

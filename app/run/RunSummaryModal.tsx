@@ -14,7 +14,7 @@ import {
   moveMode,
   moveModeLabelKey,
 } from "@/lib/runs/moveMode";
-import { HexDot } from "@/app/Hex";
+import { BadgeArt } from "@/app/BadgeGroups";
 import { groupNumber } from "@/lib/formatNumber";
 import { shareTo } from "@/lib/client/share";
 import { badgeCopy } from "@/lib/onchain/badgeArt";
@@ -274,26 +274,32 @@ export function RunSummaryModal({
           </svg>
         </button>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-1.5">
-        {/* The count is the sheet's title. A run with no new blocks has
-            none, so it gets the plain one. */}
-        {summary.hexesClaimed === 0 && (
-          <p className="mk-title pr-9 text-2xl text-mk-text">
+        {/* Title row, the run's mode at its right (left of the close). */}
+        <div className="flex items-center justify-between gap-2 pr-10">
+          <p className="mk-title text-[1.75rem] leading-none text-mk-text">
             {t("run.summary.header")}
           </p>
-        )}
+          {mode && (
+            <Icon
+              name={mode}
+              title={t(moveModeLabelKey(mode))}
+              className="h-6 w-6 text-mk-sub"
+            />
+          )}
+        </div>
         {summary.hexesClaimed > 0 && (
-          <div className="relative flex flex-wrap items-baseline gap-x-2 pr-8 text-mk-orange">
+          <div className="relative mt-2 flex flex-col">
             {phase === "done" && (
               <ClaimBurst count={summary.hexesClaimed} />
             )}
             <span
-              className={`mk-num text-[3.5rem] leading-[0.9] ${
+              className={`mk-num text-[4rem] leading-[0.9] text-mk-orange-text ${
                 phase === "done" ? "claim-count" : ""
               }`}
             >
               {groupNumber(summary.hexesClaimed, locale)}
             </span>
-            <span className="mk-title text-2xl">
+            <span className="mt-1 text-[15px] leading-tight text-mk-sub">
               {t(
                 summary.hexesClaimed === 1
                   ? "run.summary.yours.one"
@@ -311,23 +317,28 @@ export function RunSummaryModal({
           reinforcedLevels={summary.reinforcedLevels}
           attackedLevels={summary.attackedLevels}
         />
-        {/* The run's own facts sit with its result, on one line: as three
-            boxes they cost the sheet a fifth of a small phone. */}
-        <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[13px] leading-tight text-mk-sub">
-          <span className="mk-num text-[1.0625rem] text-mk-text">
-            {timeLabel}
-          </span>
-          <span className="mk-num text-[1.0625rem] text-mk-text">
-            {distLabel}
-          </span>
-          <span>{speedLabel}</span>
-          {mode && (
-            <span className="inline-flex items-center gap-1">
-              <Icon name={mode} className="h-4 w-4" />
-              {t(moveModeLabelKey(mode))}
-            </span>
-          )}
-        </p>
+        {/* The run's own facts: three equal wells, 64 tall. */}
+        <div className="mt-2.5 grid grid-cols-3 gap-2">
+          {(
+            [
+              [timeLabel, t("run.summary.time")],
+              [distLabel, t("stats.runs.distance")],
+              [speedLabel.replace(" km/h", ""), "km/h"],
+            ] as const
+          ).map(([value, label]) => (
+            <div
+              key={label}
+              className="mk-well flex h-16 flex-col items-center justify-center px-1"
+            >
+              <span className="mk-num text-xl leading-none text-mk-text">
+                {value}
+              </span>
+              <span className="mt-1 text-[12px] leading-none text-mk-sub">
+                {label}
+              </span>
+            </div>
+          ))}
+        </div>
         {summary.hexesClaimed === 0 && previewReady && !hasBadges && (
           // A run that only reinforced, or only passed blocks already used
           // today, ends with no claim step, and players wrote in asking how
@@ -362,11 +373,12 @@ export function RunSummaryModal({
           </p>
         )}
         {hasBadges && (
-          <ul className="mt-1.5 border-t border-mk-line">
-            {badgeIds?.map((id, index) => (
+          // The art at 56 with its name, three at most, then "+N".
+          <ul className="mt-1.5 flex items-start gap-3">
+            {badgeIds?.slice(0, 3).map((id, index) => (
               <li
                 key={id}
-                className={`flex items-center gap-2.5 border-b border-mk-line py-2.5 ${
+                className={`flex w-[4.5rem] flex-col items-center gap-1 text-center ${
                   phase === "done" ? "claim-badge" : ""
                 }`}
                 style={
@@ -375,19 +387,17 @@ export function RunSummaryModal({
                     : undefined
                 }
               >
-                <HexDot className="h-5 w-[18px] shrink-0 text-mk-orange" />
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-[15px] leading-tight font-semibold text-mk-text">
-                    {badgeCopy(id, locale).name}
-                  </span>
-                  {badgeCopy(id, locale).description && (
-                    <span className="text-[13px] leading-tight text-mk-sub">
-                      {badgeCopy(id, locale).description}
-                    </span>
-                  )}
+                <BadgeArt id={id} unlocked size={56} />
+                <span className="text-[12px] leading-tight font-semibold text-mk-text">
+                  {badgeCopy(id, locale).name}
                 </span>
               </li>
             ))}
+            {(badgeIds?.length ?? 0) > 3 && (
+              <li className="flex h-14 items-center text-[15px] font-semibold text-mk-sub">
+                +{(badgeIds?.length ?? 0) - 3}
+              </li>
+            )}
           </ul>
         )}
         {(summary.hexesClaimed > 0 || hasBadges) && (

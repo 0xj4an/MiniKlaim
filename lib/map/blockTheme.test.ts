@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { swapBlockValue } from "@/lib/map/blockTheme";
+import type * as maplibregl from "maplibre-gl";
+import { applyBlockTheme, bindBlockTheme, swapBlockValue } from "@/lib/map/blockTheme";
 import {
   BLOCK_EDGE,
   BLOCK_EDGE_DARK,
@@ -31,5 +32,45 @@ describe("swapBlockValue", () => {
     expect(swapBlockValue(0.55, "dark")).toBe(0.55);
     expect(swapBlockValue("#F2541B", "dark")).toBe("#F2541B");
     expect(swapBlockValue(BLOCK_EDGE, "light")).toBe(BLOCK_EDGE);
+  });
+});
+
+/** A map with one GeoJSON block layer whose source is still loading. */
+function loadingMap() {
+  const paint: Record<string, unknown> = {
+    "line-color": ["case", ["get", "isMine"], BLOCK_EDGE, HEX_COLORS.others],
+  };
+  const handlers: Array<() => void> = [];
+  const map = {
+    isStyleLoaded: () => false,
+    getStyle: () => ({
+      version: 8,
+      sources: { blocks: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+      layers: [{ id: "blocks-line", type: "line", source: "blocks" }],
+    }),
+    getPaintProperty: (_id: string, prop: string) => paint[prop],
+    setPaintProperty: (_id: string, prop: string, value: unknown) => {
+      paint[prop] = value;
+    },
+    on: (_event: string, fn: () => void) => {
+      handlers.push(fn);
+    },
+  };
+  return { map: map as unknown as maplibregl.Map, paint, fire: () => handlers.forEach((h) => h()) };
+}
+
+describe("applyBlockTheme on first load", () => {
+  it("paints dark while the source is still loading", () => {
+    const { map, paint } = loadingMap();
+    applyBlockTheme(map, "dark");
+    expect(paint["line-color"]).toEqual(["case", ["get", "isMine"], BLOCK_EDGE_DARK, RIVAL_DARK]);
+  });
+
+  it("repaints a layer added after binding, on the next styledata", () => {
+    const { map, paint, fire } = loadingMap();
+    bindBlockTheme(map, () => "dark");
+    paint["line-color"] = BLOCK_EDGE;
+    fire();
+    expect(paint["line-color"]).toBe(BLOCK_EDGE_DARK);
   });
 });

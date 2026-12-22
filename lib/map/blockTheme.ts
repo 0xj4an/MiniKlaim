@@ -39,8 +39,15 @@ const PROPS: Record<string, PaintProp[]> = {
 };
 
 export function applyBlockTheme(map: maplibregl.Map, theme: ResolvedTheme): void {
-  if (!map.isStyleLoaded()) return;
-  const style = map.getStyle();
+  // No isStyleLoaded() guard: on first load the styledata that follows our
+  // addLayer comes while the GeoJSON source still loads, and that guard
+  // skipped it. Reading and setting paint works then.
+  let style: maplibregl.StyleSpecification | undefined;
+  try {
+    style = map.getStyle();
+  } catch {
+    return;
+  }
   if (!style) return;
   for (const layer of style.layers ?? []) {
     const props = PROPS[layer.type];

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { CloseButton } from "@/app/CloseButton";
 import { knownWalletAddress, track } from "@/lib/analytics";
 import { readSupportContext } from "@/lib/client/supportContext";
@@ -79,7 +80,8 @@ export function SupportLink({
       >
         {label ?? t("support.link.contact")}
       </button>
-      {open && <SupportForm onClose={() => setOpen(false)} />}
+      {open &&
+        createPortal(<SupportForm onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
@@ -249,16 +251,25 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               <p className="mt-1 text-xs text-mk-danger">{t("support.form.emailInvalid")}</p>
             )}
 
-            <label htmlFor="support-shot" className="mt-4 block text-sm font-medium text-mk-sub">
+            <p className="mt-4 text-sm font-medium text-mk-sub">
               {t("support.form.screenshot")}
-            </label>
+            </p>
             <input
               id="support-shot"
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={(e) => setScreenshot(e.target.files?.[0] ?? null)}
-              className="mt-2 block w-full text-xs text-mk-sub file:mr-3 file:rounded-full file:border-0 file:bg-mk-well file:px-3 file:py-2 file:text-xs file:font-semibold file:text-mk-sub"
+              className="sr-only"
             />
+            <label
+              htmlFor="support-shot"
+              className="mk-btn mk-btn-ghost mt-2 flex w-full cursor-pointer items-center justify-center px-4"
+            >
+              {t("support.form.attach")}
+            </label>
+            {screenshot && (
+              <p className="mt-1 truncate text-xs text-mk-sub">{screenshot.name}</p>
+            )}
             {screenshotTooBig && (
               <p className="mt-1 text-xs text-mk-danger">{t("support.form.screenshotTooBig")}</p>
             )}
@@ -293,7 +304,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={send}
               disabled={!valid || status === "sending"}
-              className="mt-4 w-full rounded-full bg-mk-orange px-6 py-3 text-sm font-semibold text-white disabled:opacity-40"
+              className="mk-btn mt-4 w-full px-6 disabled:opacity-40"
             >
               {status === "sending" ? t("support.form.sending") : t("support.form.send")}
             </button>

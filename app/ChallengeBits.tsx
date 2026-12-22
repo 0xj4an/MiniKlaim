@@ -312,7 +312,7 @@ export function MissionRows({
                 {m.status === "claim" ? (
                   <a
                     href="/me"
-                    className="shrink-0 self-start rounded-full bg-mk-reto-tint px-2.5 py-1 text-[13px] font-semibold text-mk-reto-text"
+                    className="mk-btn mk-btn-sm mk-btn-reto shrink-0 self-start px-3 text-base"
                   >
                     {claimLabel}
                   </a>
