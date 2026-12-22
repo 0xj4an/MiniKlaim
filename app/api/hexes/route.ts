@@ -3,6 +3,7 @@ import { gridDisk, isValidCell } from "h3-js";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hexes } from "@/lib/db/schema";
+import { dbUnavailableResponse } from "@/lib/http/dbUnavailable";
 import { jsonBody, packJson } from "@/lib/http/json-body";
 import { createLogger } from "@/lib/logger";
 import { withOwnerNames } from "@/lib/ownerNames";
@@ -54,6 +55,22 @@ const WORLD_CACHE = "public, max-age=300";
 const SCOPED_CACHE = "private, no-cache";
 
 export async function GET(request: Request) {
+  try {
+    return await read(request);
+  } catch (err) {
+    // B087 (MINIKLAIM-32): a connect timeout while the database was slow
+    // answered 500. It is not a bug in the request, so say "busy, again in
+    // a moment"; the clients retry a 503. Anything else still throws.
+    const busy = dbUnavailableResponse(err);
+    if (!busy) throw err;
+    log.warn("hexes read: database unavailable", {
+      error: err instanceof Error ? err.message.slice(0, 200) : String(err),
+    });
+    return busy;
+  }
+}
+
+async function read(request: Request) {
   const url = new URL(request.url);
   const near = url.searchParams.get("near");
   const owner = url.searchParams.get("owner");

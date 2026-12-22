@@ -43,6 +43,7 @@ import {
   levelLineWidth,
   levelValue,
 } from "@/lib/map/hexColors";
+import { fetchRetrying503 } from "@/lib/http/fetchRetry";
 
 const log = createLogger("page:me:map");
 
@@ -107,9 +108,12 @@ export function TerritoryMap({ address }: { address: string | null }) {
 
     void (async () => {
       try {
-        const res = await fetch(
+        // A 503 is the database busy for a moment (B087): ask again.
+        const res = await fetchRetrying503(
           `/api/hexes?owner=${encodeURIComponent(address)}`,
+          { cancelled: () => cancelled },
         );
+        if (cancelled) return;
         if (!res.ok) {
           log.warn("territory hexes failed", { status: res.status });
           return;

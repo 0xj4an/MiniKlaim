@@ -6,6 +6,7 @@ import {
   isBrowserNoise,
   isWalletBridgeRejection,
 } from "@/lib/errors/browserNoise";
+import { isDatabaseUnavailable } from "@/lib/db/unavailable";
 import { isWebglFailure } from "@/lib/map/isWebglFailure";
 import { isOwnUrl, scrubRecord, scrubText, scrubUrl } from "@/lib/scrubUrl";
 
@@ -192,22 +193,9 @@ export function sentryInitOptions(): SentryInitOptions {
   };
 }
 
-const DATABASE_GONE = [
-  "getaddrinfo ENOTFOUND postgres",
-  "terminating connection due to administrator command",
-  "the database system is starting up",
-  "the database system is shutting down",
-  "CONNECTION_CLOSED",
-  "CONNECTION_ENDED",
-  "CONNECT_TIMEOUT",
-];
-
-/** A failure of the connection to Postgres, not of a query. */
-export function isDatabaseUnavailable(message: string): boolean {
-  if (DATABASE_GONE.some((needle) => message.includes(needle))) return true;
-  // Refused connections are also how an RPC node fails; only the database's.
-  return message.includes("ECONNREFUSED") && /5432|postgres/i.test(message);
-}
+// Moved to lib/db/unavailable so routes can use it without the client code
+// this file imports (B087). Re-exported for the callers and tests here.
+export { isDatabaseUnavailable } from "@/lib/db/unavailable";
 
 const THIRD_PARTY = ["/ingest/static/"];
 
