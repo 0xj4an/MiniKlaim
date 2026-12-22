@@ -49,6 +49,7 @@ import { useBalances } from "@/lib/wallet/useBalances";
 import { useClaimRun } from "@/lib/wallet/useClaimRun";
 import { reportDeclined, runTokenHeaders } from "@/lib/wallet/runTokens";
 import {
+  sponsorDeferred,
   sponsorRefusalFor,
   sponsorWantsPlayerToPay,
 } from "@/lib/wallet/sponsorOutcome";
@@ -59,7 +60,16 @@ function reasonOf(e: unknown): string {
   return errorText(e).slice(0, 200);
 }
 
-export type ClaimAllOutcome = "claimed" | "sponsored" | "nothing" | "failed";
+/**
+ * `deferred`: over today's sponsor ceiling the server keeps the claim and
+ * mints it later (B071). The blocks are the player's; nothing to retry.
+ */
+export type ClaimAllOutcome =
+  | "claimed"
+  | "sponsored"
+  | "deferred"
+  | "nothing"
+  | "failed";
 
 type Voucher = {
   h3Ids: string[];
@@ -190,6 +200,16 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
           });
           return "failed";
         }
+        const deferred = sponsorDeferred(
+          await res
+            .clone()
+            .json()
+            .catch(() => null),
+        );
+        if (deferred) {
+          log.info("sponsor claim deferred to the backlog", { runId });
+          track("claim_deferred", { path: "router", trigger });
+        }
         if (hadBadges) {
           const bRes = await fetchWithRetry(
             `/api/users/${addr.toLowerCase()}/badges/sponsor-mint?chain=${chainKey}&runId=${runId}`,
@@ -221,10 +241,12 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
                 extra: { runId, status: bRes.status },
               });
             }
+            if (deferred) return "deferred";
             track("run_claim_sponsored", { had_badges: true, trigger });
             return "badges_failed";
           }
         }
+        if (deferred) return "deferred";
         log.info("sponsored combined claim done", { runId });
         track("run_claim_sponsored", { had_badges: hadBadges, trigger });
         return "sponsored";
@@ -266,6 +288,7 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
         const outcome = await legacyClaim(runId);
         if (outcome === "user-claimed") return "claimed";
         if (outcome === "sponsored") return "sponsored";
+        if (outcome === "deferred") return "deferred";
         if (outcome === "no-hexes") return "nothing";
         return "failed";
       }

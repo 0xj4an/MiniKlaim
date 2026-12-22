@@ -1,5 +1,6 @@
 "use client";
 
+import { HexCheck } from "@/app/Hex";
 import { useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
 import { CloseButton } from "@/app/CloseButton";
@@ -33,6 +34,8 @@ export function PendingClaimPrompt({
   // Closed for this visit. It comes back next time the app opens, which is
   // what counts the offers toward a sponsored mint.
   const [closed, setClosed] = useState(false);
+  // "Minting tomorrow" after a deferred claim, until the player closes it.
+  const [deferredNote, setDeferredNote] = useState(false);
   const [dismissed, setDismissed] = useState<Set<string>>(() => {
     // Load dismissed runs from localStorage
     if (typeof window === "undefined") return new Set();
@@ -66,6 +69,34 @@ export function PendingClaimPrompt({
     });
   }, [nextId, enabled, address]);
 
+  if (deferredNote && !closed && enabled && address) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+        onClick={() => setDeferredNote(false)}
+      >
+        <div
+          role="status"
+          className="relative w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <HexCheck className="mx-auto h-8 w-8 text-emerald-600" />
+          <p className="mt-3 text-base font-bold text-zinc-900">
+            {t("claim.deferred")}
+          </p>
+          <p className="mt-1 text-sm text-zinc-500">{t("claim.deferred.body")}</p>
+          <button
+            type="button"
+            onClick={() => setDeferredNote(false)}
+            className="mk-btn mt-5 w-full px-4"
+          >
+            {t("claim.deferred.ok")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!next || !enabled || !address || closed) return null;
 
   const close = () => {
@@ -86,6 +117,18 @@ export function PendingClaimPrompt({
       log.info("pending claim outcome", { id: next.id, outcome });
       if (outcome === "failed") {
         setState("error");
+        return;
+      }
+      if (outcome === "deferred") {
+        // Kept by the server and minted later: not this prompt's job any
+        // more, and offering it again would only ask for it again.
+        setDeferredNote(true);
+        setDismissed((s) => {
+          const updated = new Set(s).add(next.id);
+          localStorage.setItem("dismissed_pending_claims", JSON.stringify([...updated]));
+          return updated;
+        });
+        setState("idle");
         return;
       }
       if (outcome === "no-hexes") {

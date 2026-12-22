@@ -83,6 +83,7 @@ export function RunSummaryModal({
   );
   // Whether the relayer paid this claim, which the finish line says out loud.
   const [sponsored, setSponsored] = useState(false);
+  const [deferred, setDeferred] = useState(false);
   // The NFTs are the player's own to buy, so the offer lives here with its
   // price and its signature count rather than waiting to be discovered in
   // the profile.
@@ -198,11 +199,15 @@ export function RunSummaryModal({
       const outcome = await onClaim();
       if (outcome !== "failed") {
         setSponsored(outcome === "sponsored");
+        setDeferred(outcome === "deferred");
         setPhase("done");
         // This run's blocks only became mintable a moment ago.
         reloadTokens();
-        setShowConfetti(true);
-        setTimeout(() => setShowConfetti(false), 5000);
+        // A deferred claim is calm, not a celebration: nothing minted yet.
+        if (outcome !== "deferred") {
+          setShowConfetti(true);
+          setTimeout(() => setShowConfetti(false), 5000);
+        }
       } else {
         setPhase("error");
       }
@@ -221,7 +226,9 @@ export function RunSummaryModal({
   }, [canClaim]);
 
   const claimLine =
-    phase === "done"
+    phase === "done" && deferred
+      ? t("claim.deferred")
+      : phase === "done"
       ? hasBadges
         ? t("run.summary.claimedBoth")
         : // Who paid is worth saying only when it was not the player: the

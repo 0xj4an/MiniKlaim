@@ -39,3 +39,17 @@ export function sponsorRefusalFor(status: number): SponsorRefusal | null {
 export function sponsorWantsPlayerToPay(status: number): boolean {
   return status === 402 || status === 429 || status === 503;
 }
+
+/**
+ * Whether a 200 from the run sponsor-mint is a deferred claim (B021/B071):
+ * over today's sponsor ceiling the server answers ok with `deferred: true`
+ * and the backlog mints the run later, oldest first. Never a failure, never a
+ * retry, never the player's bill.
+ */
+export function sponsorDeferred(body: unknown): boolean {
+  return (
+    !!body &&
+    typeof body === "object" &&
+    (body as { deferred?: unknown }).deferred === true
+  );
+}
