@@ -5,8 +5,9 @@ loadEnv();
 /**
  * Trust and Safety's weekly league review (B066). Lists a closed week's
  * podiums; with --write, marks the week reviewed so its podiums count for the
- * "League podium" badges. Release runs --write only after T&S's written
- * sign-off, holding the podiums T&S flagged.
+ * "League podium" badges. Who runs what: Trust and Safety (read-only DB)
+ * runs it without --write and posts a written sign-off with the hold list;
+ * Release then runs --write with that --hold list, never before the sign-off.
  *
  * Run:  npm run league:review -- --week YYYY-MM-DD [--hold key1,key2] [--write]
  * Keys are member keys as listed (player id, or the wallet without one).
