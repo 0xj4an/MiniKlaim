@@ -36,7 +36,7 @@ fails=0
 run() {
   local name="$1" want="$2" tcode="$3" tbody="$4" mcode="$5" got
   if FAKE_TOKEN_CODE="$tcode" FAKE_TOKEN_BODY="$tbody" FAKE_MANIFEST_CODE="$mcode" \
-    PATH="$stub:$PATH" "$here/check-package-private.sh" 0xj4an/miniklaim-app main > /dev/null; then
+    PATH="$stub:$PATH" "$here/check-package-private.sh" 0xj4an/miniklaim main > /dev/null; then
     got=0
   else
     got=1

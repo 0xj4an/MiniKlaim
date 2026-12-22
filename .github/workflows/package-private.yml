@@ -2,7 +2,7 @@ name: Package private check
 
 # image.yml runs on main only, so its "package is private" steps never run
 # on a pull request. This runs their script here instead: the stub-curl
-# cases, then the real thing against ghcr.io/0xj4an/miniklaim-app, which
+# cases, then the real thing against ghcr.io/0xj4an/miniklaim, which
 # must refuse an anonymous read.
 
 on:
@@ -27,5 +27,5 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Script cases (stub curl)
         run: .github/scripts/check-package-private.test.sh
-      - name: miniklaim-app refuses an anonymous read
-        run: .github/scripts/check-package-private.sh 0xj4an/miniklaim-app main
+      - name: miniklaim refuses an anonymous read
+        run: .github/scripts/check-package-private.sh 0xj4an/miniklaim main

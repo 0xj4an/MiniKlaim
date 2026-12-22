@@ -58,7 +58,7 @@ fi
 # A build on this host took about 20 minutes of a shared, loaded machine, and
 # the site served slowly for all of it (a claim voucher took 48 s during the
 # 22 Dec 2026 07:37Z deploy). .github/workflows/image.yml builds the same
-# Dockerfile on every main push and pushes ghcr.io/0xj4an/miniklaim-app:<sha>.
+# Dockerfile on every main push and pushes ghcr.io/0xj4an/miniklaim:<sha>.
 # The tag is the exact sha, never :main, so this can never deploy a build of
 # some other commit. The package is private: the pull uses the ghcr.io login
 # in ~/.docker/config.json (ops/README.md). Without that login the pull is
@@ -72,7 +72,7 @@ fi
 # standby and every job run this one image, as they did when compose built
 # it. Not there in time, or MINIKLAIM_LOCAL_BUILD=1: the local build below,
 # exactly as before. One line in the log says which: PULLED or FALLBACK.
-IMAGE_REPO="ghcr.io/0xj4an/miniklaim-app"
+IMAGE_REPO="ghcr.io/0xj4an/miniklaim"
 IMAGE="$IMAGE_REPO:$SHA"
 IMAGE_WAIT="${IMAGE_WAIT:-900}"
 
