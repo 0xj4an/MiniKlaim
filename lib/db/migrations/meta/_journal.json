@@ -239,6 +239,13 @@
       "when": 1797888323429,
       "tag": "0033_sponsor_fee",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797906445899,
+      "tag": "0034_late_refused",
+      "breakpoints": true
     }
   ]
 }
