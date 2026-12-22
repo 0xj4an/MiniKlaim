@@ -4,6 +4,7 @@ import {
   BADGE_RULES,
   type BadgeStats as RuleStats,
 } from "@/lib/onchain/badgeRules";
+import { LEAGUE_PUBLIC_FROM } from "@/lib/league/publicGate";
 
 // Stats needed to evaluate which badges a player has unlocked. Both the owner
 // view (/me, UserStats) and the public profile (/p, PublicProfile) satisfy it.
@@ -33,6 +34,8 @@ export type BadgeStats = {
   /** Best checked run (B024), blocks and metres: badges 74-77, 89, 90, 92, 93. */
   bestCheckedRunHexes?: number;
   bestCheckedRunDistanceMeters?: number;
+  /** Top-3 league finishes in reviewed weeks (B066): badges 100-102. */
+  leaguePodiums?: number;
 };
 
 export type EvaluatedBadge = {
@@ -45,7 +48,11 @@ export type EvaluatedBadge = {
 // Display groups, each a ladder from easiest to hardest. Ids up to 55 are
 // contiguous per group (see lib/onchain/badges.ts); later ids slot into the
 // ladder they belong to.
-export const BADGE_GROUPS: { en: string; es: string; ids: number[] }[] = [
+const LEAGUE_BADGE_IDS = [100, 101, 102];
+
+export type BadgeGroup = { en: string; es: string; ids: number[] };
+
+export const BADGE_GROUPS: BadgeGroup[] = [
   {
     en: "Territory",
     es: "Territorio",
@@ -73,7 +80,17 @@ export const BADGE_GROUPS: { en: string; es: string; ids: number[] }[] = [
   },
   { en: "Conquest", es: "Conquista", ids: [43, 85, 44, 45, 46, 47, 68, 79, 80] },
   { en: "Countries", es: "Países", ids: [48, 49, 50, 51, 52, 53, 54, 55] },
+  { en: "Leagues", es: "Ligas", ids: LEAGUE_BADGE_IDS },
 ];
+
+/**
+ * The groups to show now. Leagues stays hidden until the leagues open to
+ * everyone (LEAGUE_PUBLIC_FROM, 2027-01-04), like the league card.
+ */
+export function badgeGroups(now: Date = new Date()): BadgeGroup[] {
+  if (now.getTime() >= LEAGUE_PUBLIC_FROM.getTime()) return BADGE_GROUPS;
+  return BADGE_GROUPS.filter((g) => g.ids !== LEAGUE_BADGE_IDS);
+}
 
 const RULE_BY_ID = new Map(
   BADGE_RULES.map(([key, metric, need]) => [
@@ -90,6 +107,7 @@ const RULE_BY_ID = new Map(
 export function evaluateBadges(
   s: BadgeStats,
   locale: "en" | "es",
+  now: Date = new Date(),
 ): EvaluatedBadge[] {
   const stats: RuleStats = {
     totalRuns: s.totalRuns,
@@ -105,8 +123,9 @@ export function evaluateBadges(
     bestWeekBigRunDays: s.bestWeekBigRunDays ?? 0,
     bestCheckedRunHexes: s.bestCheckedRunHexes ?? 0,
     bestCheckedRunDistance: s.bestCheckedRunDistanceMeters ?? 0,
+    leaguePodiums: s.leaguePodiums ?? 0,
   };
-  return BADGE_GROUPS.flatMap((g) => g.ids).map((onchainId) => {
+  return badgeGroups(now).flatMap((g) => g.ids).map((onchainId) => {
     const rule = RULE_BY_ID.get(onchainId);
     const unlocked = rule ? stats[rule.metric] >= rule.need : false;
     const c = badgeCopy(onchainId, locale);

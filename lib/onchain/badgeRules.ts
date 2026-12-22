@@ -27,6 +27,11 @@ export type BadgeStats = {
    */
   bestCheckedRunHexes: number;
   bestCheckedRunDistance: number;
+  /**
+   * Top-3 finishes in reviewed league weeks, across linked wallets
+   * (leaguePodiums in lib/league/read.ts): badges 100-102.
+   */
+  leaguePodiums: number;
 };
 
 type Metric = keyof BadgeStats;
@@ -154,6 +159,10 @@ export const BADGE_RULES: ReadonlyArray<
   ["tyrant", "fairConquests", 2_500],
   ["scourge", "fairConquests", 5_000],
   ["unstoppable", "fairConquests", 10_000],
+  // B066 weekly leagues: 1, 5 and 20 podiums.
+  ["leaguePodium", "leaguePodiums", 1],
+  ["leaguePodium5", "leaguePodiums", 5],
+  ["leaguePodium20", "leaguePodiums", 20],
 ];
 
 /** Badge IDs these stats qualify for. */
