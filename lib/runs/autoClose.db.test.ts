@@ -89,4 +89,19 @@ describe.skipIf(!db)("closeIdleRuns (database)", () => {
     );
     expect((await get(2)).lateAllowance).toBe(LATE_MAX_BLOCKS);
   });
+
+  it("labels the move mode of a run it closes, as the finish route would (B085)", async () => {
+    await run(1, 5, 2.5, A, "bike");
+    await run(2, 5, 2.5, A, "bike");
+    await run(3, 3, null, A, "foot");
+    // 2.5 h from start to last block: 10 km is 4 km/h, 187.5 km is 75 km/h.
+    await db!.update(runs).set({ serverDistanceMeters: 10_000, maxSustainedKmh: 20 }).where(eq(runs.id, ID(1)));
+    await db!.update(runs).set({ serverDistanceMeters: 187_500, maxSustainedKmh: 75 }).where(eq(runs.id, ID(2)));
+    await closeIdleRuns(db!, { idleHours: ACTIVE_IDLE_HOURS, userAddress: A, now: NOW });
+    expect((await get(1)).moveMode).toBe("bike");
+    // Declared bike over the bike ceiling: labelled by its speed.
+    expect((await get(2)).moveMode).toBe("car");
+    // No distance: too short to call a trip, but the declared mode stands.
+    expect((await get(3)).moveMode).toBe("foot");
+  });
 });
