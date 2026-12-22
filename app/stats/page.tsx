@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import countries from "i18n-iso-countries";
 import en from "i18n-iso-countries/langs/en.json";
 import es from "i18n-iso-countries/langs/es.json";
+import { HexRing } from "@/app/Hex";
 import { LegalFooter } from "@/app/LegalFooter";
 import { useLocale } from "@/lib/i18n";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
@@ -60,24 +61,30 @@ type Analytics = {
 export default function StatsPage() {
   const { t } = useLocale();
   const [data, setData] = useState<Analytics | null>(null);
+  // Loading, loaded or failed: a refused or unreachable server must not
+  // leave the spinner up for ever. Retry bumps the attempt.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
         const res = await fetch("/api/stats/analytics");
+        if (!res.ok) throw new Error(`status ${res.status}`);
         const json = (await res.json()) as Analytics;
         if (!cancelled) setData(json);
       } catch (e) {
         log.error("fetch failed", {
           message: e instanceof Error ? e.message : String(e),
         });
+        if (!cancelled) setFailed(true);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   return (
     <main className="min-h-screen">
@@ -103,7 +110,29 @@ export default function StatsPage() {
           </p>
         </header>
 
-        {!data && (
+        {!data && failed && (
+          <div className="flex flex-col gap-1 rounded-2xl bg-zinc-50 px-4 py-5 text-left">
+            <p className="flex items-start gap-2 text-[15px] leading-snug font-semibold text-zinc-900">
+              <HexRing className="mt-0.5 h-[18px] w-5 shrink-0 text-zinc-400" />
+              {t("stats.failed.title")}
+            </p>
+            <p className="text-[13px] leading-snug text-zinc-600">
+              {t("stats.failed.body")}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setFailed(false);
+                setAttempt((n) => n + 1);
+              }}
+              className="mk-btn mk-btn-sm mk-btn-ghost mt-2 self-start px-5"
+            >
+              {t("stats.history.retry")}
+            </button>
+          </div>
+        )}
+
+        {!data && !failed && (
           <div className="flex flex-col items-center gap-3 py-12">
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-200 border-t-orange-600"></div>
             <p className="text-xs font-medium text-zinc-500">
