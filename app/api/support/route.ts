@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createLogger } from "@/lib/logger";
 import {
+  buildSupportAutoReply,
   buildSupportEmail,
   newTicketId,
   parseSupportRequest,
@@ -10,11 +11,13 @@ import {
 } from "@/lib/supportMail";
 import { parseSupportContext } from "@/lib/supportContext";
 import { allowSupportRequest } from "@/lib/supportRateLimit";
+import { allowAutoReply } from "@/lib/supportAutoReplyLimit";
 
 export const dynamic = "force-dynamic";
 
 const log = createLogger("support");
 const FROM = `MiniKlaim App <app@miniklaim.fun>`;
+const SUPPORT_FROM = `MiniKlaim Support <support@miniklaim.fun>`;
 
 function clientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -56,6 +59,7 @@ export async function POST(request: Request) {
     wallet: form.get("wallet"),
     locale: form.get("locale"),
     appVersion: form.get("appVersion"),
+    detail: form.get("detail"),
   });
   if (parsed.ok === false) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
@@ -79,7 +83,8 @@ export async function POST(request: Request) {
     };
   }
 
-  const key = `${clientIp(request)}|${parsed.data.wallet ?? parsed.data.email.toLowerCase()}`;
+  const ip = clientIp(request);
+  const key = `${ip}|${parsed.data.wallet ?? parsed.data.email.toLowerCase()}`;
   if (!allowSupportRequest(key)) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
@@ -118,6 +123,44 @@ export async function POST(request: Request) {
   } catch (err) {
     log.error("resend request failed", err);
     return NextResponse.json({ error: "send_failed" }, { status: 502 });
+  }
+
+  // The player's copy: the ticket id and the FAQ, never the player's own
+  // text, so it cannot carry a message to someone else. Best effort only:
+  // the ticket already reached support, so a failure or a limit here never
+  // fails the form. The limits keep support@ from mailing an inbox that was
+  // typed in by someone else, over and over (#550 QA).
+  const autoReply = parsed.data.email
+    ? allowAutoReply(parsed.data.email, ip)
+    : null;
+  if (autoReply && autoReply.ok === false) {
+    log.warn("support auto-reply skipped by limit", { why: autoReply.why });
+  }
+  if (parsed.data.email && autoReply?.ok) {
+    try {
+      const reply = buildSupportAutoReply(ticketId, parsed.data.locale);
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: SUPPORT_FROM,
+          to: [parsed.data.email],
+          reply_to: SUPPORT_EMAIL,
+          subject: reply.subject,
+          text: reply.text,
+        }),
+      });
+      if (!res.ok) {
+        log.warn("support auto-reply rejected", { status: res.status });
+      }
+    } catch (err) {
+      log.warn("support auto-reply failed", {
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   return NextResponse.json({ ok: true, ticket: ticketId });

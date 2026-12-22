@@ -75,6 +75,8 @@ type EventMap = {
   // Onboarding is a single static 3-step card, so there is nothing to page
   // through. Only fire on dismiss with the exit path so we can tell engaged
   // users (tapped the CTA) from disengaged (clicked the backdrop).
+  /** B050: the "claim your badge to enter" chip on the challenge card or sheet. */
+  challenge_badge_nudge_tapped: { badgeId: number; surface: "card" | "sheet" };
   onboarding_completed: {
     via: "cta" | "backdrop";
     /** The player arrived through a shared link carrying ?ref=. */

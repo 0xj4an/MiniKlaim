@@ -63,6 +63,7 @@ export function ChallengeReminder({
     setOpen(false);
   };
   const claim = standing.state === "claim";
+  const one = standing.missing === 1;
 
   return (
     <div
@@ -83,17 +84,31 @@ export function ChallengeReminder({
           {t("challenge.reminder.title")}
         </p>
         <p className="mt-2 text-center text-sm text-mk-sub">
-          {t(missions ? "challenge.reminder.bodyMissions" : "challenge.reminder.body")
+          {t(
+            missions
+              ? one
+                ? "challenge.reminder.bodyMissions.one"
+                : "challenge.reminder.bodyMissions"
+              : one
+                ? "challenge.reminder.body.one"
+                : "challenge.reminder.body",
+          )
             .replace("{n}", String(standing.missing))
             .replace("{m}", String(total))}
         </p>
         <p className="mt-2 text-center text-sm font-medium text-mk-text">
           {t(
             claim
-              ? "challenge.reminder.claim"
+              ? one
+                ? "challenge.reminder.claim.one"
+                : "challenge.reminder.claim"
               : missions
-                ? "challenge.reminder.runMissions"
-                : "challenge.reminder.run",
+                ? one
+                  ? "challenge.reminder.runMissions.one"
+                  : "challenge.reminder.runMissions"
+                : one
+                  ? "challenge.reminder.run.one"
+                  : "challenge.reminder.run",
           )}
         </p>
         <p className="mt-1 text-center text-xs text-mk-sub">
@@ -104,7 +119,13 @@ export function ChallengeReminder({
           onClick={() => act("go")}
           className="mk-btn mk-btn-reto mt-5 w-full px-4"
         >
-          {t(claim ? "challenge.reminder.ctaClaim" : "challenge.reminder.ctaRun")}
+          {t(
+            claim
+              ? one
+                ? "challenge.reminder.ctaClaim.one"
+                : "challenge.reminder.ctaClaim"
+              : "challenge.reminder.ctaRun",
+          )}
         </Link>
       </div>
     </div>

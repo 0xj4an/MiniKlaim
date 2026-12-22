@@ -5,21 +5,22 @@ name: Image
 # shared, loaded machine, and the site served slowly for the whole of it: a
 # claim voucher took 48 s during the 22 Dec 2026 07:37Z deploy.
 #
-# ops/deploy.sh pulls ghcr.io/0xj4an/miniklaim:<main sha>, never :main, and
+# ops/deploy.sh pulls ghcr.io/0xj4an/miniklaim-app:<main sha>, never :main, and
 # builds locally only when that image is not there within its wait.
 #
 # Runs on main pushes only, so it never runs on pull requests and is not one
 # of main's required checks; it shows as a check run on the main commit.
 #
-# GitHub creates the package private. 0xj4an makes it public once, after the
-# first build on main and its scan below have passed; from then on the VPS
-# pulls without a login, and until then every deploy falls back to the local
-# build. Nothing secret may go into the image: only NEXT_PUBLIC_* values,
-# which are in the public bundle anyway, are build args. The Sentry token is
-# a BuildKit secret, readable only while `npm run build` runs and never in a
-# layer (see the Dockerfile). The image is built locally first and pushed
-# only after .github/scripts/scan-image.sh finds no token, env file or
-# private folder in it.
+# The package is private and stays private: GitHub creates it private, and
+# the VPS pulls it through a one-time `docker login ghcr.io` as 0xj4an with a
+# token that can read packages (ops/README.md). The first image went to the
+# public package ghcr.io/0xj4an/miniklaim, which cannot be made private again,
+# so the name changed. Still, nothing secret may go into the image: only
+# NEXT_PUBLIC_* values, which are in the public bundle anyway, are build
+# args. The Sentry token is a BuildKit secret, readable only while
+# `npm run build` runs and never in a layer (see the Dockerfile). The image
+# is built locally first and pushed only after .github/scripts/scan-image.sh
+# finds no token, env file or private folder in it.
 #
 # Images are kept: nothing here prunes GHCR. A rollback is a pull of an
 # earlier sha (ops/README.md).
@@ -122,8 +123,8 @@ jobs:
           push: false
           # :main is for people looking around; deploys use the sha tag.
           tags: |
-            ghcr.io/0xj4an/miniklaim:${{ env.SHA }}
-            ${{ github.event_name == 'push' && 'ghcr.io/0xj4an/miniklaim:main' || '' }}
+            ghcr.io/0xj4an/miniklaim-app:${{ env.SHA }}
+            ${{ github.event_name == 'push' && 'ghcr.io/0xj4an/miniklaim-app:main' || '' }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ env.SHA }}
@@ -143,12 +144,12 @@ jobs:
       - name: Check the image holds nothing private
         env:
           SCAN_SECRET: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        run: .ci-tools/.github/scripts/scan-image.sh "ghcr.io/0xj4an/miniklaim:$SHA"
+        run: .ci-tools/.github/scripts/scan-image.sh "ghcr.io/0xj4an/miniklaim-app:$SHA"
 
       - name: Push
         env:
           EVENT: ${{ github.event_name }}
         run: |
           set -eu
-          docker push "ghcr.io/0xj4an/miniklaim:$SHA"
-          if [ "$EVENT" = push ]; then docker push ghcr.io/0xj4an/miniklaim:main; fi
+          docker push "ghcr.io/0xj4an/miniklaim-app:$SHA"
+          if [ "$EVENT" = push ]; then docker push ghcr.io/0xj4an/miniklaim-app:main; fi
