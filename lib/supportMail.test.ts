@@ -210,4 +210,20 @@ describe("sendErrorInfo", () => {
     expect(sendErrorInfo("boom")).toEqual({ error_name: "string", error_message: "boom" });
     expect(sendErrorInfo(undefined)).toEqual({ error_name: "undefined", error_message: "" });
   });
+
+  it("strips hosts without a scheme and Stellar addresses", () => {
+    const g = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
+    expect(
+      sendErrorInfo(
+        new Error(`NetworkError at www.x.com and miniklaim.fun/api/support for ${g}`),
+      ).error_message,
+    ).toBe("NetworkError at <host> and <host> for <address>");
+  });
+
+  it("keeps ordinary words and error names", () => {
+    expect(
+      sendErrorInfo(new TypeError("NetworkError when attempting to fetch resource.")).error_message,
+    ).toBe("NetworkError when attempting to fetch resource.");
+    expect(sendErrorInfo(new Error("Load failed")).error_message).toBe("Load failed");
+  });
 });

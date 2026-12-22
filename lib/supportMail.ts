@@ -239,8 +239,8 @@ export function supportMailto(opts: {
  * What the support_failed event says about a send that threw before any
  * answer (status 0): the error's name and a short message, so a failure on
  * the phone can be told apart (offline, aborted, body too big, CSP...). The
- * message is cut and stripped of anything that looks like an address or a
- * URL, since it goes to analytics.
+ * message is cut and stripped of anything that looks like an address, a
+ * host or a URL, since it goes to analytics.
  */
 export function sendErrorInfo(err: unknown): { error_name: string; error_message: string } {
   const name =
@@ -261,6 +261,11 @@ export function sendErrorInfo(err: unknown): { error_name: string; error_message
     .replace(/https?:\/\/\S+/g, "<url>")
     .replace(/0x[0-9a-fA-F]{6,}/g, "<hex>")
     .replace(/[^\s@]+@[^\s@]+/g, "<email>")
+    // Stellar account (G...) and muxed (M...) addresses: base32, 56 or 69.
+    .replace(/\b[GM][A-Z2-7]{55}(?:[A-Z2-7]{13})?\b/g, "<address>")
+    // A host with no scheme (www.x.com, miniklaim.fun/api/support): a dot,
+    // then a letters-only top-level label, with any path after it.
+    .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:\/\S*)?/gi, "<host>")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 160);
