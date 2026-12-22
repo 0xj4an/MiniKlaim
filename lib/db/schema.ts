@@ -364,6 +364,28 @@ export const hexLosses = pgTable(
 );
 
 /**
+ * A relayer tx for a run's blocks that was sent and has no recorded outcome
+ * yet (B082). Written the moment the tx is sent, deleted once its receipt is
+ * settled (mined: blocks marked and the spend recorded; reverted or dropped:
+ * nothing). While a row is here its blocks are in flight: no voucher and no
+ * second sponsor tx may send them again, or they would count twice onchain.
+ * A deploy that kills the wait leaves the row behind, and the retry job
+ * settles it from the receipt.
+ */
+export const sponsorPendingTxs = pgTable(
+  "sponsor_pending_txs",
+  {
+    txHash: text("tx_hash").primaryKey(),
+    runId: uuid("run_id").notNull(),
+    userAddress: text("user_address").notNull(),
+    chainKey: text("chain_key").notNull(),
+    h3Ids: text("h3_ids").array().notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sponsor_pending_txs_run_idx").on(t.runId)],
+);
+
+/**
  * One row per relayer transaction paid on a player's behalf. Drives the daily
  * per-wallet sponsor cap and makes relayer spend auditable per player.
  */

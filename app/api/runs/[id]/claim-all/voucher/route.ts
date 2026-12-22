@@ -10,6 +10,7 @@ import { BadgeHoldingsUnavailable } from "@/lib/onchain/badgeHoldings";
 import { badgeIdsHeldByPlayerAnyChain } from "@/lib/onchain/playerHeldBadges";
 import { type ChainKey, parseChainKey } from "@/lib/onchain/chains";
 import { signClaimAllVoucher } from "@/lib/onchain/claimAllVoucher";
+import { inFlightH3Ids, settlePendingSponsorTxs } from "@/lib/onchain/sponsorPending";
 
 const log = createLogger("api:runs:claimAllVoucher");
 
@@ -120,14 +121,34 @@ function startJob(key: string, id: string, chainKey: ChainKey): Job {
   return job;
 }
 
-/** Whether the run's unminted blocks are still exactly these. */
+/**
+ * The run's blocks a voucher may carry: not minted, and not in a relayer tx
+ * already sent (B082). A sponsor tx whose wait was cut short is settled from
+ * its receipt first; one still in flight keeps its blocks out of the
+ * voucher, or the player would pay to record them a second time.
+ */
+async function claimableH3Ids(id: string): Promise<string[]> {
+  await settlePendingSponsorTxs(db, { runId: id }).catch((e: unknown) =>
+    log.warn("pending sponsor txs not settled", {
+      runId: id,
+      error: e instanceof Error ? e.message.slice(0, 160) : String(e),
+    }),
+  );
+  const [rows, flight] = await Promise.all([
+    db
+      .select({ h3Id: hexes.h3Id })
+      .from(hexes)
+      .where(and(eq(hexes.runId, id), isNull(hexes.mintedAt))),
+    inFlightH3Ids(db, id),
+  ]);
+  return rows.map((r) => r.h3Id).filter((h) => !flight.ids.has(h));
+}
+
+/** Whether the run's claimable blocks are still exactly these. */
 async function stillUnminted(id: string, h3Ids: string[]): Promise<boolean> {
-  const rows = await db
-    .select({ h3Id: hexes.h3Id })
-    .from(hexes)
-    .where(and(eq(hexes.runId, id), isNull(hexes.mintedAt)));
+  const rows = await claimableH3Ids(id);
   if (rows.length !== h3Ids.length) return false;
-  const now = new Set(rows.map((r) => r.h3Id));
+  const now = new Set(rows);
   return h3Ids.every((h) => now.has(h));
 }
 
@@ -146,13 +167,9 @@ async function buildVoucher(id: string, chainKey: ChainKey): Promise<Answer> {
 
   // Only hexes not yet settled. Hexes v2 records rather than tracking each id,
   // so resending a settled hex would count it twice in the on-chain metrics.
-  const hexesRead = db
-    .select({ h3Id: hexes.h3Id })
-    .from(hexes)
-    .where(and(eq(hexes.runId, id), isNull(hexes.mintedAt)));
+  const hexesRead = claimableH3Ids(id);
   const badgesRead = withDeadline(badgesToOffer(id, player, chainKey), badgeBudgetMs());
-  const [hexRows, badges] = await Promise.all([hexesRead, badgesRead]);
-  const h3Ids = hexRows.map((r) => r.h3Id);
+  const [h3Ids, badges] = await Promise.all([hexesRead, badgesRead]);
   let badgeIds: bigint[];
   if (badges === TIMED_OUT) {
     // The run's blocks still settle now; its badges wait for a later claim.

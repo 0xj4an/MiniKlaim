@@ -174,6 +174,15 @@ export async function POST(
       );
     }
     const { result } = first;
+    if (result.inFlight) {
+      // Every block left is in a relayer tx already sent (an earlier claim
+      // whose answer was lost): same answer as a slow mint, and the client
+      // polls GET until it settles. Nothing is sent twice (B082).
+      return NextResponse.json(
+        { ok: true, pending: true, txHash: result.txHash, minted: 0 },
+        { status: 202 },
+      );
+    }
     if (result.status === "sponsor_failed") {
       return NextResponse.json(
         {
@@ -258,5 +267,5 @@ export async function GET(
     return NextResponse.json({ error: "not your run" }, { status: 403 });
   }
   const state = await sponsorClaimState(db, id);
-  return NextResponse.json({ ...state, inProgress: inFlight.has(id) });
+  return NextResponse.json({ ...state, inProgress: inFlight.has(id) || state.pendingTx !== null });
 }

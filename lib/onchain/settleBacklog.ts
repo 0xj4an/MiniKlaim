@@ -65,6 +65,9 @@ export async function settleBacklog(
     return { owners: 0, pending: 0, settled: 0, txs: 0, stopped: "not-v2" };
   }
   const capWei = dailyCapWei();
+  // Blocks in a sponsor tx already sent are not sent again (B082); the retry
+  // job settles those txs before this runs.
+  const notInFlight = sql`NOT EXISTS (SELECT 1 FROM sponsor_pending_txs p WHERE h.h3_id = ANY(p.h3_ids))`;
   const ownerOrder =
     capWei === null ? sql`ORDER BY 2 DESC` : sql`ORDER BY MIN(r.ended_at) ASC`;
   const rowOrder =
@@ -74,6 +77,7 @@ export async function settleBacklog(
     FROM hexes h JOIN runs r ON r.id = h.run_id
     WHERE h.minted_at IS NULL AND r.ended_at IS NOT NULL
       AND (r.ended_at < now() - ${opts.minAge}::interval OR r.mint_status = 'sponsor_deferred')
+      AND ${notInFlight}
     GROUP BY 1 ${ownerOrder}`;
   const pending = owners.reduce((a, o) => a + o.n, 0);
   const result: SettleResult = { owners: owners.length, pending, settled: 0, txs: 0 };
@@ -114,6 +118,7 @@ export async function settleBacklog(
         WHERE h.owner_address = ${o.owner} AND h.minted_at IS NULL
           AND r.ended_at IS NOT NULL
           AND (r.ended_at < now() - ${opts.minAge}::interval OR r.mint_status = 'sponsor_deferred')
+          AND ${notInFlight}
         ${rowOrder} LIMIT ${limit}`;
       if (rows.length === 0) break;
       const ids = rows.map((r) => r.h3_id);
