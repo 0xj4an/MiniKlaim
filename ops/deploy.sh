@@ -84,8 +84,9 @@ pull_image() {
       break
     fi
     # Denied is not "not built yet": the ghcr.io login is missing or expired,
-    # or the name is wrong, and waiting will not change it.
-    case "$out" in
+    # or the name is wrong, and waiting will not change it. Matched in lower
+    # case: registries answer "denied", "unauthorized" or "403 Forbidden".
+    case "$(printf '%s' "$out" | tr '[:upper:]' '[:lower:]')" in
       *denied*|*unauthorized*|*forbidden*)
         PULL_FAIL="pull refused: $(printf '%s' "$out" | tail -1)"
         return 1
