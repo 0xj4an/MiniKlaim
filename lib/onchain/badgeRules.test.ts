@@ -196,6 +196,9 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       fairConquests: 2_600,
       leaguePodiums: 5,
       freeWeeksCompleted: 4,
+      countedRecruits: 0,
+      crewBlocks: 0,
+      crewMember: 0,
     };
     // After the leagues and the free track open, so 95-102 are listed (badgeGroups).
     const fromCatalog = evaluateBadges(s, "en", new Date("2027-01-11T00:00:00Z"))
@@ -218,6 +221,9 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       fairConquests: 2_600,
       leaguePodiums: 5,
       freeWeeksCompleted: 4,
+      countedRecruits: 0,
+      crewBlocks: 0,
+      crewMember: 0,
     })
       .map(Number)
       .sort((a, b) => a - b);
