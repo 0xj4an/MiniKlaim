@@ -30,6 +30,11 @@ import {
   markRunClaiming,
 } from "@/lib/wallet/claimInFlight";
 import {
+  clearRunConfirming,
+  confirmingStillHolds,
+  markRunConfirming,
+} from "@/lib/wallet/claimConfirming";
+import {
   errorText,
   isUnpayableFee,
   isUserRejection,
@@ -167,6 +172,7 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
             // told it is still confirming, not that the claim failed (B084).
             log.warn("sponsored claim still confirming", { runId });
             track("run_claim_confirming", { had_badges: hadBadges, trigger });
+            markRunConfirming(runId);
             return "confirming";
           }
           if (got === "unknown") {
@@ -345,8 +351,15 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
     [chainKey],
   );
 
-  const claim = useCallback(
+  const claimOnce = useCallback(
     async (runId: string): Promise<ClaimAllOutcome> => {
+      // Still confirming from a claim a moment ago, maybe before a reload or
+      // on another screen: do not start a second one (B084 follow-up). The
+      // server is asked first, so a failed relayer tx does not hold it.
+      if (await confirmingStillHolds(runId, chainKey, runTokenHeaders(runId))) {
+        track("run_claim_confirming", { had_badges: false, trigger: "remembered" });
+        return "confirming";
+      }
       const contract = claimRouterAddress(chainKey);
       if (!contract || !walletClient || !address) {
         // No router on this chain yet: the two-tx path is still correct, and it
@@ -607,6 +620,16 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
       sponsorFallback,
       legacyClaim,
     ],
+  );
+
+  const claim = useCallback(
+    async (runId: string): Promise<ClaimAllOutcome> => {
+      const outcome = await claimOnce(runId);
+      // Settled one way or another: nothing left to remember.
+      if (outcome !== "confirming") clearRunConfirming(runId);
+      return outcome;
+    },
+    [claimOnce],
   );
 
   return { claim };
