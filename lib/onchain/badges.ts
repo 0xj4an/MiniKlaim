@@ -153,7 +153,16 @@ export const BADGE_IDS = {
   planetary: BigInt(53),
   hemispheric: BigInt(54),
   worldwide: BigInt(55),
-  // 56-63 are reserved for the crew badges (B019).
+  // Crew badges (B019). Closed until crew v1.1 and the T&S sign-off
+  // (lib/onchain/crewBadgeGate.ts).
+  recruiter: BigInt(56),
+  captain: BigInt(57),
+  commander: BigInt(58),
+  general: BigInt(59),
+  squad: BigInt(60),
+  company: BigInt(61),
+  legion: BigInt(62),
+  recruit: BigInt(63),
   // From 64 on, ids are no longer grouped by category: the display groups in
   // badgeCatalog.ts order them.
   tenRuns: BigInt(64),
