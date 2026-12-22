@@ -52,27 +52,106 @@ if [ -f .env.miniklaim ]; then
 fi
 [ -n "${SENTRY_AUTH_TOKEN:-}" ] || echo "!! SENTRY_AUTH_TOKEN missing: this build uploads nothing to Sentry"
 
-# Refuse to build on a host that is already short.
+# Pull the image GitHub Actions built for this exact commit (B083), and build
+# here only if it is not there.
 #
-# The Dockerfile now caps the build at roughly 9 GiB (NEXT_BUILD_CPUS and
-# NODE_OPTIONS), but a cap only helps if the memory is there to begin with.
-# This box runs about forty containers and the build is the one thing here big
-# enough to push it over; when it does, the kernel does not pick the build to
-# kill, it picks whatever it likes, which on 7 Nov 2026 was the running site.
-# Aborting a deploy costs nothing. 12 GiB is the cap plus a margin.
-MIN_AVAIL_KB=$((12 * 1024 * 1024))
-AVAIL_KB="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
-if [ "${AVAIL_KB:-0}" -lt "$MIN_AVAIL_KB" ]; then
-  echo "!! only $((AVAIL_KB / 1024)) MiB available, need $((MIN_AVAIL_KB / 1024)) MiB to build safely"
-  echo "!! not building: free memory on the host first, then run this again"
-  exit 1
-fi
-echo "==> $((AVAIL_KB / 1024)) MiB available, building"
+# A build on this host took about 20 minutes of a shared, loaded machine, and
+# the site served slowly for all of it (a claim voucher took 48 s during the
+# 22 Dec 2026 07:37Z deploy). .github/workflows/image.yml builds the same
+# Dockerfile on every main push and pushes ghcr.io/0xj4an/miniklaim:<sha>.
+# The tag is the exact sha, never :main, so this can never deploy a build of
+# some other commit. The package is public: no login here.
+#
+# The cron picks up a new main within 5 minutes and the image takes longer to
+# build, so wait for it, up to IMAGE_WAIT seconds. Holding the deploy lock
+# while waiting is fine: the next cron run just logs BUSY.
+#
+# Pulled, it is tagged with the two local names compose runs, so the app, the
+# standby and every job run this one image, as they did when compose built
+# it. Not there in time, or MINIKLAIM_LOCAL_BUILD=1: the local build below,
+# exactly as before. One line in the log says which: PULLED or FALLBACK.
+IMAGE_REPO="ghcr.io/0xj4an/miniklaim"
+IMAGE="$IMAGE_REPO:$SHA"
+IMAGE_WAIT="${IMAGE_WAIT:-900}"
 
-# The app image and the cron image are the same Dockerfile; building the
-# retry service is what produces the `miniklaim-cron:latest` tag the other
-# cron service uses.
-docker compose build miniklaim miniklaim-retry-unminted
+pull_image() {
+  local deadline out
+  deadline=$(( $(date +%s) + IMAGE_WAIT ))
+  while :; do
+    if out="$(docker pull -q "$IMAGE" 2>&1)"; then
+      break
+    fi
+    # Denied is not "not built yet": the package is private or the name is
+    # wrong, and waiting will not change it.
+    case "$out" in
+      *denied*|*unauthorized*|*forbidden*)
+        PULL_FAIL="pull refused: $(printf '%s' "$out" | tail -1)"
+        return 1
+        ;;
+    esac
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      PULL_FAIL="not pulled within ${IMAGE_WAIT}s: $(printf '%s' "$out" | tail -1)"
+      return 1
+    fi
+    echo "    $IMAGE not there yet, waiting"
+    sleep 30
+  done
+  # The label is set by the workflow; a mismatch means a tag that does not
+  # hold what it says, and that is not deployed.
+  local rev
+  rev="$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE" 2>/dev/null || true)"
+  if [ "$rev" != "$SHA" ]; then
+    PULL_FAIL="image revision label is '${rev:-none}', not $SHA"
+    return 1
+  fi
+  if ! docker tag "$IMAGE" 0xj4an-personal-miniklaim:latest || ! docker tag "$IMAGE" miniklaim-cron:latest; then
+    PULL_FAIL="could not tag $IMAGE"
+    return 1
+  fi
+}
+
+build_local() {
+  # Refuse to build on a host that is already short.
+  #
+  # The Dockerfile now caps the build at roughly 9 GiB (NEXT_BUILD_CPUS and
+  # NODE_OPTIONS), but a cap only helps if the memory is there to begin with.
+  # This box runs about forty containers and the build is the one thing here big
+  # enough to push it over; when it does, the kernel does not pick the build to
+  # kill, it picks whatever it likes, which on 7 Nov 2026 was the running site.
+  # Aborting a deploy costs nothing. 12 GiB is the cap plus a margin.
+  MIN_AVAIL_KB=$((12 * 1024 * 1024))
+  AVAIL_KB="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
+  if [ "${AVAIL_KB:-0}" -lt "$MIN_AVAIL_KB" ]; then
+    echo "!! only $((AVAIL_KB / 1024)) MiB available, need $((MIN_AVAIL_KB / 1024)) MiB to build safely"
+    echo "!! not building: free memory on the host first, then run this again"
+    exit 1
+  fi
+  echo "==> $((AVAIL_KB / 1024)) MiB available, building"
+
+  # The app image and the cron image are the same Dockerfile; building the
+  # retry service is what produces the `miniklaim-cron:latest` tag the other
+  # cron service uses.
+  docker compose build miniklaim miniklaim-retry-unminted
+}
+
+PULL_FAIL=""
+if [ "${MINIKLAIM_LOCAL_BUILD:-}" = "1" ]; then
+  PULL_FAIL="MINIKLAIM_LOCAL_BUILD=1"
+elif echo "==> pulling $IMAGE (waits up to ${IMAGE_WAIT}s)" && pull_image; then
+  echo "PULLED $IMAGE"
+fi
+if [ -n "$PULL_FAIL" ]; then
+  echo "FALLBACK local build: $PULL_FAIL"
+  build_local
+fi
+
+# Pulled images stay on disk under their sha tag (about 1.5 GB each, mostly
+# shared layers). Keep the newest 5 for a quick rollback; GHCR keeps them all.
+# Untagging one the running containers use frees nothing and breaks nothing.
+docker images "$IMAGE_REPO" --format '{{.CreatedAt}}\t{{.Tag}}' 2>/dev/null \
+  | sort -r | awk -F'\t' '$2 ~ /^[0-9a-f]{40}$/ && ++n > 5 {print $2}' \
+  | while read -r old; do docker rmi "$IMAGE_REPO:$old" >/dev/null 2>&1 || true; done \
+  || true
 
 # Migrations run against the new image but before the new app serves traffic,
 # which is the order Railway's preDeployCommand gave us.

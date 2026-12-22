@@ -71,6 +71,14 @@ ARG NEXT_PUBLIC_SONEIUM_CLAIM_ROUTER_ADDRESS
 ARG NEXT_PUBLIC_SONEIUM_HEXES_RECORDS
 
 # Source maps upload; blank just skips it.
+#
+# Two ways in, and neither leaves the token in the image:
+# - The GitHub Actions build (.github/workflows/image.yml) mounts it as a
+#   BuildKit secret, `--secret id=sentry`, readable only during the RUN below
+#   and never written to a layer. That image is pushed to a PUBLIC registry.
+# - The local fallback build in ops/deploy.sh still passes it as this build
+#   arg. A build arg is recorded in the builder stage's history, which is why
+#   only the runner stage ships, and why the public build never uses it.
 ARG SENTRY_AUTH_TOKEN
 
 # The commit this image is built from. Railway supplied this for free as
@@ -105,8 +113,13 @@ ARG NEXT_BUILD_CPUS=2
 ENV NEXT_BUILD_CPUS=$NEXT_BUILD_CPUS
 ENV NODE_OPTIONS=--max-old-space-size=3072
 
-# prebuild extracts the cities JSON, then next build
-RUN npm run build
+# prebuild extracts the cities JSON, then next build. The secret, when
+# mounted, wins over a blank build arg; neither is exported past this RUN.
+RUN --mount=type=secret,id=sentry,required=false \
+    if [ -z "$SENTRY_AUTH_TOKEN" ] && [ -s /run/secrets/sentry ]; then \
+      SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry)"; export SENTRY_AUTH_TOKEN; \
+    fi; \
+    npm run build
 
 # Drop the build-only packages before the runner copies node_modules.
 #

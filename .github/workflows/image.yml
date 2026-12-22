@@ -1,0 +1,105 @@
+name: Image
+
+# Builds the production image once, here, and pushes it to GHCR, so the VPS
+# only pulls it (B083). Each on-host build used to take about 20 minutes of a
+# shared, loaded machine, and the site served slowly for the whole of it: a
+# claim voucher took 48 s during the 22 Dec 2026 07:37Z deploy.
+#
+# ops/deploy.sh pulls ghcr.io/0xj4an/miniklaim:<main sha>, never :main, and
+# builds locally only when that image is not there within its wait.
+#
+# Runs on main pushes only, so it never runs on pull requests and is not one
+# of main's required checks; it shows as a check run on the main commit.
+#
+# The package is public (the repository is), so the VPS pulls without a
+# login. Nothing secret may go into the image: only NEXT_PUBLIC_* values,
+# which are in the public bundle anyway, are build args. The Sentry token is
+# a BuildKit secret, readable only while `npm run build` runs and never in a
+# layer (see the Dockerfile).
+#
+# Images are kept: nothing here prunes GHCR. A rollback is a pull of an
+# earlier sha (ops/README.md).
+
+on:
+  push:
+    branches: [main]
+  # Build an image for a given main commit, e.g. one from before this workflow
+  # existed, to roll back to it without building on the VPS.
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit sha on main to build
+        required: true
+
+# One build per commit. A newer push does not cancel an older one: each main
+# commit may be deployed, and the deploy waits for its exact sha.
+concurrency:
+  group: image-${{ inputs.sha || github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: Build and push image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SHA: ${{ inputs.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      # A blank attribution code builds fine and then sends every write tx
+      # untagged, so the activity is not credited to MiniKlaim. Fail instead.
+      - name: Check build values
+        env:
+          ATTRIBUTION: ${{ vars.NEXT_PUBLIC_CELO_ATTRIBUTION_CODE }}
+          HAS_SENTRY: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
+        run: |
+          set -eu
+          if [ -z "$ATTRIBUTION" ]; then
+            echo "::error::repository variable NEXT_PUBLIC_CELO_ATTRIBUTION_CODE is not set"
+            exit 1
+          fi
+          case "$SHA" in
+            *[!0-9a-f]*|"") echo "::error::not a full sha: $SHA"; exit 1 ;;
+          esac
+          [ "${#SHA}" = 40 ] || { echo "::error::not a full sha: $SHA"; exit 1; }
+          [ "$HAS_SENTRY" = true ] || echo "::warning::SENTRY_AUTH_TOKEN secret missing: no source maps upload"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          # :main is for people looking around; deploys use the sha tag.
+          tags: |
+            ghcr.io/0xj4an/miniklaim:${{ env.SHA }}
+            ${{ github.event_name == 'push' && 'ghcr.io/0xj4an/miniklaim:main' || '' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ env.SHA }}
+          build-args: |
+            BUILD_COMMIT_SHA=${{ env.SHA }}
+            NEXT_PUBLIC_CELO_ATTRIBUTION_CODE=${{ vars.NEXT_PUBLIC_CELO_ATTRIBUTION_CODE }}
+            NEXT_BUILD_CPUS=4
+          secrets: |
+            sentry=${{ secrets.SENTRY_AUTH_TOKEN }}
+          # Provenance and SBOM attestations would publish the build args
+          # and the build's context: keep the image to what it needs.
+          provenance: false
+          sbom: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

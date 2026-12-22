@@ -241,7 +241,8 @@ deploy is one command:
 ops/deploy.sh          # or: ops/deploy.sh dev
 ```
 
-It fetches the ref, builds both images with `BUILD_COMMIT_SHA`, migrates,
+It fetches the ref, pulls the image built for that sha (or builds both
+images with `BUILD_COMMIT_SHA` when it cannot, see below), migrates,
 restarts the app and both cron loops, and then greps the startup log for an
 env-skew line.
 
@@ -257,6 +258,58 @@ the Sentry plugin created no release and uploaded nothing. `ops/deploy.sh`
 reads it out of that file and exports it before building, and says so
 loudly when it is missing. The plugin runs with `silent: true`, so a build
 without the token reports success and quietly does nothing.
+
+## The image is built in GitHub Actions, the VPS pulls it
+
+Since B083 (22 Dec 2026) the VPS does not build. `.github/workflows/image.yml`
+builds the Dockerfile on every push to `main` and pushes
+`ghcr.io/0xj4an/miniklaim:<sha>` (and `:main`, which nothing deploys).
+`ops/deploy.sh` pulls the tag of the exact `origin/main` sha, waiting up to
+`IMAGE_WAIT` seconds (900) for the workflow to finish, checks the image's
+`org.opencontainers.image.revision` label against that sha, and tags it as
+`0xj4an-personal-miniklaim:latest` and `miniklaim-cron:latest`, the two names
+compose runs. Migrate, the rolling swap and the checks are unchanged.
+
+The deploy log says which way it went, in one line:
+
+- `PULLED ghcr.io/0xj4an/miniklaim:<sha>`: no build on this host.
+- `FALLBACK local build: <reason>`: the old local build ran (memory gate,
+  `docker compose build`). Reasons: not there within the wait, pull refused
+  (the package is not public), a revision label that does not match, or
+  `MINIKLAIM_LOCAL_BUILD=1` set on purpose.
+
+Build values for the workflow: the repository variable
+`NEXT_PUBLIC_CELO_ATTRIBUTION_CODE` (the workflow fails without it) and the
+repository secret `SENTRY_AUTH_TOKEN` (optional; without it no source maps).
+The token reaches the build as a BuildKit secret and is in no layer of the
+image, which is public. Only `NEXT_PUBLIC_*` values, already in the public
+bundle, are build args.
+
+The package must be public, once, in the package settings on GitHub
+(Package settings, Danger zone, Change visibility). While it is private every
+deploy falls back to the local build at once (`pull refused`).
+
+### Rolling back without a build
+
+GHCR keeps every image; nothing prunes it. The VPS keeps the newest five sha
+tags. To run an earlier commit's image, from the compose directory:
+
+```sh
+SHA=<full sha of the earlier main commit>
+docker pull ghcr.io/0xj4an/miniklaim:$SHA
+docker tag ghcr.io/0xj4an/miniklaim:$SHA 0xj4an-personal-miniklaim:latest
+docker tag ghcr.io/0xj4an/miniklaim:$SHA miniklaim-cron:latest
+docker compose up -d --no-deps miniklaim-standby
+docker compose up -d --no-deps miniklaim
+docker compose up -d --no-deps miniklaim-retry-unminted miniklaim-finalize-orphans miniklaim-challenges
+```
+
+Migrations only go forward: rolling back past a migration leaves the newer
+schema in place, which is fine as long as that migration only added things.
+The next cron deploy puts `origin/main` back, so for a lasting rollback revert
+on `main` instead; that goes through the normal path and its own image. A
+commit from before the workflow existed has no image: build one with the
+workflow's "Run workflow" button and its sha.
 
 ## Migrations
 
