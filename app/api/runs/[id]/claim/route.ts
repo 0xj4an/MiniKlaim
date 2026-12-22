@@ -394,6 +394,13 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
         endH3: chain.endH3,
         now: crossed,
         pathMeters: run.serverDistanceMeters + Math.round(chain.meters),
+        // The run's first batch is measured from its first block, with the
+        // window open since the server started the run.
+        start: {
+          h3: chain.accepted[0],
+          at: run.startedAt,
+          meters: run.serverDistanceMeters,
+        },
       })
     : null;
   const airborne = air?.airborne === true;
@@ -472,16 +479,15 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
   // the same 30 s+ window the air check uses: the position moves on, the
   // blocks are not captured. Between measurements the last decision holds
   // (the window restarts every 90 s, and a bus must not keep a third of its
-  // blocks). Trains and planes are the air check's business. The run is
-  // relabelled by its speed at finish (finalMoveMode). The flag keeps its
+  // blocks). In the air it is the air check's business. The run is
+  // relabelled by its speed at finish (finalMoveMode). Every mode counts,
+  // a train and a plane on the ground too (B024). The flag keeps its
   // historical column name, foot_too_fast. Inside the first window there is
   // no measurement yet: the straight line so far over a full window (a lower
   // bound, never one batch's speed) can already show the mode is wrong.
   const footMeasured = !airborne && air !== null && air.pathKmh !== null;
   const footTooFast =
     !airborne &&
-    run.declaredMode !== "train" &&
-    run.declaredMode !== "plane" &&
     (footMeasured
       ? tooFastForMode(run.declaredMode, air?.pathKmh)
       : run.footTooFast || tooFastForMode(run.declaredMode, air?.earlyKmh));
