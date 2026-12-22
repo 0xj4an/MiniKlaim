@@ -117,7 +117,7 @@ export const BADGE_META: Record<number, BadgeMeta> = {
   60: { name: "Squad", description: "Your crew captures 500 blocks" },
   61: { name: "Company", description: "Your crew captures 2,000 blocks" },
   62: { name: "Legion", description: "Your crew captures 10,000 blocks" },
-  63: { name: "Recruit", description: "Join a crew through an invite and count" },
+  63: { name: "Recruit", description: "Join a crew by invite and play 3 days in your first 2 weeks" },
   94: { name: "Stroll", description: "Cover 2 km in a single run" },
 };
 
@@ -223,7 +223,7 @@ export const BADGE_META_ES: Record<number, BadgeMeta> = {
   60: { name: "Escuadra", description: "Tu crew captura 500 cuadras" },
   61: { name: "Compañía", description: "Tu crew captura 2.000 cuadras" },
   62: { name: "Legión", description: "Tu crew captura 10.000 cuadras" },
-  63: { name: "Recluta", description: "Únete a un crew con una invitación y cuenta" },
+  63: { name: "Recluta", description: "Únete a una crew con una invitación y juega 3 días en tus primeras 2 semanas" },
   94: { name: "Paseo", description: "Recorre 2 km en una ruta" },
 };
 
