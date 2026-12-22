@@ -27,8 +27,13 @@ function priceOf(status: TokenStatus, count: number): number | null {
  * baked into the string so a failed quote simply leaves the old wording,
  * instead of a button that says "about $null".
  */
-function label(template: string, count: number, usd: number | null): string {
-  const base = template.replace("{count}", count.toLocaleString());
+function label(
+  template: string,
+  count: number,
+  usd: number | null,
+  locale: string,
+): string {
+  const base = template.replace("{count}", groupNumber(count, locale));
   if (usd === null) return base;
   return `${base} · ~$${usd.toFixed(2)}`;
 }
@@ -153,7 +158,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                   ? t("me.nfts.minting")
                   : t("me.nfts.mintFree").replace(
                       "{count}",
-                      freeToday.toLocaleString(),
+                      groupNumber(freeToday, locale),
                     )}
               </button>
               <p className="text-center text-[12px] text-mk-sub">
@@ -175,6 +180,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                         t("me.nfts.mint"),
                         status.nextBatch,
                         priceOf(status, status.nextBatch),
+                        locale,
                       )}
               </button>
               {status.smallBatch !== null && (
@@ -187,6 +193,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                     t("me.nfts.mintSmall"),
                     status.smallBatch,
                     priceOf(status, status.smallBatch),
+                    locale,
                   )}
                 </button>
               )}
@@ -199,12 +206,12 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                         status.plan.usd.toFixed(2),
                       )
                   )
-                    .replace("{count}", status.recorded.toLocaleString())
+                    .replace("{count}", groupNumber(status.recorded, locale))
                     .replaceAll(
                       "{signatures}",
-                      status.plan.signatures.toLocaleString(),
+                      groupNumber(status.plan.signatures, locale),
                     )
-                    .replace("{max}", status.maxPerTx.toLocaleString())}
+                    .replace("{max}", groupNumber(status.maxPerTx, locale))}
                 </p>
               )}
             </>
@@ -221,7 +228,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
 
       {state === "done" && lastMinted > 0 && (
         <p className="text-center text-xs text-mk-guard-text">
-          {t("me.nfts.done").replace("{count}", lastMinted.toLocaleString())}
+          {t("me.nfts.done").replace("{count}", groupNumber(lastMinted, locale))}
         </p>
       )}
       {/* Said in both cases. With free mints left the button above quietly
@@ -233,7 +240,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
           {freeToday > 0
             ? t("me.nfts.noFeeFree").replace(
                 "{count}",
-                freeToday.toLocaleString(),
+                groupNumber(freeToday, locale),
               )
             : t("me.nfts.noFee")}
         </p>

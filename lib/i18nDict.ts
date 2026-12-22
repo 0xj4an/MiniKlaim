@@ -955,7 +955,6 @@ export const dictionaries = {
     "r.stat.distance": "distance",
     "r.stat.time": "time",
     "r.stat.speed": "avg speed",
-    "r.card.tagline": "Run it. Klaim it.",
     "p.badges.header": "Badges",
     "p.badges.of": "of",
     "dashboard.metadata.desc":
@@ -1879,7 +1878,7 @@ export const dictionaries = {
     "stats.card.hexesContract": "Hexes",
     "stats.card.badgesContract": "Insignias",
     "common.back": "Volver",
-    "common.lastUpdated": "Ultima actualización:",
+    "common.lastUpdated": "Última actualización:",
     "privacy.title": "Privacidad",
     "privacy.stored.h": "Qué guardamos",
     "privacy.stored.intro":
@@ -1959,7 +1958,6 @@ export const dictionaries = {
     "r.stat.distance": "distancia",
     "r.stat.time": "tiempo",
     "r.stat.speed": "velocidad",
-    "r.card.tagline": "Recórrelo. Klaimealo.",
     "p.badges.header": "Insignias",
     "p.badges.of": "de",
     "dashboard.metadata.desc":

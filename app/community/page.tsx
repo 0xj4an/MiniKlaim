@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@/app/Icon";
+import { HomeLink } from "@/app/HomeLink";
 import { groupNumber } from "@/lib/formatNumber";
 import countries from "i18n-iso-countries";
 import Link from "next/link";
@@ -64,12 +65,7 @@ export default function CommunityPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-4 py-6 pb-24">
       <header className="flex items-center justify-between">
-        <Link
-          href="/"
-          className="mk-tile px-3 py-1.5 text-sm font-semibold text-mk-text"
-        >
-          ← {t("common.home")}
-        </Link>
+        <HomeLink />
         <h1 className="mk-title text-2xl">{t("community.title")}</h1>
         <span className="w-16" />
       </header>

@@ -1,5 +1,5 @@
 import { PlayCta } from "@/app/PlayCta";
-import Link from "next/link";
+import { HomeLink } from "@/app/HomeLink";
 import { notFound } from "next/navigation";
 import { fetchOwnApi } from "@/lib/server/ownApi";
 import type { Metadata } from "next";
@@ -72,12 +72,7 @@ export default async function PublicProfilePage({
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-4 py-6 pb-24">
       <header className="flex items-center justify-between">
-        <Link
-          href="/"
-          className="mk-tile px-3 py-1.5 text-sm font-semibold text-mk-text"
-        >
-          ← {t("common.home")}
-        </Link>
+        <HomeLink />
         <h1 className="mk-title text-2xl">{t("p.title")}</h1>
         <span className="w-16" />
       </header>

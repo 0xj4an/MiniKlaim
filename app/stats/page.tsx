@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@/app/Icon";
-import Link from "next/link";
+import { HomeLink } from "@/app/HomeLink";
 import { useEffect, useState } from "react";
 import countries from "i18n-iso-countries";
 import en from "i18n-iso-countries/langs/en.json";
@@ -9,6 +9,7 @@ import es from "i18n-iso-countries/langs/es.json";
 import { HexRing } from "@/app/Hex";
 import { LegalFooter } from "@/app/LegalFooter";
 import { useLocale } from "@/lib/i18n";
+import { fixedNumber, groupNumber } from "@/lib/formatNumber";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { HistoryChart } from "@/app/stats/HistoryChart";
 import type { MoveMode } from "@/lib/runs/moveMode";
@@ -92,12 +93,7 @@ export default function StatsPage() {
       <div className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-6 pb-24">
         <header className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <Link
-              href="/"
-              className="mk-tile px-3 py-1.5 text-sm font-semibold text-mk-text"
-            >
-              ← {t("common.home")}
-            </Link>
+            <HomeLink />
             <h1 className="mk-title text-2xl">{t("stats.title")}</h1>
             <span className="flex w-16 justify-end">
               <span className="flex items-center gap-1 rounded-full bg-mk-well px-2 py-0.5 text-[12px] font-semibold text-mk-sub">
@@ -290,11 +286,11 @@ export default function StatsPage() {
  */
 const MIN_RETENTION_COHORT = 100;
 
-const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
-const km = (v: number) => `${v.toLocaleString()} km`;
+const pct = (locale: string) => (v: number) => `${fixedNumber(v * 100, locale, 1)}%`;
+const km = (locale: string) => (v: number) => `${groupNumber(v, locale, 1)} km`;
 
 function RetentionSection({ data }: { data: Analytics }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const sizes = data.retentionCohort;
   const cards = (
     [
@@ -318,9 +314,9 @@ function RetentionSection({ data }: { data: Analytics }) {
       <HistoryChart
         url="/api/stats/retention-history"
         metrics={[
-          { key: "d1", label: t("stats.card.d1"), format: pct },
-          { key: "d7", label: t("stats.card.d7"), format: pct },
-          { key: "d30", label: t("stats.card.d30"), format: pct },
+          { key: "d1", label: t("stats.card.d1"), format: pct(locale) },
+          { key: "d7", label: t("stats.card.d7"), format: pct(locale) },
+          { key: "d30", label: t("stats.card.d30"), format: pct(locale) },
         ]}
         note={t("stats.retention.note")}
         partialLast={false}
@@ -331,8 +327,8 @@ function RetentionSection({ data }: { data: Analytics }) {
 
 const MODE_ORDER: MoveMode[] = ["foot", "bike", "moto", "car", "bus", "train", "plane", "boat", "horse"];
 
-function formatMeters(m: number): string {
-  return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
+function formatMeters(m: number, locale: string): string {
+  return m >= 1000 ? `${fixedNumber(m / 1000, locale, 1)} km` : `${groupNumber(m, locale)} m`;
 }
 
 function RunsSection({ data }: { data: Analytics }) {
@@ -364,8 +360,8 @@ function RunsSection({ data }: { data: Analytics }) {
               <div className="flex items-center justify-between gap-2 text-xs">
                 <MoveModeIcon mode={mode} showLabel className="font-semibold text-mk-text" />
                 <span className="tabular-nums text-mk-sub">
-                  {row.runs.toLocaleString()} {t("stats.card.runs")} · {row.blocks.toLocaleString()}{" "}
-                  {t("stats.runs.blocks")} · {formatMeters(row.meters)}
+                  {groupNumber(row.runs, locale)} {t("stats.card.runs")} · {groupNumber(row.blocks, locale)}{" "}
+                  {t("stats.runs.blocks")} · {formatMeters(row.meters, locale)}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-[12px] tabular-nums text-mk-sub">
@@ -413,8 +409,8 @@ function RunsSection({ data }: { data: Analytics }) {
       <HistoryChart
         url="/api/stats/runs-history"
         metrics={[
-          { key: "minutes", label: t("stats.history.perRoute.duration"), format: (v) => `${v} min` },
-          { key: "typicalKm", label: t("stats.history.perRoute.distance"), format: km },
+          { key: "minutes", label: t("stats.history.perRoute.duration"), format: (v) => `${groupNumber(v, locale)} min` },
+          { key: "typicalKm", label: t("stats.history.perRoute.distance"), format: km(locale) },
           { key: "typicalBlocks", label: t("stats.history.perRoute.blocks") },
         ]}
         note={t("stats.typical.note")}
@@ -456,7 +452,7 @@ function RunsSection({ data }: { data: Analytics }) {
         metrics={[
           { key: "runs", label: t("stats.history.perDay.routes") },
           { key: "blocks", label: t("stats.history.perDay.blocks") },
-          { key: "km", label: t("stats.history.perDay.distance"), format: km },
+          { key: "km", label: t("stats.history.perDay.distance"), format: km(locale) },
         ]}
         note={t("stats.runs.note")}
       />
@@ -475,6 +471,7 @@ function StatCard({
   suffix?: string;
   subtitle?: string;
 }) {
+  const { locale } = useLocale();
   // The number's size follows the tile's width, never its own length, so
   // the tiles of one row (equal widths) show one size: 24 px where there is
   // room, smaller in a three-tile row on a narrow phone.
@@ -482,7 +479,7 @@ function StatCard({
     <div className="mk-flat @container p-3 text-center">
       <div className="flex flex-col items-center gap-1">
         <span className="mk-num text-[min(1.5rem,26cqw)] leading-tight text-mk-text">
-          {value.toLocaleString()}
+          {groupNumber(value, locale, 1)}
           {suffix && <span className="text-sm">{suffix}</span>}
         </span>
         <span className="break-words text-xs text-mk-sub">{label}</span>
@@ -550,7 +547,7 @@ function TopCountriesSection({
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="rounded-full bg-mk-well px-2.5 py-0.5 text-xs font-bold text-mk-text">
-                    {country.count.toLocaleString()}
+                    {groupNumber(country.count, locale)}
                   </span>
                   {/* Always show expand button - every country should be expandable */}
                   <button
@@ -579,7 +576,7 @@ function TopCountriesSection({
                       >
                         <span className="text-xs text-mk-sub">{city.city}</span>
                         <span className="text-xs font-semibold text-mk-sub">
-                          {city.count.toLocaleString()}
+                          {groupNumber(city.count, locale)}
                         </span>
                       </div>
                     ))
