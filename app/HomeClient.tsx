@@ -21,6 +21,7 @@ import {
 import { LinkExisting } from "@/app/LinkExisting";
 import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
 import { WeeklyChallenge } from "@/app/WeeklyChallenge";
+import { LeagueCard } from "@/app/LeagueCard";
 import { PendingClaimPrompt } from "@/app/PendingClaimPrompt";
 import { NeedCeloNote } from "@/app/NeedCeloNote";
 import { ReturnNote } from "@/app/ReturnNote";
@@ -227,6 +228,13 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
               enabled={isConnected && !isWrongChain && !!user?.username}
             />
           </NoticeStack>
+        )}
+
+        {mounted && (
+          <LeagueCard
+            address={isConnected && !isWrongChain ? (address ?? null) : null}
+            showResult={!showOnboarding}
+          />
         )}
 
         {mounted && <WeeklyChallenge />}

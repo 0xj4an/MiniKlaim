@@ -36,8 +36,9 @@ const PARAM_UNDER: Record<string, string> = {
   "/api/runs": "[id]",
   "/api/onchain/badges": "[id]",
   "/api/onchain/hexes": "[id]",
+  "/api/league": "[groupId]",
 };
-const FIXED = new Set(["/api/challenges/current"]);
+const FIXED = new Set(["/api/challenges/current", "/api/league/me", "/api/league/result"]);
 
 /** `/api/users/0x.../badges?x=1` as `/api/users/[address]/badges`. */
 export function apiRoute(pathname: string): string {
