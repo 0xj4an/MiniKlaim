@@ -194,9 +194,9 @@ export async function planWeek(weekStart: string) {
   return planGroups(await candidates(db, weekStart), promotions, await floorsFor(db, weekStart));
 }
 
-export async function weekExists(weekStart: string): Promise<boolean> {
+export async function weekExists(weekStart: string, database: Exec = db): Promise<boolean> {
   const found = await rows<{ one: number }>(
-    db,
+    database,
     sql`SELECT 1 AS one FROM league_weeks WHERE week_start = ${weekStart}`,
   );
   return found.length > 0;
@@ -204,15 +204,32 @@ export async function weekExists(weekStart: string): Promise<boolean> {
 
 /**
  * Build a league week if it is not built yet: close last week, then cut the
- * new groups. Safe to call from any request: a transaction-scoped advisory
- * lock lets one caller build while the others wait and then find it built.
+ * new groups. A transaction-scoped advisory lock makes it single flight.
  * Returns whether this call built it.
+ *
+ * Only the settle loop (scripts/challenges.ts, its own process and pool) and
+ * `league:build` call it; player reads never do (B089). With `wait: false`
+ * a caller that finds another build running returns false at once instead of
+ * holding a connection while it waits. `database` is the caller's own pool
+ * (the settle script has one; the app's is the default).
  */
-export async function ensureWeek(weekStart: string): Promise<boolean> {
+export async function ensureWeek(
+  weekStart: string,
+  { wait = true, database = db }: { wait?: boolean; database?: typeof db } = {},
+): Promise<boolean> {
   if (weekStart < FIRST_LEAGUE_WEEK) return false;
-  if (await weekExists(weekStart)) return false;
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`league:${weekStart}`}))`);
+  if (await weekExists(weekStart, database)) return false;
+  return database.transaction(async (tx) => {
+    const lockKey = `league:${weekStart}`;
+    if (wait) {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+    } else {
+      const [got] = await rows<{ ok: boolean }>(
+        tx,
+        sql`SELECT pg_try_advisory_xact_lock(hashtext(${lockKey})) AS ok`,
+      );
+      if (!got?.ok) return false;
+    }
     const already = await rows<{ one: number }>(
       tx,
       sql`SELECT 1 AS one FROM league_weeks WHERE week_start = ${weekStart}`,
