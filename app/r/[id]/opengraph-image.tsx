@@ -10,8 +10,10 @@ import {
   OG_SIZE,
   ogFonts,
   runMapSvg,
+  sampleMapSvg,
   StatRow,
 } from "@/lib/og/brand";
+import { groupNumber } from "@/lib/formatNumber";
 import { isMoveMode, moveModeLabelKey } from "@/lib/runs/moveMode";
 import {
   distanceLabel,
@@ -59,7 +61,8 @@ export default async function OgImage({
       time: t("r.stat.time"),
       speed: t("r.stat.speed"),
       mode: isMoveMode(card.moveMode) ? t(moveModeLabelKey(card.moveMode)) : "",
-      tagline: t("r.card.tagline"),
+      tagline: t("home.tagline"),
+      locale,
     }),
     {
       ...size,
@@ -84,6 +87,8 @@ export type CardLabels = {
   speed: string;
   mode: string;
   tagline: string;
+  /** The one language every word and number on the card is in. */
+  locale: string;
 };
 
 /** Exported so the renderer itself is covered by a test. */
@@ -91,11 +96,11 @@ export function runCard(card: RunCard, labels: CardLabels) {
   const inner = { width: PANEL.width - 6, height: PANEL.height - 6, padding: 64 };
   const shape = runShape(card.h3Ids, inner);
   const moved = card.distanceMeters > 0;
-  const speed = speedLabel(card);
-  const count = card.hexesClaimed.toLocaleString("en-US");
+  const speed = speedLabel(card, labels.locale);
+  const count = groupNumber(card.hexesClaimed, labels.locale);
   const countSize = count.length <= 3 ? 200 : count.length <= 5 ? 160 : 124;
   const stats = [
-    ...(moved ? [{ value: distanceLabel(card.distanceMeters), label: labels.distance }] : []),
+    ...(moved ? [{ value: distanceLabel(card.distanceMeters, labels.locale), label: labels.distance }] : []),
     { value: durationLabel(card.durationSec), label: labels.time },
     ...(speed ? [{ value: speed, label: labels.mode || labels.speed }] : []),
   ];
@@ -110,7 +115,7 @@ export function runCard(card: RunCard, labels: CardLabels) {
             fontWeight: 600,
             fontSize: 22,
             color: OG.sub,
-            maxWidth: 220,
+            maxWidth: 300,
             overflow: "hidden",
           }}
         >
@@ -161,11 +166,18 @@ export function runCard(card: RunCard, labels: CardLabels) {
     <CardFrame
       left={left}
       right={
-        shape ? (
-          <MapPanel svg={runMapSvg(inner.width, inner.height, shape)} width={PANEL.width} height={PANEL.height} />
-        ) : (
-          <div style={{ display: "flex", width: PANEL.width }} />
-        )
+        <MapPanel
+          svg={
+            shape
+              ? runMapSvg(inner.width, inner.height, shape)
+              : // Nothing left to draw (a block captured standing still): the
+                // board the site card shows, without its route, so the half
+                // is never empty and shows no blocks the run did not take.
+                sampleMapSvg(inner.width, inner.height, 24, false)
+          }
+          width={PANEL.width}
+          height={PANEL.height}
+        />
       }
     />
   );

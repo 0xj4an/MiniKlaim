@@ -49,10 +49,10 @@ export function supportReplyHtml(reply: SupportReply): string {
   const name = escapeHtml(reply.name.trim());
   const id = escapeHtml(reply.ticketId.replace(/^#/, ""));
   return `<!doctype html>
-<html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
+<html style="background:#f5f7f9" class="bg"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
 <style>@media (prefers-color-scheme: dark){.bg{background:#0f1424!important}.card{background:#1a2138!important;border-color:#3a4670!important}.tx{color:#eef1f7!important}.sub{color:#9aa4bd!important}}</style></head>
-<body style="margin:0;padding:0" class="bg">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="bg" style="background:#f5f7f9;padding:24px 0"><tr><td align="center">
+<body style="margin:0;padding:0;background:#f5f7f9;min-height:100%" class="bg">
+<table role="presentation" width="100%" height="100%" cellpadding="0" cellspacing="0" class="bg" style="background:#f5f7f9;padding:24px 0;min-height:100%"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="padding:0 16px 16px"><img src="${SUPPORT_MARK_URL}" width="40" height="40" alt="MiniKlaim" style="vertical-align:middle;border:0"> <span class="tx" style="font:800 22px/40px 'Barlow Condensed',Arial Narrow,Arial,sans-serif;color:#1b2140;vertical-align:middle">MiniKlaim</span></td></tr>
 <tr><td style="padding:0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="background:#ffffff;border:2px solid #1b2140;border-radius:16px">

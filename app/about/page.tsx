@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/app/HomeLink";
 import { LegalFooter } from "@/app/LegalFooter";
 import { SupportLink } from "@/app/SupportLink";
 import { useLocale } from "@/lib/i18n";
@@ -10,12 +10,7 @@ export default function AboutPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-4 py-6 pb-24">
       <header className="flex items-center justify-between">
-        <Link
-          href="/"
-          className="mk-tile px-3 py-1.5 text-sm font-semibold text-mk-text"
-        >
-          ← {t("common.home")}
-        </Link>
+        <HomeLink />
         <h1 className="mk-title text-2xl">{t("about.title")}</h1>
         <span className="w-16" />
       </header>
@@ -27,7 +22,7 @@ export default function AboutPage() {
           <li>{t("about.howTo.step2")}</li>
           <li>
             {t("about.howTo.step3.before")}{" "}
-            <span className="font-medium">{t("about.howTo.step3.cta")}</span>{" "}
+            <span className="font-medium">{t("about.howTo.step3.cta")}</span>
             {t("about.howTo.step3.after")}
           </li>
           <li>{t("about.howTo.step4")}</li>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useLocale } from "@/lib/i18n";
+import { groupNumber } from "@/lib/formatNumber";
 import { createLogger } from "@/lib/logger";
 import {
   linePath,
@@ -145,7 +146,7 @@ function History({ url, metrics, note, partialLast = true }: Props) {
       timeZone: "UTC",
     });
   const fmt = (m: HistoryMetric, v: number | null) =>
-    v === null ? "-" : m.format ? m.format(v) : v.toLocaleString();
+    v === null ? "-" : m.format ? m.format(v) : groupNumber(v, locale, 1);
 
   const pick = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();

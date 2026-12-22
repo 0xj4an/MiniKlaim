@@ -125,8 +125,11 @@ const RIVALS: Array<[number, number]> = [
   [4, -1], [5, -1], [5, -2], [1, -5], [0, -5], [9, -7], [10, -8], [6, -9], [5, -9], [2, -1],
 ];
 
-/** The kit's map panel with its sample route (site and profile cards). */
-export function sampleMapSvg(w: number, h: number, r: number): string {
+/**
+ * The kit's map panel with its sample route (site and profile cards), or
+ * the same board with no route on it (`withRoute` false).
+ */
+export function sampleMapSvg(w: number, h: number, r: number, withRoute = true): string {
   const ax = (q: number, rr: number): [number, number] => [r * S3 * (q + rr / 2), r * 1.5 * rr];
   const pts = TRAIL.map(([q, rr]) => ax(q, rr));
   const xs = pts.map((p) => p[0]);
@@ -152,6 +155,7 @@ export function sampleMapSvg(w: number, h: number, r: number): string {
     const [x, y] = at(q, rr);
     s += `<polygon points="${hexPoints(x, y, r - 1)}" fill="${OG.rival}" fill-opacity="0.22" stroke="${OG.rival}" stroke-width="${r * 0.08}" stroke-linejoin="round"/>`;
   }
+  if (!withRoute) return `${s}</svg>`;
   const e = r * 0.16;
   const sw = r * 0.11;
   for (const [q, rr] of TRAIL) {

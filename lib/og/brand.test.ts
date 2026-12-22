@@ -18,5 +18,9 @@ describe("og brand", () => {
     const map = sampleMapSvg(400, 300, 20);
     expect(map).toContain("#FFC233");
     expect(map.startsWith("<svg")).toBe(true);
+    // The board alone: no route, no start dot, no flag.
+    const board = sampleMapSvg(400, 300, 20, false);
+    expect(board).not.toContain("#F2541B");
+    expect(board).not.toContain("#FFC233");
   });
 });

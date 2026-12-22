@@ -1,6 +1,7 @@
 "use client";
 
 import { withRef, withSrc } from "@/lib/client/ref";
+import { HomeLink } from "@/app/HomeLink";
 import { ThemeSettings } from "./ThemeSettings";
 import Link from "next/link";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
@@ -110,12 +111,7 @@ export default function MePage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-4 py-6 pb-24">
       <header className="flex items-center justify-between">
-        <Link
-          href="/"
-          className="mk-tile px-3 py-1.5 text-sm font-semibold text-mk-text"
-        >
-          ← {t("common.home")}
-        </Link>
+        <HomeLink />
         <h1 className="mk-title text-2xl">{t("me.title")}</h1>
         <button
           onClick={() => window.location.reload()}

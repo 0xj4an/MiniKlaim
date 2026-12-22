@@ -1,6 +1,6 @@
 "use client";
 
-import { BackButton } from "@/app/BackButton";
+import { HomeLink } from "@/app/HomeLink";
 import { SupportLink } from "@/app/SupportLink";
 import { useLocale } from "@/lib/i18n";
 
@@ -9,7 +9,7 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-4 py-6 pb-24">
       <header className="flex items-center justify-between">
-        <BackButton />
+        <HomeLink />
         <h1 className="mk-title text-2xl">{t("privacy.title")}</h1>
         <span className="w-16" />
       </header>
