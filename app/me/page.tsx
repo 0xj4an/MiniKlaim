@@ -38,7 +38,7 @@ import {
   type UserStats,
   useUserStatsState,
 } from "@/lib/wallet/useUserStats";
-import { groupNumber } from "@/lib/formatNumber";
+import { fixedNumber, groupNumber } from "@/lib/formatNumber";
 import { useWallet } from "@/lib/wallet/useWallet";
 import { type TokenSymbol } from "@/lib/tokens";
 import { useGeoSummary } from "@/lib/wallet/useGeoSummary";
@@ -800,8 +800,8 @@ function RunsList({
           : moveMode(run.distanceMeters, durationSec);
         const distLabel =
           run.distanceMeters >= 1000
-            ? `${(run.distanceMeters / 1000).toFixed(2)}km`
-            : `${run.distanceMeters}m`;
+            ? `${fixedNumber(run.distanceMeters / 1000, locale, 2)} km`
+            : `${groupNumber(run.distanceMeters, locale)} m`;
 
         const hasLocation = run.topCity || run.topCountry;
         const cityName = run.topCity || null;
@@ -815,16 +815,18 @@ function RunsList({
             key={run.id}
             className={`flex flex-col gap-0.5 border-b border-mk-line pb-2 ${hasMore ? "" : "last:border-0 last:pb-0"}`}
           >
-            <div className="flex items-center justify-between gap-2 text-xs">
+            {/* Wraps under the date on a narrow phone instead of running
+                past the card edge. */}
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
               <span className="shrink-0 whitespace-nowrap text-mk-sub">{dateLabel}</span>
-              <div className="flex items-center justify-end gap-x-2 whitespace-nowrap">
+              <div className="ml-auto flex items-center justify-end gap-x-2 whitespace-nowrap">
                 <span className="font-mono text-mk-sub">{duration}</span>
                 <span className="font-mono text-mk-sub">{distLabel}</span>
                 {mode && (
                   <MoveModeIcon mode={mode} className="text-mk-sub" />
                 )}
                 <span className="font-mono font-semibold text-mk-text">
-                  {run.hexesClaimed}{" "}
+                  {groupNumber(run.hexesClaimed, locale)}{" "}
                   {run.hexesClaimed === 1
                     ? t("me.runs.block")
                     : t("me.runs.blocks")}
