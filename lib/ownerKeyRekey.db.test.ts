@@ -168,9 +168,41 @@ describe.skipIf(!url)("owner key re-key", () => {
     expect(res).toEqual({ ok: false, reason: "tx-pending" });
   });
 
-  it("refuses an expired challenge", async () => {
+  it("takes a tx mined inside the window for 5 minutes after expiry", async () => {
     const c = await challenge();
-    await client!`update owner_key_challenges set expires_at = now() - interval '1 second' where id = ${c.challengeId}`;
+    await client!`update owner_key_challenges set created_at = now() - interval '12 minutes',
+      expires_at = now() - interval '2 minutes' where id = ${c.challengeId}`;
+    const { redeemRekey } = await import("./ownerKeyRekey");
+    const res = await redeemRekey({
+      address: WALLET,
+      chainKey: "celo",
+      challengeId: c.challengeId,
+      secret: SECRET,
+      txHash: txHash(),
+      readTx: chainSays({ input: c.payload, blockTimeMs: Date.now() - 5 * 60_000 }),
+    });
+    expect(res.ok).toBe(true);
+  });
+
+  it("refuses a late redeem whose tx was mined after the window", async () => {
+    const c = await challenge();
+    await client!`update owner_key_challenges set created_at = now() - interval '12 minutes',
+      expires_at = now() - interval '2 minutes' where id = ${c.challengeId}`;
+    const { redeemRekey } = await import("./ownerKeyRekey");
+    const res = await redeemRekey({
+      address: WALLET,
+      chainKey: "celo",
+      challengeId: c.challengeId,
+      secret: SECRET,
+      txHash: txHash(),
+      readTx: chainSays({ input: c.payload, blockTimeMs: Date.now() }),
+    });
+    expect(res).toEqual({ ok: false, reason: "tx-too-late" });
+  });
+
+  it("refuses a challenge more than 5 minutes past expiry", async () => {
+    const c = await challenge();
+    await client!`update owner_key_challenges set expires_at = now() - interval '5 minutes 1 second' where id = ${c.challengeId}`;
     const { redeemRekey } = await import("./ownerKeyRekey");
     const res = await redeemRekey({
       address: WALLET,
@@ -223,6 +255,25 @@ describe.skipIf(!url)("owner key re-key", () => {
       ip: "ip-owner",
     });
     expect(own.ok).toBe(true);
+  });
+
+  it("deletes unused challenges and clears IPs after 30 days, keeps used ones", async () => {
+    const old = await challenge();
+    const usedOld = await challenge();
+    const recent = await challenge();
+    await client!`update owner_key_challenges set created_at = now() - interval '31 days',
+      expires_at = now() - interval '31 days' where id in (${old.challengeId}, ${usedOld.challengeId})`;
+    await client!`update owner_key_challenges set used_at = now() - interval '31 days' where id = ${usedOld.challengeId}`;
+    const { drizzle } = await import("drizzle-orm/postgres-js");
+    const { pruneRekeyChallenges } = await import("./ownerKeyRekeyPrune");
+    const res = await pruneRekeyChallenges(drizzle(client!));
+    expect(res.deleted).toBeGreaterThanOrEqual(1);
+    const rows = await client!`select id, ip from owner_key_challenges
+      where id in (${old.challengeId}, ${usedOld.challengeId}, ${recent.challengeId}) order by created_at`;
+    expect(rows.map((r) => [r.id, r.ip])).toEqual([
+      [usedOld.challengeId, null],
+      [recent.challengeId, IP],
+    ]);
   });
 
   it("does not re-key on Soneium", async () => {
