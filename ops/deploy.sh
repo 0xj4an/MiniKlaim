@@ -28,15 +28,34 @@ COMPOSE_DIR="/home/0xj4an/docker/0xj4an-personal"
 if [ "${DEPLOY_REEXEC:-}" != "1" ]; then
   COPY="$(mktemp /tmp/miniklaim-deploy.XXXXXX.sh)"
   cat "$0" > "$COPY"
-  trap 'rm -f "$COPY"' EXIT
   DEPLOY_REEXEC=1 exec bash "$COPY" "$@"
 fi
+# The copy removes itself when it ends. A trap set before the exec above
+# would be lost with the shell it belongs to, so it is set here, in the copy,
+# and only for a file this script made (never the clone's own deploy.sh).
+case "$0" in
+  /tmp/miniklaim-deploy.*.sh) trap 'rm -f "$0"' EXIT ;;
+esac
 
 cd "$CLONE"
 git fetch origin
 git checkout "$REF"
 git reset --hard "origin/$REF"
 SHA="$(git rev-parse HEAD)"
+
+# The copy above is the script as it was before the reset. When this deploy
+# brings a new ops/deploy.sh, run that one instead: otherwise every change to
+# this file only takes effect one deploy late (on 22 Dec 2026 the image name
+# changed here, and the deploy that brought it still pulled the old name and
+# waited the full IMAGE_WAIT). Once only: the reloaded run has
+# DEPLOY_RELOADED=1, and its own fetch and reset find nothing new.
+if [ "${DEPLOY_RELOADED:-}" != "1" ] && ! cmp -s "$0" "$CLONE/ops/deploy.sh"; then
+  echo "==> ops/deploy.sh changed in $SHA, running the new one"
+  NEW_COPY="$(mktemp /tmp/miniklaim-deploy.XXXXXX.sh)"
+  cat "$CLONE/ops/deploy.sh" > "$NEW_COPY"
+  rm -f "$0"
+  DEPLOY_REEXEC=1 DEPLOY_RELOADED=1 exec bash "$NEW_COPY" "$@"
+fi
 echo "==> deploying $REF at $SHA"
 
 cd "$COMPOSE_DIR"
@@ -58,7 +77,7 @@ fi
 # A build on this host took about 20 minutes of a shared, loaded machine, and
 # the site served slowly for all of it (a claim voucher took 48 s during the
 # 22 Dec 2026 07:37Z deploy). .github/workflows/image.yml builds the same
-# Dockerfile on every main push and pushes ghcr.io/0xj4an/miniklaim-app:<sha>.
+# Dockerfile on every main push and pushes ghcr.io/0xj4an/miniklaim:<sha>.
 # The tag is the exact sha, never :main, so this can never deploy a build of
 # some other commit. The package is private: the pull uses the ghcr.io login
 # in ~/.docker/config.json (ops/README.md). Without that login the pull is
@@ -72,7 +91,7 @@ fi
 # standby and every job run this one image, as they did when compose built
 # it. Not there in time, or MINIKLAIM_LOCAL_BUILD=1: the local build below,
 # exactly as before. One line in the log says which: PULLED or FALLBACK.
-IMAGE_REPO="ghcr.io/0xj4an/miniklaim-app"
+IMAGE_REPO="ghcr.io/0xj4an/miniklaim"
 IMAGE="$IMAGE_REPO:$SHA"
 IMAGE_WAIT="${IMAGE_WAIT:-900}"
 
@@ -84,8 +103,9 @@ pull_image() {
       break
     fi
     # Denied is not "not built yet": the ghcr.io login is missing or expired,
-    # or the name is wrong, and waiting will not change it.
-    case "$out" in
+    # or the name is wrong, and waiting will not change it. Matched in lower
+    # case: registries answer "denied", "unauthorized" or "403 Forbidden".
+    case "$(printf '%s' "$out" | tr '[:upper:]' '[:lower:]')" in
       *denied*|*unauthorized*|*forbidden*)
         PULL_FAIL="pull refused: $(printf '%s' "$out" | tail -1)"
         return 1

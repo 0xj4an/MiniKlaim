@@ -23,6 +23,11 @@ import { HEXES_CLAIM_ABI, hexesAddress } from "@/lib/onchain/hexesAbi";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import { clearRunClaiming, markRunClaiming } from "@/lib/wallet/claimInFlight";
 import {
+  clearRunConfirming,
+  confirmingStillHolds,
+  markRunConfirming,
+} from "@/lib/wallet/claimConfirming";
+import {
   nativeOnlyHeaders,
   shortfallHeaders,
 } from "@/lib/onchain/sponsorHeaders";
@@ -135,6 +140,7 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
           // confirming, not a failed claim (B084, as in useClaimAll).
           log.warn("sponsored claim still confirming", { runId });
           track("run_claim_confirming", { had_badges: false, trigger: "two_tx" });
+          markRunConfirming(runId);
           return "confirming";
         }
         if (sent.kind === "unsettled") {
@@ -331,14 +337,26 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
    */
   const claim = useCallback(
     async (runId: string): Promise<ClaimOutcome> => {
+      // The relayer's tx for this run was still confirming a moment ago,
+      // maybe before a reload: claiming again now could make the player pay
+      // for blocks the relayer is minting.
+      // The server is asked first: a failed relayer tx must not hold the
+      // claim for 10 minutes.
+      if (await confirmingStillHolds(runId, chainKey, runTokenHeaders(runId))) {
+        track("run_claim_confirming", { had_badges: false, trigger: "remembered" });
+        return "confirming";
+      }
       markRunClaiming(runId);
       try {
-        return await submit(runId);
+        const outcome = await submit(runId);
+        // Settled one way or another: nothing left to remember.
+        if (outcome !== "confirming") clearRunConfirming(runId);
+        return outcome;
       } finally {
         clearRunClaiming(runId);
       }
     },
-    [submit],
+    [submit, chainKey],
   );
 
   return { claim };
