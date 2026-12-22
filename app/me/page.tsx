@@ -26,6 +26,7 @@ import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
 import { LinkWallet } from "@/app/LinkWallet";
 import { NftSection } from "@/app/me/NftSection";
 import { RewardsSection } from "@/app/me/RewardsSection";
+import { CrewSection } from "@/app/me/CrewSection";
 import { TreasuresSection } from "@/app/me/TreasuresSection";
 import {
   evaluateBadges,
@@ -38,7 +39,7 @@ import {
   type UserStats,
   useUserStatsState,
 } from "@/lib/wallet/useUserStats";
-import { groupNumber } from "@/lib/formatNumber";
+import { fixedNumber, groupNumber } from "@/lib/formatNumber";
 import { useWallet } from "@/lib/wallet/useWallet";
 import { type TokenSymbol } from "@/lib/tokens";
 import { useGeoSummary } from "@/lib/wallet/useGeoSummary";
@@ -229,6 +230,10 @@ export default function MePage() {
                   />
                   <TreasuresSection address={address ?? null} />
                   <RewardsSection address={address ?? null} />
+                  <CrewSection
+                    address={address ?? null}
+                    username={userInfo.user?.username ?? null}
+                  />
                 </>
               )}
 
@@ -800,8 +805,8 @@ function RunsList({
           : moveMode(run.distanceMeters, durationSec);
         const distLabel =
           run.distanceMeters >= 1000
-            ? `${(run.distanceMeters / 1000).toFixed(2)}km`
-            : `${run.distanceMeters}m`;
+            ? `${fixedNumber(run.distanceMeters / 1000, locale, 2)} km`
+            : `${groupNumber(run.distanceMeters, locale)} m`;
 
         const hasLocation = run.topCity || run.topCountry;
         const cityName = run.topCity || null;
@@ -815,8 +820,10 @@ function RunsList({
             key={run.id}
             className={`flex flex-col gap-0.5 border-b border-mk-line pb-2 ${hasMore ? "" : "last:border-0 last:pb-0"}`}
           >
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="shrink-0 whitespace-nowrap text-mk-sub">{dateLabel}</span>
+            {/* Date on its own line, then the run on a right-aligned line,
+                the same on every row so a long run never crosses the edge. */}
+            <div className="flex flex-col gap-0.5 text-xs">
+              <span className="whitespace-nowrap text-mk-sub">{dateLabel}</span>
               <div className="flex items-center justify-end gap-x-2 whitespace-nowrap">
                 <span className="font-mono text-mk-sub">{duration}</span>
                 <span className="font-mono text-mk-sub">{distLabel}</span>
@@ -824,7 +831,7 @@ function RunsList({
                   <MoveModeIcon mode={mode} className="text-mk-sub" />
                 )}
                 <span className="font-mono font-semibold text-mk-text">
-                  {run.hexesClaimed}{" "}
+                  {groupNumber(run.hexesClaimed, locale)}{" "}
                   {run.hexesClaimed === 1
                     ? t("me.runs.block")
                     : t("me.runs.blocks")}
@@ -913,11 +920,13 @@ function BalanceRow({
   );
 }
 
+/** "6 h 19 min", "36 min" or "45 s": a length of time, never a clock time. */
 function formatDuration(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
+  if (totalSec < 60) return `${totalSec} s`;
+  const totalMin = Math.floor(totalSec / 60);
+  if (totalMin < 60) return `${totalMin} min`;
+  return `${Math.floor(totalMin / 60)} h ${totalMin % 60} min`;
 }
 
 function formatAmount(formatted: string): string {

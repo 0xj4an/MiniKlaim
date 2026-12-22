@@ -4,6 +4,7 @@ import { HexCheck, HexRing } from "@/app/Hex";
 import { track } from "@/lib/analytics";
 import { shareTo } from "@/lib/client/share";
 import type { ClaimTreasuresState } from "@/lib/drops/useClaimTreasures";
+import type { ReactNode } from "react";
 import { useLocale } from "@/lib/i18n";
 
 /** Where a winner's prize stands: not paid out yet, ready, sent, or in the wallet. */
@@ -20,6 +21,7 @@ export function PrizeClaim({
   amount,
   prize,
   onClaimed,
+  after,
 }: {
   challengeId: string;
   /** Null or absent: the server did not say. Shown as not ready yet. */
@@ -31,6 +33,8 @@ export function PrizeClaim({
     state: ClaimTreasuresState;
   };
   onClaimed: () => void;
+  /** Shown under the share once the prize is claimed (the crew ask). */
+  after?: ReactNode;
 }) {
   const { t } = useLocale();
   if (status === "claimed" || prize.state === "sent") {
@@ -58,6 +62,7 @@ export function PrizeClaim({
         >
           {t("challenge.share")}
         </button>
+        {after}
       </>
     );
   }

@@ -17,6 +17,7 @@ import {
 import { BadgeArt } from "@/app/BadgeGroups";
 import { groupNumber } from "@/lib/formatNumber";
 import { shareTo } from "@/lib/client/share";
+import { CrewInviteOffer } from "@/app/CrewPieces";
 import { badgeCopy } from "@/lib/onchain/badgeArt";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import { isBadgeClaimPending } from "@/lib/wallet/claimInFlight";
@@ -603,6 +604,13 @@ export function RunSummaryModal({
           <p className="mt-2.5 text-[13px] leading-tight text-mk-sub">
             {shareNote}
           </p>
+        )}
+        {phase === "done" && summary.hexesClaimed > 0 && (
+          <CrewInviteOffer
+            address={address}
+            username={username}
+            surface="run_summary"
+          />
         )}
         {phase === "done" && caption && (
           // The word and the three places on one line. The narrowest phones
