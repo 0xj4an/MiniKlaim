@@ -132,6 +132,29 @@ describe.skipIf(!db)("sponsor txs in flight (database)", () => {
     expect(await spendRows()).toHaveLength(1);
   });
 
+  it("two settlers on the same mined tx record its spend once", async () => {
+    chain.wait = "timeout";
+    await sponsor();
+    // Both read the row before either settles it: each answers the receipt
+    // only once the other has asked for it too.
+    let asked = 0;
+    let release!: () => void;
+    const both = new Promise<void>((resolve) => (release = resolve));
+    const getReceipt = async () => {
+      asked += 1;
+      if (asked === 2) release();
+      await both;
+      return success;
+    };
+    const settle = () => settlePendingSponsorTxs(db as never, { now: later(120_000), getReceipt });
+    const [a, b] = await Promise.all([settle(), settle()]);
+    expect(a.mined + b.mined).toBe(1);
+    expect(a.gone + b.gone).toBe(1);
+    expect(await spendRows()).toHaveLength(1);
+    expect(await pendingRows()).toEqual([]);
+    expect(await unminted()).toBe(0);
+  });
+
   it("waits for a tx with no receipt, then frees its blocks once it is given up", async () => {
     chain.wait = "timeout";
     await sponsor();

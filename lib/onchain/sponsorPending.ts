@@ -70,7 +70,8 @@ export async function inFlightH3Ids(db: Db, runId: string): Promise<{ ids: Set<s
   return { ids: new Set(rows.flatMap((r) => r.h3Ids)), txHash: rows[0]?.txHash ?? null };
 }
 
-export type SettleOutcome = "mined" | "reverted" | "dropped" | "waiting";
+/** "gone": another settler took the row first and recorded it. */
+export type SettleOutcome = "mined" | "reverted" | "dropped" | "waiting" | "gone";
 
 type PendingRow = typeof sponsorPendingTxs.$inferSelect;
 /** The receipt, or null while the tx is not mined. Throws when unreadable. */
@@ -81,6 +82,11 @@ export type GetReceipt = (chainKey: ChainKey, hash: Hash) => Promise<Transaction
  * the spend recorded, once (skipped if the sender already recorded it).
  * Reverted, or not found after PENDING_GIVE_UP_MS: the row goes and the
  * blocks are free to send again. Otherwise, and on a read error, it stays.
+ *
+ * Two settlers can hold the same row at once (the retry job and a claim on
+ * the same run): the mined path first deletes the row and goes on only if
+ * that delete returned it. The other waits on the row lock, gets nothing
+ * back and stops, so the spend is never recorded twice.
  */
 async function settleOne(
   db: Db,
@@ -110,7 +116,12 @@ async function settleOne(
     log.warn("pending sponsor tx reverted", { txHash: row.txHash, runId: row.runId });
     return "reverted";
   }
-  await db.transaction(async (tx) => {
+  const took = await db.transaction(async (tx) => {
+    const [mine] = await tx
+      .delete(sponsorPendingTxs)
+      .where(eq(sponsorPendingTxs.txHash, row.txHash))
+      .returning({ txHash: sponsorPendingTxs.txHash });
+    if (!mine) return false;
     await tx
       .update(hexes)
       .set({
@@ -144,8 +155,12 @@ async function settleOne(
           sql`NOT EXISTS (SELECT 1 FROM hexes h WHERE h.run_id = ${runs.id} AND h.minted_at IS NULL)`,
         ),
       );
-    await tx.delete(sponsorPendingTxs).where(eq(sponsorPendingTxs.txHash, row.txHash));
+    return true;
   });
+  if (!took) {
+    log.info("pending sponsor tx already settled elsewhere", { txHash: row.txHash, runId: row.runId });
+    return "gone";
+  }
   log.info("pending sponsor tx settled: mined", { txHash: row.txHash, runId: row.runId, hexes: row.h3Ids.length });
   return "mined";
 }
@@ -178,7 +193,7 @@ export async function settlePendingSponsorTxs(
         ? and(eq(sponsorPendingTxs.runId, opts.runId), lt(sponsorPendingTxs.sentAt, cutoff))
         : lt(sponsorPendingTxs.sentAt, cutoff),
     );
-  const out: Record<SettleOutcome, number> = { mined: 0, reverted: 0, dropped: 0, waiting: 0 };
+  const out: Record<SettleOutcome, number> = { mined: 0, reverted: 0, dropped: 0, waiting: 0, gone: 0 };
   for (const row of rows) {
     out[await settleOne(db, row, opts.getReceipt ?? defaultGetReceipt, now)] += 1;
   }
