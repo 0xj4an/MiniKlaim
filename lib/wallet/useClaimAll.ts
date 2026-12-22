@@ -29,7 +29,11 @@ import {
   markBadgeClaimSubmitted,
   markRunClaiming,
 } from "@/lib/wallet/claimInFlight";
-import { isRunConfirming, markRunConfirming } from "@/lib/wallet/claimConfirming";
+import {
+  clearRunConfirming,
+  confirmingStillHolds,
+  markRunConfirming,
+} from "@/lib/wallet/claimConfirming";
 import {
   errorText,
   isUnpayableFee,
@@ -347,11 +351,12 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
     [chainKey],
   );
 
-  const claim = useCallback(
+  const claimOnce = useCallback(
     async (runId: string): Promise<ClaimAllOutcome> => {
       // Still confirming from a claim a moment ago, maybe before a reload or
-      // on another screen: do not start a second one (B084 follow-up).
-      if (isRunConfirming(runId)) {
+      // on another screen: do not start a second one (B084 follow-up). The
+      // server is asked first, so a failed relayer tx does not hold it.
+      if (await confirmingStillHolds(runId, chainKey, runTokenHeaders(runId))) {
         track("run_claim_confirming", { had_badges: false, trigger: "remembered" });
         return "confirming";
       }
@@ -615,6 +620,16 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
       sponsorFallback,
       legacyClaim,
     ],
+  );
+
+  const claim = useCallback(
+    async (runId: string): Promise<ClaimAllOutcome> => {
+      const outcome = await claimOnce(runId);
+      // Settled one way or another: nothing left to remember.
+      if (outcome !== "confirming") clearRunConfirming(runId);
+      return outcome;
+    },
+    [claimOnce],
   );
 
   return { claim };

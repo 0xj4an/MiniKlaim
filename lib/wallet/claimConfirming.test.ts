@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CONFIRMING_MARK_MS,
   clearRunConfirming,
+  confirmingStillHolds,
   isRunConfirming,
   markRunConfirming,
 } from "@/lib/wallet/claimConfirming";
@@ -38,5 +39,43 @@ describe("claim confirming mark", () => {
     expect(isRunConfirming("run-a", 0)).toBe(false);
     markRunConfirming("run-a", 0);
     expect(isRunConfirming("run-a", 1)).toBe(true);
+  });
+});
+
+describe("confirmingStillHolds", () => {
+  const answer = (status: number, body: unknown) => async () =>
+    new Response(JSON.stringify(body), { status });
+
+  it("is false and asks nothing for a run that was never marked", async () => {
+    let asked = false;
+    const held = await confirmingStillHolds("run-a", "celo", {}, async () => {
+      asked = true;
+      return new Response("{}");
+    });
+    expect(held).toBe(false);
+    expect(asked).toBe(false);
+  });
+
+  it("holds while the server says a tx is in flight", async () => {
+    markRunConfirming("run-a");
+    expect(await confirmingStillHolds("run-a", "celo", {}, answer(200, { unminted: 5, inProgress: true }))).toBe(true);
+    expect(isRunConfirming("run-a")).toBe(true);
+  });
+
+  it("clears the mark when nothing is in flight (tx failed or landed)", async () => {
+    markRunConfirming("run-a");
+    expect(await confirmingStillHolds("run-a", "celo", {}, answer(200, { unminted: 5, inProgress: false }))).toBe(false);
+    expect(isRunConfirming("run-a")).toBe(false);
+  });
+
+  it("keeps the mark when the server cannot answer", async () => {
+    markRunConfirming("run-a");
+    expect(await confirmingStillHolds("run-a", "celo", {}, answer(503, {}))).toBe(true);
+    expect(
+      await confirmingStillHolds("run-a", "celo", {}, async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    ).toBe(true);
+    expect(isRunConfirming("run-a")).toBe(true);
   });
 });

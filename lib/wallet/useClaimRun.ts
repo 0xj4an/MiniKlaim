@@ -22,7 +22,11 @@ import { heldFeeAdaptersForWallet } from "@/lib/wallet/feeSupport";
 import { HEXES_CLAIM_ABI, hexesAddress } from "@/lib/onchain/hexesAbi";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import { clearRunClaiming, markRunClaiming } from "@/lib/wallet/claimInFlight";
-import { isRunConfirming, markRunConfirming } from "@/lib/wallet/claimConfirming";
+import {
+  clearRunConfirming,
+  confirmingStillHolds,
+  markRunConfirming,
+} from "@/lib/wallet/claimConfirming";
 import {
   nativeOnlyHeaders,
   shortfallHeaders,
@@ -336,18 +340,23 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
       // The relayer's tx for this run was still confirming a moment ago,
       // maybe before a reload: claiming again now could make the player pay
       // for blocks the relayer is minting.
-      if (isRunConfirming(runId)) {
+      // The server is asked first: a failed relayer tx must not hold the
+      // claim for 10 minutes.
+      if (await confirmingStillHolds(runId, chainKey, runTokenHeaders(runId))) {
         track("run_claim_confirming", { had_badges: false, trigger: "remembered" });
         return "confirming";
       }
       markRunClaiming(runId);
       try {
-        return await submit(runId);
+        const outcome = await submit(runId);
+        // Settled one way or another: nothing left to remember.
+        if (outcome !== "confirming") clearRunConfirming(runId);
+        return outcome;
       } finally {
         clearRunClaiming(runId);
       }
     },
-    [submit],
+    [submit, chainKey],
   );
 
   return { claim };
