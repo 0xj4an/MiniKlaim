@@ -97,3 +97,23 @@ describe("forgetRefusal", () => {
     expect(refusedRecently(store, "0xbb", now + 1)).toBe(true);
   });
 });
+
+describe("shouldAskOwnerKeyOnLoad", () => {
+  test("asks for a wallet the server does not know yet", () => {
+    expect(shouldAskOwnerKeyOnLoad(null)).toBe(true);
+  });
+
+  test("asks for a wallet with no name and no runs", () => {
+    expect(shouldAskOwnerKeyOnLoad({ username: null, lastRunAt: null })).toBe(true);
+  });
+
+  test("does not ask on load once the wallet has a name", () => {
+    expect(shouldAskOwnerKeyOnLoad({ username: "ana", lastRunAt: null })).toBe(false);
+  });
+
+  test("does not ask on load once the wallet has run", () => {
+    expect(
+      shouldAskOwnerKeyOnLoad({ username: null, lastRunAt: "2026-12-01T10:00:00.000Z" }),
+    ).toBe(false);
+  });
+});

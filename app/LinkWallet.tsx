@@ -117,7 +117,7 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
           </div>
         ) : proofNeeded ? (
           <div className="flex flex-col gap-2">
-            <p className="text-xs text-zinc-600">{t("me.link.proofNeeded")}</p>
+            <p className="text-xs text-mk-sub">{t("me.link.proofNeeded")}</p>
             <ProvePhone
               replaced={replaced}
               onProven={() => {

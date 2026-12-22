@@ -40,7 +40,7 @@ export function ProvePhone({
 
   if (state === "proven") {
     return (
-      <p className="flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-700">
+      <p className="flex items-center justify-center gap-1.5 text-xs font-semibold text-mk-guard-text">
         <HexCheck className="h-4 w-4 shrink-0" />
         {t("prove.done")}
       </p>
@@ -48,12 +48,12 @@ export function ProvePhone({
   }
 
   return (
-    <div className="flex w-full flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-left">
-      <p className="flex items-start gap-2 text-xs text-zinc-700">
-        <HexAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+    <div className="flex w-full flex-col gap-2 rounded-2xl border border-mk-warn-edge bg-mk-warn px-4 py-3 text-left">
+      <p className="flex items-start gap-2 text-xs text-mk-warn-text">
+        <HexAlert className="mt-0.5 h-4 w-4 shrink-0 text-mk-warn-text" />
         <span>
           {replaced && (
-            <span className="block font-semibold text-zinc-900">
+            <span className="block font-semibold text-mk-text">
               {t("prove.replaced")}
             </span>
           )}
@@ -61,7 +61,7 @@ export function ProvePhone({
         </span>
       </p>
       {state === "error" && (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="text-xs text-mk-danger">
           {t(errorKey[error])}
         </p>
       )}

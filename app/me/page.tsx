@@ -551,10 +551,10 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
           <span className="text-mk-sub">{t("me.username.rule")}</span>
         )}
       </div>
-      {error && !proof && <p className="text-xs text-red-600">{error}</p>}
+      {error && !proof && <p className="text-xs text-mk-danger">{error}</p>}
       {proof && (
         <div className="flex w-full max-w-sm flex-col gap-2">
-          <p className="text-center text-xs text-zinc-600">{error}</p>
+          <p className="text-center text-xs text-mk-sub">{error}</p>
           <ProvePhone
             replaced={proof.replaced}
             onProven={() => {

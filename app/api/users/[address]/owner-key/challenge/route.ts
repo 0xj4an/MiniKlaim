@@ -40,7 +40,7 @@ export async function POST(
     secretHash: body.secretHash,
     ip: clientIp(request),
   });
-  if (!result.ok) {
+  if ("reason" in result) {
     return NextResponse.json(
       { error: result.reason },
       { status: result.reason === "rate-limited" ? 429 : 400 },

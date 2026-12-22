@@ -63,7 +63,7 @@ describe.skipIf(!url)("owner key re-key", () => {
       secretHash: hashRekeySecret(SECRET),
       ip,
     });
-    if (!res.ok) throw new Error(res.reason);
+    if ("reason" in res) throw new Error(res.reason);
     return res;
   }
 

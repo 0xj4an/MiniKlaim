@@ -40,7 +40,8 @@ export async function POST(
     secret: body?.secret,
     txHash: txHash as Hex,
   });
-  if (result.ok) {
+  // `in` narrows here: tsconfig has strict off, so `ok` alone does not.
+  if (!("reason" in result)) {
     return NextResponse.json({ key: result.key, hadKey: result.hadKey });
   }
   const status =
