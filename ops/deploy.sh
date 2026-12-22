@@ -37,6 +37,20 @@ git fetch origin
 git checkout "$REF"
 git reset --hard "origin/$REF"
 SHA="$(git rev-parse HEAD)"
+
+# The copy above is the script as it was before the reset. When this deploy
+# brings a new ops/deploy.sh, run that one instead: otherwise every change to
+# this file only takes effect one deploy late (on 22 Dec 2026 the image name
+# changed here, and the deploy that brought it still pulled the old name and
+# waited the full IMAGE_WAIT). Once only: the reloaded run has
+# DEPLOY_RELOADED=1, and its own fetch and reset find nothing new.
+if [ "${DEPLOY_RELOADED:-}" != "1" ] && ! cmp -s "$0" "$CLONE/ops/deploy.sh"; then
+  echo "==> ops/deploy.sh changed in $SHA, running the new one"
+  NEW_COPY="$(mktemp /tmp/miniklaim-deploy.XXXXXX.sh)"
+  cat "$CLONE/ops/deploy.sh" > "$NEW_COPY"
+  rm -f "$0"
+  DEPLOY_REEXEC=1 DEPLOY_RELOADED=1 exec bash "$NEW_COPY" "$@"
+fi
 echo "==> deploying $REF at $SHA"
 
 cd "$COMPOSE_DIR"
