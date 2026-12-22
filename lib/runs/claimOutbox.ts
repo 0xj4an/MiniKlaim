@@ -29,9 +29,37 @@ export type QueuedHex = {
   h3: string;
   distanceMeters: number;
   accuracy?: number;
+  /**
+   * Plane runs only (B025b): the height the phone reported, in metres, and
+   * its accuracy when known, so the server can compare it with the matched
+   * aircraft. Absent on every other run and on phones that give none.
+   */
+  altitude?: number;
+  altitudeAccuracy?: number;
   /** When the phone crossed it, epoch ms. Old queues do not have it. */
   at?: number;
 };
+
+/** A finite number rounded to whole metres, or nothing. */
+function metres(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isFinite(v) ? Math.round(v) : undefined;
+}
+
+/**
+ * The altitude fields for a queued block, from the phone's fix. Only a plane
+ * run sends them; a missing or non-numeric altitude sends nothing.
+ */
+export function altitudeFields(
+  plane: boolean,
+  altitude: number | null | undefined,
+  altitudeAccuracy: number | null | undefined,
+): { altitude?: number; altitudeAccuracy?: number } {
+  if (!plane) return {};
+  const alt = metres(altitude);
+  if (alt === undefined) return {};
+  const acc = metres(altitudeAccuracy);
+  return acc !== undefined && acc >= 0 ? { altitude: alt, altitudeAccuracy: acc } : { altitude: alt };
+}
 
 /**
  * The body of one upload. Each block says how long it has waited, so the
@@ -42,13 +70,24 @@ export function claimPayload(
   batch: QueuedHex[],
   now: number,
 ): {
-  hexes: Array<{ h3: string; distanceMeters?: number; accuracy?: number; ageMs?: number }>;
+  hexes: Array<{
+    h3: string;
+    distanceMeters?: number;
+    accuracy?: number;
+    altitude?: number;
+    altitudeAccuracy?: number;
+    ageMs?: number;
+  }>;
 } {
   return {
     hexes: batch.map((item) => ({
       h3: item.h3,
       ...(item.distanceMeters > 0 ? { distanceMeters: item.distanceMeters } : {}),
       ...(typeof item.accuracy === "number" ? { accuracy: item.accuracy } : {}),
+      ...(typeof item.altitude === "number" ? { altitude: item.altitude } : {}),
+      ...(typeof item.altitudeAccuracy === "number"
+        ? { altitudeAccuracy: item.altitudeAccuracy }
+        : {}),
       ...(typeof item.at === "number" ? { ageMs: Math.max(0, now - item.at) } : {}),
     })),
   };
@@ -252,11 +291,17 @@ export function parseQueue(raw: string | null): QueuedHex[] {
       const distance = (row as { distanceMeters?: unknown }).distanceMeters;
       const accuracy = (row as { accuracy?: unknown }).accuracy;
       const at = (row as { at?: unknown }).at;
+      const altitude = metres((row as { altitude?: unknown }).altitude);
+      const altitudeAccuracy = metres((row as { altitudeAccuracy?: unknown }).altitudeAccuracy);
       out.push({
         h3,
         distanceMeters: typeof distance === "number" && distance > 0 ? distance : 0,
         ...(typeof accuracy === "number" && Number.isFinite(accuracy)
           ? { accuracy }
+          : {}),
+        ...(altitude !== undefined ? { altitude } : {}),
+        ...(altitude !== undefined && altitudeAccuracy !== undefined && altitudeAccuracy >= 0
+          ? { altitudeAccuracy }
           : {}),
         ...(typeof at === "number" && Number.isFinite(at) && at > 0 ? { at } : {}),
       });

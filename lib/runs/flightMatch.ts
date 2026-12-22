@@ -76,10 +76,38 @@ export function passengerFits(a: Aircraft, kmh: number, phone?: PhoneAltitude | 
   if (a.altFt < LOW_ALT_FT && kmh > LOW_ALT_MAX_KMH) return false;
   if (phone) {
     const sure = phone.accuracyM !== null && phone.accuracyM <= PHONE_ALT_ACCURACY_M;
+    // Both checks only with a good vertical fix: some Android phones report
+    // altitude 0 with no accuracy when they have none (Reviewer, T&S, #655).
     if (sure && Math.abs(phone.ft - a.altFt) > PHONE_ALT_GAP_FT) return false;
-    if (phone.ft < PHONE_GROUND_FT && a.altFt > AIRCRAFT_AIRBORNE_FT) return false;
+    if (sure && phone.ft < PHONE_GROUND_FT && a.altFt > AIRCRAFT_AIRBORNE_FT) return false;
   }
   return true;
+}
+
+export const FT_PER_M = 3.28084;
+/** Phone altitudes outside this (metres) are GPS junk, not a fix. */
+export const PHONE_ALT_MIN_M = -500;
+export const PHONE_ALT_MAX_M = 20_000;
+export const PHONE_ACC_MAX_M = 10_000;
+
+/**
+ * Rule 5 input from a claim batch (B025b, #647): the phone sends
+ * coords.altitude and coords.altitudeAccuracy in metres on plane runs. Takes
+ * the last block of the batch with a usable altitude (the batch's end, which
+ * is the point checked) and converts the altitude to feet; accuracy stays in
+ * metres. Anything missing or out of range gives null, so rule 5 is skipped
+ * and the claim goes on: a bad altitude never rejects a block by itself.
+ */
+export function phoneAltitudeOf(items: Array<{ altitude?: unknown; altitudeAccuracy?: unknown }>): PhoneAltitude | null {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const alt = items[i].altitude;
+    if (typeof alt !== "number" || !Number.isFinite(alt) || alt < PHONE_ALT_MIN_M || alt > PHONE_ALT_MAX_M) continue;
+    const acc = items[i].altitudeAccuracy;
+    const accuracyM =
+      typeof acc === "number" && Number.isFinite(acc) && acc > 0 && acc <= PHONE_ACC_MAX_M ? acc : null;
+    return { ft: alt * FT_PER_M, accuracyM };
+  }
+  return null;
 }
 
 export type LiveFit = { aircraft: Aircraft; km: number };

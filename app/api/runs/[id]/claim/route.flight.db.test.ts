@@ -40,7 +40,7 @@ const START = line[0];
 type Row = { h3: string; rejected?: { reason: string } };
 let POST: (request: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
 
-const claim = async (items: Array<{ h3: string; ageMs?: number }>) => {
+const claim = async (items: Array<{ h3: string; ageMs?: number; altitude?: unknown; altitudeAccuracy?: unknown }>) => {
   const res = await POST(
     new Request(`http://test/api/runs/${RUN}/claim`, {
       method: "POST",
@@ -103,6 +103,33 @@ describe.skipIf(!db)("declared plane runs in the claim route (database)", () => 
     expect(results.filter((r) => r.rejected)).toEqual([]);
     const [run] = await db!.select({ proof: runs.flightProof }).from(runs).where(eq(runs.id, RUN));
     expect(run.proof).toMatchObject({ hex: "800abc", by: "live" });
+  });
+
+  it("uses the phone's altitude in metres (B025b): at cruise it captures, on the ground it does not", async () => {
+    await planeRun("plane");
+    sky.near = [aircraftAt(19.0, 72.5 - 7 * 0.02 + 0.01)];
+    // 9,150 m is about 30,000 ft, the aircraft's altitude.
+    const cruise = await claim(line.slice(1).map((h3) => ({ h3, ageMs: 0, altitude: 9150, altitudeAccuracy: 20 })));
+    expect(cruise.filter((r) => r.rejected)).toEqual([]);
+    const [run] = await db!.select({ proof: runs.flightProof }).from(runs).where(eq(runs.id, RUN));
+    // Used for the check only, never stored.
+    expect(JSON.stringify(run.proof)).not.toContain("9150");
+
+    await db!.delete(hexActions).where(eq(hexActions.playerKey, A));
+    await db!.delete(hexes).where(inArray(hexes.h3Id, line));
+    await db!.delete(runs).where(eq(runs.id, RUN));
+    resetFlightCache();
+    await planeRun("plane");
+    // 914 m is 3,000 ft, 27,000 ft below the aircraft: not on board.
+    const low = await claim(line.slice(1).map((h3) => ({ h3, ageMs: 0, altitude: 914, altitudeAccuracy: 20 })));
+    expect(low.every((r) => r.rejected?.reason === "in-flight")).toBe(true);
+  });
+
+  it("a missing or junk altitude never rejects by itself", async () => {
+    await planeRun("plane");
+    sky.near = [aircraftAt(19.0, 72.5 - 7 * 0.02 + 0.01)];
+    const results = await claim(line.slice(1).map((h3) => ({ h3, ageMs: 0, altitude: "high", altitudeAccuracy: -1 })));
+    expect(results.filter((r) => r.rejected)).toEqual([]);
   });
 
   it("drops the airborne blocks when no aircraft is there", async () => {

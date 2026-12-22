@@ -1,10 +1,11 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import { latLngToCell } from "h3-js";
 import {
   CLAIM_BATCH_MAX,
   CLAIM_FLUSH_MS,
   GPS_GAP_STALE_SECONDS,
   addHexes,
+  altitudeFields,
   applyHttp,
   claimPayload,
   claimRowView,
@@ -393,5 +394,33 @@ describe("applyHttp: what the pass did to other players", () => {
     expect(applied.newly).toBe(1);
     expect(applied.stolen).toBe(0);
     expect(applied.attackLeft).toEqual([]);
+  });
+});
+
+describe("altitude on plane runs (B025b)", () => {
+  it("sends rounded altitude and accuracy only on a plane run", () => {
+    expect(altitudeFields(true, 10234.6, 12.2)).toEqual({ altitude: 10235, altitudeAccuracy: 12 });
+    expect(altitudeFields(false, 10234.6, 12.2)).toEqual({});
+  });
+
+  it("sends nothing without an altitude, and altitude alone without accuracy", () => {
+    expect(altitudeFields(true, null, 5)).toEqual({});
+    expect(altitudeFields(true, Number.NaN, 5)).toEqual({});
+    expect(altitudeFields(true, 120, null)).toEqual({ altitude: 120 });
+  });
+
+  it("carries the fields through the queue and into the upload", () => {
+    const queue = parseQueue(
+      JSON.stringify([
+        { h3: "a", distanceMeters: 10, altitude: 9000, altitudeAccuracy: 30, at: 1000 },
+        { h3: "b", distanceMeters: 10, altitude: "high", at: 1000 },
+      ]),
+    );
+    expect(queue[0]).toMatchObject({ altitude: 9000, altitudeAccuracy: 30 });
+    expect(queue[1].altitude).toBeUndefined();
+    expect(claimPayload(queue, 2000).hexes).toEqual([
+      { h3: "a", distanceMeters: 10, altitude: 9000, altitudeAccuracy: 30, ageMs: 1000 },
+      { h3: "b", distanceMeters: 10, ageMs: 1000 },
+    ]);
   });
 });
