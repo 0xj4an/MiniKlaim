@@ -6,6 +6,7 @@ import { hexes, runs, users } from "@/lib/db/schema";
 import { addressesForPlayer } from "@/lib/players";
 import { bestCheckedRunsOf } from "@/lib/onchain/checkedRuns";
 import { companionCaptures, fairConquests } from "@/lib/fairConquests";
+import { leaguePodiums } from "@/lib/league/read";
 import { conquestsOf } from "@/lib/playerConquests";
 import {
   type BadgeStats,
@@ -109,6 +110,7 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
     bestWeek,
     checked,
     captureLog,
+    podiums,
   ] = await Promise.all([
     db
       .select({ h3Id: hexes.h3Id })
@@ -145,6 +147,7 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
     bestWeekBigRunDaysOf(linked),
     bestCheckedRunsOf(linked),
     companionCaptures(linked),
+    leaguePodiums(lower),
   ]);
 
   const stats: BadgeStats = {
@@ -170,6 +173,7 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
     bestWeekBigRunDays: bestWeek,
     bestCheckedRunHexes: checked.hexes,
     bestCheckedRunDistance: checked.distance,
+    leaguePodiums: podiums,
   };
   return stats;
 }

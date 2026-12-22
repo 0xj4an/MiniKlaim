@@ -1,5 +1,6 @@
 import { bestCheckedRunsOf } from "@/lib/onchain/checkedRuns";
 import { fairConquestsOf } from "@/lib/fairConquests";
+import { leaguePodiums } from "@/lib/league/read";
 import { cellToParent } from "h3-js";
 import { and, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -51,6 +52,8 @@ export async function GET(
   const checkedP = bestCheckedRunsOf(linked).catch(() => ({ hexes: 0, distance: 0 }));
   // Conquest top tiers (68, 79, 80) read conquests without running companions (B055).
   const fairP = fairConquestsOf(linked).catch(() => 0);
+  // League podium badges (100-102).
+  const podiumsP = leaguePodiums(user.address).catch(() => 0);
 
   const [
     runResult,
@@ -117,5 +120,6 @@ export async function GET(
     bestCheckedRunHexes: (await checkedP).hexes,
     bestCheckedRunDistanceMeters: (await checkedP).distance,
     fairConquests: await fairP,
+    leaguePodiums: await podiumsP,
   });
 }

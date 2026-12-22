@@ -19,6 +19,7 @@ const zero: BadgeStats = {
   cityCount: 0,
   conquests: 0,
   fairConquests: 0,
+  leaguePodiums: 0,
   countryCount: 0,
   streak: 0,
   bestWeekBigRunDays: 0,
@@ -83,9 +84,19 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       expect(ids).not.toContain(gated);
       expect(BADGE_META[gated]).toBeUndefined();
     }
-    for (const live of [64, 65, 66, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 68, 79, 80]) {
+    for (const live of [64, 65, 66, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 68, 79, 80, 100, 101, 102]) {
       expect(ids).toContain(live);
     }
+  });
+
+  it("league podium badges unlock at 1, 5 and 20 podiums", () => {
+    const at = (s: Partial<BadgeStats>) => eligibleFromStats({ ...zero, ...s }).map(Number);
+    expect(at({ leaguePodiums: 0 })).not.toContain(100);
+    expect(at({ leaguePodiums: 1 })).toContain(100);
+    expect(at({ leaguePodiums: 4 })).not.toContain(101);
+    expect(at({ leaguePodiums: 5 })).toEqual(expect.arrayContaining([100, 101]));
+    expect(at({ leaguePodiums: 19 })).not.toContain(102);
+    expect(at({ leaguePodiums: 20 })).toEqual(expect.arrayContaining([100, 101, 102]));
   });
 
   it("renames 11 and 17", () => {
@@ -162,6 +173,7 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       bestCheckedRunHexes: 2_600,
       bestCheckedRunDistanceMeters: 260_000,
       fairConquests: 2_600,
+      leaguePodiums: 5,
     };
     const fromCatalog = evaluateBadges(s, "en")
       .filter((b) => b.unlocked)
@@ -181,6 +193,7 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       bestCheckedRunHexes: 2_600,
       bestCheckedRunDistance: 260_000,
       fairConquests: 2_600,
+      leaguePodiums: 5,
     })
       .map(Number)
       .sort((a, b) => a - b);

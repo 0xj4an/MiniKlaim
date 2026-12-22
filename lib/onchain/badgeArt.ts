@@ -102,6 +102,9 @@ export const BADGE_META: Record<number, BadgeMeta> = {
   91: { name: "Downpour", description: "Capture 250 blocks in a single run" },
   92: { name: "Typhoon", description: "Capture 5,000 blocks in a single run" },
   93: { name: "Cataclysm", description: "Capture 10,000 blocks in a single run" },
+  100: { name: "League podium", description: "Finish top 3 in your league" },
+  101: { name: "5 league podiums", description: "Finish top 3 in your league 5 times" },
+  102: { name: "20 league podiums", description: "Finish top 3 in your league 20 times" },
   94: { name: "Stroll", description: "Cover 2 km in a single run" },
 };
 
@@ -192,6 +195,9 @@ export const BADGE_META_ES: Record<number, BadgeMeta> = {
   91: { name: "Aguacero", description: "Captura 250 cuadras en una ruta" },
   92: { name: "Tifón", description: "Captura 5,000 cuadras en una ruta" },
   93: { name: "Cataclismo", description: "Captura 10,000 cuadras en una ruta" },
+  100: { name: "Podio de liga", description: "Termina entre los 3 primeros de tu liga" },
+  101: { name: "5 podios de liga", description: "Termina entre los 3 primeros de tu liga 5 veces" },
+  102: { name: "20 podios de liga", description: "Termina entre los 3 primeros de tu liga 20 veces" },
   94: { name: "Paseo", description: "Recorre 2 km en una ruta" },
 };
 

@@ -24,6 +24,7 @@ type PublicProfile = {
   bestCheckedRunHexes?: number;
   bestCheckedRunDistanceMeters?: number;
   fairConquests?: number;
+  leaguePodiums?: number;
 };
 
 async function fetchProfile(username: string): Promise<PublicProfile | null> {

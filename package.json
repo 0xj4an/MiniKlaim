@@ -25,6 +25,8 @@
     "runs:finalize-orphans": "tsx scripts/auto-finalize-orphan-runs.ts",
     "runs:retry-unminted": "tsx scripts/retry-unminted-hexes.ts",
     "runs:settle-backlog": "tsx scripts/settle-backlog.ts",
+    "league:build": "tsx scripts/league-build.ts",
+    "league:review": "tsx scripts/league-review.ts",
     "challenges:settle": "tsx scripts/challenges.ts settle --execute",
     "db:backfill-cities": "tsx scripts/backfill-cities.ts"
   },

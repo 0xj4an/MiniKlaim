@@ -110,6 +110,9 @@ html {
   --mk-reto-drop: #4a2a9c;
   --mk-alert-drop: var(--mk-rival);
   --mk-sun-drop: var(--mk-edge);
+  --mk-tier-edge: var(--mk-edge);
+  /* 1 in dark: colored tier tokens drop on their own deep shade there. */
+  --mk-tier-drop: 0;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -118,6 +121,8 @@ html {
     --mk-reto-drop: #4a2a9c;
     --mk-alert-drop: var(--mk-drop);
     --mk-sun-drop: var(--mk-sun-deep);
+    --mk-tier-edge: transparent;
+    --mk-tier-drop: 1;
   }
 }
 :root[data-theme="dark"] {
@@ -126,6 +131,8 @@ html {
   --mk-reto-drop: #4a2a9c;
   --mk-alert-drop: var(--mk-drop);
   --mk-sun-drop: var(--mk-sun-deep);
+  --mk-tier-edge: transparent;
+  --mk-tier-drop: 1;
 }
 
 /* Leaderboard rank chips 1-3 (manual, Fichas): sun, silver, bronze, with

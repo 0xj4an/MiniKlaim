@@ -538,3 +538,74 @@ export type Player = typeof players.$inferSelect;
 export type NewPlayer = typeof players.$inferInsert;
 export type PlayerWallet = typeof playerWallets.$inferSelect;
 export type NewPlayerWallet = typeof playerWallets.$inferInsert;
+
+// --- Weekly leagues (B066) --------------------------------------------------
+// Every Monday 00:00Z the players who ran in the last 4 weeks are ranked by
+// blocks and cut into groups of about 30 (lib/league/rules.ts). A member is a
+// linked-wallet player, keyed by its player id, or by the wallet address for
+// a wallet that has no player row yet (most runners never needed one).
+export const leagueWeeks = pgTable("league_weeks", {
+  weekStart: date("week_start").primaryKey(),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
+  singleLeague: boolean("single_league").notNull().default(false),
+  // Set when the week's final ranks were written (at the next Monday build).
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  // Set by scripts/league-review.ts once Trust and Safety signed the week's
+  // podiums off (Wednesday mark). Podiums count for badges only after it.
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+});
+
+export const leagueGroups = pgTable(
+  "league_groups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    weekStart: date("week_start")
+      .notNull()
+      .references(() => leagueWeeks.weekStart, { onDelete: "cascade" }),
+    // diamond, gold, silver, bronze, novice, or single (fewer than 40 players).
+    level: text("level").notNull(),
+    // 0 for the top level; novice groups are below bronze.
+    levelRank: integer("level_rank").notNull(),
+    // 1, 2, ... within the level ("Silver 2").
+    idx: integer("idx").notNull(),
+    // Order of the group from the top of the week, 0 first.
+    position: integer("position").notNull(),
+  },
+  (t) => [
+    uniqueIndex("league_groups_week_level_idx").on(t.weekStart, t.level, t.idx),
+  ],
+);
+
+export const leagueMembers = pgTable(
+  "league_members",
+  {
+    weekStart: date("week_start")
+      .notNull()
+      .references(() => leagueWeeks.weekStart, { onDelete: "cascade" }),
+    // Player id, or the wallet address for a wallet with no player row.
+    memberKey: text("member_key").notNull(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => leagueGroups.id, { onDelete: "cascade" }),
+    // Blocks in the 4 weeks before the week, as used for the cut. Null for
+    // players who joined a novice group mid-week.
+    volume: integer("volume"),
+    // The level last week's podium finished in, when it moved this player up.
+    promotedFrom: text("promoted_from"),
+    joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
+    // Written when the week closes. finalRank is null for a member with no
+    // run that week.
+    finalRank: integer("final_rank"),
+    score: integer("score"),
+    daysPlayed: integer("days_played"),
+    reachedAt: timestamp("reached_at", { withTimezone: true }),
+    // A podium T&S held at the review: it still ranks and moves up, but does
+    // not count for a badge until the owner decides.
+    badgeHeld: boolean("badge_held").notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.weekStart, t.memberKey] }),
+    index("league_members_group_idx").on(t.groupId),
+    index("league_members_key_idx").on(t.memberKey),
+  ],
+);

@@ -187,6 +187,10 @@ export const BADGE_IDS = {
   typhoon: BigInt(92),
   cataclysm: BigInt(93),
   stroll: BigInt(94),
+  // Weekly leagues (B066): top-3 finishes in reviewed league weeks.
+  leaguePodium: BigInt(100),
+  leaguePodium5: BigInt(101),
+  leaguePodium20: BigInt(102),
 } as const;
 
 export type MintBadgesResult =

@@ -30,6 +30,8 @@ export type BadgeStats = {
   bestCheckedRunDistanceMeters?: number;
   /** Conquests without those from a running companion (B055): badges 68, 79, 80. */
   fairConquests?: number;
+  /** Top-3 league finishes in reviewed weeks (B066): badges 100-102. */
+  leaguePodiums?: number;
 };
 
 export type EvaluatedBadge = {
@@ -70,6 +72,7 @@ export const BADGE_GROUPS: { en: string; es: string; ids: number[] }[] = [
   },
   { en: "Conquest", es: "Conquista", ids: [43, 85, 44, 45, 46, 47, 68, 79, 80] },
   { en: "Countries", es: "Países", ids: [48, 49, 50, 51, 52, 53, 54, 55] },
+  { en: "Leagues", es: "Ligas", ids: [100, 101, 102] },
 ];
 
 const RULE_BY_ID = new Map(
@@ -102,6 +105,7 @@ export function evaluateBadges(
     bestCheckedRunHexes: s.bestCheckedRunHexes ?? 0,
     bestCheckedRunDistance: s.bestCheckedRunDistanceMeters ?? 0,
     fairConquests: s.fairConquests ?? 0,
+    leaguePodiums: s.leaguePodiums ?? 0,
   };
   return BADGE_GROUPS.flatMap((g) => g.ids).map((onchainId) => {
     const rule = RULE_BY_ID.get(onchainId);

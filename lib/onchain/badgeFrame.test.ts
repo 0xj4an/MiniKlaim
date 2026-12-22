@@ -8,8 +8,8 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const sums = fixture as Record<string, string>;
 
 describe("badge frame (brand art)", () => {
-  it("covers ids 1-99", () => {
-    expect(BADGE_FRAME_IDS).toEqual(Array.from({ length: 99 }, (_, i) => i + 1));
+  it("covers ids 1-102", () => {
+    expect(BADGE_FRAME_IDS).toEqual(Array.from({ length: 102 }, (_, i) => i + 1));
   });
 
   it.each(BADGE_FRAME_IDS)("id %i matches the brand files, light and dark", (id) => {

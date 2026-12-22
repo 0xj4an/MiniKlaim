@@ -30,6 +30,7 @@ export type UserStats = {
   bestCheckedRunDistanceMeters?: number;
   /** Conquests without running companions (B055, badges 68, 79, 80). Absent on old servers. */
   fairConquests?: number;
+  leaguePodiums?: number;
   /** Thumbnail of the player's land. Absent on old servers, null with no blocks. */
   mini?: { cells: Array<[number, number]>; blocks: number } | null;
 };
