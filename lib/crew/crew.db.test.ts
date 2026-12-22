@@ -13,7 +13,9 @@ const M1 = W(2); // counted, clean
 const M2 = W(3); // only dirty runs
 const OTHER_R = W(4); // a held crew (member with no click)
 const M3 = W(5);
-const ALL = [RECRUITER, M1, M2, OTHER_R, M3];
+const ALT_R = W(6); // a crew whose member is on the recruiter's phone
+const ALT_M = W(7);
+const ALL = [RECRUITER, M1, M2, OTHER_R, M3, ALT_R, ALT_M];
 const WEEK = "2031-01-06";
 const NOW = new Date("2031-01-12T20:00:00Z");
 const ids: Record<string, string> = {};
@@ -53,6 +55,10 @@ describe.skipIf(!url)("crew v1 (database)", () => {
     ids.m2 = await player(M2, null);
     ids.o = await player(OTHER_R, "heldboss");
     ids.m3 = await player(M3, null);
+    ids.ar = await player(ALT_R, "altboss");
+    ids.am = await player(ALT_M, null);
+    await client!`update users set owner_key_hash = 'same-phone' where address in (${ALT_R}, ${ALT_M})`;
+    await join(ids.am, ids.ar, "2031-01-06T09:00:00Z", "2031-01-06T08:59:00Z");
     await join(ids.m1, ids.r, "2031-01-06T08:00:00Z", "2031-01-06T07:58:00Z");
     await join(ids.m2, ids.r, "2031-01-06T09:00:00Z", "2031-01-06T08:59:00Z");
     await join(ids.m3, ids.o, "2031-01-06T09:00:00Z", null);
@@ -92,13 +98,14 @@ describe.skipIf(!url)("crew v1 (database)", () => {
     const { crewFor } = await import("./read");
     expect((await crewFor(ids.m1, NOW)).memberOf).toEqual({ recruiter: "crewboss", counted: true, memberDays: 3 });
     expect((await crewFor(ids.o, NOW)).crew?.underReview).toBe(true);
+    expect((await crewFor(ids.ar, NOW)).crew?.underReview).toBe(true);
   });
 
-  it("gives badge figures, nothing for a held crew", async () => {
+  it("gives no badge figures before any week is reviewed", async () => {
     const { crewBadgeStats } = await import("./stats");
-    expect(await crewBadgeStats(ids.r, NOW)).toEqual({ countedRecruits: 1, crewBlocks: 21, crewMember: false });
-    expect(await crewBadgeStats(ids.m1, NOW)).toEqual({ countedRecruits: 0, crewBlocks: 0, crewMember: true });
-    expect(await crewBadgeStats(ids.o, NOW)).toEqual({ countedRecruits: 0, crewBlocks: 0, crewMember: false });
+    const none = { countedRecruits: 0, crewBlocks: 0, crewMember: false };
+    expect(await crewBadgeStats(ids.r, NOW)).toEqual(none);
+    expect(await crewBadgeStats(ids.m1, NOW)).toEqual(none);
   });
 
   it("freezes a closed week once, and the board shows it only after review, without held crews", async () => {
@@ -106,7 +113,7 @@ describe.skipIf(!url)("crew v1 (database)", () => {
     const { crewLeaderboard } = await import("./read");
     expect(await writeCrewWeek(WEEK, NOW)).toEqual({ reason: "not-closed" });
     const later = new Date("2031-01-13T01:00:00Z");
-    expect(await writeCrewWeek(WEEK, later)).toEqual({ ok: true, crews: 2 });
+    expect(await writeCrewWeek(WEEK, later)).toEqual({ ok: true, crews: 3 });
     expect(await writeCrewWeek(WEEK, later)).toEqual({ reason: "already-built" });
     expect((await crewLeaderboard()).week).not.toBe(WEEK);
 
@@ -122,6 +129,21 @@ describe.skipIf(!url)("crew v1 (database)", () => {
       week: WEEK,
       crews: [{ rank: 1, name: "crewboss", size: 2, score: 72 }],
     });
+  });
+
+  it("gives badge figures from reviewed weeks, nothing for a held crew", async () => {
+    const { crewBadgeStats } = await import("./stats");
+    const none = { countedRecruits: 0, crewBlocks: 0, crewMember: false };
+    const after = new Date("2031-01-20T00:00:00Z");
+    expect(await crewBadgeStats(ids.r, after)).toEqual({ countedRecruits: 1, crewBlocks: 21, crewMember: false });
+    expect(await crewBadgeStats(ids.m1, after)).toEqual({ countedRecruits: 0, crewBlocks: 0, crewMember: true });
+    expect(await crewBadgeStats(ids.o, after)).toEqual(none);
+    expect(await crewBadgeStats(ids.ar, after)).toEqual(none);
+    // A hold added at a review stops the badges too.
+    await client!`update crew_weekly set held = true where recruiter_player = ${ids.r}`;
+    expect(await crewBadgeStats(ids.r, after)).toEqual(none);
+    expect(await crewBadgeStats(ids.m1, after)).toEqual(none);
+    await client!`update crew_weekly set held = false where recruiter_player = ${ids.r}`;
   });
 
   it("deleting a recruiter drops their crew rows and clears the members' link", async () => {

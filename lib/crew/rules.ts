@@ -132,15 +132,22 @@ export function isPending(v: MemberView, now: Date): boolean {
   return !v.countedAt && now.getTime() - v.joinedAt.getTime() <= COUNT_WINDOW_DAYS * DAY;
 }
 
-export type HoldInput = { joinedAt: Date; clickedAt: Date | null };
+export type HoldInput = {
+  joinedAt: Date;
+  clickedAt: Date | null;
+  /** Owner key hashes of the member's wallets (one per phone). */
+  deviceKeys?: string[];
+};
 
 /**
  * v1 cheap holds. Reasons stay server-side; players only see "under review".
  * - many-joins: 10+ members joined in one week (hold, never reject: a creator
  *   post can bring a real spike).
  * - no-click: a member joined without a click time, or before it.
+ * - same-device: a member's phone (owner key) is the recruiter's or another
+ *   member's: alt wallets on one phone.
  */
-export function holdReasons(members: HoldInput[]): string[] {
+export function holdReasons(members: HoldInput[], recruiterKeys: string[] = []): string[] {
   const out: string[] = [];
   const perWeek = new Map<string, number>();
   for (const m of members) {
@@ -149,6 +156,14 @@ export function holdReasons(members: HoldInput[]): string[] {
   }
   if ([...perWeek.values()].some((n) => n >= JOINS_HOLD)) out.push("many-joins");
   if (members.some((m) => !m.clickedAt || m.joinedAt < m.clickedAt)) out.push("no-click");
+  const seen = new Set(recruiterKeys);
+  let shared = false;
+  for (const m of members) {
+    const keys = new Set(m.deviceKeys ?? []);
+    for (const k of keys) if (seen.has(k)) shared = true;
+    for (const k of keys) seen.add(k);
+  }
+  if (shared) out.push("same-device");
   return out;
 }
 

@@ -109,6 +109,16 @@ describe("holdReasons", () => {
   });
 });
 
+describe("holdReasons same-device", () => {
+  const click = at("2027-01-04T07:00:00Z");
+  const m = (keys: string[]) => ({ joinedAt: at("2027-01-05T00:00:00Z"), clickedAt: click, deviceKeys: keys });
+  it("holds a member on the recruiter's phone or another member's", () => {
+    expect(holdReasons([m(["a"]), m(["b"])], ["r"])).toEqual([]);
+    expect(holdReasons([m(["r"])], ["r"])).toEqual(["same-device"]);
+    expect(holdReasons([m(["a"]), m(["b", "a"])], ["r"])).toEqual(["same-device"]);
+  });
+});
+
 describe("rankOf", () => {
   it("ranks by score, ties share, 0 has no rank", () => {
     expect(rankOf(30, [50, 30, 30, 10])).toBe(2);
