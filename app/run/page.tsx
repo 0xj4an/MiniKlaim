@@ -2487,7 +2487,8 @@ export default function RunPage() {
         layout: {
           "icon-image": FLAG_IMAGE,
           "icon-anchor": "bottom-left",
-          "icon-offset": [-4, 0],
+          // Clear of the position dot, which sits on the newest block mid-run.
+          "icon-offset": [8, 0],
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },

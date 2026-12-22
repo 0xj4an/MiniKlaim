@@ -230,10 +230,11 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
     drawn++;
   }
 
-  // The sun flag on the run's newest capture, pole foot on its center.
+  // The sun flag on the run's newest capture, its pole 12 px right of the
+  // center so the position dot (drawn after) does not cover it.
   if (flagAt) {
     ctx.globalAlpha = 1;
-    drawFlag(ctx, flagAt.x - 2, flagAt.y + 2, 1, theme);
+    drawFlag(ctx, flagAt.x + 12, flagAt.y + 2, 1, theme);
   }
 
   if (scene.position) {
