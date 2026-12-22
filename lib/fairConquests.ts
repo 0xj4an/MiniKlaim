@@ -42,26 +42,34 @@ export async function companionCaptures(
     addresses.map((a) => sql`${a}`),
     sql`, `,
   );
+  // The victim's linked wallets are listed once (vw), not per capture: the
+  // old form ORed a player_wallets subquery into the runs lookup, which kept
+  // runs_user_address_started_at_idx out and took over 60 s for a player with
+  // 4,000 captures (B084, 22 Dec 2026). Same count, 0.55 s on prod.
   const rows = (await db.execute(sql`
+    WITH l AS (
+      SELECT victim, created_at FROM hex_losses
+      WHERE kind = 'capture'
+        AND actor IN (${list})
+        AND victim NOT IN (${list})
+    ), v AS (
+      SELECT DISTINCT victim FROM l
+    ), vw AS (
+      SELECT v.victim, v.victim AS address FROM v
+      UNION
+      SELECT v.victim, w2.address FROM v
+        JOIN player_wallets w1 ON w1.address = v.victim
+        JOIN player_wallets w2 ON w2.player_id = w1.player_id
+    )
     SELECT count(*)::int AS logged,
       count(*) FILTER (WHERE EXISTS (
-        SELECT 1 FROM runs r
-        WHERE (
-            r.user_address = l.victim
-            OR r.user_address IN (
-              SELECT w2.address FROM player_wallets w1
-              JOIN player_wallets w2 ON w2.player_id = w1.player_id
-              WHERE w1.address = l.victim
-            )
-          )
+        SELECT 1 FROM vw JOIN runs r ON r.user_address = vw.address
+        WHERE vw.victim = l.victim
           AND r.started_at <= l.created_at
           AND coalesce(r.ended_at, r.last_claim_at, r.started_at)
               >= l.created_at - make_interval(mins => ${COMPANION_WINDOW_MINUTES})
       ))::int AS companion
-    FROM hex_losses l
-    WHERE l.kind = 'capture'
-      AND l.actor IN (${list})
-      AND l.victim NOT IN (${list})
+    FROM l
   `)) as unknown as { logged: number; companion: number }[];
   return {
     logged: Number(rows[0]?.logged ?? 0),
