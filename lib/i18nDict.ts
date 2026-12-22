@@ -447,8 +447,7 @@ export const dictionaries = {
     "run.start.signIn": "Sign in first",
     "run.start.starting": "Starting...",
     "run.start.button": "Start",
-    "run.start.hint":
-      "Walk, ride, or drive. The blocks you cross become yours.",
+    "run.start.hint": "Cross it. It's yours. Walk, ride, drive or fly.",
     "run.start.usedBlock":
       "You already used this block today. Blocks you used today count again tomorrow: head for streets you have not walked today to add more.",
     "run.start.ownedBlock":
@@ -1458,8 +1457,7 @@ export const dictionaries = {
     "run.start.signIn": "Entra primero",
     "run.start.starting": "Empezando...",
     "run.start.button": "Empezar",
-    "run.start.hint":
-      "Camina, ve en bici o en carro. Las cuadras que cruzas quedan tuyas.",
+    "run.start.hint": "Crúzala. Es tuya. Camina, rueda, maneja o vuela.",
     "run.start.usedBlock":
       "Ya usaste esta cuadra hoy. Las cuadras que ya usaste hoy vuelven a contar mañana: ve por calles que hoy no hayas recorrido para sumar más.",
     "run.start.ownedBlock":
