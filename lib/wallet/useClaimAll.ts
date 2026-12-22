@@ -49,6 +49,7 @@ import { useBalances } from "@/lib/wallet/useBalances";
 import { useClaimRun } from "@/lib/wallet/useClaimRun";
 import { reportDeclined, runTokenHeaders } from "@/lib/wallet/runTokens";
 import { waitForClaimSettled } from "@/lib/wallet/claimSettled";
+import { fetchVoucherPatiently } from "@/lib/wallet/voucherWait";
 import {
   sponsorDeferred,
   sponsorRefusalFor,
@@ -64,11 +65,14 @@ function reasonOf(e: unknown): string {
 /**
  * `deferred`: over today's sponsor ceiling the server keeps the claim and
  * mints it later (B071). The blocks are the player's; nothing to retry.
+ * `confirming`: the relayer's tx is sent but was not mined within the wait
+ * (B084). The server records it when the receipt lands; not an error.
  */
 export type ClaimAllOutcome =
   | "claimed"
   | "sponsored"
   | "deferred"
+  | "confirming"
   | "nothing"
   | "failed";
 
@@ -158,6 +162,13 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
         // retries: the proxy gave up while the server may still be minting.
         if (!settled && (res.status === 202 || res.status === 502 || res.status === 504)) {
           const got = await settle(`http_${res.status}`);
+          if (got === "unknown" && res.status === 202) {
+            // The tx is out and the server keeps watching it: the player is
+            // told it is still confirming, not that the claim failed (B084).
+            log.warn("sponsored claim still confirming", { runId });
+            track("run_claim_confirming", { had_badges: hadBadges, trigger });
+            return "confirming";
+          }
           if (got === "unknown") {
             log.error("sponsored claim did not settle", { runId, status: res.status });
             track("run_claim_failed", { trigger: `sponsor_unsettled_${res.status}` });
@@ -366,17 +377,31 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
         let voucher: Voucher;
         let voucherStatus = 0;
         try {
-          const res = await fetchWithRetry(
+          // The route answers 202 pending when it runs long (B084): ask
+          // again for up to 45 s instead of giving up on a slow server.
+          const wait = await fetchVoucherPatiently(
             `/api/runs/${runId}/claim-all/voucher?chain=${chainKey}`,
             { method: "POST" },
+            fetchWithRetry,
+            isNetworkError,
           );
+          const res = wait.res;
+          if (wait.tries > 1) {
+            track("run_claim_voucher_waited", {
+              tries: wait.tries,
+              waited_ms: wait.waitedMs,
+              status: res.status,
+            });
+          }
           if (res.status === 409) {
             log.info("nothing to settle for run", { runId });
             track("run_claim_nothing", {});
             return "nothing";
           }
           voucherStatus = res.status;
-          if (!res.ok) throw new Error(`voucher status ${res.status}`);
+          // A 202 here is still pending after the whole wait: no voucher.
+          if (!res.ok || res.status === 202)
+            throw new Error(`voucher status ${res.status}`);
           voucher = (await res.json()) as Voucher;
           phases.voucher_ms = Date.now() - claimStart;
         } catch (e) {
@@ -422,6 +447,9 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
           if (
             (outcome === "failed" ||
               outcome === "badges_failed" ||
+              // Still confirming: the badge sponsor call was never made, so
+              // the badge prompt must keep offering them.
+              outcome === "confirming" ||
               outcome === "refused" ||
               // A hand-over means nothing was claimed here: the player's own
               // tx is about to carry these badges, so leaving them marked as

@@ -85,6 +85,8 @@ export function RunSummaryModal({
   // Whether the relayer paid this claim, which the finish line says out loud.
   const [sponsored, setSponsored] = useState(false);
   const [deferred, setDeferred] = useState(false);
+  // The relayer's tx is out but not mined within the wait (B084).
+  const [confirming, setConfirming] = useState(false);
   // The NFTs are the player's own to buy, so the offer lives here with its
   // price and its signature count rather than waiting to be discovered in
   // the profile.
@@ -201,11 +203,13 @@ export function RunSummaryModal({
       if (outcome !== "failed") {
         setSponsored(outcome === "sponsored");
         setDeferred(outcome === "deferred");
+        setConfirming(outcome === "confirming");
         setPhase("done");
         // This run's blocks only became mintable a moment ago.
         reloadTokens();
-        // A deferred claim is calm, not a celebration: nothing minted yet.
-        if (outcome !== "deferred") {
+        // A deferred or still-confirming claim is calm, not a celebration:
+        // nothing is on-chain yet.
+        if (outcome !== "deferred" && outcome !== "confirming") {
           setShowConfetti(true);
           setTimeout(() => setShowConfetti(false), 5000);
         }
@@ -229,6 +233,8 @@ export function RunSummaryModal({
   const claimLine =
     phase === "done" && deferred
       ? t("claim.deferred")
+      : phase === "done" && confirming
+      ? t("claim.confirming")
       : phase === "done"
       ? hasBadges
         ? t("run.summary.claimedBoth")
