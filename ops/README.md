@@ -282,11 +282,12 @@ Build values for the workflow: the repository variable
 `NEXT_PUBLIC_CELO_ATTRIBUTION_CODE` (the workflow fails without it) and the
 repository secret `SENTRY_AUTH_TOKEN` (optional; without it no source maps).
 The token reaches the build as a BuildKit secret and is in no layer of the
-image, which is public. Only `NEXT_PUBLIC_*` values, already in the public
+image, which is meant to be public. Only `NEXT_PUBLIC_*` values, already in the public
 bundle, are build args.
 
-The package must be public, once, in the package settings on GitHub
-(Package settings, Danger zone, Change visibility). While it is private every
+GitHub creates the package private. 0xj4an makes it public once, after the
+first build on main has passed the workflow's image scan (Package settings,
+Danger zone, Change visibility). While it is private every
 deploy falls back to the local build at once (`pull refused`).
 
 ### Rolling back without a build

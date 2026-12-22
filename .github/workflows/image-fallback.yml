@@ -10,7 +10,7 @@ name: Image fallback
 # Then it checks what that build produced:
 # - the same scan as the published image (a fake Sentry token goes in as
 #   the build arg the fallback uses, and must not be in the final image);
-# - the app and cron names are one image;
+# - the app and cron images have the same layers;
 # - the migrations and drizzle-kit are in it, since deploy.sh migrates with it.
 #
 # Only on pull requests into dev that touch the image or the deploy, so
@@ -85,14 +85,17 @@ jobs:
             bash -c 'set -euo pipefail; source "$1"' _ "$RUNNER_TEMP/image-section.sh" | tee "$RUNNER_TEMP/deploy.log"
           grep -q '^FALLBACK local build: MINIKLAIM_LOCAL_BUILD=1$' "$RUNNER_TEMP/deploy.log"
 
-      - name: The app and cron names are one image
+      # Compose builds each service on its own and labels each image with
+      # its service, so the image ids differ even from one cache; the layers,
+      # which are the contents, must be the same.
+      - name: The app and cron images have the same contents
         run: |
           set -eu
-          app="$(docker image inspect -f '{{.Id}}' 0xj4an-personal-miniklaim:latest)"
-          cron="$(docker image inspect -f '{{.Id}}' miniklaim-cron:latest)"
-          echo "app $app"
-          echo "cron $cron"
-          [ "$app" = "$cron" ] || { echo "::error::app and cron images differ"; exit 1; }
+          app="$(docker image inspect -f '{{json .RootFS.Layers}}' 0xj4an-personal-miniklaim:latest)"
+          cron="$(docker image inspect -f '{{json .RootFS.Layers}}' miniklaim-cron:latest)"
+          echo "app layers  $(echo "$app" | sha256sum | cut -c1-16)"
+          echo "cron layers $(echo "$cron" | sha256sum | cut -c1-16)"
+          [ "$app" = "$cron" ] || { echo "::error::app and cron images have different layers"; exit 1; }
 
       - name: Migrations and drizzle-kit are in the image
         run: |

@@ -60,7 +60,9 @@ fi
 # 22 Dec 2026 07:37Z deploy). .github/workflows/image.yml builds the same
 # Dockerfile on every main push and pushes ghcr.io/0xj4an/miniklaim:<sha>.
 # The tag is the exact sha, never :main, so this can never deploy a build of
-# some other commit. The package is public: no login here.
+# some other commit. No login here: the package is made public once, after
+# the first build on main. While it is private the pull is refused and the
+# deploy falls back at once.
 #
 # The cron picks up a new main within 5 minutes and the image takes longer to
 # build, so wait for it, up to IMAGE_WAIT seconds. Holding the deploy lock

@@ -11,8 +11,10 @@ name: Image
 # Runs on main pushes only, so it never runs on pull requests and is not one
 # of main's required checks; it shows as a check run on the main commit.
 #
-# The package is public (the repository is), so the VPS pulls without a
-# login. Nothing secret may go into the image: only NEXT_PUBLIC_* values,
+# GitHub creates the package private. 0xj4an makes it public once, after the
+# first build on main and its scan below have passed; from then on the VPS
+# pulls without a login, and until then every deploy falls back to the local
+# build. Nothing secret may go into the image: only NEXT_PUBLIC_* values,
 # which are in the public bundle anyway, are build args. The Sentry token is
 # a BuildKit secret, readable only while `npm run build` runs and never in a
 # layer (see the Dockerfile). The image is built locally first and pushed
