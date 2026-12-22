@@ -82,9 +82,14 @@ export function localDay(now: number, timeZone?: string | null): string {
  * same with a held, limited allowance (Duolingo's streak freeze, Zwift's
  * streak savers). Simulated on every player that day, it changes six
  * streaks and one 14-day badge; it matters as streaks grow.
+ *
+ * Softened on 21 Dec 2026 (0xj4an: "Suavicemos las rachas"): one rest day
+ * per 7 days played instead of 10, and up to 5 held instead of 3. A week in
+ * a row now earns the first one. The rule runs over the whole history, so
+ * past streaks and the streak badges they unlock are recomputed with it.
  */
-export const REST_DAY_EVERY = 10;
-export const REST_DAYS_MAX = 3;
+export const REST_DAY_EVERY = 7;
+export const REST_DAYS_MAX = 5;
 
 export type StreakState = {
   /** Days played in the live streak. Rest days keep it alive, they do not add. */
