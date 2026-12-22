@@ -64,6 +64,7 @@ import { claimedHexesToFeatureCollection, hexesAround } from "@/lib/map/hex";
 import { getGridData, resetGridData, setGridData } from "@/lib/map/gridStore";
 import { viewportFromCenter } from "@/lib/map/viewport";
 import { useMapStyle } from "@/lib/map/useMapStyle";
+import { applyBlockTheme, bindBlockTheme } from "@/lib/map/blockTheme";
 import { applyBasemapTheme } from "@/lib/map/basemapTheme";
 import { useTheme } from "@/lib/theme";
 import { useMapTier } from "@/lib/map/useMapTier";
@@ -78,10 +79,10 @@ import {
 } from "@/lib/map/mapTelemetry";
 import GridMap from "@/app/GridMap";
 import {
-  BLOCK_EDGE,
   HEX_COLORS,
   LEVEL_DARK,
-  OTHERS_FILL,
+  blockEdge,
+  othersFill,
   levelColor,
   levelLineWidth,
   levelValue,
@@ -260,7 +261,10 @@ export default function RunPage() {
   const themeRef = useRef(theme);
   themeRef.current = theme;
   useEffect(() => {
-    if (mapRef.current) applyBasemapTheme(mapRef.current, theme);
+    if (mapRef.current) {
+      applyBasemapTheme(mapRef.current, theme);
+      applyBlockTheme(mapRef.current, theme);
+    }
   }, [theme]);
   // Read inside callbacks that must not be rebuilt when the tier arrives.
   const isGridRef = useRef(false);
@@ -2280,6 +2284,7 @@ export default function RunPage() {
 
     map.on("load", () => {
       applyBasemapTheme(map, themeRef.current);
+      bindBlockTheme(map, () => themeRef.current);
       log.info("map loaded");
       foldAttributionLater(map);
       const now =
@@ -2332,7 +2337,7 @@ export default function RunPage() {
             levelValue(0.4, 0.85),
             hasTopColor,
             levelValue(0.35, 0.8),
-            levelValue(OTHERS_FILL, 0.6),
+            levelValue(othersFill(themeRef.current), 0.6),
           ],
         },
       });
@@ -2344,7 +2349,7 @@ export default function RunPage() {
           "line-color": [
             "case",
             ["any", ["get", "isMine"], ["get", "isRun"]],
-            BLOCK_EDGE,
+            blockEdge(themeRef.current),
             ownerColor,
           ],
           "line-width": levelLineWidth(1.4, 3),
@@ -2950,7 +2955,10 @@ export default function RunPage() {
       />
       {isActive && <CaptureBursts bursts={bursts} />}
       {!isActive && !gpsExplain && !lastFinishedRun && (
-        <MapLegend strength={HEX_STRENGTH} />
+        <MapLegend
+          strength={HEX_STRENGTH}
+          aboveCompass={mapTier !== null && mapTier !== "grid" && !mapUnavailable}
+        />
       )}
       {gpsExplain && <GpsExplainer onAllow={allowLocation} />}
       {lastFinishedRun && (

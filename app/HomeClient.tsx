@@ -538,9 +538,12 @@ function OnboardingModal({ onClose }: { onClose: () => void }) {
         className="mx-6 flex w-full max-w-sm flex-col gap-5 rounded-2xl bg-mk-surface p-6 text-left shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="mk-title text-center text-2xl text-mk-text">
-          {t("onboarding.title")}
-        </h2>
+        <div className="text-center">
+          <h2 className="mk-title text-2xl text-mk-text">
+            {t("onboarding.title")}
+          </h2>
+          <p className="mt-1 text-[15px] text-mk-sub">{t("home.tagline")}</p>
+        </div>
         {/* One row per idea: a tile and two short lines, read top to bottom.
             The old list was centered text beside numbers in another
             typeface, which read as three paragraphs rather than three steps. */}

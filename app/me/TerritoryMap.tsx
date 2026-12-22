@@ -29,13 +29,14 @@ import {
   mapRenderStarted,
 } from "@/lib/map/mapTelemetry";
 import { useMapStyle } from "@/lib/map/useMapStyle";
+import { applyBlockTheme, bindBlockTheme } from "@/lib/map/blockTheme";
 import { applyBasemapTheme } from "@/lib/map/basemapTheme";
 import { useTheme } from "@/lib/theme";
 import { useMapTier } from "@/lib/map/useMapTier";
 import { useMaplibre } from "@/lib/map/useMaplibre";
 import type { LngLat } from "@/lib/map/mercator";
 import {
-  BLOCK_EDGE,
+  blockEdge,
   HEX_COLORS,
   LEVEL_DARK,
   levelColor,
@@ -77,7 +78,10 @@ export function TerritoryMap({ address }: { address: string | null }) {
   const themeRef = useRef(theme);
   themeRef.current = theme;
   useEffect(() => {
-    if (mapRef.current) applyBasemapTheme(mapRef.current, theme);
+    if (mapRef.current) {
+      applyBasemapTheme(mapRef.current, theme);
+      applyBlockTheme(mapRef.current, theme);
+    }
   }, [theme]);
 
   // Measured on mount, not where the map is built: on /me the map only
@@ -187,6 +191,7 @@ export function TerritoryMap({ address }: { address: string | null }) {
 
         map.on("load", () => {
           applyBasemapTheme(map, themeRef.current);
+          bindBlockTheme(map, () => themeRef.current);
           if (cancelled) return;
           foldAttributionLater(map);
           const now =
@@ -215,7 +220,7 @@ export function TerritoryMap({ address }: { address: string | null }) {
             source: "mine",
             minzoom: 11,
             paint: {
-              "line-color": BLOCK_EDGE,
+              "line-color": blockEdge(themeRef.current),
               "line-width": levelLineWidth(1.5, 3),
               "line-opacity": 0.95,
             },

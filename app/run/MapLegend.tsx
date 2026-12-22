@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CloseButton } from "@/app/CloseButton";
+import { Icon } from "@/app/Icon";
 import { track } from "@/lib/analytics";
 import { useLocale } from "@/lib/i18n";
 import { HEX_COLORS, LEVEL_DARK } from "@/lib/map/hexColors";
@@ -19,7 +20,14 @@ const SEEN_KEY = "run_legend_seen";
  *
  * Lives behind the "?" button, which shows a dot until first opened.
  */
-export function MapLegend({ strength }: { strength: boolean }) {
+export function MapLegend({
+  strength,
+  aboveCompass,
+}: {
+  strength: boolean;
+  /** The compass sits under it (MapLibre tiers); on the grid it does not. */
+  aboveCompass: boolean;
+}) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
 
@@ -62,9 +70,14 @@ export function MapLegend({ strength }: { strength: boolean }) {
           track("run_legend_opened", { auto: false });
         }}
         aria-label={t("run.legend.open")}
-        className="mk-tile absolute top-1/3 right-3 z-10 flex h-11 w-11 items-center justify-center text-lg font-bold text-mk-text"
+        className="mk-tile absolute right-3 z-10 flex h-11 w-11 items-center justify-center text-mk-text"
+        // The right column before a run: center at 18.5 rem, compass one
+        // button (2.75 rem) and a 0.5 rem gap above it, then this.
+        style={{
+          bottom: `calc(env(safe-area-inset-bottom) + ${aboveCompass ? 25 : 21.75}rem)`,
+        }}
       >
-        ?
+        <Icon name="help" className="h-6 w-6" />
         {unseen && (
           <span
             aria-hidden

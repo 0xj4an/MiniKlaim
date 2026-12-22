@@ -32,7 +32,6 @@ const ICONS = {
   stats: <path d="M5 20V11M12 20V5M19 20v-7" />,
   swords: <path d="M4 4l9 9M4 4h4M4 4v4M20 4l-9 9M20 4h-4M20 4v4M7 17l-3 3M17 17l3 3M9 15l-2 2M15 15l2 2" />,
   train: <><rect x="5" y="3" width="14" height="14" rx="3" /><path d="M5 10h14M8 21l2-4M16 21l-2-4" /><circle cx="9" cy="13.5" r=".8" /><circle cx="15" cy="13.5" r=".8" /></>,
-  // Not in the kit yet: drawn on the same grid, proposed to Design.
   badge: <><circle cx="12" cy="15" r="6" /><path d="M8.5 10.2L6 3h4l2 5 2-5h4l-2.5 7.2" /></>,
   crown: <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" />,
   doc: <><path d="M6 3h8l4 4v14H6z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></>,

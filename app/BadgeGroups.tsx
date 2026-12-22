@@ -86,7 +86,7 @@ export function BadgeGroups({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-[15px] leading-tight font-semibold text-mk-text">
+                    <span className="min-w-0 break-words text-[15px] leading-tight font-semibold text-mk-text">
                       {name}
                     </span>
                     {challengeLabel &&
@@ -186,7 +186,7 @@ export function CompactBadgeGroups({
             title={name}
           >
             <BadgeArt id={top ?? group.ids[0]} unlocked={top !== undefined} />
-            <span className="w-full truncate text-[12px] leading-tight text-mk-sub">
+            <span className="w-full break-words text-[12px] leading-tight text-mk-sub">
               {name}
             </span>
             <span className="font-mono text-[12px] leading-none text-mk-sub">

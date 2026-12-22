@@ -1,4 +1,5 @@
 import type { ExpressionSpecification } from "maplibre-gl";
+import type { ResolvedTheme } from "@/lib/themeShared";
 
 /**
  * One palette for every map so a color means the same thing everywhere
@@ -36,6 +37,22 @@ export const BLOCK_EDGE_DARK = "#0F1424";
 
 /** Fill opacity of other players' blocks at level 1 (--mk-rival-fill). */
 export const OTHERS_FILL = 0.22;
+
+/** Rival pink in dark (--mk-rival, dark): fill and edge of others' blocks. */
+export const RIVAL_DARK = "#FF5C98";
+
+/** The same opacity in dark (--mk-rival-fill, dark). */
+export const OTHERS_FILL_DARK = 0.28;
+
+/** The ink edge of your own blocks in a theme. */
+export function blockEdge(theme: ResolvedTheme): string {
+  return theme === "dark" ? BLOCK_EDGE_DARK : BLOCK_EDGE;
+}
+
+/** Other players' fill opacity at level 1 in a theme. */
+export function othersFill(theme: ResolvedTheme): number {
+  return theme === "dark" ? OTHERS_FILL_DARK : OTHERS_FILL;
+}
 
 /**
  * A block's level (hex strength) as a MapLibre expression, 1-10. Rows with
