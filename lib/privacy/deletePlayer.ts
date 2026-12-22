@@ -10,7 +10,8 @@ import type { Sql } from "postgres";
  * Deleted: the player's runs (routes, times, distances) and their flight
  * snapshots, the blocks they hold (released: the block becomes free, as if
  * never captured, and leaderboards recount on their next refresh), daily
- * hex actions, loss notices where they were either side, link codes, the
+ * hex actions, loss notices where they were either side, link codes, owner
+ * key re-key challenges (address and IP), the
  * wallet links, the player row, and the users row (username, owner key,
  * time zone). Players they referred keep playing; the link to them is
  * cleared by the foreign key.
@@ -46,6 +47,7 @@ export type DeletedTable =
   | "runs"
   | "league_members"
   | "link_codes"
+  | "owner_key_challenges"
   | "player_wallets"
   | "players"
   | "users";
@@ -107,6 +109,9 @@ async function plan(sql: Sql, address: string): Promise<DeletionPlan> {
     link_codes: playerId
       ? await count(sql`SELECT count(*) AS n FROM link_codes WHERE player_id = ${playerId}`)
       : 0,
+    owner_key_challenges: await count(
+      sql`SELECT count(*) AS n FROM owner_key_challenges WHERE lower(address) = ANY(${a})`,
+    ),
     player_wallets: playerId
       ? await count(sql`SELECT count(*) AS n FROM player_wallets WHERE player_id = ${playerId}`)
       : 0,
@@ -171,6 +176,9 @@ export async function deletePlayer(
     deleted.runs = (await t`DELETE FROM runs WHERE lower(user_address) = ANY(${a})`).count;
     deleted.league_members = (
       await t`DELETE FROM league_members WHERE member_key = ANY(${p.playerId ? [...a, p.playerId] : a})`
+    ).count;
+    deleted.owner_key_challenges = (
+      await t`DELETE FROM owner_key_challenges WHERE lower(address) = ANY(${a})`
     ).count;
     if (p.playerId) {
       deleted.link_codes = (await t`DELETE FROM link_codes WHERE player_id = ${p.playerId}`).count;

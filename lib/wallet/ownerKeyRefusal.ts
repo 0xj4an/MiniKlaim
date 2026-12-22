@@ -58,6 +58,18 @@ export function rememberRefusal(
   }
 }
 
+/** Drop the memo for this wallet: the phone just proved it (B063c). */
+export function forgetRefusal(store: Store | null, address: string): void {
+  if (!store) return;
+  try {
+    const kept = read(store);
+    delete kept[address.toLowerCase()];
+    store.setItem(KEY, JSON.stringify(kept));
+  } catch {
+    // Nothing stored to drop.
+  }
+}
+
 /**
  * Whether the app should ask for the owner key as soon as the wallet loads.
  *

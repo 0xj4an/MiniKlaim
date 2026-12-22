@@ -307,6 +307,10 @@ type EventMap = {
    * for a rename or link code; before 22 Dec 2026 every load asked.
    */
   owner_key_refused: { run_tokens: number; trigger: "load" | "action" };
+  /** "Prove this phone" (B063c). Trust and Safety watches these. */
+  owner_key_rekey_started: { chain: string };
+  owner_key_rekeyed: { had_key: boolean; chain: string };
+  owner_key_rekey_failed: { reason: string; status?: number };
   batch_claim_network_error: {
     count: number;
     error: string;

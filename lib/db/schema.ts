@@ -95,6 +95,32 @@ export const users = pgTable("users", {
     .defaultNow(),
 });
 
+// One-time challenges for re-keying a wallet by an onchain proof
+// (lib/ownerKeyRekey.ts). secretHash is sha256 of a secret the phone keeps
+// until it redeems; usedAt is set once, in the same transaction that
+// replaces users.owner_key_hash.
+export const ownerKeyChallenges = pgTable(
+  "owner_key_challenges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    address: text("address").notNull(),
+    chainId: integer("chain_id").notNull(),
+    secretHash: text("secret_hash").notNull(),
+    ip: text("ip"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    txHash: text("tx_hash"),
+    hadKey: boolean("had_key"),
+  },
+  (t) => [
+    index("owner_key_challenges_address_idx").on(t.address, t.createdAt),
+    index("owner_key_challenges_ip_idx").on(t.ip, t.createdAt),
+  ],
+);
+
 export const runs = pgTable(
   "runs",
   {
@@ -323,7 +349,11 @@ export const hexLosses = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("hex_losses_victim_idx").on(t.victim, t.createdAt)],
+  (t) => [
+    index("hex_losses_victim_idx").on(t.victim, t.createdAt),
+    // The capture-log reads by actor (B055 companion rule, lib/fairConquests).
+    index("hex_losses_actor_idx").on(t.actor, t.createdAt),
+  ],
 );
 
 /**
