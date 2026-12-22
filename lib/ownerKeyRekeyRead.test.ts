@@ -1,4 +1,9 @@
-import { BlockNotFoundError, type Hex } from "viem";
+import {
+  BlockNotFoundError,
+  TransactionNotFoundError,
+  TransactionReceiptNotFoundError,
+  type Hex,
+} from "viem";
 import { describe, expect, it, vi } from "vitest";
 
 // Only the RPC read is under test; the module also imports the db.
@@ -33,10 +38,30 @@ describe("readChainTxFrom", () => {
 
   it("is null while the receipt is not there", async () => {
     const res = await readChainTxFrom(
-      client({ getTransactionReceipt: async () => Promise.reject(new Error("not found")) }),
+      client({
+        getTransactionReceipt: async () =>
+          Promise.reject(new TransactionReceiptNotFoundError({ hash: HASH })),
+      }),
       HASH,
     );
     expect(res).toBeNull();
+  });
+
+  it("is null while the tx is not there", async () => {
+    const res = await readChainTxFrom(
+      client({ getTransaction: async () => Promise.reject(new TransactionNotFoundError({ hash: HASH })) }),
+      HASH,
+    );
+    expect(res).toBeNull();
+  });
+
+  it("throws a network error on the receipt instead of retrying forever", async () => {
+    await expect(
+      readChainTxFrom(
+        client({ getTransactionReceipt: async () => Promise.reject(new Error("fetch failed")) }),
+        HASH,
+      ),
+    ).rejects.toThrow("fetch failed");
   });
 
   it("is null, not a throw, when the node does not serve the block yet (B086)", async () => {
