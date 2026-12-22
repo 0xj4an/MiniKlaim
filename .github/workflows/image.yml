@@ -16,9 +16,10 @@ name: Image
 # read packages (ops/README.md). A package first pushed from this public
 # repository comes out public, because the source label links it to the repo,
 # so miniklaim-app was set private once in its package settings. The two
-# "is private" steps below fail the run if the package can be read without a
-# login: before the push, so nothing new goes into a public package, and
-# after it, which covers a package the push has just created. Still, nothing
+# "is private" steps below (.github/scripts/check-package-private.sh) fail
+# the run if the package can be read without a login: before the push, so
+# nothing new goes into a public package, and after it, which covers a
+# package the push has just created. Still, nothing
 # secret may go into the image: only
 # NEXT_PUBLIC_* values, which are in the public bundle anyway, are build
 # args. The Sentry token is a BuildKit secret, readable only while
@@ -151,22 +152,7 @@ jobs:
         run: .ci-tools/.github/scripts/scan-image.sh "ghcr.io/0xj4an/miniklaim-app:$SHA"
 
       - name: Package is private (before the push)
-        env:
-          TAG: main
-        run: |
-          set -eu
-          # Anonymous token, then the manifest: 401 or 403 is private. 200 is
-          # public. 404 means no such tag yet, which says nothing.
-          token="$(curl -fsS "https://ghcr.io/token?scope=repository:0xj4an/miniklaim-app:pull" | jq -r .token)"
-          code="$(curl -s -o /dev/null -w '%{http_code}' \
-            -H "Authorization: Bearer $token" \
-            -H "Accept: application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json" \
-            "https://ghcr.io/v2/0xj4an/miniklaim-app/manifests/$TAG")"
-          echo "anonymous manifest $TAG: HTTP $code"
-          case "$code" in
-            401|403|404) ;;
-            *) echo "::error::ghcr.io/0xj4an/miniklaim-app answers $code without a login. Make it private: Package settings, Change visibility."; exit 1 ;;
-          esac
+        run: .ci-tools/.github/scripts/check-package-private.sh 0xj4an/miniklaim-app main
 
       - name: Push
         env:
@@ -177,19 +163,4 @@ jobs:
           if [ "$EVENT" = push ]; then docker push ghcr.io/0xj4an/miniklaim-app:main; fi
 
       - name: Package is private (after the push)
-        env:
-          TAG: ${{ env.SHA }}
-        run: |
-          set -eu
-          # Anonymous token, then the manifest: 401 or 403 is private. 200 is
-          # public. The tag was just pushed, so 404 is wrong too.
-          token="$(curl -fsS "https://ghcr.io/token?scope=repository:0xj4an/miniklaim-app:pull" | jq -r .token)"
-          code="$(curl -s -o /dev/null -w '%{http_code}' \
-            -H "Authorization: Bearer $token" \
-            -H "Accept: application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json" \
-            "https://ghcr.io/v2/0xj4an/miniklaim-app/manifests/$TAG")"
-          echo "anonymous manifest $TAG: HTTP $code"
-          case "$code" in
-            401|403) ;;
-            *) echo "::error::ghcr.io/0xj4an/miniklaim-app answers $code without a login. Make it private: Package settings, Change visibility."; exit 1 ;;
-          esac
+        run: .ci-tools/.github/scripts/check-package-private.sh 0xj4an/miniklaim-app "$SHA"
