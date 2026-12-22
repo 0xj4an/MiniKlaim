@@ -57,6 +57,8 @@ export type ClaimOutcome =
   | "sponsored"
   /** Over today's sponsor ceiling: kept, minted later (B071). */
   | "deferred"
+  /** The relayer's tx is sent but not mined within the wait (B084). */
+  | "confirming"
   | "no-hexes"
   | "failed";
 
@@ -127,6 +129,13 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
         );
         if (sent.kind === "settled") {
           return sent.result === "landed" ? "sponsored" : "deferred";
+        }
+        if (sent.kind === "unsettled" && sent.status === 202) {
+          // The tx is out and the server keeps watching it: still
+          // confirming, not a failed claim (B084, as in useClaimAll).
+          log.warn("sponsored claim still confirming", { runId });
+          track("run_claim_confirming", { had_badges: false, trigger: "two_tx" });
+          return "confirming";
         }
         if (sent.kind === "unsettled") {
           log.error("sponsored claim did not settle", { runId, status: sent.status });
