@@ -263,7 +263,7 @@ without the token reports success and quietly does nothing.
 
 Since B083 (22 Dec 2026) the VPS does not build. `.github/workflows/image.yml`
 builds the Dockerfile on every push to `main` and pushes
-`ghcr.io/0xj4an/miniklaim-app:<sha>` (and `:main`, which nothing deploys).
+`ghcr.io/0xj4an/miniklaim:<sha>` (and `:main`, which nothing deploys).
 `ops/deploy.sh` pulls the tag of the exact `origin/main` sha, waiting up to
 `IMAGE_WAIT` seconds (900) for the workflow to finish, checks the image's
 `org.opencontainers.image.revision` label against that sha, and tags it as
@@ -272,7 +272,7 @@ compose runs. Migrate, the rolling swap and the checks are unchanged.
 
 The deploy log says which way it went, in one line:
 
-- `PULLED ghcr.io/0xj4an/miniklaim-app:<sha>`: no build on this host.
+- `PULLED ghcr.io/0xj4an/miniklaim:<sha>`: no build on this host.
 - `FALLBACK local build: <reason>`: the old local build ran (memory gate,
   `docker compose build`). Reasons: not there within the wait, pull refused
   (no ghcr.io login on the VPS), a revision label that does not match, or
@@ -285,21 +285,23 @@ The token reaches the build as a BuildKit secret and is in no layer of the
 image. Only `NEXT_PUBLIC_*` values, already in the public bundle, are build
 args.
 
-The package is private. The VPS pulls it with a `docker login ghcr.io` done
+The package is private and must stay so. A package first pushed from this
+public repository comes out public (the source label links it to the repo), so
+it was set private once in its package settings; the workflow
+fails if it can ever be read without a login. The VPS pulls it with a
+`docker login ghcr.io` done
 once as 0xj4an, stored in `/home/0xj4an/.docker/config.json`; the token needs
 the `read:packages` scope. To redo it (new token, new host), from the VPS
 workspace, without printing the token:
 
 ```sh
 printenv GH_TOKEN | docker login ghcr.io -u 0xj4an --password-stdin
-docker manifest inspect ghcr.io/0xj4an/miniklaim-app:<sha> >/dev/null && echo ok
+docker manifest inspect ghcr.io/0xj4an/miniklaim:<sha> >/dev/null && echo ok
 ```
 
 Without the login every deploy falls back to the local build at once
-(`pull refused`). The first images went to `ghcr.io/0xj4an/miniklaim`,
-which was public for a while; GitHub cannot turn a public package private,
-so it was deleted and the name changed to `miniklaim-app`. Do not make
-`miniklaim-app` public.
+(`pull refused`). The package was public for a while on 22 Dec 2026 and
+has been private since. Do not make it public.
 
 ### Rolling back without a build
 
@@ -308,9 +310,9 @@ tags. To run an earlier commit's image, from the compose directory:
 
 ```sh
 SHA=<full sha of the earlier main commit>
-docker pull ghcr.io/0xj4an/miniklaim-app:$SHA
-docker tag ghcr.io/0xj4an/miniklaim-app:$SHA 0xj4an-personal-miniklaim:latest
-docker tag ghcr.io/0xj4an/miniklaim-app:$SHA miniklaim-cron:latest
+docker pull ghcr.io/0xj4an/miniklaim:$SHA
+docker tag ghcr.io/0xj4an/miniklaim:$SHA 0xj4an-personal-miniklaim:latest
+docker tag ghcr.io/0xj4an/miniklaim:$SHA miniklaim-cron:latest
 docker compose up -d --no-deps miniklaim-standby
 docker compose up -d --no-deps miniklaim
 docker compose up -d --no-deps miniklaim-retry-unminted miniklaim-finalize-orphans miniklaim-challenges
