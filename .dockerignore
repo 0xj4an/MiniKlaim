@@ -3,6 +3,8 @@
 # clone, which also holds private folders kept out of git through
 # .git/info/exclude. Nothing below is needed to build.
 .git
+# The image workflow's second checkout (its scan script).
+.ci-tools
 node_modules
 .next
 coverage

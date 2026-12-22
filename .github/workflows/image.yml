@@ -15,7 +15,9 @@ name: Image
 # login. Nothing secret may go into the image: only NEXT_PUBLIC_* values,
 # which are in the public bundle anyway, are build args. The Sentry token is
 # a BuildKit secret, readable only while `npm run build` runs and never in a
-# layer (see the Dockerfile).
+# layer (see the Dockerfile). The image is built locally first and pushed
+# only after .github/scripts/scan-image.sh finds no token, env file or
+# private folder in it.
 #
 # Images are kept: nothing here prunes GHCR. A rollback is a pull of an
 # earlier sha (ops/README.md).
@@ -49,6 +51,27 @@ jobs:
     env:
       SHA: ${{ inputs.sha || github.sha }}
     steps:
+      # A manual run only builds commits that are on main: an image tagged
+      # with a sha is trusted by the deploy as "that main commit". The sha
+      # comes in through env, never into the script text.
+      - name: Manual run is for a main commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          case "$SHA" in
+            *[!0-9a-f]*|"") echo "::error::not a full sha: $SHA"; exit 1 ;;
+          esac
+          [ "${#SHA}" = 40 ] || { echo "::error::not a full sha: $SHA"; exit 1; }
+          # identical: it is main's head; ahead: main has it plus later commits.
+          status="$(gh api "repos/$REPO/compare/$SHA...main" -q .status)"
+          case "$status" in
+            identical|ahead) echo "$SHA is on main ($status)" ;;
+            *) echo "::error::$SHA is not on main (compare: $status)"; exit 1 ;;
+          esac
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ env.SHA }}
@@ -71,6 +94,15 @@ jobs:
           [ "${#SHA}" = 40 ] || { echo "::error::not a full sha: $SHA"; exit 1; }
           [ "$HAS_SENTRY" = true ] || echo "::warning::SENTRY_AUTH_TOKEN secret missing: no source maps upload"
 
+      # The scan script from this workflow's own commit, not from the commit
+      # being built: a manual run for an older commit still gets scanned.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          path: .ci-tools
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
@@ -79,11 +111,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      - name: Build and push
+      # Built into the runner's Docker first, pushed only after the scan.
+      - name: Build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
-          push: true
+          load: true
+          push: false
           # :main is for people looking around; deploys use the sha tag.
           tags: |
             ghcr.io/0xj4an/miniklaim:${{ env.SHA }}
@@ -103,3 +137,16 @@ jobs:
           sbom: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Check the image holds nothing private
+        env:
+          SCAN_SECRET: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: .ci-tools/.github/scripts/scan-image.sh "ghcr.io/0xj4an/miniklaim:$SHA"
+
+      - name: Push
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -eu
+          docker push "ghcr.io/0xj4an/miniklaim:$SHA"
+          if [ "$EVENT" = push ]; then docker push ghcr.io/0xj4an/miniklaim:main; fi

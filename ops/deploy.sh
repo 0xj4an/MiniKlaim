@@ -119,7 +119,9 @@ build_local() {
   # enough to push it over; when it does, the kernel does not pick the build to
   # kill, it picks whatever it likes, which on 7 Nov 2026 was the running site.
   # Aborting a deploy costs nothing. 12 GiB is the cap plus a margin.
-  MIN_AVAIL_KB=$((12 * 1024 * 1024))
+  # BUILD_MIN_AVAIL_GIB lowers it only for the CI test of this path
+  # (.github/workflows/image-fallback.yml), on a runner with 16 GiB in all.
+  MIN_AVAIL_KB=$((${BUILD_MIN_AVAIL_GIB:-12} * 1024 * 1024))
   AVAIL_KB="$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)"
   if [ "${AVAIL_KB:-0}" -lt "$MIN_AVAIL_KB" ]; then
     echo "!! only $((AVAIL_KB / 1024)) MiB available, need $((MIN_AVAIL_KB / 1024)) MiB to build safely"
