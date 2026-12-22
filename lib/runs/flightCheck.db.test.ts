@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { flightSnapshots } from "@/lib/db/schema";
+import { flightSnapshots, runs, users } from "@/lib/db/schema";
 import {
   MAX_SNAPSHOTS_PER_RUN,
   checkAirborneBatch,
@@ -19,6 +19,9 @@ const client = url ? postgres(url, { prepare: false, max: 2 }) : null;
 const db = client ? drizzle(client) : null;
 
 const RUN = "00000000-0000-4000-8000-00000000f117";
+// B025 rule 7: an earlier run of the same player, proved by another aircraft.
+const PLAYER = "0x00000000000000000000000000000000000f2025";
+const RUN_PREV = "00000000-0000-4000-8000-00000000f118";
 const T = new Date("2026-12-11T15:00:00Z");
 const at = (min: number) => new Date(T.getTime() + min * 60_000);
 // Medellin (MDE) to Bogota (BOG): about 215 km.
@@ -58,7 +61,6 @@ describe.skipIf(!db)("declared flight check (database)", () => {
   });
   afterAll(async () => {
     if (db) await db.delete(flightSnapshots).where(eq(flightSnapshots.runId, RUN));
-    await client?.end();
   });
 
   async function groundAtMde(aircraft: Aircraft[]) {
@@ -244,4 +246,79 @@ describe.skipIf(!db)("declared flight check (database)", () => {
       reason: "no-source",
     });
   });
+});
+
+describe.skipIf(!db)("one aircraft per trip (database, B025 rule 7)", () => {
+  const live = (hex: string) => sky({ near: [plane({ ...MID, hex, lat: MID.lat + 0.02, at: at(3) })], hexes: {} });
+  const batch = (src: FlightSource) =>
+    checkAirborneBatch(db!, {
+      runId: RUN,
+      proof: null,
+      end: MID,
+      crossed: at(3),
+      now: at(3),
+      kmh: 760,
+      bearing: null,
+      player: PLAYER,
+      sources: [src],
+    });
+
+  beforeEach(async () => {
+    resetFlightCache();
+    await db!.delete(flightSnapshots).where(inArray(flightSnapshots.runId, [RUN, RUN_PREV]));
+    await db!.delete(runs).where(eq(runs.id, RUN_PREV));
+    await db!.insert(users).values({ address: PLAYER }).onConflictDoNothing();
+    await db!.insert(runs).values({
+      id: RUN_PREV,
+      userAddress: PLAYER,
+      startedAt: at(-2),
+      lastClaimAt: at(0),
+      flightProof: { hex: "aaaaaa", callsign: "THA950", by: "live", at: at(0).toISOString() },
+    });
+  });
+  afterAll(async () => {
+    if (!db) return;
+    await db.delete(flightSnapshots).where(inArray(flightSnapshots.runId, [RUN, RUN_PREV]));
+    await db.delete(runs).where(eq(runs.id, RUN_PREV));
+  });
+
+  it("refuses a second aircraft 3 min after another one proved a run", async () => {
+    expect(await batch(live("bbbbbb"))).toMatchObject({ capture: false, reason: "other-aircraft" });
+  });
+
+  it("the same aircraft again is fine", async () => {
+    expect(await batch(live("aaaaaa"))).toMatchObject({ capture: true, by: "live", proof: { hex: "aaaaaa" } });
+  });
+
+  it("a new aircraft is fine once the earlier one was seen on the ground", async () => {
+    await db!.insert(flightSnapshots).values({
+      runId: RUN_PREV,
+      at: at(1),
+      ...MDE,
+      source: "fake",
+      aircraft: [{ ...plane({ ...MDE, hex: "aaaaaa", onGround: true }), at: at(1).toISOString() }],
+    });
+    const d = await batch(live("bbbbbb"));
+    expect(d).toMatchObject({ capture: true, by: "live", proof: { hex: "bbbbbb", kmh: 760, gsKmh: 750, altFt: 24000 } });
+    expect(d.proof?.km).toBeLessThan(3);
+    expect(d.proof?.at).toBe(at(3).toISOString());
+  });
+
+  it("or when a live lookup finds it on the ground now", async () => {
+    const src = sky({
+      near: [plane({ ...MID, hex: "bbbbbb", lat: MID.lat + 0.02, at: at(3) })],
+      hexes: { aaaaaa: plane({ ...BOG, hex: "aaaaaa", onGround: true, at: at(3) }) },
+    });
+    expect(await batch(src)).toMatchObject({ capture: true, proof: { hex: "bbbbbb" } });
+  });
+
+  it("more than 3 h later is a new trip", async () => {
+    await db!.update(runs).set({ lastClaimAt: at(-200), startedAt: at(-201), flightProof: { hex: "aaaaaa", callsign: "THA950", by: "live", at: at(-200).toISOString() } }).where(eq(runs.id, RUN_PREV));
+    expect(await batch(live("bbbbbb"))).toMatchObject({ capture: true, proof: { hex: "bbbbbb" } });
+  });
+});
+
+// One pool for both blocks: closed once, after the last one.
+afterAll(async () => {
+  await client?.end();
 });

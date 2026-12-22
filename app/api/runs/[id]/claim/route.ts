@@ -424,8 +424,10 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
       end: { lat, lon },
       crossed,
       now,
+      // The server's measured speed: with none, a first proof is refused (B025 rule 1).
       kmh: typeof air?.kmh === "number" ? air.kmh : null,
       bearing,
+      player: run.userAddress,
     }).catch((e: unknown) => {
       log.error("declared flight check failed", {
         runId: id,

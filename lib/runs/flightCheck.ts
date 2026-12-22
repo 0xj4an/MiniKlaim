@@ -1,13 +1,16 @@
-import { and, desc, eq, lte } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, lte, ne, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { flightSnapshots } from "@/lib/db/schema";
+import { flightSnapshots, runs } from "@/lib/db/schema";
 import {
   BOOKEND_RADIUS_KM,
   LIVE_RADIUS_KM,
   distanceKm,
   inFlightEnvelope,
-  liveMatch,
+  SAME_TRIP_MS,
+  liveFit,
   originCandidates,
+  otherTripAircraft,
+  type PhoneAltitude,
   type Point,
 } from "@/lib/runs/flightMatch";
 import {
@@ -27,12 +30,23 @@ export type FlightProof = {
   by: "live" | "bookend";
   origin?: { lat: number; lon: number; at: string };
   dest?: { lat: number; lon: number; at: string };
+  /**
+   * B025 rule 7: the evidence of a live proof, kept on the run because
+   * flight_snapshots does not keep it. When it was proved, the aircraft's
+   * altitude and ground speed, its distance from the player and the run's
+   * measured speed.
+   */
+  at?: string;
+  altFt?: number | null;
+  gsKmh?: number | null;
+  km?: number;
+  kmh?: number | null;
 };
 
 export type FlightDecision = {
   capture: boolean;
   by: "live" | "bookend" | "none";
-  reason: "proved" | "no-source" | "no-aircraft" | "no-origin" | "no-candidates" | "no-match";
+  reason: "proved" | "no-source" | "no-aircraft" | "no-origin" | "no-candidates" | "no-match" | "other-aircraft";
   proof: FlightProof | null;
   source?: string;
   aircraft?: number;
@@ -158,6 +172,10 @@ export async function checkAirborneBatch(
     now: Date;
     kmh: number | null;
     bearing: number | null;
+    /** The run's player, for rule 7 (one aircraft per trip). Without it rule 7 is skipped. */
+    player?: string;
+    /** The phone's altitude at the fix, once the client sends it (rule 5). */
+    phone?: PhoneAltitude | null;
     sources?: FlightSource[];
   },
 ): Promise<FlightDecision> {
@@ -181,13 +199,15 @@ export async function checkAirborneBatch(
       near = await lookupNear(params.runId, point, params.now, sources);
     }
     if (!near) return { capture: false, by: "none", reason: "no-source", proof };
-    const match = liveMatch({
+    const fit = liveFit({
       at: point,
       kmh: params.kmh,
       bearing: params.bearing,
       aircraft: near.aircraft,
       stickTo: proof?.hex ?? null,
+      phone: params.phone ?? null,
     });
+    const match = fit?.aircraft ?? null;
     if (!match) {
       return {
         capture: false,
@@ -198,11 +218,27 @@ export async function checkAirborneBatch(
         aircraft: near.aircraft.length,
       };
     }
+    if (proof?.hex === match.hex) {
+      return { capture: true, by: "live", reason: "proved", proof, source: near.source, aircraft: near.aircraft.length };
+    }
+    if (params.player && (await otherTripInFlight(database, params.player, params.runId, match.hex, params.now, sources))) {
+      return { capture: false, by: "none", reason: "other-aircraft", proof, source: near.source, aircraft: near.aircraft.length };
+    }
     return {
       capture: true,
       by: "live",
       reason: "proved",
-      proof: { hex: match.hex, callsign: match.callsign, by: "live", origin: proof?.origin },
+      proof: {
+        hex: match.hex,
+        callsign: match.callsign,
+        by: "live",
+        origin: proof?.origin,
+        at: params.now.toISOString(),
+        altFt: match.altFt,
+        gsKmh: match.gsKmh === null ? null : Math.round(match.gsKmh),
+        km: Math.round((fit?.km ?? 0) * 100) / 100,
+        kmh: params.kmh === null ? null : Math.round(params.kmh),
+      },
       source: near.source,
       aircraft: near.aircraft.length,
     };
@@ -239,11 +275,24 @@ export async function checkAirborneBatch(
     const dest: Point = { lat: a.lat, lon: a.lon, at: a.at };
     const flew = !a.onGround || distanceKm(origin, dest) > MOVED_KM;
     if (flew && inFlightEnvelope(origin, dest, point)) {
+      if (
+        params.player &&
+        (await otherTripInFlight(database, params.player, params.runId, a.hex, params.now, sources))
+      ) {
+        return { capture: false, by: "none", reason: "other-aircraft", proof, source: found.source, candidates: candidates.length };
+      }
       return {
         capture: true,
         by: "bookend",
         reason: "proved",
-        proof: { hex: a.hex, callsign: a.callsign, by: "bookend", origin: fromPoint(origin), dest: fromPoint(dest) },
+        proof: {
+          hex: a.hex,
+          callsign: a.callsign,
+          by: "bookend",
+          origin: fromPoint(origin),
+          dest: fromPoint(dest),
+          at: params.now.toISOString(),
+        },
         source: found.source,
         candidates: candidates.length,
       };
@@ -257,4 +306,61 @@ export async function checkAirborneBatch(
     source: answered,
     candidates: candidates.length,
   };
+}
+
+/**
+ * B025 rule 7, one aircraft per trip. True when another of this player's runs
+ * was proved by a different aircraft within SAME_TRIP_MS and nothing shows
+ * that aircraft landed since: neither a ground snapshot of the player's runs
+ * with it on the ground, nor a live lookup finding it on the ground now. A
+ * passenger is on one aircraft; four airliners in five minutes is not one.
+ */
+export async function otherTripInFlight(
+  database: Db,
+  player: string,
+  runId: string,
+  hex: string,
+  now: Date,
+  sources: FlightSource[] = FLIGHT_SOURCES,
+): Promise<boolean> {
+  const since = new Date(now.getTime() - SAME_TRIP_MS);
+  const rows = await database
+    .select({ proof: runs.flightProof, startedAt: runs.startedAt, lastClaimAt: runs.lastClaimAt })
+    .from(runs)
+    .where(
+      and(
+        eq(runs.userAddress, player.toLowerCase()),
+        ne(runs.id, runId),
+        isNotNull(runs.flightProof),
+        gte(sql`coalesce(${runs.lastClaimAt}, ${runs.startedAt})`, since),
+      ),
+    );
+  const previous = rows
+    .map((r) => {
+      const p = r.proof as FlightProof | null;
+      if (!p?.hex) return null;
+      // Proofs from before B025 carry no time: the run's last claim stands in.
+      const at = p.at ? new Date(p.at) : (r.lastClaimAt ?? r.startedAt);
+      return { hex: p.hex, at };
+    })
+    .filter((p): p is { hex: string; at: Date } => p !== null);
+  for (const other of otherTripAircraft(previous, hex, now)) {
+    const [landed] = await database
+      .select({ id: flightSnapshots.id })
+      .from(flightSnapshots)
+      .innerJoin(runs, eq(runs.id, flightSnapshots.runId))
+      .where(
+        and(
+          eq(runs.userAddress, player.toLowerCase()),
+          gte(flightSnapshots.at, other.at),
+          sql`${flightSnapshots.aircraft} @> ${JSON.stringify([{ hex: other.hex, onGround: true }])}::jsonb`,
+        ),
+      )
+      .limit(1);
+    if (landed) continue;
+    const live = await lookupHex(runId, other.hex, now, sources);
+    if (live?.aircraft?.onGround) continue;
+    return true;
+  }
+  return false;
 }
