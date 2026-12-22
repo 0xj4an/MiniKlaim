@@ -29,6 +29,7 @@ import {
   markBadgeClaimSubmitted,
   markRunClaiming,
 } from "@/lib/wallet/claimInFlight";
+import { isRunConfirming, markRunConfirming } from "@/lib/wallet/claimConfirming";
 import {
   errorText,
   isUnpayableFee,
@@ -167,6 +168,7 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
             // told it is still confirming, not that the claim failed (B084).
             log.warn("sponsored claim still confirming", { runId });
             track("run_claim_confirming", { had_badges: hadBadges, trigger });
+            markRunConfirming(runId);
             return "confirming";
           }
           if (got === "unknown") {
@@ -347,6 +349,12 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
 
   const claim = useCallback(
     async (runId: string): Promise<ClaimAllOutcome> => {
+      // Still confirming from a claim a moment ago, maybe before a reload or
+      // on another screen: do not start a second one (B084 follow-up).
+      if (isRunConfirming(runId)) {
+        track("run_claim_confirming", { had_badges: false, trigger: "remembered" });
+        return "confirming";
+      }
       const contract = claimRouterAddress(chainKey);
       if (!contract || !walletClient || !address) {
         // No router on this chain yet: the two-tx path is still correct, and it
