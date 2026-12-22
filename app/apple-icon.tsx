@@ -1,27 +1,13 @@
 import { ImageResponse } from "next/og";
+import { ICON_LIGHT_SVG, svgDataUrl } from "@/lib/brand-app-icons";
 
 export const size = { width: 180, height: 180 };
 export const contentType = "image/png";
 
+/** The home-screen icon on iOS: the brand kit's icon-light at 180. */
 export default function AppleIcon() {
   return new ImageResponse(
-    <div
-      style={{
-        fontSize: 90,
-        background: "#FF6B35",
-        width: "100%",
-        height: "100%",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        color: "white",
-        fontWeight: 800,
-        letterSpacing: -4,
-        borderRadius: "20%",
-      }}
-    >
-      MK
-    </div>,
+    <img src={svgDataUrl(ICON_LIGHT_SVG)} width={180} height={180} alt="" />,
     { ...size },
   );
 }
