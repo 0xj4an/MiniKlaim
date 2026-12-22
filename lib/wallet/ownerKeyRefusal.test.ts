@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   REFUSED_FOR_MS,
+  forgetRefusal,
   refusedRecently,
   rememberRefusal,
   shouldAskOwnerKeyOnLoad,
@@ -82,6 +83,18 @@ describe("owner key refusal memo", () => {
     };
     expect(() => rememberRefusal(broken, WALLET, T0)).not.toThrow();
     expect(refusedRecently(broken, WALLET, T0)).toBe(false);
+  });
+});
+
+describe("forgetRefusal", () => {
+  test("a proven phone is asked again, other wallets keep their memo", () => {
+    const store = fakeStore();
+    const now = 1_000_000;
+    rememberRefusal(store, "0xAA", now);
+    rememberRefusal(store, "0xbb", now);
+    forgetRefusal(store, "0xaa");
+    expect(refusedRecently(store, "0xaa", now + 1)).toBe(false);
+    expect(refusedRecently(store, "0xbb", now + 1)).toBe(true);
   });
 });
 

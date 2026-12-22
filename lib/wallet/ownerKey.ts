@@ -5,6 +5,7 @@ import { track } from "@/lib/analytics";
 import { runTokensFor } from "@/lib/wallet/runTokens";
 import {
   REFUSED_FOR_MS,
+  forgetRefusal,
   refusedRecently,
   rememberRefusal,
 } from "@/lib/wallet/ownerKeyRefusal";
@@ -114,6 +115,17 @@ export function ensureOwnerKey(
   })();
   inflight.set(lower, request);
   return request;
+}
+
+/**
+ * Keep a key the server just handed out after the phone proved the wallet
+ * (B063c), and forget that it was ever refused here.
+ */
+export function saveOwnerKey(address: string, key: string) {
+  const lower = address.toLowerCase();
+  save(lower, key);
+  refusedAt.delete(lower);
+  forgetRefusal(phoneStorage(), lower);
 }
 
 /** Drop a key the server no longer accepts (another phone replaced it). */
