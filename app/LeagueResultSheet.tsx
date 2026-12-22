@@ -155,7 +155,7 @@ export function LeagueResultSheet({
                   {badge === "counts"
                     ? t("league.result.badge")
                     : t("league.result.review")}{" "}
-                  <b className="font-semibold">{t("league.badge.name")}</b>
+                  <b className="font-semibold whitespace-nowrap">{t("league.badge.name")}</b>
                 </span>
               </div>
             )}
