@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { supportMailto } from "@/lib/supportMail";
+import { sendErrorInfo, supportMailto } from "@/lib/supportMail";
 
 describe("supportMailto", () => {
   it("fills subject and a body with wallet, device and version", () => {
@@ -179,5 +179,35 @@ describe("support topic detail and auto-reply", () => {
     const en = buildSupportAutoReply("A1B2C3D4", null);
     expect(en.subject).toBe("We got your message · #A1B2C3D4");
     expect(en.text).toContain("#A1B2C3D4");
+  });
+});
+
+describe("sendErrorInfo", () => {
+  it("names a fetch TypeError and keeps its message", () => {
+    expect(sendErrorInfo(new TypeError("Failed to fetch"))).toEqual({
+      error_name: "TypeError",
+      error_message: "Failed to fetch",
+    });
+  });
+
+  it("reads a DOMException-like abort", () => {
+    expect(
+      sendErrorInfo({ name: "AbortError", message: "The user aborted a request." }),
+    ).toEqual({ error_name: "AbortError", error_message: "The user aborted a request." });
+  });
+
+  it("strips urls, addresses and emails and cuts long messages", () => {
+    const out = sendErrorInfo(
+      new Error(
+        `Load failed https://miniklaim.fun/api/support 0xaeb58c1d939ad09407e2f7937eb8b4f6757b24a0 a@b.co ${"x".repeat(300)}`,
+      ),
+    );
+    expect(out.error_message.startsWith("Load failed <url> <hex> <email> ")).toBe(true);
+    expect(out.error_message.length).toBe(160);
+  });
+
+  it("handles a thrown string or nothing", () => {
+    expect(sendErrorInfo("boom")).toEqual({ error_name: "string", error_message: "boom" });
+    expect(sendErrorInfo(undefined)).toEqual({ error_name: "undefined", error_message: "" });
   });
 });
