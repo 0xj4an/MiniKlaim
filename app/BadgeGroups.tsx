@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/app/Icon";
 import { badgeSvg } from "@/lib/onchain/badgeArt";
-import { BADGE_GROUPS, type EvaluatedBadge } from "@/lib/onchain/badgeCatalog";
+import { badgeGroups, type EvaluatedBadge } from "@/lib/onchain/badgeCatalog";
 
 const COPY = {
   en: { level: "Level", of: "of", next: "Next:", done: "All earned" },
@@ -72,7 +72,7 @@ export function BadgeGroups({
 
   return (
     <div className="flex flex-col divide-y divide-mk-line">
-      {BADGE_GROUPS.map((group) => {
+      {badgeGroups().map((group) => {
         const items = group.ids
           .map((id) => byId.get(id))
           .filter((b): b is EvaluatedBadge => !!b);
@@ -191,7 +191,7 @@ export function CompactBadgeGroups({
     // (Design 2026-12-22). px-0.5 on each tile gives the old gap-x-1, which a
     // wrapping row of w-1/3 tiles cannot take as a gap without overflowing.
     <div className="flex flex-wrap justify-center gap-y-2">
-      {BADGE_GROUPS.map((group) => {
+      {badgeGroups().map((group) => {
         const got = group.ids.filter((id) => earned.has(id));
         const top = got[got.length - 1];
         const name = locale === "es" ? group.es : group.en;

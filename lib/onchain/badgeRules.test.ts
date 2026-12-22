@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BADGE_IDS } from "@/lib/onchain/badges";
 import { BADGE_META, BADGE_META_ES, badgeSvg } from "@/lib/onchain/badgeArt";
-import { BADGE_GROUPS, evaluateBadges } from "@/lib/onchain/badgeCatalog";
+import { BADGE_GROUPS, badgeGroups, evaluateBadges } from "@/lib/onchain/badgeCatalog";
 import {
   badgeProgress,
   BADGE_RULES,
@@ -175,7 +175,8 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       fairConquests: 2_600,
       leaguePodiums: 5,
     };
-    const fromCatalog = evaluateBadges(s, "en")
+    // After the leagues open, so 100-102 are listed (badgeGroups).
+    const fromCatalog = evaluateBadges(s, "en", new Date("2027-01-04T00:00:00Z"))
       .filter((b) => b.unlocked)
       .map((b) => b.onchainId)
       .sort((a, b) => a - b);
@@ -215,5 +216,13 @@ describe("bestWeekDays (Regular, 66)", () => {
   it("ignores duplicates and bad input", () => {
     expect(bestWeekDays(["2026-12-22", "2026-12-22", "nope"])).toBe(1);
     expect(bestWeekDays([])).toBe(0);
+  });
+});
+
+describe("league badge group", () => {
+  it("stays hidden until the leagues open", () => {
+    const ids = (d: string) => badgeGroups(new Date(d)).flatMap((g) => g.ids);
+    expect(ids("2027-01-03T23:59:59Z")).not.toContain(100);
+    expect(ids("2027-01-04T00:00:00Z")).toEqual(expect.arrayContaining([100, 101, 102]));
   });
 });
