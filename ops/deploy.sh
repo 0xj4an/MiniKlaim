@@ -58,11 +58,11 @@ fi
 # A build on this host took about 20 minutes of a shared, loaded machine, and
 # the site served slowly for all of it (a claim voucher took 48 s during the
 # 22 Dec 2026 07:37Z deploy). .github/workflows/image.yml builds the same
-# Dockerfile on every main push and pushes ghcr.io/0xj4an/miniklaim:<sha>.
+# Dockerfile on every main push and pushes ghcr.io/0xj4an/miniklaim-app:<sha>.
 # The tag is the exact sha, never :main, so this can never deploy a build of
-# some other commit. No login here: the package is made public once, after
-# the first build on main. While it is private the pull is refused and the
-# deploy falls back at once.
+# some other commit. The package is private: the pull uses the ghcr.io login
+# in ~/.docker/config.json (ops/README.md). Without that login the pull is
+# refused and the deploy falls back at once.
 #
 # The cron picks up a new main within 5 minutes and the image takes longer to
 # build, so wait for it, up to IMAGE_WAIT seconds. Holding the deploy lock
@@ -72,7 +72,7 @@ fi
 # standby and every job run this one image, as they did when compose built
 # it. Not there in time, or MINIKLAIM_LOCAL_BUILD=1: the local build below,
 # exactly as before. One line in the log says which: PULLED or FALLBACK.
-IMAGE_REPO="ghcr.io/0xj4an/miniklaim"
+IMAGE_REPO="ghcr.io/0xj4an/miniklaim-app"
 IMAGE="$IMAGE_REPO:$SHA"
 IMAGE_WAIT="${IMAGE_WAIT:-900}"
 
@@ -83,8 +83,8 @@ pull_image() {
     if out="$(docker pull -q "$IMAGE" 2>&1)"; then
       break
     fi
-    # Denied is not "not built yet": the package is private or the name is
-    # wrong, and waiting will not change it.
+    # Denied is not "not built yet": the ghcr.io login is missing or expired,
+    # or the name is wrong, and waiting will not change it.
     case "$out" in
       *denied*|*unauthorized*|*forbidden*)
         PULL_FAIL="pull refused: $(printf '%s' "$out" | tail -1)"
