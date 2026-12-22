@@ -4,8 +4,10 @@ loadEnv();
 
 /**
  * Freeze a closed week's crew scores (B016). Without --write it lists them;
- * with --write it stores the week once (crew_weeks + crew_weekly). The board
- * shows a week only after `crew:review --write`.
+ * with --write it stores the week once (crew_weeks + crew_weekly). Since B080
+ * the first crew read after Monday 00:15Z stores last week on its own
+ * (lib/crew/autoWeek.ts); this is for a week before that or a store that
+ * keeps failing. The board shows a week only after `crew:review --write`.
  *
  * Run:  npm run crew:week -- --week YYYY-MM-DD [--write]
  * Env:  DATABASE_URL
