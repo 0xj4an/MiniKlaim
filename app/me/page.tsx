@@ -803,16 +803,12 @@ function RunsList({
             className={`flex flex-col gap-0.5 border-b border-mk-line pb-2 ${hasMore ? "" : "last:border-0 last:pb-0"}`}
           >
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-mk-sub">{dateLabel}</span>
-              <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
+              <span className="shrink-0 whitespace-nowrap text-mk-sub">{dateLabel}</span>
+              <div className="flex items-center justify-end gap-x-2 whitespace-nowrap">
                 <span className="font-mono text-mk-sub">{duration}</span>
                 <span className="font-mono text-mk-sub">{distLabel}</span>
                 {mode && (
-                  <MoveModeIcon
-                    mode={mode}
-                    showLabel
-                    className="text-mk-sub"
-                  />
+                  <MoveModeIcon mode={mode} className="text-mk-sub" />
                 )}
                 <span className="font-mono font-semibold text-mk-text">
                   {run.hexesClaimed}{" "}

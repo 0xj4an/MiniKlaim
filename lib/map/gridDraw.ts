@@ -4,7 +4,8 @@ import {
   BLOCK_EDGE_DARK,
   HEX_COLORS,
   LEVEL_DARK,
-  OTHERS_FILL,
+  othersFill,
+  RIVAL_DARK,
 } from "@/lib/map/hexColors";
 import { project, type LngLat, type Size } from "@/lib/map/mercator";
 
@@ -106,13 +107,13 @@ export function fillFor(props: {
   isReinforced?: boolean;
   strength?: number;
   topColor?: string;
-}): string {
+}, theme: "light" | "dark" = "light"): string {
   if (props.isRun) return HEX_COLORS.run;
   if (props.isReinforced) return HEX_COLORS.reinforced;
   const t = (levelOf(props.strength) - 1) / 9;
   if (props.isMine) return mixHex(HEX_COLORS.mine, LEVEL_DARK.mine, t);
   if (props.topColor) return props.topColor;
-  return mixHex(HEX_COLORS.others, LEVEL_DARK.others, t);
+  return mixHex(theme === "dark" ? RIVAL_DARK : HEX_COLORS.others, LEVEL_DARK.others, t);
 }
 
 /**
@@ -179,8 +180,8 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
       ? 0.28
       : props.isMine || props.isRun
         ? 0.55
-        : OTHERS_FILL;
-    ctx.fillStyle = fillFor(props);
+        : othersFill(theme);
+    ctx.fillStyle = fillFor(props, theme);
     ctx.fill();
     ctx.globalAlpha = 1;
     // Yours (this run or before) sits on the ink edge. Reinforced in this
@@ -191,7 +192,7 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
         ? theme === "dark"
           ? BLOCK_EDGE_DARK
           : BLOCK_EDGE
-        : fillFor(props);
+        : fillFor(props, theme);
     ctx.lineWidth = props.isReinforced
       ? 3
       : levelOf(props.strength) >= 10

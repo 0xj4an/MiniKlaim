@@ -20,6 +20,7 @@ import {
   mapRenderStarted,
 } from "@/lib/map/mapTelemetry";
 import { useMapStyle } from "@/lib/map/useMapStyle";
+import { applyBlockTheme, bindBlockTheme } from "@/lib/map/blockTheme";
 import { applyBasemapTheme } from "@/lib/map/basemapTheme";
 import { useTheme } from "@/lib/theme";
 import { useMapTier } from "@/lib/map/useMapTier";
@@ -33,7 +34,7 @@ import {
 } from "@/lib/map/claimedView";
 import { claimedHexesToFeatureCollection } from "@/lib/map/hex";
 import { foldAttributionLater } from "@/lib/map/attribution";
-import { BLOCK_EDGE, HEX_COLORS, OTHERS_FILL } from "@/lib/map/hexColors";
+import { HEX_COLORS, blockEdge, othersFill } from "@/lib/map/hexColors";
 import {
   thinWorldRows,
   WORLD_FILL_ZOOM,
@@ -189,7 +190,10 @@ export function WorldMap({
   const themeRef = useRef(theme);
   themeRef.current = theme;
   useEffect(() => {
-    if (mapRef.current) applyBasemapTheme(mapRef.current, theme);
+    if (mapRef.current) {
+      applyBasemapTheme(mapRef.current, theme);
+      applyBlockTheme(mapRef.current, theme);
+    }
   }, [theme]);
   const glRef = useRef<ReturnType<typeof useMaplibre>>(null);
   glRef.current = gl;
@@ -330,7 +334,7 @@ export function WorldMap({
           type: "fill",
           source: "others",
           minzoom: WORLD_FILL_ZOOM,
-          paint: { "fill-color": HEX_COLORS.others, "fill-opacity": OTHERS_FILL },
+          paint: { "fill-color": HEX_COLORS.others, "fill-opacity": othersFill(themeRef.current) },
         });
         map.addLayer({
           id: "others-line",
@@ -444,7 +448,7 @@ export function WorldMap({
           source: "mine",
           minzoom: WORLD_FILL_ZOOM,
           paint: {
-            "line-color": BLOCK_EDGE,
+            "line-color": blockEdge(themeRef.current),
             "line-width": 1.5,
             "line-opacity": 0.95,
           },
@@ -630,6 +634,7 @@ export function WorldMap({
     });
     map.on("load", () => {
       applyBasemapTheme(map, themeRef.current);
+      bindBlockTheme(map, () => themeRef.current);
       if (cancelled) return;
       foldAttributionLater(map);
       const now =

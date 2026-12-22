@@ -399,7 +399,7 @@ export function WeeklyChallenge() {
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
-          <span className="mk-num text-2xl leading-none text-mk-sun-deep">
+          <span className="mk-num text-2xl leading-none text-mk-text">
             {formatPrize(c.token, c.pool, locale)}
           </span>
           <span className="text-[13px] leading-none text-mk-sub">
@@ -514,7 +514,7 @@ export function WeeklyChallenge() {
             <div className="flex items-center gap-3 rounded-2xl bg-mk-warn px-4 py-3">
               <HexRing className="h-[33px] w-[30px] shrink-0 text-mk-sun-deep" />
               <div className="min-w-0">
-                <p className="mk-num text-[2.5rem] leading-[0.95] text-mk-sun-deep">
+                <p className="mk-num text-[2.5rem] leading-[0.95] text-mk-warn-text">
                   {formatPrize(c.token, c.pool, locale)}
                 </p>
                 <p className="mt-0.5 text-[13px] leading-tight text-mk-text">

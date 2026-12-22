@@ -124,8 +124,8 @@ html {
 /* Surfaces. Written outside Tailwind's layers on purpose, so that a
    surface's edge, fill and radius are the same wherever it is used and a
    stray utility cannot quietly change one of them. Padding and size stay
-   with the utilities. A card is the surface on a 2 px edge; a tappable
-   tile also drops. */
+   with the utilities. Cards and tiles both sit on the 2 px edge and the
+   drop (manual, token rule); a tappable tile also presses. */
 .mk-flat,
 .mk-tile {
   background: var(--mk-surface);
@@ -133,8 +133,11 @@ html {
   border: var(--mk-edge-width) solid var(--mk-edge);
   border-radius: var(--mk-radius-card);
 }
+.mk-flat,
 .mk-tile {
   box-shadow: var(--mk-shadow);
+}
+.mk-tile {
   transition: transform 0.1s, box-shadow 0.1s;
 }
 a.mk-tile:active,

@@ -149,20 +149,20 @@ export default function StatsPage() {
               <Icon name="cup" className="h-4 w-4" />
               {t("stats.section.lifetime")}
             </h2>
-            <div className="grid w-full grid-cols-3 gap-2">
+            <div className="grid w-full grid-cols-2 gap-2">
               <StatCard
                 label={t("stats.card.players")}
                 value={data.totalPlayers}
-              />
-              <StatCard
-                label={t("stats.card.blocksOwned")}
-                value={data.totalBlocks}
               />
               <StatCard
                 label={t("stats.card.finishedRuns")}
                 value={data.runsLifetime}
               />
             </div>
+            <StatCard
+              label={t("stats.card.blocksOwned")}
+              value={data.totalBlocks}
+            />
             <div className="grid w-full grid-cols-2 gap-2">
               <StatCard
                 label={t("stats.card.kmTraveled")}
@@ -475,15 +475,13 @@ function StatCard({
   suffix?: string;
   subtitle?: string;
 }) {
-  // Three tiles share a 360 px row: a long number steps down a size so it
-  // keeps the tile's padding instead of touching its edges.
-  const digits = value.toLocaleString().length + (suffix?.length ?? 0);
-  const size =
-    digits >= 9 ? "text-base" : digits >= 7 ? "text-lg" : "text-2xl";
+  // The number's size follows the tile's width, never its own length, so
+  // the tiles of one row (equal widths) show one size: 24 px where there is
+  // room, smaller in a three-tile row on a narrow phone.
   return (
-    <div className="mk-flat p-3 text-center">
+    <div className="mk-flat @container p-3 text-center">
       <div className="flex flex-col items-center gap-1">
-        <span className={`mk-num ${size} leading-tight text-mk-text`}>
+        <span className="mk-num text-[min(1.5rem,26cqw)] leading-tight text-mk-text">
           {value.toLocaleString()}
           {suffix && <span className="text-sm">{suffix}</span>}
         </span>
