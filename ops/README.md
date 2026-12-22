@@ -285,7 +285,11 @@ The token reaches the build as a BuildKit secret and is in no layer of the
 image. Only `NEXT_PUBLIC_*` values, already in the public bundle, are build
 args.
 
-The package is private. The VPS pulls it with a `docker login ghcr.io` done
+The package is private and must stay so. A package first pushed from this
+public repository comes out public (the source label links it to the repo), so
+`miniklaim-app` was set private once in its package settings; the workflow
+fails if it can ever be read without a login. The VPS pulls it with a
+`docker login ghcr.io` done
 once as 0xj4an, stored in `/home/0xj4an/.docker/config.json`; the token needs
 the `read:packages` scope. To redo it (new token, new host), from the VPS
 workspace, without printing the token:
@@ -297,9 +301,8 @@ docker manifest inspect ghcr.io/0xj4an/miniklaim-app:<sha> >/dev/null && echo ok
 
 Without the login every deploy falls back to the local build at once
 (`pull refused`). The first images went to `ghcr.io/0xj4an/miniklaim`,
-which was public for a while; GitHub cannot turn a public package private,
-so it was deleted and the name changed to `miniklaim-app`. Do not make
-`miniklaim-app` public.
+which was public for a while and is private now too. Do not make either
+public.
 
 ### Rolling back without a build
 
