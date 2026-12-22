@@ -174,11 +174,11 @@ export async function deletePlayer(
     deleted.hex_actions = (await t`DELETE FROM hex_actions WHERE lower(player_key) = ANY(${a})`).count;
     deleted.hexes = (await t`DELETE FROM hexes WHERE lower(owner_address) = ANY(${a})`).count;
     deleted.runs = (await t`DELETE FROM runs WHERE lower(user_address) = ANY(${a})`).count;
-    deleted.owner_key_challenges = (
-      await t`DELETE FROM owner_key_challenges WHERE lower(address) = ANY(${a})`
-    ).count;
     deleted.league_members = (
       await t`DELETE FROM league_members WHERE member_key = ANY(${p.playerId ? [...a, p.playerId] : a})`
+    ).count;
+    deleted.owner_key_challenges = (
+      await t`DELETE FROM owner_key_challenges WHERE lower(address) = ANY(${a})`
     ).count;
     if (p.playerId) {
       deleted.link_codes = (await t`DELETE FROM link_codes WHERE player_id = ${p.playerId}`).count;
