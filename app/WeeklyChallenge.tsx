@@ -10,6 +10,7 @@ import { useClaimTreasures } from "@/lib/drops/useClaimTreasures";
 import { formatPrize } from "@/lib/drops/format";
 import { ChallengeComeback } from "@/app/ChallengeComeback";
 import { PrizeClaim, type PrizeStatus } from "@/app/ChallengePrize";
+import { type FreeTrack, FreeTrackLine } from "@/app/FreeTrackLine";
 import { ChallengeReminder } from "@/app/ChallengeReminder";
 import { HexAlert, HexRing, Pips } from "@/app/Hex";
 import { comebackDue } from "@/lib/challenges/comeback";
@@ -87,6 +88,8 @@ type Payload = {
     progress?: Progress[];
     /** Where the player stands on each mission, in order. Null: could not be read. */
     missions?: MissionState[] | null;
+    /** B060 free weekly track. Null or absent: this week does not count. */
+    free?: FreeTrack | null;
     previous?: {
       entered: boolean;
       won: boolean;
@@ -572,6 +575,15 @@ export function WeeklyChallenge() {
             </p>
           </div>
 
+          {data?.player?.free && (
+            <FreeTrackLine
+              challengeId={c.id}
+              free={data.player.free}
+              closed={closed}
+              showBoth={entriesOpen && !entered}
+            />
+          )}
+
           {closed && won && perWinner ? (
             <div className="flex flex-col items-center gap-2 rounded-2xl border border-mk-guard bg-mk-guard-tint px-4 py-3 text-center text-mk-guard-text">
               <p className="text-2xl font-black">
@@ -694,9 +706,17 @@ export function WeeklyChallenge() {
               </button>
               {state === "no-funds" && (
                 <div className="flex flex-col items-center gap-1">
-                  <p className="text-center text-xs text-mk-danger">
-                    {t("challenge.noFunds").replace("{amount}", price)}
-                  </p>
+                  {/* With the free track the dead end becomes a way in: the
+                      missions count this week without paying (B060). */}
+                  {data?.player?.free ? (
+                    <p className="text-center text-xs font-semibold text-mk-text">
+                      {t("free.noFunds")}
+                    </p>
+                  ) : (
+                    <p className="text-center text-xs text-mk-danger">
+                      {t("challenge.noFunds").replace("{amount}", price)}
+                    </p>
+                  )}
                   <a
                     href={ADD_CASH_URL}
                     onClick={() =>

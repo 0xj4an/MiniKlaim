@@ -380,6 +380,16 @@ type EventMap = {
   drop_claim_rejected: { count: number };
   /** Tapped the MiniPay add-cash link after "not enough funds". */
   challenge_add_cash_tapped: { challenge: string };
+  /** B060 free weekly track line seen on the challenge card. */
+  free_track_progress_viewed: {
+    challenge: string;
+    week_done: boolean | null;
+    weeks: number | null;
+  };
+  /** First time this device saw this week finished for the free track. */
+  free_track_completed: { challenge: string };
+  /** First time this device saw the reviewed count reach a tier (95-99). */
+  free_track_tier_unlocked: { id: number };
   /** Opened the chest holding last week's challenge result. */
   challenge_result_revealed: { challenge: string; won: boolean };
   /** Shared a challenge win from the card. */
