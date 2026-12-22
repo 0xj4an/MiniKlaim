@@ -4,11 +4,12 @@
  * once to the server, which records it only for a player with no runs yet.
  * Attribution only: nobody is rewarded for it.
  *
- * The first ref seen wins for 30 days, so a later link does not take the
- * credit from the one that brought the player in.
+ * The first ref seen wins for 7 days, so a later link does not take the
+ * credit from the one that brought the player in. Seven, not thirty: the
+ * server refuses a click older than that (crew rules, B016).
  */
 export const REF_KEY = "miniklaim.ref";
-export const REF_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const REF_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Same shape the username route accepts, case folded. */
 const REF_RE = /^[a-z0-9_]{3,20}$/;

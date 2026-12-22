@@ -60,7 +60,7 @@ describe("nextStored / activeRef", () => {
     expect(nextStored(first, { ref: "juan", src: "wa" }, now + 1000)).toBeNull();
   });
 
-  it("lets a new ref in once the old one is 30 days old", () => {
+  it("lets a new ref in once the old one is 7 days old", () => {
     const first = nextStored(null, { ref: "ana", src: "x" }, now);
     expect(activeRef(first, now + REF_TTL_MS)).toBeNull();
     const second = nextStored(first, { ref: "juan", src: "wa" }, now + REF_TTL_MS);
