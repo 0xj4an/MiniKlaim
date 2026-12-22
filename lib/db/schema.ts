@@ -349,7 +349,11 @@ export const hexLosses = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("hex_losses_victim_idx").on(t.victim, t.createdAt)],
+  (t) => [
+    index("hex_losses_victim_idx").on(t.victim, t.createdAt),
+    // The capture-log reads by actor (B055 companion rule, lib/fairConquests).
+    index("hex_losses_actor_idx").on(t.actor, t.createdAt),
+  ],
 );
 
 /**

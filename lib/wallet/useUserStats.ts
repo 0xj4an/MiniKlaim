@@ -22,6 +22,8 @@ export type UserStats = {
   lifetimeDistanceMeters: number;
   cityCount: number;
   conquests: number;
+  /** Conquests for the gated conquest badges (B055). Absent on old servers. */
+  fairConquests?: number;
   countryCount: number;
   /** Most days in one week with a 10+ block run (Regular, 66). Absent on old servers. */
   bestWeekBigRunDays?: number;

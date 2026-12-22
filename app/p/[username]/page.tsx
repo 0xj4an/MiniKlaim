@@ -19,6 +19,8 @@ type PublicProfile = {
   lifetimeDistanceMeters: number;
   cityCount: number;
   conquests: number;
+  /** Conquests for the gated conquest badges (B055). Absent on old servers. */
+  fairConquests?: number;
   countryCount: number;
   bestWeekBigRunDays?: number;
 };

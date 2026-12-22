@@ -18,6 +18,7 @@ const zero: BadgeStats = {
   lifetimeDistance: 0,
   cityCount: 0,
   conquests: 0,
+  fairConquests: 0,
   countryCount: 0,
   streak: 0,
   bestWeekBigRunDays: 0,
@@ -129,6 +130,7 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       lifetimeDistanceMeters: 300_000,
       cityCount: 6,
       conquests: 12,
+      fairConquests: 12,
       countryCount: 2,
       bestWeekBigRunDays: 4,
     };
@@ -144,6 +146,7 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       lifetimeDistance: 300_000,
       cityCount: 6,
       conquests: 12,
+      fairConquests: 12,
       countryCount: 2,
       streak: 8,
       bestWeekBigRunDays: 4,

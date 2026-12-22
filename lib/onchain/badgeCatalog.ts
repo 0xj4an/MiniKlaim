@@ -18,6 +18,11 @@ export type BadgeStats = {
   lifetimeDistanceMeters: number;
   cityCount: number;
   conquests: number;
+  /**
+   * Conquests without companion captures (B055), read by the gated conquest
+   * badges. Absent, those badges show locked.
+   */
+  fairConquests?: number;
   countryCount: number;
   /**
    * Most days with a 10+ block run in one Mon-Sun week (Regular, 66). The
@@ -84,6 +89,7 @@ export function evaluateBadges(
     lifetimeDistance: s.lifetimeDistanceMeters,
     cityCount: s.cityCount,
     conquests: s.conquests,
+    fairConquests: s.fairConquests ?? 0,
     countryCount: s.countryCount,
     streak: s.bestStreak ?? s.streak,
     bestWeekBigRunDays: s.bestWeekBigRunDays ?? 0,
