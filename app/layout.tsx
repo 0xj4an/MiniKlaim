@@ -55,7 +55,7 @@ const BottomNav = dynamic(() =>
   import("./BottomNav").then((m) => m.BottomNav),
 );
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.miniklaim.fun",
   ),
@@ -78,6 +78,21 @@ export const metadata: Metadata = {
       "1ab9d6be6ebab071c11210474ceed66044004a2994d648f70d8e5b8d37836ef6da1de20f5b85048496de08da8297d276d31ad97334f88b05f2a919c5e9898ab8",
   },
 };
+
+/**
+ * The share text (link previews on X, WhatsApp, Telegram) in the reader's
+ * language, from the cookie or Accept-Language. The page description stays
+ * as it was.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await serverT();
+  const share = t("meta.share");
+  return {
+    ...baseMetadata,
+    openGraph: { ...baseMetadata.openGraph, description: share },
+    twitter: { ...baseMetadata.twitter, description: share },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

@@ -5,6 +5,7 @@ export type Locale = "en" | "es";
 export const dictionaries = {
   en: {
     "home.tagline": "Cross it. It's yours.",
+    "meta.share": "Cross it. It's yours. A territory game you play by moving, inside MiniPay.",
     "home.welcome.h": "Welcome to MiniKlaim",
     "home.welcome.body":
       "A territory-capture game on Celo. Every block of your city you cross, on foot, by bike or in a car, becomes yours on a shared map. Compete with your neighbors, defend the blocks you own, and watch your territory grow.",
@@ -997,6 +998,7 @@ export const dictionaries = {
   },
   es: {
     "home.tagline": "Crúzala. Es tuya.",
+    "meta.share": "Crúzala. Es tuya. Un juego de territorio que juegas moviéndote, dentro de MiniPay.",
     "home.welcome.h": "Bienvenido a MiniKlaim",
     "home.welcome.body":
       "Un juego de capturar territorio corriendo en Celo. Cada cuadra de tu ciudad que cruzas es tuya en un mapa compartido. Compite con tu barrio, defiende lo que ya conquistaste, y ve crecer tu territorio con cada ruta.",
