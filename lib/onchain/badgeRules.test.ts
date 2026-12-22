@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { BADGE_IDS } from "@/lib/onchain/badges";
-import { badgeProgress, BADGE_RULES, eligibleFromStats, type BadgeStats } from "@/lib/onchain/badgeRules";
+import { BADGE_META, BADGE_META_ES, badgeSvg } from "@/lib/onchain/badgeArt";
+import { BADGE_GROUPS, evaluateBadges } from "@/lib/onchain/badgeCatalog";
+import {
+  badgeProgress,
+  BADGE_RULES,
+  bestWeekDays,
+  eligibleFromStats,
+  type BadgeStats,
+} from "@/lib/onchain/badgeRules";
 
 const zero: BadgeStats = {
   totalRuns: 0,
@@ -12,6 +20,7 @@ const zero: BadgeStats = {
   conquests: 0,
   countryCount: 0,
   streak: 0,
+  bestWeekBigRunDays: 0,
 };
 
 describe("badge rules", () => {
@@ -43,5 +52,121 @@ describe("badge rules", () => {
 
   it("skips badges with no stat rule", () => {
     expect(badgeProgress(zero, [9999])).toEqual([]);
+  });
+});
+
+describe("catalog from 64 on (B048, B051, B054)", () => {
+  const ids = Object.values(BADGE_IDS).map(Number);
+
+  it("gives every badge a rule, both names, art and a display group", () => {
+    const frame = badgeSvg(9999).length + 5;
+    const ruled = new Set(BADGE_RULES.map(([b]) => Number(BADGE_IDS[b])));
+    const grouped = BADGE_GROUPS.flatMap((g) => g.ids);
+    expect(new Set(grouped).size).toBe(grouped.length);
+    for (const id of ids) {
+      expect(ruled.has(id), `rule ${id}`).toBe(true);
+      expect(BADGE_META[id]?.name, `en ${id}`).toBeTruthy();
+      expect(BADGE_META_ES[id]?.name, `es ${id}`).toBeTruthy();
+      expect(grouped, `group ${id}`).toContain(id);
+      // An id with no glyph renders the bare frame; every badge adds to it.
+      expect(badgeSvg(id).length, `art ${id}`).toBeGreaterThan(frame);
+    }
+    expect(grouped.sort((a, b) => a - b)).toEqual([...ids].sort((a, b) => a - b));
+  });
+
+  it("ships only the ungated ids", () => {
+    for (const gated of [56, 57, 58, 59, 60, 61, 62, 63, 68, 74, 75, 76, 77, 79, 80, 89, 90, 92, 93]) {
+      expect(ids).not.toContain(gated);
+      expect(BADGE_META[gated]).toBeUndefined();
+    }
+    for (const live of [64, 65, 66, 67, 69, 70, 71, 72, 73, 78, 81, 82, 83, 84, 85, 86, 87, 88, 91, 94]) {
+      expect(ids).toContain(live);
+    }
+  });
+
+  it("renames 11 and 17", () => {
+    expect(BADGE_META[11].name).toBe("Steady");
+    expect(BADGE_META_ES[11].name).toBe("Constante");
+    expect(BADGE_META[17].name).toBe("10K");
+    expect(BADGE_META_ES[17].name).toBe("10K");
+    expect(BADGE_META[20].description).toBe("Cover 50 km in total");
+    expect(BADGE_META_ES[20].description).toBe("Recorre 50 km en total");
+    expect(BADGE_META[7].description).toBe("Own 1,000 blocks");
+  });
+
+  it("hits each new threshold exactly", () => {
+    const at = (s: Partial<BadgeStats>) => eligibleFromStats({ ...zero, ...s }).map(Number);
+    expect(at({ totalRuns: 9 })).not.toContain(64);
+    expect(at({ totalRuns: 10 })).toContain(64);
+    expect(at({ totalRuns: 25 })).toContain(65);
+    expect(at({ bestWeekBigRunDays: 3 })).not.toContain(66);
+    expect(at({ bestWeekBigRunDays: 4 })).toContain(66);
+    expect(at({ hexesOwned: 50 })).toContain(84);
+    expect(at({ hexesOwned: 24_999 })).not.toContain(67);
+    expect(at({ hexesOwned: 25_000 })).toContain(67);
+    expect(at({ hexesOwned: 1_000_000 })).toEqual(expect.arrayContaining([69, 70, 71, 72, 73]));
+    expect(at({ conquests: 10 })).toContain(85);
+    expect(at({ conquests: 1_000_000 })).not.toContain(79);
+    expect(at({ bestRunHexes: 500 })).toEqual(expect.arrayContaining([16, 81, 82, 91, 83]));
+    expect(at({ bestRunHexes: 499 })).not.toContain(83);
+    expect(at({ bestRunHexes: 1_000_000 })).not.toContain(89);
+    expect(at({ bestRunDistance: 2_000 })).toContain(94);
+    expect(at({ bestRunDistance: 4_999 })).not.toContain(87);
+    expect(at({ bestRunDistance: 5_000 })).toContain(87);
+    expect(at({ lifetimeDistance: 10_000 })).toContain(88);
+    expect(at({ lifetimeDistance: 250_000 })).toContain(78);
+    expect(at({ cityCount: 5 })).toContain(86);
+  });
+
+  it("profile and claim agree on every badge", () => {
+    const s = {
+      hexesOwned: 30_000,
+      totalRuns: 30,
+      bestRunHexes: 300,
+      bestRunDistanceMeters: 6_000,
+      streak: 2,
+      bestStreak: 8,
+      lifetimeDistanceMeters: 300_000,
+      cityCount: 6,
+      conquests: 12,
+      countryCount: 2,
+      bestWeekBigRunDays: 4,
+    };
+    const fromCatalog = evaluateBadges(s, "en")
+      .filter((b) => b.unlocked)
+      .map((b) => b.onchainId)
+      .sort((a, b) => a - b);
+    const fromRules = eligibleFromStats({
+      totalRuns: 30,
+      hexesOwned: 30_000,
+      bestRunHexes: 300,
+      bestRunDistance: 6_000,
+      lifetimeDistance: 300_000,
+      cityCount: 6,
+      conquests: 12,
+      countryCount: 2,
+      streak: 8,
+      bestWeekBigRunDays: 4,
+    })
+      .map(Number)
+      .sort((a, b) => a - b);
+    expect(fromCatalog).toEqual(fromRules);
+  });
+});
+
+describe("bestWeekDays (Regular, 66)", () => {
+  it("counts distinct days inside one Monday-to-Sunday week", () => {
+    // 2026-12-21 is a Monday, 2026-12-27 the Sunday of that week.
+    expect(bestWeekDays(["2026-12-21", "2026-12-23", "2026-12-25", "2026-12-27"])).toBe(4);
+  });
+
+  it("does not join days across a Sunday-to-Monday boundary", () => {
+    // Fri, Sat, Sun of one week and Mon of the next: 3 and 1.
+    expect(bestWeekDays(["2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"])).toBe(3);
+  });
+
+  it("ignores duplicates and bad input", () => {
+    expect(bestWeekDays(["2026-12-22", "2026-12-22", "nope"])).toBe(1);
+    expect(bestWeekDays([])).toBe(0);
   });
 });

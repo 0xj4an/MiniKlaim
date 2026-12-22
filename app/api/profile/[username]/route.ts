@@ -3,6 +3,7 @@ import { and, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hexes, runs, users } from "@/lib/db/schema";
+import { bestWeekBigRunDaysOf } from "@/lib/onchain/badgeEligibility";
 import { addressesForPlayer } from "@/lib/players";
 import { conquestsOf } from "@/lib/playerConquests";
 import { getPlayerStreaks } from "@/lib/runs/streak";
@@ -42,6 +43,8 @@ export async function GET(
   // shared preview card disagree with /me and the ranking for anyone who
   // linked a second wallet (7,122 blocks against 11,926 on 27 Oct).
   const linked = await addressesForPlayer(user.address.toLowerCase());
+  // Regular (66) needs it, or the profile shows locked what the claim offers.
+  const bestWeekP = bestWeekBigRunDaysOf(linked).catch(() => 0);
 
   const [
     runResult,
@@ -104,5 +107,6 @@ export async function GET(
     cityCount,
     conquests,
     countryCount: countryRows.length,
+    bestWeekBigRunDays: await bestWeekP,
   });
 }
