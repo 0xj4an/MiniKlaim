@@ -74,3 +74,33 @@ describe("applyBlockTheme on first load", () => {
     expect(paint["line-color"]).toBe(BLOCK_EDGE_DARK);
   });
 });
+
+describe("swapBlockValue top-10 colors", () => {
+  it("reads the dark field in dark and back", () => {
+    const light = ["case", ["!=", ["get", "topColor"], ""], ["get", "topColor"], "#52525b"];
+    const dark = swapBlockValue(light, "dark");
+    expect(dark).toEqual(["case", ["!=", ["get", "topColorDark"], ""], ["get", "topColorDark"], "#52525b"]);
+    expect(swapBlockValue(dark, "light")).toEqual(light);
+  });
+});
+
+describe("applyBlockTheme drop layers", () => {
+  it("paints the drop #7A2506 in dark and ink in light", () => {
+    const paint: Record<string, unknown> = { "line-color": BLOCK_EDGE };
+    const map = {
+      getStyle: () => ({
+        version: 8,
+        sources: { blocks: { type: "geojson", data: { type: "FeatureCollection", features: [] } } },
+        layers: [{ id: "claimed-hex-drop", type: "line", source: "blocks" }],
+      }),
+      getPaintProperty: (_id: string, prop: string) => paint[prop],
+      setPaintProperty: (_id: string, prop: string, value: unknown) => {
+        paint[prop] = value;
+      },
+    } as unknown as maplibregl.Map;
+    applyBlockTheme(map, "dark");
+    expect(paint["line-color"]).toBe("#7A2506");
+    applyBlockTheme(map, "light");
+    expect(paint["line-color"]).toBe(BLOCK_EDGE);
+  });
+});

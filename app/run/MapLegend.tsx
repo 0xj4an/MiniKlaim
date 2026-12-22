@@ -132,7 +132,7 @@ export function MapLegend({
                     <span
                       key={color}
                       className="flex h-6 w-6 items-center justify-center rounded-md text-[12px] font-bold text-white"
-                      style={{ backgroundColor: color }}
+                      style={{ backgroundColor: `var(--mk-top-${i + 1})` }}
                     >
                       {i + 1}
                     </span>

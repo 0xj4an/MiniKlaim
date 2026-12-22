@@ -34,6 +34,7 @@ import {
 } from "@/lib/map/claimedView";
 import { claimedHexesToFeatureCollection } from "@/lib/map/hex";
 import { foldAttributionLater } from "@/lib/map/attribution";
+import { topColorDark } from "@/lib/map/topColors";
 import { HEX_COLORS, blockEdge, othersFill } from "@/lib/map/hexColors";
 import {
   thinWorldRows,
@@ -55,6 +56,8 @@ type HexFeatureProps = {
   isMine: boolean;
   /** Top-10 player color, or "" (lib/map/topColors.ts). */
   topColor: string;
+  /** Its dark value, or "". */
+  topColorDark: string;
 };
 
 type HexRow = { h3: string; owner: string; ownerUsername: string | null };
@@ -78,6 +81,9 @@ function hexesToPointCollection(
           topColor: myAddresses.has(h.owner.toLowerCase())
             ? ""
             : (topColors.get(h.owner.toLowerCase()) ?? ""),
+          topColorDark: myAddresses.has(h.owner.toLowerCase())
+            ? ""
+            : topColorDark(topColors.get(h.owner.toLowerCase())),
         },
       };
     }),
