@@ -74,7 +74,7 @@ export function GeoStatusBanner({
     return (
       <div
         data-gps-banner="weak"
-        className="absolute top-16 right-4 left-4 z-10 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs font-medium text-amber-900 shadow-md backdrop-blur"
+        className="absolute top-16 right-4 left-4 z-10 flex items-start gap-2 rounded-md border border-mk-warn-edge bg-mk-warn p-3 text-xs font-medium text-mk-warn-text shadow-md backdrop-blur"
       >
         <span className="flex-1 text-center">
           {t("run.gps.weak").replace("{m}", String(Math.round(weakAccuracyM)))}
@@ -102,8 +102,8 @@ export function GeoStatusBanner({
           ? t("run.gps.requesting")
           : t("run.gps.unavailable");
   const tone = ask
-    ? "border border-amber-300 bg-amber-50 p-4 text-sm font-medium leading-snug text-amber-950"
-    : "border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900";
+    ? "border border-mk-warn-edge bg-mk-warn p-4 text-sm font-medium leading-snug text-mk-warn-text"
+    : "border border-mk-warn-edge bg-mk-warn p-3 text-xs text-mk-warn-text";
 
   return (
     <div
@@ -124,7 +124,7 @@ export function GeoStatusBanner({
                 if (status === "denied") setDeniedTaps((n) => n + 1);
                 onRetry();
               }}
-              className="rounded-full bg-amber-900 px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+              className="rounded-full bg-mk-warn-text px-4 py-1.5 text-xs font-semibold text-mk-warn disabled:opacity-40"
             >
               {t("run.gps.retry")}
             </button>

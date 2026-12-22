@@ -13,45 +13,45 @@ export default function TermsPage() {
         <span className="w-16" />
       </header>
 
-      <p className="text-xs text-zinc-500">{t("common.lastUpdated")} 2026-05-20.</p>
+      <p className="text-xs text-mk-sub">{t("common.lastUpdated")} 2026-05-20.</p>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("terms.what.h")}
         </h2>
         <p>{t("terms.what.body")}</p>
       </section>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("terms.noWarranty.h")}
         </h2>
         <p>{t("terms.noWarranty.body")}</p>
       </section>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("terms.safety.h")}
         </h2>
         <p>{t("terms.safety.body")}</p>
       </section>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("terms.noMoney.h")}
         </h2>
         <p>{t("terms.noMoney.body")}</p>
       </section>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("terms.use.h")}
         </h2>
         <p>{t("terms.use.body")}</p>
       </section>
 
-      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
-        <h2 className="text-lg font-semibold text-zinc-900">
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
+        <h2 className="text-lg font-semibold text-mk-text">
           {t("terms.changes.h")}
         </h2>
         <p>{t("terms.changes.body")}</p>

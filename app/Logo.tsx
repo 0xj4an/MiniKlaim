@@ -5,7 +5,7 @@
  * in-page heading all read the same.
  */
 
-const BRAND = "#FF6B35";
+const BRAND = "#F2541B";
 
 type LogoMarkProps = {
   size?: number;
@@ -23,7 +23,7 @@ export function LogoMark({
     variant === "solid" ? BRAND : variant === "white" ? "#ffffff" : "none";
   const stroke = BRAND;
   const text =
-    variant === "solid" ? "#ffffff" : variant === "white" ? "#e64a12" : BRAND;
+    variant === "solid" ? "#ffffff" : BRAND;
   return (
     <svg
       width={size}
@@ -82,7 +82,7 @@ export function LogoWordmark({
           letterSpacing: 0,
           fontSize: height * 1.12,
           lineHeight: 1,
-          color: tone === "white" ? "#ffffff" : "#141a22",
+          color: tone === "white" ? "#ffffff" : "var(--mk-text)",
         }}
       >
         MiniKlaim

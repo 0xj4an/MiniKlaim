@@ -47,27 +47,27 @@ export default function ErrorBoundary({
   }, [error]);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-50 p-4">
-      <div className="flex max-w-md flex-col gap-4 rounded-lg border border-zinc-200 bg-white p-6 text-center shadow-sm">
-        <h2 className="mk-title text-2xl text-zinc-900">Something went wrong</h2>
-        <p className="text-sm text-zinc-600">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-mk-bg p-4">
+      <div className="flex max-w-md flex-col gap-4 rounded-lg border border-mk-line bg-mk-surface p-6 text-center shadow-sm">
+        <h2 className="mk-title text-2xl text-mk-text">Something went wrong</h2>
+        <p className="text-sm text-mk-sub">
           The app encountered an unexpected error. This has been logged and
           we&apos;ll look into it.
         </p>
         {error.digest && (
-          <p className="font-mono text-xs text-zinc-400">
+          <p className="font-mono text-xs text-mk-sub">
             Error ID: {error.digest}
           </p>
         )}
         <button
           onClick={reset}
-          className="rounded-full bg-blue-600 px-6 py-2 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800"
+          className="rounded-full bg-mk-orange px-6 py-2 text-sm font-semibold text-white hover:bg-mk-deep active:bg-mk-deep"
         >
           Try again
         </button>
         <Link
           href="/"
-          className="text-sm text-blue-600 hover:underline"
+          className="text-sm text-mk-orange-text hover:underline"
         >
           Return home
         </Link>

@@ -17,7 +17,7 @@ export function BackButton() {
         }
         router.push("/");
       }}
-      className="min-h-11 mk-tile px-3 py-1.5 text-sm font-semibold text-zinc-900"
+      className="min-h-11 mk-tile px-3 py-1.5 text-sm font-semibold text-mk-text"
     >
       {"<- "}
       {t("common.back")}

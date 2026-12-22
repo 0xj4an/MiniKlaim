@@ -9,9 +9,9 @@ type Heat = { level: 0 | 1 | 2 | 3; label?: string | null; clue?: string | null 
 
 const POLL_MS = 15_000;
 const STYLE: Record<1 | 2 | 3, string> = {
-  1: "border-sky-300 bg-sky-50 text-sky-900",
-  2: "border-amber-300 bg-amber-50 text-amber-900",
-  3: "border-red-300 bg-red-50 text-red-900",
+  1: "border-mk-line bg-mk-well text-mk-sub",
+  2: "border-mk-warn-edge bg-mk-warn text-mk-warn-text",
+  3: "border-mk-rival bg-mk-rival-tint text-mk-danger",
 };
 const ICON: Record<1 | 2 | 3, string> = { 1: "🧊", 2: "🌡️", 3: "🔥" };
 

@@ -225,7 +225,7 @@ export function WorldMap({
         const link = document.createElement("a");
         link.href = `/p/${props.ownerUsername}`;
         link.textContent = `@${props.ownerUsername}`;
-        link.style.color = "#FF6B35";
+        link.style.color = "var(--mk-orange-text)";
         link.style.textDecoration = "underline";
         el.appendChild(link);
       } else {
@@ -756,14 +756,14 @@ export function WorldMap({
 
   return (
     <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
-      <p className="text-center text-xs text-zinc-500">
+      <p className="text-center text-xs text-mk-sub">
         {t("community.worldmap.header")}
         {count !== null
           ? ` (${count} ${t("community.worldmap.captured")})`
           : ""}
       </p>
       {mapUnavailable && (
-        <p className="py-2 text-center text-xs text-zinc-600">
+        <p className="py-2 text-center text-xs text-mk-sub">
           {t("map.unavailable")}
         </p>
       )}
@@ -775,7 +775,7 @@ export function WorldMap({
           height: 320,
           borderRadius: 16,
           overflow: "hidden",
-          backgroundColor: "#f4f4f5",
+          backgroundColor: "var(--mk-map)",
         }}
       >
         {isGrid && grid && (
@@ -789,7 +789,7 @@ export function WorldMap({
         )}
       </div>
       {isGrid && (
-        <p className="text-center text-[12px] text-zinc-400">
+        <p className="text-center text-[12px] text-mk-sub">
           {t("map.gridShort")}
         </p>
       )}

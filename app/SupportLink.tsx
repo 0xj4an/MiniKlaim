@@ -167,17 +167,17 @@ function SupportForm({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="support-form-title"
-        className="relative max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-6 text-left shadow-2xl"
+        className="relative max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-mk-surface p-6 text-left shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <CloseButton onClick={onClose} className="absolute top-3 right-3" />
-        <p id="support-form-title" className="pr-8 text-base font-bold text-zinc-900">
+        <p id="support-form-title" className="pr-8 text-base font-bold text-mk-text">
           {status === "sent" ? t("support.form.sentTitle") : t("support.form.title")}
         </p>
 
         {status === "sent" ? (
           <>
-            <p className="mt-3 text-sm text-zinc-700">
+            <p className="mt-3 text-sm text-mk-sub">
               {t("support.form.sentBody").replace("{email}", email.trim())}
             </p>
             <button
@@ -190,7 +190,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <>
-            <p className="mt-4 text-sm font-medium text-zinc-700">{t("support.form.topic")}</p>
+            <p className="mt-4 text-sm font-medium text-mk-sub">{t("support.form.topic")}</p>
             <div role="radiogroup" className="mt-2 flex flex-wrap gap-2">
               {SUPPORT_TOPICS.map((id) => (
                 <button
@@ -201,8 +201,8 @@ function SupportForm({ onClose }: { onClose: () => void }) {
                   onClick={() => setTopic(id)}
                   className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${
                     topic === id
-                      ? "border-zinc-900 bg-zinc-900 text-white"
-                      : "border-zinc-300 bg-white text-zinc-700"
+                      ? "border-mk-edge bg-mk-ink text-mk-on-ink"
+                      : "border-mk-line bg-mk-surface text-mk-sub"
                   }`}
                 >
                   {t(`support.topic.${id}` as TranslationKey)}
@@ -210,10 +210,10 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               ))}
             </div>
             {touched && topic === null && (
-              <p className="mt-1 text-xs text-red-600">{t("support.form.topicMissing")}</p>
+              <p className="mt-1 text-xs text-mk-danger">{t("support.form.topicMissing")}</p>
             )}
 
-            <label htmlFor="support-text" className="mt-4 block text-sm font-medium text-zinc-700">
+            <label htmlFor="support-text" className="mt-4 block text-sm font-medium text-mk-sub">
               {t("support.form.describe")}
             </label>
             <textarea
@@ -225,13 +225,13 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               minLength={SUPPORT_MIN_CHARS}
               maxLength={SUPPORT_MAX_CHARS}
               placeholder={t("support.form.placeholder")}
-              className="mt-2 w-full rounded-lg border border-zinc-300 p-3 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+              className="mt-2 w-full rounded-lg border border-mk-line p-3 text-sm text-mk-text focus:border-mk-edge focus:outline-none"
             />
             {touched && !isDescriptionValid(text) && (
-              <p className="mt-1 text-xs text-red-600">{t("support.form.min")}</p>
+              <p className="mt-1 text-xs text-mk-danger">{t("support.form.min")}</p>
             )}
 
-            <label htmlFor="support-email" className="mt-4 block text-sm font-medium text-zinc-700">
+            <label htmlFor="support-email" className="mt-4 block text-sm font-medium text-mk-sub">
               {t("support.form.email")}
             </label>
             <input
@@ -243,13 +243,13 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               onChange={(e) => setEmail(e.target.value)}
               onBlur={() => setTouched(true)}
               placeholder="you@example.com"
-              className="mt-2 w-full rounded-lg border border-zinc-300 p-3 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+              className="mt-2 w-full rounded-lg border border-mk-line p-3 text-sm text-mk-text focus:border-mk-edge focus:outline-none"
             />
             {touched && !isEmailValid(email) && (
-              <p className="mt-1 text-xs text-red-600">{t("support.form.emailInvalid")}</p>
+              <p className="mt-1 text-xs text-mk-danger">{t("support.form.emailInvalid")}</p>
             )}
 
-            <label htmlFor="support-shot" className="mt-4 block text-sm font-medium text-zinc-700">
+            <label htmlFor="support-shot" className="mt-4 block text-sm font-medium text-mk-sub">
               {t("support.form.screenshot")}
             </label>
             <input
@@ -257,10 +257,10 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={(e) => setScreenshot(e.target.files?.[0] ?? null)}
-              className="mt-2 block w-full text-xs text-zinc-600 file:mr-3 file:rounded-full file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-zinc-700"
+              className="mt-2 block w-full text-xs text-mk-sub file:mr-3 file:rounded-full file:border-0 file:bg-mk-well file:px-3 file:py-2 file:text-xs file:font-semibold file:text-mk-sub"
             />
             {screenshotTooBig && (
-              <p className="mt-1 text-xs text-red-600">{t("support.form.screenshotTooBig")}</p>
+              <p className="mt-1 text-xs text-mk-danger">{t("support.form.screenshotTooBig")}</p>
             )}
 
             {/* Honeypot for bots; hidden from players and screen readers. */}
@@ -275,10 +275,10 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               className="absolute -left-[9999px] h-0 w-0 opacity-0"
             />
 
-            <p className="mt-3 text-xs text-zinc-500">{t("support.form.note")}</p>
+            <p className="mt-3 text-xs text-mk-sub">{t("support.form.note")}</p>
 
             {status === "error" && (
-              <p className="mt-3 text-xs text-red-600">
+              <p className="mt-3 text-xs text-mk-danger">
                 {t("support.form.error")}{" "}
                 <a href={fallbackHref} className="underline">
                   {t("support.form.fallback")}
@@ -286,14 +286,14 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               </p>
             )}
             {status === "rate_limited" && (
-              <p className="mt-3 text-xs text-red-600">{t("support.form.rateLimited")}</p>
+              <p className="mt-3 text-xs text-mk-danger">{t("support.form.rateLimited")}</p>
             )}
 
             <button
               type="button"
               onClick={send}
               disabled={!valid || status === "sending"}
-              className="mt-4 w-full rounded-full bg-blue-600 px-6 py-3 text-sm font-semibold text-white disabled:opacity-40"
+              className="mt-4 w-full rounded-full bg-mk-orange px-6 py-3 text-sm font-semibold text-white disabled:opacity-40"
             >
               {status === "sending" ? t("support.form.sending") : t("support.form.send")}
             </button>

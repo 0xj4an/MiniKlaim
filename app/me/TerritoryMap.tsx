@@ -274,21 +274,21 @@ export function TerritoryMap({ address }: { address: string | null }) {
 
   return (
     <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
-      <p className="text-center text-xs text-zinc-500">
+      <p className="text-center text-xs text-mk-sub">
         {t("me.territory.header")}
         {count !== null ? ` (${count})` : ""}
       </p>
       {maxed > 0 && (
-        <p className="text-center text-xs font-semibold text-orange-700">
+        <p className="text-center text-xs font-semibold text-mk-orange-text">
           {t("me.territory.maxed").replace("{n}", String(maxed))}
         </p>
       )}
       {count === 0 ? (
-        <p className="py-8 text-center text-xs text-zinc-500">
+        <p className="py-8 text-center text-xs text-mk-sub">
           {t("me.territory.empty")}
         </p>
       ) : mapFailed ? (
-        <p className="py-8 text-center text-xs text-zinc-500">
+        <p className="py-8 text-center text-xs text-mk-sub">
           {t("map.unavailable")}
         </p>
       ) : (
@@ -299,7 +299,7 @@ export function TerritoryMap({ address }: { address: string | null }) {
             height: 240,
             borderRadius: 16,
             overflow: "hidden",
-            backgroundColor: "#f4f4f5",
+            backgroundColor: "var(--mk-map)",
           }}
         >
           {isGrid && grid && (
@@ -314,7 +314,7 @@ export function TerritoryMap({ address }: { address: string | null }) {
         </div>
       )}
       {isGrid && grid && (
-        <p className="text-center text-[12px] text-zinc-400">
+        <p className="text-center text-[12px] text-mk-sub">
           {t("map.gridShort")}
         </p>
       )}

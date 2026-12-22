@@ -27,8 +27,8 @@ const WorldMap = dynamic(() => import("./WorldMap").then((m) => m.WorldMap), {
   ssr: false,
   loading: () => (
     <div aria-hidden className="flex flex-col gap-1 mk-flat px-4 py-3">
-      <div className="mx-auto h-4 w-40 rounded bg-zinc-100" />
-      <div className="h-80 w-full animate-pulse rounded-2xl bg-zinc-100" />
+      <div className="mx-auto h-4 w-40 rounded bg-mk-well" />
+      <div className="h-80 w-full animate-pulse rounded-2xl bg-mk-well" />
     </div>
   ),
 });
@@ -37,9 +37,9 @@ const WorldMap = dynamic(() => import("./WorldMap").then((m) => m.WorldMap), {
 function ListSkeleton() {
   return (
     <div aria-hidden className="flex flex-col gap-1 mk-flat px-4 py-3">
-      <div className="mx-auto mb-1 h-4 w-32 rounded bg-zinc-100" />
+      <div className="mx-auto mb-1 h-4 w-32 rounded bg-mk-well" />
       {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="h-11 w-full animate-pulse rounded-xl bg-zinc-100" />
+        <div key={i} className="h-11 w-full animate-pulse rounded-xl bg-mk-well" />
       ))}
     </div>
   );
@@ -65,7 +65,7 @@ export default function CommunityPage() {
       <header className="flex items-center justify-between">
         <Link
           href="/"
-          className="mk-tile px-3 py-1.5 text-sm font-semibold text-zinc-900"
+          className="mk-tile px-3 py-1.5 text-sm font-semibold text-mk-text"
         >
           ← {t("common.home")}
         </Link>
@@ -76,7 +76,7 @@ export default function CommunityPage() {
       <WeeklyChallenge />
 
       {!globalStats && (
-        <div aria-hidden className="h-14 w-full animate-pulse rounded-2xl bg-zinc-100" />
+        <div aria-hidden className="h-14 w-full animate-pulse rounded-2xl bg-mk-well" />
       )}
       {globalStats && (
         <div className="flex justify-center gap-8 text-center">
@@ -134,7 +134,7 @@ function ShowMoreButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="mt-2 self-center rounded-md px-3 py-1 text-xs font-medium text-orange-700 hover:bg-zinc-100"
+      className="mt-2 self-center rounded-md px-3 py-1 text-xs font-medium text-mk-orange-text hover:bg-mk-well"
     >
       {t("community.showMore")}
     </button>
@@ -145,10 +145,10 @@ function BigStat({ label, value }: { label: string; value: number }) {
   const { locale } = useLocale();
   return (
     <div className="flex flex-col items-center">
-      <span className="mk-num text-[2.25rem] leading-none text-zinc-900">
+      <span className="mk-num text-[2.25rem] leading-none text-mk-text">
         {groupNumber(value, locale)}
       </span>
-      <span className="mt-1 text-xs text-zinc-500">{label}</span>
+      <span className="mt-1 text-xs text-mk-sub">{label}</span>
     </div>
   );
 }
@@ -183,19 +183,19 @@ function Leaderboard({
 
   return (
     <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
-      <p className="text-center text-xs font-semibold text-zinc-500">
+      <p className="text-center text-xs font-semibold text-mk-sub">
         {t("community.leaderboard.header")}
       </p>
-      <p className="mb-1 text-center text-[12px] text-zinc-400">
+      <p className="mb-1 text-center text-[12px] text-mk-sub">
         {t("community.leaderboard.colors")}
       </p>
       {showPinned && (
-        <div className="mb-1 flex flex-col gap-0.5 rounded-md border border-orange-200 bg-orange-50 px-2 py-1.5">
-          <span className="text-[12px] font-semibold uppercase tracking-wide text-orange-700">
+        <div className="mb-1 flex flex-col gap-0.5 rounded-md border border-mk-line bg-mk-me-tint px-2 py-1.5">
+          <span className="text-[12px] font-semibold uppercase tracking-wide text-mk-orange-text">
             {t("community.myRank")}
           </span>
-          <div className="flex items-center gap-2 font-semibold text-zinc-900">
-            <span className="w-8 text-xs text-orange-700">#{mine.rank}</span>
+          <div className="flex items-center gap-2 font-semibold text-mk-text">
+            <span className="w-8 text-xs text-mk-orange-text">#{mine.rank}</span>
             <span className="min-w-0 flex-1 truncate">
               {mine.username ? (
                 <Link href={`/p/${mine.username}`} className="hover:underline">
@@ -218,15 +218,15 @@ function Leaderboard({
         return (
           <div key={e.address} className="flex flex-col gap-1">
             <div
-              className={`flex items-center gap-2 ${isMe ? "font-semibold text-zinc-900" : "text-zinc-700"}`}
+              className={`flex items-center gap-2 ${isMe ? "font-semibold text-mk-text" : "text-mk-sub"}`}
             >
-              <span className="w-8 text-xs text-zinc-500">#{i + 1}</span>
+              <span className="w-8 text-xs text-mk-sub">#{i + 1}</span>
               <TopColorDot rank={i + 1} />
 
               {/* Player name - clickable */}
               <button
                 onClick={() => setExpandedPlayer(isExpanded ? null : e.address)}
-                className="flex flex-1 items-center gap-1.5 text-left hover:text-orange-700"
+                className="flex flex-1 items-center gap-1.5 text-left hover:text-mk-orange-text"
               >
                 {e.username ? `@${e.username}` : fallback}
               </button>
@@ -246,14 +246,14 @@ function Leaderboard({
                     </span>
                   ))}
                   {e.countries.length > FLAG_PREVIEW && (
-                    <span className="text-xs font-semibold text-zinc-500">+</span>
+                    <span className="text-xs font-semibold text-mk-sub">+</span>
                   )}
                 </button>
               )}
 
               {/* Badges count */}
               {e.badges.length > 0 && (
-                <span className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-amber-100 px-1.5 py-0.5 text-[12px] font-semibold text-amber-700">
+                <span className="flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-mk-warn px-1.5 py-0.5 text-[12px] font-semibold text-mk-warn-text">
                   🏅 {e.badges.length}
                 </span>
               )}
@@ -266,23 +266,23 @@ function Leaderboard({
 
             {/* Expanded details */}
             {isExpanded && (
-              <div className="ml-8 flex flex-col gap-1.5 rounded-md bg-white p-2 text-xs">
+              <div className="ml-8 flex flex-col gap-1.5 rounded-md bg-mk-surface p-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-500">Blocks:</span>
+                  <span className="text-mk-sub">Blocks:</span>
                   <span className="font-semibold">{e.hexCount}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-500">Runs:</span>
+                  <span className="text-mk-sub">Runs:</span>
                   <span className="font-semibold">{e.runCount}</span>
                 </div>
                 {e.countries.length > 0 && (
                   <div className="flex flex-col gap-0.5">
-                    <span className="text-zinc-500">Countries:</span>
+                    <span className="text-mk-sub">Countries:</span>
                     <div className="flex flex-wrap gap-1">
                       {e.countries.map((country) => (
                         <span
                           key={country}
-                          className="rounded bg-zinc-100 px-1.5 py-0.5"
+                          className="rounded bg-mk-well px-1.5 py-0.5"
                         >
                           {getCountryFlag(country)} {country}
                         </span>
@@ -292,7 +292,7 @@ function Leaderboard({
                 )}
                 {e.badgeIds && e.badgeIds.length > 0 && (
                   <div className="flex flex-col gap-1">
-                    <span className="text-zinc-500">Badges:</span>
+                    <span className="text-mk-sub">Badges:</span>
                     <CompactBadgeGroups
                       earnedIds={e.badgeIds}
                       locale={badgeLocale}
@@ -302,7 +302,7 @@ function Leaderboard({
                 {profileUrl && (
                   <Link
                     href={profileUrl}
-                    className="mt-1 text-center text-orange-700 hover:underline"
+                    className="mt-1 text-center text-mk-orange-text hover:underline"
                   >
                     View full profile →
                   </Link>
@@ -343,7 +343,7 @@ function ActivityFeed({
   const me = myAddress?.toLowerCase() ?? null;
   return (
     <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
-      <p className="mb-1 text-center text-xs text-zinc-500">
+      <p className="mb-1 text-center text-xs text-mk-sub">
         {t("community.activity.header")}
       </p>
       {entries.map((e) => {
@@ -353,7 +353,7 @@ function ActivityFeed({
         return (
           <div
             key={e.id}
-            className={`flex items-center gap-2 ${isMe ? "font-medium text-zinc-900" : "text-zinc-700"}`}
+            className={`flex items-center gap-2 ${isMe ? "font-medium text-mk-text" : "text-mk-sub"}`}
           >
             <MoveModeIcon mode={runMoveMode(e)} className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">
@@ -368,7 +368,7 @@ function ActivityFeed({
             {(e.city || e.country) && (
               <span className="flex min-w-0 max-w-[46%] items-center gap-1">
                 {e.city && (
-                  <span className="min-w-0 truncate text-xs text-zinc-500">
+                  <span className="min-w-0 truncate text-xs text-mk-sub">
                     {e.city}
                   </span>
                 )}
@@ -379,13 +379,13 @@ function ActivityFeed({
                 )}
               </span>
             )}
-            <span className="font-mono text-xs text-zinc-500">
+            <span className="font-mono text-xs text-mk-sub">
               {e.hexesClaimed}{" "}
               {e.hexesClaimed === 1
                 ? t("community.block")
                 : t("community.blocks")}
             </span>
-            <span className="text-xs text-zinc-500">{when}</span>
+            <span className="text-xs text-mk-sub">{when}</span>
           </div>
         );
       })}
@@ -421,7 +421,7 @@ function TopColorDot({ rank }: { rank: number }) {
   return (
     <span
       aria-hidden
-      className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white"
+      className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-mk-surface"
       style={{ backgroundColor: color }}
     />
   );

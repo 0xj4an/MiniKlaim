@@ -57,7 +57,7 @@ export function ChallengeComeback({
       onClick={() => act("later")}
     >
       <div
-        className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
+        className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <CloseButton
@@ -65,10 +65,10 @@ export function ChallengeComeback({
           label={t("challenge.comeback.later")}
           className="absolute top-3 right-3"
         />
-        <p className="px-8 text-center text-base font-bold text-zinc-900">
+        <p className="px-8 text-center text-base font-bold text-mk-text">
           {t("challenge.comeback.title")}
         </p>
-        <p className="mt-2 text-center text-sm text-zinc-600">
+        <p className="mt-2 text-center text-sm text-mk-sub">
           {t("challenge.comeback.body")
             .replace("{pool}", poolLabel)
             .replace("{date}", closesLabel)}
@@ -76,7 +76,7 @@ export function ChallengeComeback({
         <button
           type="button"
           onClick={() => act("enter")}
-          className="mt-5 block w-full rounded-full bg-violet-700 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-violet-800"
+          className="mt-5 block w-full rounded-full bg-mk-reto px-4 py-3 text-center text-sm font-semibold text-white hover:bg-mk-reto"
         >
           {t("challenge.comeback.cta")}
         </button>
