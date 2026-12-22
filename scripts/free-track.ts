@@ -16,13 +16,15 @@ import { onchainBadgeIdsHeldOrThrow } from "../lib/onchain/badges";
  *   npx tsx scripts/free-track.ts status
  *   npx tsx scripts/free-track.ts build  <challengeId> [--execute]
  *   npx tsx scripts/free-track.ts review <challengeId> [--exclude 0xabc,<player id>] [--execute]
+ *   npx tsx scripts/free-track.ts exclude <challengeId> --players 0xabc,<player id> [--execute]
  *
  * `build` lists the completers of a closed week; with --execute it writes
  * them (the settle loop does this by itself 15 minutes after the close).
  * `review` is the Wednesday mark: after Trust and Safety signed the week off,
  * Release sets reviewed_at, leaving out the players T&S flagged (by wallet or
- * player id). Badges 95-99 count a week only after it. Without --execute
- * both only print.
+ * player id). Badges 95-99 count a week only after it. `exclude` leaves a
+ * player out of a week after its review, when something turns up later (a
+ * badge already minted stays minted). Without --execute they only print.
  */
 
 const url = process.env.DATABASE_URL;
@@ -73,11 +75,9 @@ async function build(id: string) {
   console.log("written");
 }
 
-async function review(id: string) {
-  const [w] = await db.select().from(freeTrackWeeks).where(eq(freeTrackWeeks.challengeId, id));
-  if (!w) throw new Error(`${id} is not built yet`);
-  if (w.reviewedAt) throw new Error(`${id} was already reviewed at ${w.reviewedAt.toISOString()}`);
-  const flagged = (flag("--exclude") ?? "")
+/** The completers of a week that match the given wallets or player ids; throws on any that match nobody. */
+async function matching(id: string, list: string | undefined) {
+  const flagged = (list ?? "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
@@ -88,6 +88,26 @@ async function review(id: string) {
   const out = rows.filter((r) => flagged.includes(r.key) || r.wallets.some((x) => flagged.includes(x)));
   const unknown = flagged.filter((f) => !out.some((r) => r.key === f || r.wallets.includes(f)));
   if (unknown.length) throw new Error(`not completers of ${id}: ${unknown.join(", ")}`);
+  return { rows, out };
+}
+
+async function exclude(id: string) {
+  const { out } = await matching(id, flag("--players"));
+  if (out.length === 0) throw new Error("name the players with --players");
+  console.log(`${out.length} to leave out: ${out.map((r) => r.key).join(", ")}`);
+  if (!execute) return console.log("preview only; add --execute to write");
+  await db
+    .update(freeTrackCompletions)
+    .set({ excluded: true })
+    .where(and(eq(freeTrackCompletions.challengeId, id), inArray(freeTrackCompletions.playerKey, out.map((r) => r.key))));
+  console.log("excluded");
+}
+
+async function review(id: string) {
+  const [w] = await db.select().from(freeTrackWeeks).where(eq(freeTrackWeeks.challengeId, id));
+  if (!w) throw new Error(`${id} is not built yet`);
+  if (w.reviewedAt) throw new Error(`${id} was already reviewed at ${w.reviewedAt.toISOString()}`);
+  const { rows, out } = await matching(id, flag("--exclude"));
   console.log(`${rows.length} completers, ${out.length} left out: ${out.map((r) => r.key).join(", ") || "none"}`);
   if (!execute) return console.log("preview only; add --execute to mark the week reviewed");
   await db.transaction(async (tx) => {
@@ -110,8 +130,10 @@ async function main() {
       return build(arg);
     case "review":
       return review(arg);
+    case "exclude":
+      return exclude(arg);
     default:
-      console.log("usage: status | build <id> [--execute] | review <id> [--exclude a,b] [--execute]");
+      console.log("usage: status | build <id> [--execute] | review <id> [--exclude a,b] [--execute] | exclude <id> --players a,b [--execute]");
   }
 }
 
