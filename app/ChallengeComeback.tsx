@@ -76,7 +76,7 @@ export function ChallengeComeback({
         <button
           type="button"
           onClick={() => act("enter")}
-          className="mt-5 block w-full rounded-full bg-mk-reto px-4 py-3 text-center text-sm font-semibold text-white hover:bg-mk-reto"
+          className="mk-btn mk-btn-reto mt-5 w-full px-4"
         >
           {t("challenge.comeback.cta")}
         </button>

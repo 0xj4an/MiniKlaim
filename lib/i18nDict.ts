@@ -33,6 +33,7 @@ export const dictionaries = {
     "home.pair.bestRun": "best route, in blocks",
     "home.pair.runs": "routes",
     "home.streak.days": "You are on a {n}-day streak",
+    "home.streak.days.one": "1 day in a row",
     "home.streak.toBadge": "{d} more to the {m}-day badge.",
     "home.streak.allBadges": "Every streak badge is yours. Keep it going.",
     "home.streak.rest": "{n} rest days saved. Each covers a day you miss.",
@@ -237,6 +238,7 @@ export const dictionaries = {
     "me.wallet.subtitle":
       "Shown for reference. Playing is free. Saving a run on-chain uses a small network fee from this wallet, usually under $0.01; MiniKlaim pays it when you can't.",
     "me.signOut": "Sign out",
+    "error.id": "Error ID: {id}",
     "me.settings.title": "Settings",
     "me.settings.theme": "Appearance",
     "me.settings.theme.auto": "Automatic",
@@ -1022,6 +1024,7 @@ export const dictionaries = {
     "home.pair.bestRun": "mejor ruta, en cuadras",
     "home.pair.runs": "rutas",
     "home.streak.days": "Llevas {n} días seguidos",
+    "home.streak.days.one": "Llevas 1 día seguido",
     "home.streak.toBadge": "Te faltan {d} para la insignia de {m} días.",
     "home.streak.allBadges":
       "Ya tienes todas las insignias de racha. No la sueltes.",
@@ -1231,6 +1234,7 @@ export const dictionaries = {
     "me.wallet.subtitle":
       "Solo de referencia. Jugar es gratis. Guardar una ruta on-chain usa una pequeña comisión de red de esta billetera, normalmente menos de $0.01; MiniKlaim la paga cuando tú no puedes.",
     "me.signOut": "Cerrar sesión",
+    "error.id": "ID del error: {id}",
     "me.settings.title": "Ajustes",
     "me.settings.theme": "Apariencia",
     "me.settings.theme.auto": "Automático",

@@ -474,10 +474,15 @@ function StatCard({
   suffix?: string;
   subtitle?: string;
 }) {
+  // Three tiles share a 360 px row: a long number steps down a size so it
+  // keeps the tile's padding instead of touching its edges.
+  const digits = value.toLocaleString().length + (suffix?.length ?? 0);
+  const size =
+    digits >= 9 ? "text-base" : digits >= 7 ? "text-lg" : "text-2xl";
   return (
     <div className="mk-flat p-3 text-center">
       <div className="flex flex-col items-center gap-1">
-        <span className="mk-num text-2xl leading-tight text-mk-text">
+        <span className={`mk-num ${size} leading-tight text-mk-text`}>
           {value.toLocaleString()}
           {suffix && <span className="text-sm">{suffix}</span>}
         </span>
