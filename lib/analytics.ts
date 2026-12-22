@@ -79,6 +79,8 @@ type EventMap = {
   challenge_badge_nudge_tapped: { badgeId: number; surface: "card" | "sheet" };
   onboarding_completed: {
     via: "cta" | "backdrop";
+    /** Where the welcome button led: the map, or back to home. */
+    to: "run" | "home";
     /** The player arrived through a shared link carrying ?ref=. */
     ref?: boolean;
   };
@@ -108,6 +110,19 @@ type EventMap = {
   };
   /** The public Top crews board on /stats was drawn. */
   crew_board_shown: { crews: number };
+  /** Move mode chosen on /run, and whether this wallet has run before. */
+  run_mode_picked: { mode: string; first_run: boolean };
+  /** First run, Start tapped without an accurate fix: the coach sheet. */
+  first_run_coach: { action: "shown" | "wait" | "start_anyway" };
+  /**
+   * Once per /run visit: the first unmet Start condition when the player
+   * tapped the disabled button (`tap`) or left without starting (`leave`).
+   */
+  start_blocked_reason: {
+    reason: "no_wallet" | "no_location" | "no_mode" | "no_fix";
+    waited_ms: number;
+    via: "tap" | "leave";
+  };
   /** The 29 Oct 2026 outage notice: how the player closed it. */
   recovery_notice_dismissed: { via: "cta" | "later" | "backdrop" };
   // Home-screen campaign banner. Both events carry the campaign so the next

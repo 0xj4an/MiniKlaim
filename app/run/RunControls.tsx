@@ -9,8 +9,11 @@ import {
 } from "@/lib/runs/moveMode";
 import type { CaptureStatus } from "@/lib/runs/captureStatus";
 import { screenTipShowing } from "@/lib/runs/longRun";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { track } from "@/lib/analytics";
+import { startBlockedReason } from "@/lib/runs/startBlocked";
 import { ElapsedBanner } from "./ElapsedBanner";
+import { FirstRunCoach } from "./FirstRunCoach";
 import type { GeoStatus } from "./GeoStatusBanner";
 
 /**
@@ -38,7 +41,13 @@ export function RunControls({
   mode,
   onModeChange,
   startSpot = null,
+  firstRun = false,
 }: {
+  /**
+   * No run yet on this wallet: tags run_mode_picked, and Start without an
+   * accurate fix opens the coach first.
+   */
+  firstRun?: boolean;
   /** The block under the player will not count if they stay on it. */
   startSpot?: "used" | "owned" | null;
   canStart: boolean;
@@ -84,127 +93,207 @@ export function RunControls({
   // Plane does not make the panel taller over the map controls.
   const [creditOpen, setCreditOpen] = useState(false);
   const showCredit = mode === "plane" && creditOpen;
+
+  // Once per visit to /run: why Start could not be pressed, when the player
+  // taps it disabled or leaves without starting. Read from refs so the
+  // pagehide and unmount handlers see the latest state.
+  const blocked = startBlockedReason({
+    canStart,
+    locationReady,
+    hasMode: !!mode,
+    holdForFix: holdStart,
+  });
+  const blockedRef = useRef(blocked);
+  const startedRef = useRef(isActive);
+  const reportedRef = useRef(false);
+  const openedAtRef = useRef(0);
+  useEffect(() => {
+    blockedRef.current = blocked;
+    if (isActive) startedRef.current = true;
+  }, [blocked, isActive]);
+  const reportBlocked = useCallback((via: "tap" | "leave") => {
+    const reason = blockedRef.current;
+    if (reportedRef.current || startedRef.current || !reason) return;
+    reportedRef.current = true;
+    track("start_blocked_reason", {
+      reason,
+      waited_ms: Date.now() - openedAtRef.current,
+      via,
+    });
+  }, []);
+  useEffect(() => {
+    openedAtRef.current = Date.now();
+    const onHide = () => reportBlocked("leave");
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      onHide();
+    };
+  }, [reportBlocked]);
+
+  const [coachOpen, setCoachOpen] = useState(false);
+  const start = () => {
+    startedRef.current = true;
+    onStart();
+  };
+  const coach = (action: "wait" | "start_anyway") => {
+    track("first_run_coach", { action });
+    setCoachOpen(false);
+    if (action === "start_anyway") start();
+  };
+
   if (!isActive) {
     return (
-      <div
-        className="absolute inset-x-0 bottom-0 z-20"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-      >
-        <div className="mx-auto w-full max-w-md rounded-t-3xl border-t-[1.5px] border-mk-line bg-mk-surface px-4 pt-4 pb-4">
-          {canStart ? (
-            <>
-              {/* One line, not a title and a paragraph: on a 664 px tall
-                  phone the old sheet covered the player's own dot. What the
-                  blocks are is said in the welcome and under Help. */}
-              <div className="relative">
-                <h2
-                  className={`mk-title text-[1.375rem] text-mk-text ${showCredit ? "invisible" : ""}`}
-                >
-                  {t("run.mode.ask")}
-                </h2>
-                {showCredit && (
-                  <div className="absolute inset-y-0 right-9 left-0 flex items-center">
-                    <PlaneCredit />
-                  </div>
-                )}
-                {mode === "plane" && (
-                  <button
-                    type="button"
-                    aria-expanded={showCredit}
-                    aria-label={t("run.mode.planeCreditShow")}
-                    onClick={() => setCreditOpen((v) => !v)}
-                    className={`absolute top-1/2 right-0 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border-[1.5px] text-[13px] leading-none font-bold ${
-                      showCredit
-                        ? "border-mk-orange bg-mk-me-tint text-mk-orange-text"
-                        : "border-mk-line bg-mk-surface text-mk-sub"
-                    }`}
+      <>
+        {coachOpen && (
+          <FirstRunCoach
+            accuracyM={accuracyM}
+            onWait={() => coach("wait")}
+            onStartAnyway={() => coach("start_anyway")}
+          />
+        )}
+        <div
+          className="absolute inset-x-0 bottom-0 z-20"
+          style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        >
+          <div className="mx-auto w-full max-w-md rounded-t-3xl border-t-[1.5px] border-mk-line bg-mk-surface px-4 pt-4 pb-4">
+            {canStart ? (
+              <>
+                {/* One line, not a title and a paragraph: on a 664 px tall
+                    phone the old sheet covered the player's own dot. What the
+                    blocks are is said in the welcome and under Help. */}
+                <div className="relative">
+                  <h2
+                    className={`mk-title text-[1.375rem] text-mk-text ${showCredit ? "invisible" : ""}`}
                   >
-                    i
-                  </button>
-                )}
-              </div>
-              <div
-                role="radiogroup"
-                aria-label={t("run.mode.ask")}
-                className="mt-3 grid grid-cols-5 gap-1.5"
-              >
-                {MOVE_MODES.map((m) => {
-                  const label = t(moveModeLabelKey(m));
-                  const on = m === mode;
-                  return (
+                    {t("run.mode.ask")}
+                  </h2>
+                  {showCredit && (
+                    <div className="absolute inset-y-0 right-9 left-0 flex items-center">
+                      <PlaneCredit />
+                    </div>
+                  )}
+                  {mode === "plane" && (
                     <button
-                      key={m}
                       type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => onModeChange(m)}
-                      className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 ${
-                        on
-                          ? "border-2 border-mk-orange bg-mk-me-tint text-mk-text"
-                          : "border-[1.5px] border-mk-line bg-mk-surface text-mk-sub"
+                      aria-expanded={showCredit}
+                      aria-label={t("run.mode.planeCreditShow")}
+                      onClick={() => setCreditOpen((v) => !v)}
+                      className={`absolute top-1/2 right-0 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border-[1.5px] text-[13px] leading-none font-bold ${
+                        showCredit
+                          ? "border-mk-orange bg-mk-me-tint text-mk-orange-text"
+                          : "border-mk-line bg-mk-surface text-mk-sub"
                       }`}
                     >
-                      <Icon name={m} className="h-6 w-6" />
-                      <span
-                        className={`max-w-full truncate text-[12px] leading-tight ${
-                          on ? "font-semibold text-mk-text" : "text-mk-sub"
+                      i
+                    </button>
+                  )}
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label={t("run.mode.ask")}
+                  className="mt-3 grid grid-cols-5 gap-1.5"
+                >
+                  {MOVE_MODES.map((m) => {
+                    const label = t(moveModeLabelKey(m));
+                    const on = m === mode;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => {
+                          onModeChange(m);
+                          // The credit belongs to Plane: a new pick closes it.
+                          if (m !== mode) setCreditOpen(false);
+                          track("run_mode_picked", {
+                            mode: m,
+                            first_run: firstRun,
+                          });
+                        }}
+                        className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 ${
+                          on
+                            ? "border-2 border-mk-orange bg-mk-me-tint text-mk-text"
+                            : "border-[1.5px] border-mk-line bg-mk-surface text-mk-sub"
                         }`}
                       >
-                        {label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <p className="mx-auto max-w-[17rem] text-center text-[13px] leading-snug text-mk-sub">
-              {t("run.start.hint")}
-            </p>
-          )}
-          {canStart && startSpot && (
-            <p
-              role="status"
-              className="mx-auto mt-2 max-w-[18rem] rounded-md bg-mk-warn px-3 py-1.5 text-center text-xs font-medium text-mk-warn-text"
-            >
-              {t(
-                startSpot === "used"
-                  ? "run.start.usedBlock"
-                  : "run.start.ownedBlock",
-              )}
-            </p>
-          )}
-          {canStart && (
-            <SignalRow
-              geoStatus={geoStatus}
-              fixReady={fixReady}
-              accuracyM={accuracyM}
-            />
-          )}
-          <button
-            onClick={onStart}
-            disabled={
-              !canStart || !locationReady || isBusy || !mode || holdStart
-            }
-            className="mk-btn mt-3 w-full px-4"
-            aria-label={
-              !canStart ? t("run.start.signIn") : t("run.start.button")
-            }
-          >
-            {!canStart
-              ? t("run.start.signIn")
-              : isBusy
-                ? t("run.start.starting")
-                : !mode
-                  ? t("run.mode.pick")
-                  : holdStart
-                    ? t("run.start.waitingSignal")
-                    : waitingForSignal
-                      ? t("run.start.anyway")
-                      : t("run.start.button")}
-          </button>
+                        <Icon name={m} className="h-6 w-6" />
+                        <span
+                          className={`max-w-full truncate text-[12px] leading-tight ${
+                            on ? "font-semibold text-mk-text" : "text-mk-sub"
+                          }`}
+                        >
+                          {label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <p className="mx-auto max-w-[17rem] text-center text-[13px] leading-snug text-mk-sub">
+                {t("run.start.hint")}
+              </p>
+            )}
+            {canStart && startSpot && (
+              <p
+                role="status"
+                className="mx-auto mt-2 max-w-[18rem] rounded-md bg-mk-warn px-3 py-1.5 text-center text-xs font-medium text-mk-warn-text"
+              >
+                {t(
+                  startSpot === "used"
+                    ? "run.start.usedBlock"
+                    : "run.start.ownedBlock",
+                )}
+              </p>
+            )}
+            {canStart && (
+              <SignalRow
+                geoStatus={geoStatus}
+                fixReady={fixReady}
+                accuracyM={accuracyM}
+                tip={holdStart}
+              />
+            )}
+            {/* A disabled button gets no click, so the tap is caught here:
+                the button lets pointer events through while disabled. */}
+            <div onClick={() => reportBlocked("tap")}>
+              <button
+                onClick={() => {
+                  // A first run started indoors captures nothing and reads as
+                  // the game not working: say why before it starts.
+                  if (firstRun && !fixReady) {
+                    setCoachOpen(true);
+                    track("first_run_coach", { action: "shown" });
+                    return;
+                  }
+                  start();
+                }}
+                disabled={
+                  !canStart || !locationReady || isBusy || !mode || holdStart
+                }
+                className="mk-btn mt-3 w-full px-4 disabled:pointer-events-none"
+                aria-label={
+                  !canStart ? t("run.start.signIn") : t("run.start.button")
+                }
+              >
+                {!canStart
+                  ? t("run.start.signIn")
+                  : isBusy
+                    ? t("run.start.starting")
+                    : !mode
+                      ? t("run.mode.pick")
+                      : holdStart
+                        ? t("run.start.waitingSignal")
+                        : waitingForSignal
+                          ? t("run.start.anyway")
+                          : t("run.start.button")}
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
   return (
@@ -236,20 +325,33 @@ export function RunControls({
 /** How long Start waits for an accurate fix before opening anyway. */
 const SIGNAL_WAIT_MS = 12_000;
 
+const TIP_SWAP_MS = 3_000;
+
 /**
  * The GPS, before the run: asking, getting a signal, or accurate. Three
  * bars fill as it gets there, so "wait a moment" has something to watch.
+ * While Start waits for a fix, the text takes turns with a tip on where the
+ * signal comes faster: on the same line, so the panel never grows over the
+ * map controls.
  */
 function SignalRow({
   geoStatus,
   fixReady,
   accuracyM,
+  tip,
 }: {
   geoStatus: GeoStatus;
   fixReady: boolean;
   accuracyM: number | null;
+  tip: boolean;
 }) {
   const { t } = useLocale();
+  const [tipTurn, setTipTurn] = useState(false);
+  useEffect(() => {
+    if (!tip) return;
+    const id = window.setInterval(() => setTipTurn((v) => !v), TIP_SWAP_MS);
+    return () => window.clearInterval(id);
+  }, [tip]);
   const granted = geoStatus === "granted";
   const blocked =
     geoStatus === "denied" ||
@@ -262,6 +364,7 @@ function SignalRow({
       : accuracyM !== null && accuracyM <= 60
         ? 2
         : 1;
+  const showTip = tip && tipTurn && granted && !fixReady && !blocked;
   const withM = (key: "run.signal.searching" | "run.signal.ready") =>
     accuracyM === null
       ? t(key)
@@ -272,7 +375,9 @@ function SignalRow({
       ? t("run.signal.requesting")
       : fixReady
         ? withM("run.signal.ready")
-        : withM("run.signal.searching");
+        : showTip
+          ? t("run.signal.tip")
+          : withM("run.signal.searching");
   const ready = granted && fixReady;
   return (
     <div
