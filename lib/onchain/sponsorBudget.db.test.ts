@@ -63,6 +63,8 @@ const CELO = 10n ** 18n;
 let sponsorRunHexes: typeof import("./sponsor").sponsorRunHexes;
 let settleBacklog: typeof import("./settleBacklog").settleBacklog;
 let sponsorSpendToday: typeof import("./sponsorBudget").sponsorSpendToday;
+let reserveBadgeBudget: typeof import("./sponsorBudget").reserveBadgeBudget;
+let settleBadgeReservation: typeof import("./sponsorBudget").settleBadgeReservation;
 
 async function runWith(n: number, user: string, count: number) {
   await db!.insert(runs).values({
@@ -120,7 +122,8 @@ describe.skipIf(!db)("daily sponsor ceiling (database)", () => {
     process.env.NEXT_PUBLIC_CELO_HEXES_RECORDS = "1";
     ({ sponsorRunHexes } = await import("./sponsor"));
     ({ settleBacklog } = await import("./settleBacklog"));
-    ({ sponsorSpendToday } = await import("./sponsorBudget"));
+    ({ sponsorSpendToday, reserveBadgeBudget, settleBadgeReservation } =
+      await import("./sponsorBudget"));
     await db!
       .insert(users)
       .values([{ address: A }, { address: B }, { address: C }])
@@ -241,5 +244,76 @@ describe.skipIf(!db)("daily sponsor ceiling (database)", () => {
     await runWith(1, A, 10);
     const a = await sponsorRunHexes(db as never, { runId: ID(1), player: A as never, chainKey: "celo" });
     expect(a).toMatchObject({ status: "sponsored", minted: 10 });
+  });
+
+  it("parallel badge reservations never take more than the day's badge ceiling", async () => {
+    // 25 gwei: 0.005 CELO base, 0.0025 per badge. 0.02 CELO fits 6 badges in
+    // one tx, but each 3-badge tx costs 0.0125, so only one of them fits.
+    const gasPrice = 25_000_000_000n;
+    const capWei = 20_000_000_000_000_000n;
+    const got = await Promise.all(
+      [A, B, C, A].map((player) =>
+        reserveBadgeBudget(db as never, { capWei, gasPrice, player, runId: null, want: 3 }),
+      ),
+    );
+    const held = got.filter((r) => r !== null);
+    // 0.0125 is reserved first, leaving 0.0075: one more badge fits (0.0075 for 1).
+    expect(held.reduce((n, r) => n + r!.count, 0)).toBe(4);
+    const spend = await sponsorSpendToday(db as never, [], "badges");
+    expect(spend.totalWei <= capWei).toBe(true);
+  });
+
+  it("a reservation given back frees its room, a used one keeps the tx", async () => {
+    const gasPrice = 25_000_000_000n;
+    const capWei = 20_000_000_000_000_000n;
+    const r = await reserveBadgeBudget(db as never, { capWei, gasPrice, player: A, runId: null, want: 3 });
+    expect(r?.count).toBe(3);
+    await settleBadgeReservation(db as never, r!, null);
+    expect((await sponsorSpendToday(db as never, [], "badges")).totalWei).toBe(0n);
+    const r2 = await reserveBadgeBudget(db as never, { capWei, gasPrice, player: B, runId: null, want: 2 });
+    await settleBadgeReservation(db as never, r2!, { txHash: TX, count: 2 });
+    const rows = await db!.select().from(sponsoredMints).where(eq(sponsoredMints.userAddress, B));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: "badges", count: 2, txHash: TX });
+  });
+
+  it("a reservation nobody settled expires and frees its room", async () => {
+    const gasPrice = 25_000_000_000n;
+    const capWei = 12_500_000_000_000_000n; // 3 badges, exactly
+    const r = await reserveBadgeBudget(db as never, { capWei, gasPrice, player: A, runId: null, want: 3 });
+    expect(r?.count).toBe(3);
+    expect(
+      await reserveBadgeBudget(db as never, { capWei, gasPrice, player: B, runId: null, want: 3 }),
+    ).toBeNull();
+    // The request died: its row is still pending, 11 minutes later.
+    await db!
+      .update(sponsoredMints)
+      .set({ createdAt: new Date(Date.now() - 11 * 60_000) })
+      .where(eq(sponsoredMints.id, r!.id));
+    const again = await reserveBadgeBudget(db as never, { capWei, gasPrice, player: B, runId: null, want: 3 });
+    expect(again?.count).toBe(3);
+    const left = await db!.select().from(sponsoredMints).where(eq(sponsoredMints.id, r!.id));
+    expect(left).toHaveLength(0);
+  });
+
+  it("a mint sent after its reservation expired is still recorded", async () => {
+    const gasPrice = 25_000_000_000n;
+    const capWei = 12_500_000_000_000_000n; // 3 badges, exactly
+    const r = await reserveBadgeBudget(db as never, { capWei, gasPrice, player: C, runId: null, want: 3 });
+    expect(r?.count).toBe(3);
+    // The mint waited in the queue past the expiry; another reservation swept its row.
+    await db!
+      .update(sponsoredMints)
+      .set({ createdAt: new Date(Date.now() - 11 * 60_000) })
+      .where(eq(sponsoredMints.id, r!.id));
+    await reserveBadgeBudget(db as never, { capWei, gasPrice, player: A, runId: null, want: 1 });
+    expect(await db!.select().from(sponsoredMints).where(eq(sponsoredMints.id, r!.id))).toHaveLength(0);
+    // The tx went out anyway: settling records it.
+    await settleBadgeReservation(db as never, r!, { txHash: TX, count: 3 });
+    const rows = await db!.select().from(sponsoredMints).where(eq(sponsoredMints.userAddress, C));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: "badges", count: 3, txHash: TX, feeWei: r!.feeWei.toString() });
+    const spend = await sponsorSpendToday(db as never, [C], "badges");
+    expect(spend.playerWei).toBe(r!.feeWei);
   });
 });
