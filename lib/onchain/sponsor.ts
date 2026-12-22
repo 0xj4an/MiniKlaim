@@ -242,6 +242,8 @@ export async function sponsorRunHexes(
     player: Address;
     chainKey: ChainKey;
     chunkSize?: number;
+    /** Called with each tx hash as soon as it is sent, before its receipt. */
+    onSent?: (txHash: string) => void;
   },
 ): Promise<SponsorRunResult> {
   const { runId, player, chainKey } = opts;
@@ -303,6 +305,7 @@ export async function sponsorRunHexes(
     const result = await captureBatch(player, chunk, chainKey);
     let error: string | undefined;
     if (result.ok === true) {
+      opts.onSent?.(result.txHash);
       const receipt = await client
         .waitForTransactionReceipt({ hash: result.txHash, timeout: 60_000 })
         .catch((e: unknown) => {
@@ -369,6 +372,38 @@ export async function sponsorRunHexes(
   await setMintStatus(db, runId, status);
   void checkRelayerBalance(chainKey);
   return { status, minted, left, txHash };
+}
+
+export type SponsorClaimState = {
+  /** The run's blocks not on chain yet. 0: the claim is done. */
+  unminted: number;
+  mintStatus: string | null;
+  /** The last relayer tx recorded for the run's blocks, if any. */
+  txHash: string | null;
+};
+
+/**
+ * Where a run's sponsored claim stands, for a client whose POST timed out or
+ * answered 202 (B081): it polls this instead of showing an error for a claim
+ * the relayer already mined.
+ */
+export async function sponsorClaimState(db: Db, runId: string): Promise<SponsorClaimState> {
+  const [run] = await db
+    .select({ mintStatus: runs.mintStatus })
+    .from(runs)
+    .where(eq(runs.id, runId))
+    .limit(1);
+  const [{ unminted }] = await db
+    .select({ unminted: sql<number>`count(*)::int` })
+    .from(hexes)
+    .where(and(eq(hexes.runId, runId), isNull(hexes.mintedAt)));
+  const [last] = await db
+    .select({ txHash: sponsoredMints.txHash })
+    .from(sponsoredMints)
+    .where(and(eq(sponsoredMints.runId, runId), eq(sponsoredMints.kind, "hexes")))
+    .orderBy(sql`${sponsoredMints.createdAt} DESC`)
+    .limit(1);
+  return { unminted, mintStatus: run?.mintStatus ?? null, txHash: last?.txHash ?? null };
 }
 
 let lastAlertAt = 0;

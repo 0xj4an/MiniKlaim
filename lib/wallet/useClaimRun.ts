@@ -1,6 +1,14 @@
 "use client";
 
-import { fetchWithRetry, isSponsorInProgress } from "@/lib/client/netRetry";
+import {
+  fetchWithRetry,
+  isNetworkError,
+  isSponsorInProgress,
+} from "@/lib/client/netRetry";
+import {
+  postSponsorAndSettle,
+  waitForClaimSettled,
+} from "@/lib/wallet/claimSettled";
 import { useCallback } from "react";
 import { encodeFunctionData, type Address, type Hex } from "viem";
 import { useWalletClient } from "wagmi";
@@ -88,8 +96,22 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
       runId: string,
       shortfall = false,
     ): Promise<ClaimOutcome | "refused" | "player-pays"> => {
+      // Before an error is shown, ask the server whether the relayer's tx
+      // landed anyway (B081, same as useClaimAll). This path serves the
+      // home "Claim now" card and chains without a claim router.
+      const settle = async (why: string) => {
+        const w = await waitForClaimSettled(runId, chainKey, runTokenHeaders(runId));
+        log.info("sponsor answer lost; claim status read", { runId, why, ...w });
+        track("run_claim_settle_checked", {
+          why,
+          result: w.result,
+          waited_ms: w.waitedMs,
+        });
+        if (w.result === "deferred") track("claim_deferred", { path: "two_tx" });
+        return w.result;
+      };
       try {
-        const res = await fetchWithRetry(
+        const sent = await postSponsorAndSettle(
           `/api/runs/${runId}/sponsor-mint?chain=${chainKey}`,
           {
             method: "POST",
@@ -99,7 +121,25 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
               ...nativeOnlyHeaders(!walletPaysGasInToken()),
             },
           },
+          fetchWithRetry,
+          settle,
+          isNetworkError,
         );
+        if (sent.kind === "settled") {
+          return sent.result === "landed" ? "sponsored" : "deferred";
+        }
+        if (sent.kind === "unsettled") {
+          log.error("sponsored claim did not settle", { runId, status: sent.status });
+          track("run_claim_failed", { trigger: `sponsor_unsettled_${sent.status}` });
+          reportIssue("run sponsor mint did not settle", {
+            level: "warning",
+            tags: { claim: "sponsor" },
+            fingerprint: ["run-sponsor-unsettled"],
+            extra: { runId, status: sent.status },
+          });
+          return "failed";
+        }
+        const res = sent.res;
         if (await isSponsorInProgress(res)) {
           log.info("sponsor already in progress", { runId });
           return "sponsored";
@@ -145,10 +185,21 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
           runId,
           message: e instanceof Error ? e.message : String(e),
         });
-        Sentry.captureException(e, {
-          tags: { claim: "sponsor" },
-          extra: { runId },
-        });
+        // Offline after the retries and the status wait: the player's signal,
+        // not our bug (same as useClaimAll). The run stays pending.
+        if (isNetworkError(e)) {
+          reportIssue("sponsor unreachable after retries", {
+            level: "warning",
+            tags: { claim: "sponsor", network: "offline" },
+            fingerprint: ["sponsor-unreachable"],
+            extra: { runId, message: e instanceof Error ? e.message : String(e) },
+          });
+        } else {
+          Sentry.captureException(e, {
+            tags: { claim: "sponsor" },
+            extra: { runId },
+          });
+        }
         return "failed";
       }
     },

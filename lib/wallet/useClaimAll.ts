@@ -48,6 +48,7 @@ import { TOKENS } from "@/lib/tokens";
 import { useBalances } from "@/lib/wallet/useBalances";
 import { useClaimRun } from "@/lib/wallet/useClaimRun";
 import { reportDeclined, runTokenHeaders } from "@/lib/wallet/runTokens";
+import { waitForClaimSettled } from "@/lib/wallet/claimSettled";
 import {
   sponsorDeferred,
   sponsorRefusalFor,
@@ -115,29 +116,68 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
       hadBadges: boolean,
       trigger: string,
     ): Promise<ClaimAllOutcome | "badges_failed" | "refused" | "player-pays"> => {
+      // Before an error is shown, ask the server whether the relayer's tx
+      // landed anyway (B081): it can be mined while this request dies.
+      const settle = async (why: string) => {
+        const w = await waitForClaimSettled(runId, chainKey, runTokenHeaders(runId));
+        log.info("sponsor answer lost; claim status read", { runId, why, ...w });
+        track("run_claim_settle_checked", {
+          why,
+          result: w.result,
+          waited_ms: w.waitedMs,
+        });
+        return w.result;
+      };
       try {
-        const res = await fetchWithRetry(
-          `/api/runs/${runId}/sponsor-mint?chain=${chainKey}`,
-          {
-            method: "POST",
-            headers: {
-              ...runTokenHeaders(runId),
-              ...shortfallHeaders(
-                trigger === "no_balance" ||
-                  trigger === "fee_shortfall" ||
-                  trigger === "tx_error",
-              ),
-              ...nativeOnlyHeaders(!walletPaysGasInToken()),
+        let res: Response;
+        let settled: "landed" | "deferred" | null = null;
+        try {
+          res = await fetchWithRetry(
+            `/api/runs/${runId}/sponsor-mint?chain=${chainKey}`,
+            {
+              method: "POST",
+              headers: {
+                ...runTokenHeaders(runId),
+                ...shortfallHeaders(
+                  trigger === "no_balance" ||
+                    trigger === "fee_shortfall" ||
+                    trigger === "tx_error",
+                ),
+                ...nativeOnlyHeaders(!walletPaysGasInToken()),
+              },
             },
-          },
-        );
-        if (await isSponsorInProgress(res)) {
+          );
+        } catch (e) {
+          if (!isNetworkError(e)) throw e;
+          const got = await settle("offline");
+          if (got === "unknown") throw e;
+          settled = got;
+          res = new Response(null, { status: 200 });
+        }
+        // 202: the relayer's tx is out but not mined yet. 502/504 after the
+        // retries: the proxy gave up while the server may still be minting.
+        if (!settled && (res.status === 202 || res.status === 502 || res.status === 504)) {
+          const got = await settle(`http_${res.status}`);
+          if (got === "unknown") {
+            log.error("sponsored claim did not settle", { runId, status: res.status });
+            track("run_claim_failed", { trigger: `sponsor_unsettled_${res.status}` });
+            reportIssue("run sponsor mint did not settle", {
+              level: "warning",
+              tags: { claim: "sponsor" },
+              fingerprint: ["run-sponsor-unsettled"],
+              extra: { runId, status: res.status },
+            });
+            return "failed";
+          }
+          settled = got;
+        }
+        if (!settled && (await isSponsorInProgress(res))) {
           // A retry reached the server while the first call is still minting.
           log.info("sponsor already in progress", { runId });
           track("run_claim_sponsored", { had_badges: hadBadges, trigger });
           return "sponsored";
         }
-        if (sponsorWantsPlayerToPay(res.status)) {
+        if (!settled && sponsorWantsPlayerToPay(res.status)) {
           // The claim is asked of the relayer first, so this is a hand-over,
           // not a fault: the relayer is below its claim floor and the player
           // can pay, or this wallet is past today's allowance, or the relayer
@@ -155,7 +195,7 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
           });
           return "player-pays";
         }
-        const refusal = sponsorRefusalFor(res.status);
+        const refusal = settled ? null : sponsorRefusalFor(res.status);
         if (refusal) {
           // The server decided: the player can pay their own fee, this wallet
           // used today's allowance, or this client does not hold the run
@@ -200,12 +240,15 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
           });
           return "failed";
         }
-        const deferred = sponsorDeferred(
-          await res
-            .clone()
-            .json()
-            .catch(() => null),
-        );
+        const deferred =
+          settled === "deferred" ||
+          (!settled &&
+            sponsorDeferred(
+              await res
+                .clone()
+                .json()
+                .catch(() => null),
+            ));
         if (deferred) {
           log.info("sponsor claim deferred to the backlog", { runId });
           track("claim_deferred", { path: "router", trigger });

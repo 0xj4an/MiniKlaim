@@ -233,6 +233,17 @@ type EventMap = {
   run_claim_player_pays: { reason: string };
   run_claim_failed: { trigger: string };
   /**
+   * The sponsor's answer was lost (offline, 502/504) or came back as 202
+   * (tx out, not mined yet), so the client read the claim status for up to
+   * 45 s before showing an error (B081). `result` landed means the error a
+   * player used to see was false.
+   */
+  run_claim_settle_checked: {
+    why: string;
+    result: "landed" | "deferred" | "unknown";
+    waited_ms: number;
+  };
+  /**
    * One router claim, timed by step: the voucher, the relayer's answer, the
    * wallet sheet. `reached` is the last step it got to, so a claim that the
    * relayer settled stops at "sponsor".
