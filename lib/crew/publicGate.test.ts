@@ -3,11 +3,11 @@ import { CREW_PUBLIC_FROM, crewVisible } from "@/lib/crew/publicGate";
 
 const A = "0x00000000000000000000000000000000000a2001";
 const B = "0x00000000000000000000000000000000000a2002";
-const before = new Date("2027-01-03T23:59:59Z");
+const before = new Date("2026-12-20T23:59:59Z");
 
 describe("crewVisible", () => {
-  it("opens to everyone at 2027-01-04 00:00Z", () => {
-    expect(CREW_PUBLIC_FROM.toISOString()).toBe("2027-01-04T00:00:00.000Z");
+  it("opens to everyone at 2026-12-21 00:00Z", () => {
+    expect(CREW_PUBLIC_FROM.toISOString()).toBe("2026-12-21T00:00:00.000Z");
     expect(crewVisible(null, CREW_PUBLIC_FROM, "")).toBe(true);
   });
 

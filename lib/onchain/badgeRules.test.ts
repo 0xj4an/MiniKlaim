@@ -83,7 +83,7 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
   });
 
   it("ships every catalog id", () => {
-    // 56-63 are in the catalog, closed by crewBadgeGate until v1.1 and T&S.
+    // 56-63 are in the catalog; nobody qualifies until T&S reviews a crew week.
     for (const live of [56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 68, 79, 80, 100, 101, 102, 95, 96, 97, 98, 99]) {
       expect(ids).toContain(live);
     }
@@ -251,11 +251,11 @@ describe("bestWeekDays (Regular, 66)", () => {
 describe("league badge group", () => {
   it("stays hidden until the leagues open", () => {
     const ids = (d: string) => badgeGroups(new Date(d)).flatMap((g) => g.ids);
-    expect(ids("2027-01-03T23:59:59Z")).not.toContain(100);
-    expect(ids("2027-01-04T00:00:00Z")).toEqual(expect.arrayContaining([100, 101, 102]));
-    expect(ids("2027-01-10T23:59:59Z")).not.toContain(95);
-    expect(ids("2027-01-11T00:00:00Z")).toEqual(expect.arrayContaining([95, 96, 97, 98, 99]));
-    // Crew stays hidden while the crew badges are closed (no date set yet).
-    expect(ids("2030-01-01T00:00:00Z")).not.toContain(56);
+    expect(ids("2026-12-20T23:59:59Z")).not.toContain(100);
+    expect(ids("2026-12-21T00:00:00Z")).toEqual(expect.arrayContaining([100, 101, 102]));
+    expect(ids("2026-12-20T23:59:59Z")).not.toContain(95);
+    expect(ids("2026-12-21T00:00:00Z")).toEqual(expect.arrayContaining([95, 96, 97, 98, 99]));
+    // Crew badges are open (crewBadgeGate): the groups show once crews are public.
+    expect(ids("2030-01-01T00:00:00Z")).toEqual(expect.arrayContaining([56, 57, 58, 59, 60, 61, 62, 63]));
   });
 });

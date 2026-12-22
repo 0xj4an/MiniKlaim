@@ -104,9 +104,9 @@ export const BADGE_GROUPS: BadgeGroup[] = [
 
 /**
  * The groups to show now. Leagues stays hidden until the leagues open to
- * everyone (LEAGUE_PUBLIC_FROM, 2027-01-04), like the league card, and the
+ * everyone (LEAGUE_PUBLIC_FROM, 2026-12-21), like the league card, and the
  * weekly challenges ladder until the first free week (FREE_TRACK_FROM,
- * 2027-01-11).
+ * 2026-12-21).
  */
 export function badgeGroups(now: Date = new Date()): BadgeGroup[] {
   const t = now.getTime();

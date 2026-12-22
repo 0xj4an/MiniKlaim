@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/crew/read", () => ({
   playerIdOf: vi.fn(async (a: string) => (a.endsWith("1") ? "player-1" : null)),
   crewFor: vi.fn(async () => ({ crew: null, memberOf: { recruiter: "x", counted: false, memberDays: 1 } })),
-  crewLeaderboard: vi.fn(async () => ({ week: "2027-01-04", crews: [] })),
+  crewLeaderboard: vi.fn(async () => ({ week: "2026-12-21", crews: [] })),
 }));
 vi.mock("@/lib/crew/autoWeek", () => ({ ensureCrewWeek: vi.fn(async () => {}) }));
 vi.mock("@/lib/installRecord", () => ({ recordInstall: vi.fn(async () => {}) }));
@@ -25,7 +25,7 @@ async function board(address?: string) {
 describe("/api/crew and /api/crews/leaderboard", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+    vi.setSystemTime(new Date("2026-12-17T12:00:00Z"));
     vi.stubEnv("CREW_PREVIEW_ADDRESSES", A);
     hasKey.mockResolvedValue(true);
   });
@@ -57,7 +57,7 @@ describe("/api/crew and /api/crews/leaderboard", () => {
       crew: null,
       memberOf: { recruiter: "x", counted: false, memberDays: 1 },
     });
-    vi.setSystemTime(new Date("2027-01-04T00:00:00Z"));
+    vi.setSystemTime(new Date("2026-12-21T00:00:00Z"));
     expect(await (await crew(B)).json()).toEqual({ crew: null, memberOf: null });
     expect((await board()).status).toBe(200);
   });

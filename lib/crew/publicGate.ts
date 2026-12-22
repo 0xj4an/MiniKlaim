@@ -1,12 +1,13 @@
 import { previewAddresses } from "@/lib/league/publicGate";
 
 /**
- * When crews open to everyone (Engineering Lead, 2026-12-22: launch dates are
- * a date gate in the code). Before it, /api/crew and /api/crews/* answer 404
- * to anyone not in CREW_PREVIEW_ADDRESSES (comma separated, read per request;
- * empty means nobody). Referral attribution keeps working before it.
+ * When crews open to everyone. Planned for 2027-01-04; the owner opened them
+ * at once on 2026-12-22 ("solo prende todo ya"), from the crew week of
+ * 2026-12-21. Before it, /api/crew and /api/crews/* answer 404 to anyone not
+ * in CREW_PREVIEW_ADDRESSES (comma separated, read per request; empty means
+ * nobody). Referral attribution keeps working before it.
  */
-export const CREW_PUBLIC_FROM = new Date("2027-01-04T00:00:00Z");
+export const CREW_PUBLIC_FROM = new Date("2026-12-21T00:00:00Z");
 
 export function crewVisible(
   address: string | null,
