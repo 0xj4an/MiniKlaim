@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { runs } from "@/lib/db/schema";
+import { seatAfterRun } from "@/lib/league/read";
 import { createLogger } from "@/lib/logger";
 import { RUN_TOKEN_HEADER, runTokenMatches } from "@/lib/onchain/sponsorRules";
 import { declaredPending } from "@/lib/runs/lateClaims";
@@ -117,6 +118,10 @@ export async function PATCH(
   if ((mode === "train" || mode === "plane") && updated.hexesClaimed > 0) {
     await watchFastTravel(updated.userAddress, id, mode, updated.hexesClaimed);
   }
+
+  // Seat a first run of the week in the league without holding the answer;
+  // seatAfterRun never throws.
+  void seatAfterRun(updated.userAddress);
 
   log.info("run finished", {
     id: updated.id,

@@ -14,7 +14,7 @@
   --mk-font-display: var(--font-barlow-condensed), "Roboto Condensed", system-ui, sans-serif;
   --mk-font-body: var(--font-barlow), system-ui, Roboto, sans-serif;
   /* App states (added 2026-12-22 for the rollout; same look, named so dark works) */
-  --mk-well: #e9edf1; --mk-orange-text: #b83c0c; --mk-danger: #b42318; --mk-stop: #dc2626; --mk-stop-deep: #991b1b; --mk-reto-tint: #efe9fb; --mk-reto-text: #4a2a9c; --mk-guard-tint: #e3f5ee; --mk-guard-text: #0a5c44; --mk-rival-tint: #fbe5ee; --mk-silver: #c9d1da; --mk-silver-deep: #1b2140; --mk-bronze: #e8b48f; --mk-bronze-deep: #1b2140; --mk-top-1: #2d6be0; --mk-top-2: #7a45e0; --mk-top-3: #0e8fa6; --mk-top-4: #b07a0a; --mk-top-5: #4b8b1f; --mk-top-6: #8a5a3c; --mk-top-7: #1f86c9; --mk-top-8: #5b4fa8; --mk-top-9: #a23e48; --mk-top-10: #4e6a85;
+  --mk-well: #e9edf1; --mk-orange-text: #b83c0c; --mk-danger: #b42318; --mk-stop: #dc2626; --mk-stop-deep: #991b1b; --mk-reto-tint: #efe9fb; --mk-reto-text: #4a2a9c; --mk-guard-tint: #e3f5ee; --mk-guard-text: #0a5c44; --mk-rival-tint: #fbe5ee; --mk-silver: #c9d1da; --mk-silver-deep: #1b2140; --mk-bronze: #e8b48f; --mk-bronze-deep: #1b2140; --mk-diamond: #a9dcf5; --mk-diamond-deep: #1b2140; --mk-novice: #e9edf1; --mk-top-1: #2d6be0; --mk-top-2: #7a45e0; --mk-top-3: #0e8fa6; --mk-top-4: #b07a0a; --mk-top-5: #4b8b1f; --mk-top-6: #8a5a3c; --mk-top-7: #1f86c9; --mk-top-8: #5b4fa8; --mk-top-9: #a23e48; --mk-top-10: #4e6a85;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -24,7 +24,7 @@
     --mk-warn: #33290f; --mk-warn-text: #ffd27a; --mk-warn-edge: #6b5420;
     --mk-map: #121829; --mk-grid: #263049; --mk-road: #1c2338; --mk-block-edge: #0f1424; --mk-block-drop: #7a2506;
     --mk-ink: #eef1f7; --mk-on-ink: #1b2140; --mk-ink-drop: #8790ab; --mk-me-tint: #3a2320; --mk-rival-fill: 0.28;
-    --mk-well: #141a2e; --mk-orange-text: #ff7a45; --mk-danger: #ff8a80; --mk-stop: #dc2626; --mk-stop-deep: #7f1414; --mk-reto-tint: #2a2147; --mk-reto-text: #c9b6ff; --mk-guard-tint: #12302a; --mk-guard-text: #6fe0b9; --mk-rival-tint: #3a1a2a; --mk-silver: #c9d1da; --mk-silver-deep: #8790ab; --mk-bronze: #e8b48f; --mk-bronze-deep: #9a5a2e; --mk-top-1: #5b8ef0; --mk-top-2: #a07cf0; --mk-top-3: #3bc0d6; --mk-top-4: #d9a53a; --mk-top-5: #7dbf4a; --mk-top-6: #c08a68; --mk-top-7: #5ab4ee; --mk-top-8: #8c82d6; --mk-top-9: #d27079; --mk-top-10: #8aa3bc;
+    --mk-well: #141a2e; --mk-orange-text: #ff7a45; --mk-danger: #ff8a80; --mk-stop: #dc2626; --mk-stop-deep: #7f1414; --mk-reto-tint: #2a2147; --mk-reto-text: #c9b6ff; --mk-guard-tint: #12302a; --mk-guard-text: #6fe0b9; --mk-rival-tint: #3a1a2a; --mk-silver: #c9d1da; --mk-silver-deep: #8790ab; --mk-bronze: #e8b48f; --mk-bronze-deep: #9a5a2e; --mk-diamond: #a9dcf5; --mk-diamond-deep: #5a8fad; --mk-novice: #3a4670; --mk-top-1: #5b8ef0; --mk-top-2: #a07cf0; --mk-top-3: #3bc0d6; --mk-top-4: #d9a53a; --mk-top-5: #7dbf4a; --mk-top-6: #c08a68; --mk-top-7: #5ab4ee; --mk-top-8: #8c82d6; --mk-top-9: #d27079; --mk-top-10: #8aa3bc;
     color-scheme: dark;
   }
 }
@@ -34,7 +34,7 @@
   --mk-warn: #33290f; --mk-warn-text: #ffd27a; --mk-warn-edge: #6b5420;
   --mk-map: #121829; --mk-grid: #263049; --mk-road: #1c2338; --mk-block-edge: #0f1424; --mk-block-drop: #7a2506;
   --mk-ink: #eef1f7; --mk-on-ink: #1b2140; --mk-ink-drop: #8790ab; --mk-me-tint: #3a2320; --mk-rival-fill: 0.28;
-  --mk-well: #141a2e; --mk-orange-text: #ff7a45; --mk-danger: #ff8a80; --mk-stop: #dc2626; --mk-stop-deep: #7f1414; --mk-reto-tint: #2a2147; --mk-reto-text: #c9b6ff; --mk-guard-tint: #12302a; --mk-guard-text: #6fe0b9; --mk-rival-tint: #3a1a2a; --mk-silver: #c9d1da; --mk-silver-deep: #8790ab; --mk-bronze: #e8b48f; --mk-bronze-deep: #9a5a2e; --mk-top-1: #5b8ef0; --mk-top-2: #a07cf0; --mk-top-3: #3bc0d6; --mk-top-4: #d9a53a; --mk-top-5: #7dbf4a; --mk-top-6: #c08a68; --mk-top-7: #5ab4ee; --mk-top-8: #8c82d6; --mk-top-9: #d27079; --mk-top-10: #8aa3bc;
+  --mk-well: #141a2e; --mk-orange-text: #ff7a45; --mk-danger: #ff8a80; --mk-stop: #dc2626; --mk-stop-deep: #7f1414; --mk-reto-tint: #2a2147; --mk-reto-text: #c9b6ff; --mk-guard-tint: #12302a; --mk-guard-text: #6fe0b9; --mk-rival-tint: #3a1a2a; --mk-silver: #c9d1da; --mk-silver-deep: #8790ab; --mk-bronze: #e8b48f; --mk-bronze-deep: #9a5a2e; --mk-diamond: #a9dcf5; --mk-diamond-deep: #5a8fad; --mk-novice: #3a4670; --mk-top-1: #5b8ef0; --mk-top-2: #a07cf0; --mk-top-3: #3bc0d6; --mk-top-4: #d9a53a; --mk-top-5: #7dbf4a; --mk-top-6: #c08a68; --mk-top-7: #5ab4ee; --mk-top-8: #8c82d6; --mk-top-9: #d27079; --mk-top-10: #8aa3bc;
   color-scheme: dark;
 }
 /* Edge rule. Light: ink edge + ink drop on cards, buttons, sun pieces and own blocks.

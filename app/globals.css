@@ -110,6 +110,9 @@ html {
   --mk-reto-drop: #4a2a9c;
   --mk-alert-drop: var(--mk-rival);
   --mk-sun-drop: var(--mk-edge);
+  --mk-tier-edge: var(--mk-edge);
+  /* 1 in dark: colored tier tokens drop on their own deep shade there. */
+  --mk-tier-drop: 0;
   /* MapLibre attribution: its own white box in light, tokens in dark. */
   --mk-attrib-bg: #fff;
   --mk-attrib-text: #000;
@@ -122,6 +125,8 @@ html {
     --mk-reto-drop: #4a2a9c;
     --mk-alert-drop: var(--mk-drop);
     --mk-sun-drop: var(--mk-sun-deep);
+    --mk-tier-edge: transparent;
+    --mk-tier-drop: 1;
     --mk-attrib-bg: var(--mk-surface);
     --mk-attrib-text: var(--mk-sub);
     --mk-attrib-icon: invert(1);
@@ -133,6 +138,8 @@ html {
   --mk-reto-drop: #4a2a9c;
   --mk-alert-drop: var(--mk-drop);
   --mk-sun-drop: var(--mk-sun-deep);
+  --mk-tier-edge: transparent;
+  --mk-tier-drop: 1;
   --mk-attrib-bg: var(--mk-surface);
   --mk-attrib-text: var(--mk-sub);
   --mk-attrib-icon: invert(1);

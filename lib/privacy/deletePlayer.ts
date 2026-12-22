@@ -45,6 +45,7 @@ export type DeletedTable =
   | "hex_actions"
   | "hexes"
   | "runs"
+  | "league_members"
   | "link_codes"
   | "owner_key_challenges"
   | "player_wallets"
@@ -102,6 +103,9 @@ async function plan(sql: Sql, address: string): Promise<DeletionPlan> {
     hex_actions: await count(sql`SELECT count(*) AS n FROM hex_actions WHERE lower(player_key) = ANY(${a})`),
     hexes: await count(sql`SELECT count(*) AS n FROM hexes WHERE lower(owner_address) = ANY(${a})`),
     runs: await count(sql`SELECT count(*) AS n FROM runs WHERE lower(user_address) = ANY(${a})`),
+    // League rows are keyed by the player id, or by the wallet without one.
+    league_members: await count(sql`SELECT count(*) AS n FROM league_members
+          WHERE member_key = ANY(${playerId ? [...a, playerId] : a})`),
     link_codes: playerId
       ? await count(sql`SELECT count(*) AS n FROM link_codes WHERE player_id = ${playerId}`)
       : 0,
@@ -170,6 +174,9 @@ export async function deletePlayer(
     deleted.hex_actions = (await t`DELETE FROM hex_actions WHERE lower(player_key) = ANY(${a})`).count;
     deleted.hexes = (await t`DELETE FROM hexes WHERE lower(owner_address) = ANY(${a})`).count;
     deleted.runs = (await t`DELETE FROM runs WHERE lower(user_address) = ANY(${a})`).count;
+    deleted.league_members = (
+      await t`DELETE FROM league_members WHERE member_key = ANY(${p.playerId ? [...a, p.playerId] : a})`
+    ).count;
     deleted.owner_key_challenges = (
       await t`DELETE FROM owner_key_challenges WHERE lower(address) = ANY(${a})`
     ).count;

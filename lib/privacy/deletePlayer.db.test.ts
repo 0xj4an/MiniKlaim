@@ -38,7 +38,10 @@ const HEX = (n: number) => `8c2a1072b59f${n}ff`;
 const CH_OPEN = "b053-open";
 const CH_PAID = "b053-paid";
 
+const LEAGUE_WEEK = "2032-01-05";
+
 async function clean() {
+  await client!`DELETE FROM league_weeks WHERE week_start = ${LEAGUE_WEEK}`;
   await db!.delete(challengeEntries).where(inArray(challengeEntries.challengeId, [CH_OPEN, CH_PAID]));
   await db!.delete(challenges).where(inArray(challenges.id, [CH_OPEN, CH_PAID]));
   await db!.delete(flightSnapshots).where(inArray(flightSnapshots.runId, RUNS));
@@ -112,6 +115,12 @@ async function seed() {
     blockNumber: 1,
     enteredAt: t,
   });
+  // A league week with the player (by player id) and B (by wallet).
+  await client!`INSERT INTO league_weeks (week_start) VALUES (${LEAGUE_WEEK})`;
+  const [g] = await client!`INSERT INTO league_groups (week_start, level, level_rank, idx, position)
+    VALUES (${LEAGUE_WEEK}, 'single', 0, 1, 0) RETURNING id`;
+  await client!`INSERT INTO league_members (week_start, member_key, group_id)
+    VALUES (${LEAGUE_WEEK}, ${PA}, ${g.id}), (${LEAGUE_WEEK}, ${B}, ${g.id})`;
 }
 
 describe.skipIf(!db)("deletePlayer (database)", () => {
@@ -136,6 +145,7 @@ describe.skipIf(!db)("deletePlayer (database)", () => {
       hex_actions: 1,
       hexes: 2,
       runs: 2,
+      league_members: 1,
       link_codes: 1,
       owner_key_challenges: 0,
       player_wallets: 2,
@@ -151,7 +161,7 @@ describe.skipIf(!db)("deletePlayer (database)", () => {
   it("a real run erases the player across wallets and leaves everyone else alone", async () => {
     const res = await deletePlayer(client!, A1, { execute: true });
     expect(res.executed).toBe(true);
-    expect(res.deleted).toMatchObject({ hexes: 2, runs: 2, users: 2, players: 1, player_wallets: 2 });
+    expect(res.deleted).toMatchObject({ hexes: 2, runs: 2, league_members: 1, users: 2, players: 1, player_wallets: 2 });
     // Their blocks are free again; B keeps theirs.
     const left = await db!.select({ h3: hexes.h3Id }).from(hexes).where(inArray(hexes.h3Id, [HEX(1), HEX(2), HEX(3)]));
     expect(left.map((h) => h.h3)).toEqual([HEX(3)]);
