@@ -22,6 +22,7 @@ const RUN = "00000000-0000-4000-8000-00000000f117";
 // B025 rule 7: an earlier run of the same player, proved by another aircraft.
 const PLAYER = "0x00000000000000000000000000000000000f2025";
 const RUN_PREV = "00000000-0000-4000-8000-00000000f118";
+const OTHER_WALLET = "0x00000000000000000000000000000000000f2026";
 const T = new Date("2026-12-11T15:00:00Z");
 const at = (min: number) => new Date(T.getTime() + min * 60_000);
 // Medellin (MDE) to Bogota (BOG): about 215 km.
@@ -259,7 +260,8 @@ describe.skipIf(!db)("one aircraft per trip (database, B025 rule 7)", () => {
       now: at(3),
       kmh: 760,
       bearing: null,
-      player: PLAYER,
+      // The run's own wallet first; the earlier run belongs to the other linked wallet in one case.
+      player: [OTHER_WALLET, PLAYER],
       sources: [src],
     });
 
@@ -310,6 +312,24 @@ describe.skipIf(!db)("one aircraft per trip (database, B025 rule 7)", () => {
       hexes: { aaaaaa: plane({ ...BOG, hex: "aaaaaa", onGround: true, at: at(3) }) },
     });
     expect(await batch(src)).toMatchObject({ capture: true, proof: { hex: "bbbbbb" } });
+  });
+
+  it("sees the other aircraft on any linked wallet, not only this one", async () => {
+    // The earlier proof is on PLAYER; a check passing only OTHER_WALLET does not see it.
+    const alone = await checkAirborneBatch(db!, {
+      runId: RUN,
+      proof: null,
+      end: MID,
+      crossed: at(3),
+      now: at(3),
+      kmh: 760,
+      bearing: null,
+      player: [OTHER_WALLET],
+      sources: [live("bbbbbb")],
+    });
+    expect(alone).toMatchObject({ capture: true });
+    resetFlightCache();
+    expect(await batch(live("bbbbbb"))).toMatchObject({ capture: false, reason: "other-aircraft" });
   });
 
   it("more than 3 h later is a new trip", async () => {

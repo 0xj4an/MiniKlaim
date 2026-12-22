@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNotNull, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { flightSnapshots, runs } from "@/lib/db/schema";
 import {
@@ -172,8 +172,11 @@ export async function checkAirborneBatch(
     now: Date;
     kmh: number | null;
     bearing: number | null;
-    /** The run's player, for rule 7 (one aircraft per trip). Without it rule 7 is skipped. */
-    player?: string;
+    /**
+     * Every wallet of the run's player (player_wallets), for rule 7 (one
+     * aircraft per trip). Without it rule 7 is skipped.
+     */
+    player?: string[];
     /** The phone's altitude at the fix, once the client sends it (rule 5). */
     phone?: PhoneAltitude | null;
     sources?: FlightSource[];
@@ -221,7 +224,7 @@ export async function checkAirborneBatch(
     if (proof?.hex === match.hex) {
       return { capture: true, by: "live", reason: "proved", proof, source: near.source, aircraft: near.aircraft.length };
     }
-    if (params.player && (await otherTripInFlight(database, params.player, params.runId, match.hex, params.now, sources))) {
+    if (params.player?.length && (await otherTripInFlight(database, params.player, params.runId, match.hex, params.now, sources))) {
       return { capture: false, by: "none", reason: "other-aircraft", proof, source: near.source, aircraft: near.aircraft.length };
     }
     return {
@@ -276,7 +279,7 @@ export async function checkAirborneBatch(
     const flew = !a.onGround || distanceKm(origin, dest) > MOVED_KM;
     if (flew && inFlightEnvelope(origin, dest, point)) {
       if (
-        params.player &&
+        params.player?.length &&
         (await otherTripInFlight(database, params.player, params.runId, a.hex, params.now, sources))
       ) {
         return { capture: false, by: "none", reason: "other-aircraft", proof, source: found.source, candidates: candidates.length };
@@ -309,7 +312,8 @@ export async function checkAirborneBatch(
 }
 
 /**
- * B025 rule 7, one aircraft per trip. True when another of this player's runs
+ * B025 rule 7, one aircraft per trip. True when another run of this player
+ * (any of their linked wallets)
  * was proved by a different aircraft within SAME_TRIP_MS and nothing shows
  * that aircraft landed since: neither a ground snapshot of the player's runs
  * with it on the ground, nor a live lookup finding it on the ground now. A
@@ -317,19 +321,21 @@ export async function checkAirborneBatch(
  */
 export async function otherTripInFlight(
   database: Db,
-  player: string,
+  wallets: string[],
   runId: string,
   hex: string,
   now: Date,
   sources: FlightSource[] = FLIGHT_SOURCES,
 ): Promise<boolean> {
+  const addresses = [...new Set(wallets.map((w) => w.toLowerCase()))];
+  if (addresses.length === 0) return false;
   const since = new Date(now.getTime() - SAME_TRIP_MS);
   const rows = await database
     .select({ proof: runs.flightProof, startedAt: runs.startedAt, lastClaimAt: runs.lastClaimAt })
     .from(runs)
     .where(
       and(
-        eq(runs.userAddress, player.toLowerCase()),
+        inArray(runs.userAddress, addresses),
         ne(runs.id, runId),
         isNotNull(runs.flightProof),
         gte(sql`coalesce(${runs.lastClaimAt}, ${runs.startedAt})`, since),
@@ -351,7 +357,7 @@ export async function otherTripInFlight(
       .innerJoin(runs, eq(runs.id, flightSnapshots.runId))
       .where(
         and(
-          eq(runs.userAddress, player.toLowerCase()),
+          inArray(runs.userAddress, addresses),
           gte(flightSnapshots.at, other.at),
           sql`${flightSnapshots.aircraft} @> ${JSON.stringify([{ hex: other.hex, onGround: true }])}::jsonb`,
         ),
