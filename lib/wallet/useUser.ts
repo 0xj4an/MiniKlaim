@@ -49,9 +49,15 @@ export function useUser(address: string | null): UseUser {
       }
       setIsLoading(true);
       try {
-        const res = await fetch(
-          `/api/users/${address.toLowerCase()}?chain=${chainKey}`,
-        );
+        // A 503 means the server ran out of time, not that there is no
+        // player: ask again a couple of times, and never read it as
+        // { user: null } (that would offer a first name to a named player).
+        let res = await fetch(`/api/users/${address.toLowerCase()}?chain=${chainKey}`);
+        for (let i = 0; res.status === 503 && i < 2 && !cancelled; i++) {
+          await new Promise((r) => setTimeout(r, 3_000));
+          res = await fetch(`/api/users/${address.toLowerCase()}?chain=${chainKey}`);
+        }
+        if (!res.ok) throw new Error(`status ${res.status}`);
         const data = (await res.json()) as { user: User | null };
         if (!cancelled) setUser(data.user);
         setPersonUsername(data.user?.username);
