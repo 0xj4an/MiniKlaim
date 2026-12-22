@@ -1,11 +1,8 @@
 "use client";
 
 import { useLocale } from "@/lib/i18n";
-import {
-  type MoveMode,
-  moveModeIcon,
-  moveModeLabelKey,
-} from "@/lib/runs/moveMode";
+import { Icon } from "@/app/Icon";
+import { type MoveMode, moveModeLabelKey } from "@/lib/runs/moveMode";
 
 /** How the run was done (foot, bike, car, plane), as an icon with a label for screen readers. */
 export function MoveModeIcon({
@@ -27,9 +24,7 @@ export function MoveModeIcon({
       aria-label={label}
       role="img"
     >
-      <span aria-hidden className="text-sm leading-none">
-        {moveModeIcon(mode)}
-      </span>
+      <Icon name={mode} className="h-4 w-4" />
       {showLabel && <span>{label}</span>}
     </span>
   );

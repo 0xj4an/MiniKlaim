@@ -197,6 +197,11 @@ type EventMap = {
   };
   run_claim_sponsored: { had_badges: boolean; trigger: string };
   /**
+   * Over today's sponsor ceiling the claim is kept and minted later by the
+   * backlog (B071). Shown as "Minting tomorrow", never as a failure.
+   */
+  claim_deferred: { path: "router" | "two_tx"; trigger?: string };
+  /**
    * The relayer was asked first and handed the claim back, so the player paid
    * after all. `reason` is the server's: `player_can_pay` (the relayer is
    * below its claim floor), `daily_cap` (this wallet's allowance), or an HTTP
@@ -293,6 +298,10 @@ type EventMap = {
    * for a rename or link code; before 22 Dec 2026 every load asked.
    */
   owner_key_refused: { run_tokens: number; trigger: "load" | "action" };
+  /** "Prove this phone" (B063c). Trust and Safety watches these. */
+  owner_key_rekey_started: { chain: string };
+  owner_key_rekeyed: { had_key: boolean; chain: string };
+  owner_key_rekey_failed: { reason: string; status?: number };
   batch_claim_network_error: {
     count: number;
     error: string;
@@ -370,7 +379,14 @@ type EventMap = {
   challenge_opened: { challenge: string; pending_result: boolean };
   // Support form (in-app form posted to /api/support).
   support_form_opened: { source?: "direct_link" };
-  support_sent: { topic: string; chars: number; screenshot: boolean };
+  support_sent: {
+    topic: string;
+    chars: number;
+    screenshot: boolean;
+    has_wallet: boolean;
+    /** The id in the ticket's subject, so the mail leads to the player's events. */
+    ticket: string;
+  };
   support_failed: { status: number };
   // "Mint your blocks as NFTs" (Hexes v2).
   nft_mint_started: { count: number };
@@ -613,6 +629,11 @@ type EventMap = {
 
   // Misc.
   locale_toggled: { from: "en" | "es"; to: "en" | "es" };
+  /** Tu > Ajustes > Apariencia. */
+  theme_changed: {
+    from: "auto" | "light" | "dark";
+    to: "auto" | "light" | "dark";
+  };
   share_button_pressed: {
     surface: "run_summary" | "profile";
     channel?: "x" | "facebook" | "instagram";
@@ -762,7 +783,17 @@ export function syncClientContext(): void {
   posthog.register({
     wallet_host: clientWalletHost(),
     pathname: window.location.pathname,
+    ...(themeResolved ? { theme_resolved: themeResolved } : {}),
   });
+}
+
+// The theme the player sees (light or dark), as a super property so every
+// event says who plays dark. Kept here until analytics initializes.
+let themeResolved: "light" | "dark" | null = null;
+
+export function setThemeSuperProperty(theme: "light" | "dark"): void {
+  themeResolved = theme;
+  if (initialized) posthog.register({ theme_resolved: theme });
 }
 
 /**
@@ -901,6 +932,11 @@ export function setPersonUsername(username: string | null | undefined): void {
 export function trackOnLeave<E extends EventName>(event: E, properties: EventMap[E]): void {
   if (!initialized) return;
   posthog.capture(event, properties, { transport: "sendBeacon", send_instantly: true });
+}
+
+/** The id PostHog knows this phone by: the wallet once identified. */
+export function analyticsId(): string | null {
+  return initialized ? posthog.get_distinct_id() || null : null;
 }
 
 /** The PostHog session, so a Sentry error can be matched to its replay. */

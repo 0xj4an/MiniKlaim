@@ -54,7 +54,7 @@ export function TerritoryMini({
         <path
           d={cell(W / 2, H / 2, 13)}
           fill="none"
-          stroke="var(--color-zinc-400)"
+          stroke="var(--mk-sub)"
           strokeWidth="1.4"
           strokeDasharray="3 3"
         />
@@ -63,9 +63,9 @@ export function TerritoryMini({
           <path
             key={i}
             d={cell(x, y, Math.max(1.2, radius - 0.5))}
-            fill="var(--color-mine)"
+            fill="var(--mk-orange)"
             fillOpacity="0.55"
-            stroke="var(--color-mine)"
+            stroke="var(--mk-orange)"
             strokeWidth={radius > 3 ? 0.8 : 0.5}
           />
         ))

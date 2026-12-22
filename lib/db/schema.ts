@@ -95,6 +95,32 @@ export const users = pgTable("users", {
     .defaultNow(),
 });
 
+// One-time challenges for re-keying a wallet by an onchain proof
+// (lib/ownerKeyRekey.ts). secretHash is sha256 of a secret the phone keeps
+// until it redeems; usedAt is set once, in the same transaction that
+// replaces users.owner_key_hash.
+export const ownerKeyChallenges = pgTable(
+  "owner_key_challenges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    address: text("address").notNull(),
+    chainId: integer("chain_id").notNull(),
+    secretHash: text("secret_hash").notNull(),
+    ip: text("ip"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    txHash: text("tx_hash"),
+    hadKey: boolean("had_key"),
+  },
+  (t) => [
+    index("owner_key_challenges_address_idx").on(t.address, t.createdAt),
+    index("owner_key_challenges_ip_idx").on(t.ip, t.createdAt),
+  ],
+);
+
 export const runs = pgTable(
   "runs",
   {
@@ -114,10 +140,13 @@ export const runs = pgTable(
     // queue size the phone declared at /finish (null: none declared);
     // lateClaims counts blocks taken late; lateAfterClose those of them that
     // landed after a challenge this run counts for had closed, which the
-    // challenge then leaves out.
+    // challenge then leaves out. lateRefused counts late blocks refused one
+    // by one as crossed outside the run (late-crossing), so a player who
+    // keeps sending blocks from outside their runs shows up per wallet.
     lateAllowance: integer("late_allowance"),
     lateClaims: integer("late_claims").notNull().default(0),
     lateAfterClose: integer("late_after_close").notNull().default(0),
+    lateRefused: integer("late_refused").notNull().default(0),
     // IANA zone the phone reported when this run started. The streak cuts
     // this run's day in it, so a later trip does not move past days. Null
     // for runs from before 17 Nov 2026 that had no saved zone, and from

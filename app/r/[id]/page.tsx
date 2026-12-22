@@ -45,7 +45,7 @@ export default async function RunPage({
       <header className="flex items-center justify-between">
         <Link
           href="/"
-          className="mk-tile px-3 py-1.5 text-sm font-semibold text-zinc-900"
+          className="mk-tile px-3 py-1.5 text-sm font-semibold text-mk-text"
         >
           MiniKlaim
         </Link>
@@ -57,24 +57,24 @@ export default async function RunPage({
         <p className="mk-title text-[1.75rem]">
           {card.username ? (
             <Link href={`/p/${card.username}`}>
-              <span className="text-zinc-500">@</span>
+              <span className="text-mk-sub">@</span>
               {card.username}
             </Link>
           ) : (
             t("r.player")
           )}
         </p>
-        <p className="mt-4 text-7xl font-extrabold text-orange-700">
+        <p className="mt-4 text-7xl font-extrabold text-mk-orange-text">
           {card.hexesClaimed.toLocaleString("en-US")}
         </p>
-        <p className="text-base font-semibold text-zinc-800">
+        <p className="text-base font-semibold text-mk-text">
           {card.hexesClaimed === 1 ? t("r.blocks.one") : t("r.blocks")}
         </p>
-        <p className="mt-3 text-sm text-zinc-600">{statsLine(card)}</p>
-        {place && <p className="text-sm text-zinc-500">{place}</p>}
+        <p className="mt-3 text-sm text-mk-sub">{statsLine(card)}</p>
+        {place && <p className="text-sm text-mk-sub">{place}</p>}
       </div>
 
-      <p className="text-center text-sm text-zinc-600">{t("r.tagline")}</p>
+      <p className="text-center text-sm text-mk-sub">{t("r.tagline")}</p>
       <PlayCta
         page="run"
         className="mk-btn mx-auto px-6"
