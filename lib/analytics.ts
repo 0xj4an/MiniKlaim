@@ -232,6 +232,10 @@ type EventMap = {
    */
   run_claim_player_pays: { reason: string };
   run_claim_failed: { trigger: string };
+  /** The relayer's tx was sent but not mined within the 45 s wait (B084). */
+  run_claim_confirming: { had_badges: boolean; trigger: string };
+  /** claim-all/voucher needed more than one ask (202 pending, 5xx, lost). */
+  run_claim_voucher_waited: { tries: number; waited_ms: number; status: number };
   /**
    * The sponsor's answer was lost (offline, 502/504) or came back as 202
    * (tx out, not mined yet), so the client read the claim status for up to
