@@ -39,7 +39,7 @@ export function LeagueCard({
   showResult?: boolean;
 }) {
   const { t } = useLocale();
-  const { card, board } = useLeague(address);
+  const { card, board, hidden } = useLeague(address);
   const [preview] = useState(leaguePreviewOn);
   const left = useTimeLeft(card.state === "ok" ? card.data?.group.week.endsAt : undefined);
   const data = card.state === "ok" ? card.data : null;
@@ -59,7 +59,10 @@ export function LeagueCard({
 
   return (
     <>
-      {address && showResult && <LeagueResultSheet address={address} preview={preview} />}
+      {/* Only once /api/league/me answered and leagues are open to them. */}
+      {address && showResult && card.state === "ok" && !hidden && (
+        <LeagueResultSheet address={address} preview={preview} />
+      )}
       {show && data && (
         <Link
           href="/league?from=card"

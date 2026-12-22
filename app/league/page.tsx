@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { HomeLink } from "@/app/HomeLink";
 import { Icon } from "@/app/Icon";
@@ -34,7 +35,12 @@ export default function LeaguePage() {
   const { t, locale } = useLocale();
   const { address } = useWallet();
   const [reload, setReload] = useState(0);
-  const { card, board } = useLeague(address ?? null, reload);
+  const { card, board, hidden } = useLeague(address ?? null, reload);
+  const router = useRouter();
+  // Leagues not open to this player yet: there is no screen to show.
+  useEffect(() => {
+    if (hidden) router.replace("/");
+  }, [hidden, router]);
   const [preview] = useState(leaguePreviewOn);
   const data = card.state === "ok" ? card.data : null;
   const left = useTimeLeft(data?.group.week.endsAt);
@@ -80,7 +86,7 @@ export default function LeaguePage() {
         </div>
       )}
 
-      {(!address || (card.state === "ok" && !visible)) && (
+      {(!address || (card.state === "ok" && !visible && !hidden)) && (
         <p className="mk-flat px-4 py-5 text-center text-sm text-mk-sub">{t("league.empty")}</p>
       )}
 
