@@ -37,6 +37,14 @@ export type BadgeStats = {
    * per week across linked wallets (lib/freeTrack/store.ts): badges 95-99.
    */
   freeWeeksCompleted: number;
+  /**
+   * Crew (B016/B019, lib/crew via lib/onchain/crewBadges.ts): invited
+   * friends counted, the crew's clean blocks, and 1 for a counted member.
+   * Zero while the crew badges are closed (crewBadgeGate.ts).
+   */
+  countedRecruits: number;
+  crewBlocks: number;
+  crewMember: number;
 };
 
 type Metric = keyof BadgeStats;
@@ -174,6 +182,15 @@ export const BADGE_RULES: ReadonlyArray<
   ["champion", "freeWeeksCompleted", 12],
   ["hallOfFame", "freeWeeksCompleted", 26],
   ["immortal", "freeWeeksCompleted", 52],
+  // B019 crew: friends counted 1/3/10/25, crew blocks 500/2k/10k, member.
+  ["recruiter", "countedRecruits", 1],
+  ["captain", "countedRecruits", 3],
+  ["commander", "countedRecruits", 10],
+  ["general", "countedRecruits", 25],
+  ["squad", "crewBlocks", 500],
+  ["company", "crewBlocks", 2_000],
+  ["legion", "crewBlocks", 10_000],
+  ["recruit", "crewMember", 1],
 ];
 
 /** Badge IDs these stats qualify for. */

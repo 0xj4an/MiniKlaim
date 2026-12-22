@@ -21,6 +21,9 @@ const zero: BadgeStats = {
   fairConquests: 0,
   leaguePodiums: 0,
   freeWeeksCompleted: 0,
+  countedRecruits: 0,
+  crewBlocks: 0,
+  crewMember: 0,
   countryCount: 0,
   streak: 0,
   bestWeekBigRunDays: 0,
@@ -79,13 +82,9 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
     expect(grouped.sort((a, b) => a - b)).toEqual([...ids].sort((a, b) => a - b));
   });
 
-  it("ships only the ungated ids", () => {
-    // 56-63 ship with crew (B019).
-    for (const gated of [56, 57, 58, 59, 60, 61, 62, 63]) {
-      expect(ids).not.toContain(gated);
-      expect(BADGE_META[gated]).toBeUndefined();
-    }
-    for (const live of [64, 65, 66, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 68, 79, 80, 100, 101, 102, 95, 96, 97, 98, 99]) {
+  it("ships every catalog id", () => {
+    // 56-63 are in the catalog, closed by crewBadgeGate until v1.1 and T&S.
+    for (const live of [56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 68, 79, 80, 100, 101, 102, 95, 96, 97, 98, 99]) {
       expect(ids).toContain(live);
     }
   });
@@ -98,6 +97,17 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
     expect(at({ freeWeeksCompleted: 4 })).toEqual(expect.arrayContaining([95, 96]));
     expect(at({ freeWeeksCompleted: 51 })).not.toContain(99);
     expect(at({ freeWeeksCompleted: 52 })).toEqual(expect.arrayContaining([95, 96, 97, 98, 99]));
+  });
+
+  it("crew badges read recruits, crew blocks and membership", () => {
+    const at = (s: Partial<BadgeStats>) => eligibleFromStats({ ...zero, ...s }).map(Number);
+    expect(at({ countedRecruits: 1 })).toContain(56);
+    expect(at({ countedRecruits: 24 })).not.toContain(59);
+    expect(at({ countedRecruits: 25 })).toEqual(expect.arrayContaining([56, 57, 58, 59]));
+    expect(at({ crewBlocks: 499 })).not.toContain(60);
+    expect(at({ crewBlocks: 10_000 })).toEqual(expect.arrayContaining([60, 61, 62]));
+    expect(at({ crewMember: 0 })).not.toContain(63);
+    expect(at({ crewMember: 1 })).toContain(63);
   });
 
   it("league podium badges unlock at 1, 5 and 20 podiums", () => {
@@ -186,6 +196,9 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       fairConquests: 2_600,
       leaguePodiums: 5,
       freeWeeksCompleted: 4,
+      countedRecruits: 0,
+      crewBlocks: 0,
+      crewMember: 0,
     };
     // After the leagues and the free track open, so 95-102 are listed (badgeGroups).
     const fromCatalog = evaluateBadges(s, "en", new Date("2027-01-11T00:00:00Z"))
@@ -208,6 +221,9 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       fairConquests: 2_600,
       leaguePodiums: 5,
       freeWeeksCompleted: 4,
+      countedRecruits: 0,
+      crewBlocks: 0,
+      crewMember: 0,
     })
       .map(Number)
       .sort((a, b) => a - b);
@@ -239,5 +255,7 @@ describe("league badge group", () => {
     expect(ids("2027-01-04T00:00:00Z")).toEqual(expect.arrayContaining([100, 101, 102]));
     expect(ids("2027-01-10T23:59:59Z")).not.toContain(95);
     expect(ids("2027-01-11T00:00:00Z")).toEqual(expect.arrayContaining([95, 96, 97, 98, 99]));
+    // Crew stays hidden while the crew badges are closed (no date set yet).
+    expect(ids("2030-01-01T00:00:00Z")).not.toContain(56);
   });
 });

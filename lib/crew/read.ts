@@ -50,10 +50,12 @@ type MemberRow = {
   device_keys: string[] | null;
 };
 
-/** Owner key hashes (one per phone) of a player's wallets. */
-const DEVICE_KEYS = (player: SQL) => sql`(SELECT array_agg(DISTINCT u.owner_key_hash)
-  FROM player_wallets w JOIN users u ON u.address = w.address
-  WHERE w.player_id = ${player} AND u.owner_key_hash IS NOT NULL)`;
+/**
+ * The phone a player was last seen on, as a list (lib/installId.ts). Owner
+ * keys cannot do this: each wallet gets its own key, even on one phone.
+ */
+const DEVICE_KEYS = (player: SQL) => sql`(SELECT array_remove(ARRAY[q.install_hash], NULL)
+  FROM players q WHERE q.id = ${player})`;
 
 async function deviceKeysOf(playerIds: string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();

@@ -10,6 +10,23 @@ import { isWebglFailure } from "@/lib/map/isWebglFailure";
 import { isOwnUrl, scrubRecord, scrubText, scrubUrl } from "@/lib/scrubUrl";
 
 
+/**
+ * Request headers that prove or identify a phone: the owner key
+ * (lib/ownerKeyRules.ts) and the crew install id (lib/installId.ts). Never
+ * sent to Sentry, in any case of the name.
+ */
+const SECRET_HEADERS = new Set(["x-owner-key", "x-install-id"]);
+
+/** A copy of the headers without SECRET_HEADERS. */
+export function withoutSecretHeaders(
+  headers: Record<string, string> | undefined,
+): Record<string, string> | undefined {
+  if (!headers) return headers;
+  return Object.fromEntries(
+    Object.entries(headers).filter(([name]) => !SECRET_HEADERS.has(name.toLowerCase())),
+  );
+}
+
 /** The part of Sentry's sampling context used here. */
 type TraceContext = {
   parentSampled?: boolean;
@@ -100,6 +117,9 @@ export function sentryInitOptions(): SentryInitOptions {
         event.request = {
           ...event.request,
           ...(event.request.url ? { url: scrubUrl(event.request.url) } : {}),
+          ...(event.request.headers
+            ? { headers: withoutSecretHeaders(event.request.headers) }
+            : {}),
           query_string: undefined,
         };
       }

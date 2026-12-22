@@ -1,6 +1,7 @@
 import { track } from "@/lib/analytics";
 import { createLogger } from "@/lib/logger";
 import { ownerKeyHeaders } from "@/lib/wallet/ownerKey";
+import { installId } from "@/lib/client/installId";
 import { clearRef, pendingRef } from "@/lib/client/ref";
 
 const log = createLogger("client:referral");
@@ -23,7 +24,7 @@ export async function submitReferral(
         "Content-Type": "application/json",
         ...(await ownerKeyHeaders(address)),
       },
-      body: JSON.stringify(visit),
+      body: JSON.stringify({ ...visit, installId: installId() ?? undefined }),
     });
     if (res.status === 200) {
       const body = (await res.json().catch(() => ({}))) as { saved?: unknown };

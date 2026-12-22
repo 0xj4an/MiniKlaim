@@ -5,10 +5,30 @@ import {
   onlyThirdPartyFrames,
   sentryInitOptions,
   traceRate,
+  withoutSecretHeaders,
 } from "./sentryOptions";
 
 describe("sentryInitOptions scrubbing", () => {
   const options = sentryInitOptions();
+
+  it("never sends the owner key or the install id headers", () => {
+    const sent = options.beforeSend({
+      type: undefined,
+      message: "boom",
+      request: {
+        url: "https://miniklaim.fun/api/crew",
+        headers: {
+          "X-Owner-Key": "secret-owner-key",
+          "x-install-id": "3f2a9c1e-7b4d-4e8a-9c1f-0a1b2c3d4e5f",
+          "user-agent": "test",
+        },
+      },
+    } as ErrorEvent);
+    expect(sent?.request?.headers).toEqual({ "user-agent": "test" });
+    expect(JSON.stringify(sent)).not.toContain("secret-owner-key");
+    expect(JSON.stringify(sent)).not.toContain("3f2a9c1e");
+    expect(withoutSecretHeaders(undefined)).toBeUndefined();
+  });
 
   it("takes the player's position out of breadcrumbs", () => {
     const crumb = options.beforeBreadcrumb({

@@ -646,6 +646,19 @@ export const dictionaries = {
       "You can no longer finish this week's missions in time. Days of play still needed: {need}. Days left before the close: {left}. We will not charge you for an entry with no chance. See you in next week's challenge!",
     "challenge.outOfTimeShort":
       "You can no longer finish this week's missions before the close, so you were not charged. See you in next week's challenge!",
+    "free.finish": "Free: finish the missions to count this week.",
+    "free.doneSoFar": "Free: this week counts.",
+    "free.counted": "Week counted.",
+    "free.toTier": "{n} of {weeks} to {name}.",
+    "free.tierAfterReview": "{name} unlocks after review.",
+    "free.review": "The badge unlocks after review (Wednesday).",
+    "free.both": "Your missions count for both. Entering adds a shot at the pool.",
+    "free.noFunds": "You are in the free track. Finish the missions to count this week.",
+    "free.tier.95": "Challenger",
+    "free.tier.96": "Contender",
+    "free.tier.97": "Champion",
+    "free.tier.98": "Hall of fame",
+    "free.tier.99": "Immortal",
     "challenge.m.blocks": "{n} blocks this week",
     "challenge.ruleMissions":
       "Complete every mission before the week ends to enter the draw. Runs count from the moment the challenge opens; blocks captured or reinforced both count.",
@@ -903,6 +916,8 @@ export const dictionaries = {
       "For plane runs only: the aircraft near you and your position at that moment, kept 48 hours to check the flight.",
     "privacy.stored.l6":
       "Weekly challenge entries and prizes. These are also public on Celo.",
+    "privacy.stored.l7":
+      "Crews: who invited you, when you opened their link and where (X, WhatsApp, Facebook or other). A crew's score is calculated from its members' runs. If you are in a crew, we also keep a one-way hash of a random ID this app creates once on your phone, so we can spot several wallets on one phone in the same crew. Both stay until you delete your account.",
     "privacy.notStored.h": "What we do NOT store",
     "privacy.notStored.l1":
       "Your exact GPS line. We keep the blocks you crossed, which shows roughly where you moved, not every point.",
@@ -1045,6 +1060,9 @@ export const dictionaries = {
     "p.badges.header": "Badges",
     "community.sheet.badges": "Badges",
     "community.sheet.profile": "View full profile",
+    "community.sheet.blocks": "Blocks",
+    "community.sheet.runs": "Runs",
+    "community.sheet.countries": "Countries",
     "p.badges.of": "of",
     "dashboard.metadata.desc":
       "Live on-chain stats across every chain MiniKlaim runs on.",
@@ -1735,6 +1753,19 @@ export const dictionaries = {
       "Ya no alcanzas a cumplir las misiones de esta semana. Días de juego que te faltan: {need}. Días que quedan antes del cierre: {left}. No te cobramos una entrada sin opción. ¡Te esperamos en el reto de la próxima semana!",
     "challenge.outOfTimeShort":
       "Ya no alcanzas a cumplir las misiones de esta semana antes del cierre, así que no te cobramos. ¡Te esperamos en el reto de la próxima semana!",
+    "free.finish": "Gratis: completa las misiones para que cuente esta semana.",
+    "free.doneSoFar": "Gratis: esta semana cuenta.",
+    "free.counted": "Semana contada.",
+    "free.toTier": "{n} de {weeks} para {name}.",
+    "free.tierAfterReview": "{name} se desbloquea tras la revisión.",
+    "free.review": "La insignia se desbloquea tras la revisión (miércoles).",
+    "free.both": "Tus misiones cuentan para ambos. Entrar suma una opción al pozo.",
+    "free.noFunds": "Estás en el reto gratis. Completa las misiones para que cuente esta semana.",
+    "free.tier.95": "Retador",
+    "free.tier.96": "Contendiente",
+    "free.tier.97": "Campeón",
+    "free.tier.98": "Salón de la fama",
+    "free.tier.99": "Inmortal",
     "challenge.m.blocks": "{n} cuadras esta semana",
     "challenge.ruleMissions":
       "Completa todas las misiones antes del cierre de la semana para entrar al sorteo. Las rutas cuentan desde que abre el reto; valen las cuadras capturadas y las reforzadas.",
@@ -1994,6 +2025,8 @@ export const dictionaries = {
       "Solo en rutas en avión: los aviones cerca de ti y tu posición en ese momento, guardados 48 horas para comprobar el vuelo.",
     "privacy.stored.l6":
       "Entradas y premios de los retos semanales. También son públicos en Celo.",
+    "privacy.stored.l7":
+      "Crews: quién te invitó, cuándo abriste su enlace y desde dónde (X, WhatsApp, Facebook u otro). El puntaje de una crew se calcula con las rutas de sus miembros. Si estás en una crew, también guardamos un hash de un solo sentido de un ID aleatorio que la app crea una vez en tu celular, para detectar varias wallets de un mismo celular en la misma crew. Ambos se guardan hasta que borres tu cuenta.",
     "privacy.notStored.h": "Qué NO guardamos",
     "privacy.notStored.l1":
       "Tu línea exacta de GPS. Guardamos las cuadras que cruzaste, que muestran más o menos por dónde te moviste, no cada punto.",
@@ -2137,6 +2170,9 @@ export const dictionaries = {
     "p.badges.header": "Insignias",
     "community.sheet.badges": "Insignias",
     "community.sheet.profile": "Ver perfil completo",
+    "community.sheet.blocks": "Cuadras",
+    "community.sheet.runs": "Rutas",
+    "community.sheet.countries": "Países",
     "p.badges.of": "de",
     "dashboard.metadata.desc":
       "Estadísticas on-chain en vivo de cada chain donde MiniKlaim corre.",

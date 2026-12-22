@@ -11,6 +11,7 @@ import { formatPrize } from "@/lib/drops/format";
 import { ChallengeComeback } from "@/app/ChallengeComeback";
 import { PrizeClaim, type PrizeStatus } from "@/app/ChallengePrize";
 import { WinnerCrewOffer } from "@/app/CrewPieces";
+import { type FreeTrack, FreeTrackLine } from "@/app/FreeTrackLine";
 import { ChallengeReminder } from "@/app/ChallengeReminder";
 import { HexAlert, HexRing, Pips } from "@/app/Hex";
 import { comebackDue } from "@/lib/challenges/comeback";
@@ -88,6 +89,8 @@ type Payload = {
     progress?: Progress[];
     /** Where the player stands on each mission, in order. Null: could not be read. */
     missions?: MissionState[] | null;
+    /** B060 free weekly track. Null or absent: this week does not count. */
+    free?: FreeTrack | null;
     previous?: {
       entered: boolean;
       won: boolean;
@@ -209,6 +212,14 @@ export function WeeklyChallenge() {
   const price = formatPrize(c.token, c.entryAmount, locale);
   // Unknown (read failed) shows the one-tap copy; the hook asks for the approval if it turns out missing.
   const needsApproval = allowance !== null && allowance < BigInt(c.entryAmount);
+  // A free-track player who cannot pay the entry (balance read by the API,
+  // no prompt): the free line leads and Enter steps back to a secondary
+  // button (B060). Unknown balance, or no free track: the card as before.
+  const freeFirst =
+    !!data?.player?.free &&
+    data.player.balance !== null &&
+    data.player.balance !== undefined &&
+    BigInt(data.player.balance) < BigInt(c.entryAmount);
   const approveLabel = approveTotal
     ? formatPrize(c.token, approveTotal.toString(), locale)
     : price;
@@ -574,6 +585,15 @@ export function WeeklyChallenge() {
             </p>
           </div>
 
+          {data?.player?.free && (
+            <FreeTrackLine
+              challengeId={c.id}
+              free={data.player.free}
+              closed={closed}
+              showBoth={entriesOpen && !entered}
+            />
+          )}
+
           {closed && won && perWinner ? (
             <div className="flex flex-col items-center gap-2 rounded-2xl border border-mk-guard bg-mk-guard-tint px-4 py-3 text-center text-mk-guard-text">
               <p className="text-2xl font-black">
@@ -670,7 +690,7 @@ export function WeeklyChallenge() {
             </div>
           ) : entriesOpen ? (
             <>
-              {address && (
+              {address && !freeFirst && (
                 <p className="text-center text-xs text-mk-sub">
                   {needsApproval
                     ? t("challenge.approveWhy")
@@ -685,7 +705,11 @@ export function WeeklyChallenge() {
                 disabled={
                   !address || state === "approving" || state === "entering"
                 }
-                className="mk-btn mk-btn-reto w-full px-6 disabled:opacity-60"
+                className={
+                  freeFirst
+                    ? "mk-btn mk-btn-sm mk-btn-ghost w-full px-6 disabled:opacity-60"
+                    : "mk-btn mk-btn-reto w-full px-6 disabled:opacity-60"
+                }
               >
                 {state === "approving"
                   ? t("challenge.approving")
@@ -697,9 +721,17 @@ export function WeeklyChallenge() {
               </button>
               {state === "no-funds" && (
                 <div className="flex flex-col items-center gap-1">
-                  <p className="text-center text-xs text-mk-danger">
-                    {t("challenge.noFunds").replace("{amount}", price)}
-                  </p>
+                  {/* With the free track the dead end becomes a way in: the
+                      missions count this week without paying (B060). */}
+                  {data?.player?.free ? (
+                    <p className="text-center text-xs font-semibold text-mk-text">
+                      {t("free.noFunds")}
+                    </p>
+                  ) : (
+                    <p className="text-center text-xs text-mk-danger">
+                      {t("challenge.noFunds").replace("{amount}", price)}
+                    </p>
+                  )}
                   <a
                     href={ADD_CASH_URL}
                     onClick={() =>
