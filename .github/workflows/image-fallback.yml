@@ -1,0 +1,106 @@
+name: Image fallback
+
+# Tests the path ops/deploy.sh takes when it cannot pull the image GitHub
+# Actions built (B083): `FALLBACK local build`, which runs the memory gate
+# and `docker compose build` exactly as the VPS does. It runs the deploy
+# script's own image section, with MINIKLAIM_LOCAL_BUILD=1, against a compose
+# file shaped like the VPS one (same build args, same two image names), so
+# the fallback is exercised here and never as an experiment on the VPS.
+#
+# Then it checks what that build produced:
+# - the same scan as the published image (a fake Sentry token goes in as
+#   the build arg the fallback uses, and must not be in the final image);
+# - the app and cron images have the same layers;
+# - the migrations and drizzle-kit are in it, since deploy.sh migrates with it.
+#
+# Only on pull requests into dev that touch the image or the deploy, so
+# release PRs into main never run it.
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - ops/deploy.sh
+      - .github/workflows/image.yml
+      - .github/workflows/image-fallback.yml
+      - .github/scripts/scan-image.sh
+  workflow_dispatch:
+
+concurrency:
+  group: image-fallback-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fallback:
+    name: Fallback local build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Run deploy.sh's image section with MINIKLAIM_LOCAL_BUILD=1
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/compose"
+          mkdir -p "$dir"
+          # The VPS compose file's build sections, reduced to what a build reads.
+          cat >"$dir/docker-compose.yml" <<YAML
+          services:
+            miniklaim:
+              build:
+                context: $GITHUB_WORKSPACE
+                dockerfile: Dockerfile
+                args:
+                  NEXT_PUBLIC_CELO_ATTRIBUTION_CODE: \${NEXT_PUBLIC_CELO_ATTRIBUTION_CODE:-ci_attribution}
+                  BUILD_COMMIT_SHA: \${BUILD_COMMIT_SHA:-}
+                  SENTRY_AUTH_TOKEN: \${SENTRY_AUTH_TOKEN:-}
+              image: 0xj4an-personal-miniklaim:latest
+            miniklaim-retry-unminted:
+              build:
+                context: $GITHUB_WORKSPACE
+                dockerfile: Dockerfile
+                args:
+                  NEXT_PUBLIC_CELO_ATTRIBUTION_CODE: \${NEXT_PUBLIC_CELO_ATTRIBUTION_CODE:-ci_attribution}
+                  BUILD_COMMIT_SHA: \${BUILD_COMMIT_SHA:-}
+                  SENTRY_AUTH_TOKEN: \${SENTRY_AUTH_TOKEN:-}
+              image: miniklaim-cron:latest
+          YAML
+          # From IMAGE_REPO= up to the migrate step: the pull, the fallback
+          # and the cleanup, as the deploy runs them.
+          awk '/^IMAGE_REPO=/{f=1} /^# Migrations run/{f=0} f' ops/deploy.sh >"$RUNNER_TEMP/image-section.sh"
+          grep -q '^build_local()' "$RUNNER_TEMP/image-section.sh"
+          # A token-shaped fake: the fallback passes it as a build arg, and the
+          # scan below must not find it in the image.
+          fake="sntrys_eyJjaSI6ImZha2UtdG9rZW4tZm9yLXRoZS1mYWxsYmFjay10ZXN0In0="
+          echo "FAKE_TOKEN=$fake" >>"$GITHUB_ENV"
+          cd "$dir"
+          SENTRY_AUTH_TOKEN="$fake" BUILD_COMMIT_SHA="$SHA" MINIKLAIM_LOCAL_BUILD=1 BUILD_MIN_AVAIL_GIB=4 \
+            bash -c 'set -euo pipefail; source "$1"' _ "$RUNNER_TEMP/image-section.sh" | tee "$RUNNER_TEMP/deploy.log"
+          grep -q '^FALLBACK local build: MINIKLAIM_LOCAL_BUILD=1$' "$RUNNER_TEMP/deploy.log"
+
+      # Compose builds each service on its own and labels each image with
+      # its service, so the image ids differ even from one cache; the layers,
+      # which are the contents, must be the same.
+      - name: The app and cron images have the same contents
+        run: |
+          set -eu
+          app="$(docker image inspect -f '{{json .RootFS.Layers}}' 0xj4an-personal-miniklaim:latest)"
+          cron="$(docker image inspect -f '{{json .RootFS.Layers}}' miniklaim-cron:latest)"
+          echo "app layers  $(echo "$app" | sha256sum | cut -c1-16)"
+          echo "cron layers $(echo "$cron" | sha256sum | cut -c1-16)"
+          [ "$app" = "$cron" ] || { echo "::error::app and cron images have different layers"; exit 1; }
+
+      - name: Migrations and drizzle-kit are in the image
+        run: |
+          docker run --rm --entrypoint sh 0xj4an-personal-miniklaim:latest -c \
+            'set -e; ls lib/db/migrations/meta/_journal.json drizzle.config.ts; ls lib/db/migrations/*.sql | wc -l; test -x node_modules/.bin/drizzle-kit && echo drizzle-kit ok'
+
+      - name: Check the image holds nothing private
+        run: SCAN_SECRET="$FAKE_TOKEN" .github/scripts/scan-image.sh 0xj4an-personal-miniklaim:latest

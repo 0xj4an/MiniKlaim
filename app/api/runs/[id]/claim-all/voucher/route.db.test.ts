@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { latLngToCell } from "h3-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { hexes, runs, users } from "@/lib/db/schema";
+import { hexes, runs, sponsorPendingTxs, users } from "@/lib/db/schema";
 
 // B084: the voucher answers within its budget even when a dependency is slow.
 // CI has no database, so it is skipped there:
@@ -51,6 +51,7 @@ describe.skipIf(!db)("POST /api/runs/:id/claim-all/voucher, deadlines (database)
     ({ POST } = await import("./route"));
   });
   const clean = async () => {
+    await db!.delete(sponsorPendingTxs).where(eq(sponsorPendingTxs.runId, RUN));
     await db!.delete(hexes).where(inArray(hexes.h3Id, cells));
     await db!.delete(runs).where(eq(runs.id, RUN));
   };
@@ -136,6 +137,20 @@ describe.skipIf(!db)("POST /api/runs/:id/claim-all/voucher, deadlines (database)
     const fresh = await ask();
     expect(fresh.status).toBe(200);
     expect(sign).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves out the blocks of a sponsor tx still in flight (B082)", async () => {
+    await db!.insert(sponsorPendingTxs).values({
+      txHash: `0x${"84".repeat(32)}`,
+      runId: RUN,
+      userAddress: A,
+      chainKey: "celo",
+      h3Ids: [cells[0]],
+    });
+    const res = await ask();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ hexCount: 1, badgeIds: ["1"], nonce: "1" });
+    expect(sign.mock.calls[0][1]).toEqual([cells[1]]);
   });
 
   it("answers 409 when there is nothing to claim", async () => {

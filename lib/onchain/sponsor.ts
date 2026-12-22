@@ -14,6 +14,12 @@ import {
 } from "@/lib/onchain/hexes";
 import { getFallbackSignerKey, getSignerKey } from "@/lib/onchain/signer";
 import {
+  clearPendingSponsorTx,
+  inFlightH3Ids,
+  recordPendingSponsorTx,
+  settlePendingSponsorTxs,
+} from "@/lib/onchain/sponsorPending";
+import {
   dailyCapWei,
   hexesFitToday,
   sponsorSpendToday,
@@ -221,6 +227,12 @@ export type SponsorRunResult = {
   left: number;
   txHash?: string;
   error?: string;
+  /**
+   * Every unminted block of the run is in a tx already sent and not settled
+   * yet (B082): nothing was sent now, and txHash is that tx. The run's
+   * status is left as it is.
+   */
+  inFlight?: boolean;
 };
 
 /**
@@ -247,11 +259,25 @@ export async function sponsorRunHexes(
   },
 ): Promise<SponsorRunResult> {
   const { runId, player, chainKey } = opts;
+  // A tx sent earlier whose wait was cut short (a deploy, a crash) may be
+  // mined: settle it from its receipt first, then leave out whatever is
+  // still in flight, so no block goes out twice (B082).
+  await settlePendingSponsorTxs(db, { runId }).catch((e: unknown) =>
+    log.warn("pending sponsor txs not settled", {
+      runId,
+      error: e instanceof Error ? e.message.slice(0, 160) : String(e),
+    }),
+  );
+  const flight = await inFlightH3Ids(db, runId);
   const rows = await db
     .select({ h3Id: hexes.h3Id })
     .from(hexes)
     .where(and(eq(hexes.runId, runId), isNull(hexes.mintedAt)));
-  const all = rows.map((r) => r.h3Id);
+  const all = rows.map((r) => r.h3Id).filter((h) => !flight.ids.has(h));
+  if (all.length === 0 && rows.length > 0) {
+    log.info("sponsor: every unminted block is in a tx in flight", { runId, txHash: flight.txHash });
+    return { status: "sponsored", minted: 0, left: rows.length, txHash: flight.txHash ?? undefined, inFlight: true };
+  }
   if (all.length === 0) {
     await setMintStatus(db, runId, "sponsored");
     return { status: "sponsored", minted: 0, left: 0 };
@@ -305,6 +331,21 @@ export async function sponsorRunHexes(
     const result = await captureBatch(player, chunk, chainKey);
     let error: string | undefined;
     if (result.ok === true) {
+      // Before anything else: from here these blocks are in flight, whatever
+      // happens to this process while it waits for the receipt.
+      await recordPendingSponsorTx(db, {
+        txHash: result.txHash,
+        runId,
+        player,
+        chainKey,
+        h3Ids: chunk,
+      }).catch((e: unknown) =>
+        log.error("pending sponsor tx not recorded", {
+          runId,
+          txHash: result.txHash,
+          error: e instanceof Error ? e.message.slice(0, 160) : String(e),
+        }),
+      );
       opts.onSent?.(result.txHash);
       const receipt = await client
         .waitForTransactionReceipt({ hash: result.txHash, timeout: 60_000 })
@@ -329,12 +370,19 @@ export async function sponsorRunHexes(
           txHash: result.txHash,
           feeWei: receiptFeeWei(receipt),
         });
+        await clearPendingSponsorTx(db, result.txHash);
         minted += chunk.length;
         txHash = result.txHash;
         // A trimmed chunk used up today's room: the rest waits.
         if (deferred) break;
         continue;
       }
+      if (receipt) {
+        // Reverted: nothing was minted and the blocks may go again.
+        await clearPendingSponsorTx(db, result.txHash);
+      }
+      // No receipt within the wait: the row stays and the next attempt
+      // settles it from the receipt before sending anything.
       error ??= `tx ${result.txHash} reverted`;
     } else {
       error = result.error || result.reason;
@@ -380,6 +428,8 @@ export type SponsorClaimState = {
   mintStatus: string | null;
   /** The last relayer tx recorded for the run's blocks, if any. */
   txHash: string | null;
+  /** A relayer tx sent for the run's blocks with no outcome yet (B082). */
+  pendingTx: string | null;
 };
 
 /**
@@ -403,7 +453,13 @@ export async function sponsorClaimState(db: Db, runId: string): Promise<SponsorC
     .where(and(eq(sponsoredMints.runId, runId), eq(sponsoredMints.kind, "hexes")))
     .orderBy(sql`${sponsoredMints.createdAt} DESC`)
     .limit(1);
-  return { unminted, mintStatus: run?.mintStatus ?? null, txHash: last?.txHash ?? null };
+  const flight = await inFlightH3Ids(db, runId);
+  return {
+    unminted,
+    mintStatus: run?.mintStatus ?? null,
+    txHash: last?.txHash ?? flight.txHash ?? null,
+    pendingTx: flight.txHash,
+  };
 }
 
 let lastAlertAt = 0;
