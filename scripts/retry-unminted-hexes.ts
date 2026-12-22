@@ -67,7 +67,7 @@ async function main() {
     });
     return null;
   });
-  if (settled && settled.mined + settled.reverted + settled.dropped + settled.waiting > 0) {
+  if (settled && settled.mined + settled.reverted + settled.dropped + settled.waiting + settled.gone > 0) {
     log.warn("pending sponsor txs", settled);
   }
 
