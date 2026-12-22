@@ -4,8 +4,13 @@
  * including Crew member, mints before v1.1 is live"). Null keeps them closed:
  * no claim, no progress, no group on the profile. Opening them is a one-line
  * change here, set to the instant of the sign-off, through a reviewed PR.
+ *
+ * Opened 2026-12-22 20:01Z: the owner asked to switch everything on ("solo
+ * prende todo ya") and Trust and Safety agreed, because crewBadgeStats gives
+ * nothing until a crew week is reviewed (no crew_weeks row was reviewed when
+ * this opened), so nobody can claim 56-63 before T&S signs the first week.
  */
-export const CREW_BADGES_LIVE_AT: Date | null = null;
+export const CREW_BADGES_LIVE_AT: Date | null = new Date("2026-12-22T20:01:00Z");
 
 /** Whether the crew badges count now. */
 export function crewBadgesLive(
