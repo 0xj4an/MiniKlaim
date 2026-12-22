@@ -251,10 +251,10 @@ describe("bestWeekDays (Regular, 66)", () => {
 describe("league badge group", () => {
   it("stays hidden until the leagues open", () => {
     const ids = (d: string) => badgeGroups(new Date(d)).flatMap((g) => g.ids);
-    expect(ids("2027-01-03T23:59:59Z")).not.toContain(100);
-    expect(ids("2027-01-04T00:00:00Z")).toEqual(expect.arrayContaining([100, 101, 102]));
-    expect(ids("2027-01-10T23:59:59Z")).not.toContain(95);
-    expect(ids("2027-01-11T00:00:00Z")).toEqual(expect.arrayContaining([95, 96, 97, 98, 99]));
+    expect(ids("2026-12-20T23:59:59Z")).not.toContain(100);
+    expect(ids("2026-12-21T00:00:00Z")).toEqual(expect.arrayContaining([100, 101, 102]));
+    expect(ids("2026-12-20T23:59:59Z")).not.toContain(95);
+    expect(ids("2026-12-21T00:00:00Z")).toEqual(expect.arrayContaining([95, 96, 97, 98, 99]));
     // Crew badges are open (crewBadgeGate): the groups show once crews are public.
     expect(ids("2030-01-01T00:00:00Z")).toEqual(expect.arrayContaining([56, 57, 58, 59, 60, 61, 62, 63]));
   });

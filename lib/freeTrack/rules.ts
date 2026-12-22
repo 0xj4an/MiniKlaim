@@ -2,11 +2,13 @@ import { parseMissions } from "@/lib/challenges/missions";
 
 /**
  * B060 free weekly track: finishing a week's challenge missions counts that
- * week for free, paid or not. Counting starts with the first free week, w54
- * (Mon 2027-01-11 00:00Z); earlier weeks are never back-filled
+ * week for free, paid or not. Counting starts with the first free week. It
+ * was to be w54 (Mon 2027-01-11 00:00Z); the owner opened it at once on
+ * 2026-12-22 ("solo prende todo ya"), so w51 (opens Mon 2026-12-21 00:00Z) is
+ * the first. Earlier weeks are never back-filled
  * (planes/B060-free-weekly.md section 6).
  */
-export const FREE_TRACK_FROM = new Date("2027-01-11T00:00:00Z");
+export const FREE_TRACK_FROM = new Date("2026-12-21T00:00:00Z");
 
 /**
  * How long after a challenge closes its completions are built. Runs that
