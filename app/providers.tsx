@@ -6,6 +6,7 @@ import { type State, WagmiProvider } from "wagmi";
 import { wagmiConfig } from "@/lib/wallet/config";
 import { PostHogProvider } from "@/app/PostHogProvider";
 import { SentryContext } from "@/app/SentryContext";
+import { ThemeSync } from "@/app/ThemeSync";
 
 export function Providers({
   children,
@@ -21,6 +22,7 @@ export function Providers({
       <QueryClientProvider client={queryClient}>
         <PostHogProvider />
         <SentryContext />
+        <ThemeSync />
         {children}
       </QueryClientProvider>
     </WagmiProvider>

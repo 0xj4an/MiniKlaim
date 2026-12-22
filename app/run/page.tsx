@@ -64,6 +64,8 @@ import { claimedHexesToFeatureCollection, hexesAround } from "@/lib/map/hex";
 import { getGridData, resetGridData, setGridData } from "@/lib/map/gridStore";
 import { viewportFromCenter } from "@/lib/map/viewport";
 import { useMapStyle } from "@/lib/map/useMapStyle";
+import { applyBasemapTheme } from "@/lib/map/basemapTheme";
+import { useTheme } from "@/lib/theme";
 import { useMapTier } from "@/lib/map/useMapTier";
 import { useMaplibre } from "@/lib/map/useMaplibre";
 import {
@@ -253,6 +255,13 @@ export default function RunPage() {
   const gl = useMaplibre(mapTier);
   // Only the MapLibre branch waits on this; the grid draws no basemap.
   const mapStyle = useMapStyle();
+  // Tu > Ajustes theme: repaint the basemap on change, without a rebuild.
+  const { resolved: theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  useEffect(() => {
+    if (mapRef.current) applyBasemapTheme(mapRef.current, theme);
+  }, [theme]);
   // Read inside callbacks that must not be rebuilt when the tier arrives.
   const isGridRef = useRef(false);
   isGridRef.current = isGrid;
@@ -2270,6 +2279,7 @@ export default function RunPage() {
     }, 10_000);
 
     map.on("load", () => {
+      applyBasemapTheme(map, themeRef.current);
       log.info("map loaded");
       foldAttributionLater(map);
       const now =

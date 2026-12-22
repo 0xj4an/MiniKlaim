@@ -31,6 +31,9 @@ export const LEVEL_DARK = {
 /** The ink edge of your own blocks (--mk-block-edge, light). */
 export const BLOCK_EDGE = "#1B2140";
 
+/** The same edge in dark (--mk-block-edge, dark). */
+export const BLOCK_EDGE_DARK = "#0F1424";
+
 /** Fill opacity of other players' blocks at level 1 (--mk-rival-fill). */
 export const OTHERS_FILL = 0.22;
 

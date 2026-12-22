@@ -222,6 +222,11 @@ summary.mk-tile:active {
   box-shadow: 0 1px 0 var(--mk-reto-drop);
 }
 
+/* The selected segment of a segmented control (Tu > Ajustes). */
+.theme-seg-on {
+  box-shadow: 0 3px 0 var(--mk-btn-drop);
+}
+
 /* The orange band that opens the home screen, in the one brand orange. A
    fine honeycomb in one corner, fading out, so the band is not a flat slab
    and the hexagons stay small. */
