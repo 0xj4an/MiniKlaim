@@ -9,6 +9,8 @@
 // mix categories; badgeCatalog.ts BADGE_GROUPS puts each in its ladder.
 // 56-63 (crew) and 68, 74-77, 79, 80, 89, 90, 92, 93 (gated) are not here yet.
 
+import { type BadgeTheme, badgeFrameSvg } from "@/lib/onchain/badgeFrame";
+
 export type BadgeMeta = { name: string; description: string };
 
 // Canonical English copy. Mirrors the badge ids in lib/onchain/badges.ts; kept
@@ -340,9 +342,29 @@ const GLYPHS: Record<number, string> = {
   86: motifNum(M_PIN, "5"),
 };
 
-/** Full standalone SVG for a badge id (the on-chain image, also rendered inline
- *  in the UI). viewBox is fixed at 256; `size` sets the rendered width/height. */
-export function badgeSvg(id: number, size = 256): string {
+/**
+ * Version of the badge art. Bump it whenever the art changes: the metadata
+ * points wallets at `/image?v=<version>`, and the image route is cached as
+ * immutable, so a new version is a new URL that every cache fetches again.
+ * 2 = the brand frame (B074 step 6, owner 2026-12-22: all 99 ids, held ones too).
+ */
+export const BADGE_ART_VERSION = 2;
+
+/**
+ * Full standalone SVG for a badge id: the on-chain image, also drawn inline in
+ * the UI. The brand frame (badgeFrame.ts, generated from the brand source).
+ * viewBox is fixed at 256; `size` sets the rendered width/height.
+ */
+export function badgeSvg(
+  id: number,
+  size = 256,
+  theme: BadgeTheme = "light",
+): string {
+  return badgeFrameSvg(id, size, theme);
+}
+
+/** The art before the brand frame (art version 1). Kept for one release to compare; remove after. */
+export function legacyBadgeSvg(id: number, size = 256): string {
   const glyph = GLYPHS[id] ?? "";
   const gid = `mkb-g${id}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256" role="img">

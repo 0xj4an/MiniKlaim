@@ -10,6 +10,7 @@ import {
 import { createLogger } from "@/lib/logger";
 
 import { replaySampled } from "@/lib/replaySample";
+import { scrubUrl } from "@/lib/scrubUrl";
 const log = createLogger("analytics");
 
 // Typed event catalog. Adding a new event = adding an entry here. Everything
@@ -74,7 +75,23 @@ type EventMap = {
   // Onboarding is a single static 3-step card, so there is nothing to page
   // through. Only fire on dismiss with the exit path so we can tell engaged
   // users (tapped the CTA) from disengaged (clicked the backdrop).
-  onboarding_completed: { via: "cta" | "backdrop" };
+  onboarding_completed: {
+    via: "cta" | "backdrop";
+    /** The player arrived through a shared link carrying ?ref=. */
+    ref?: boolean;
+  };
+  /** The server recorded who referred this new player. */
+  referral_saved: { src: "x" | "wa" | "fb" | "other" };
+  /**
+   * The play button on a public shared page (/r run, /p profile). `target`
+   * says where it went: into MiniPay from outside, or home inside it. `ref`:
+   * the page was opened from a link that carries a sharer.
+   */
+  share_cta_tapped: {
+    page: "run" | "profile";
+    target: "minipay" | "home";
+    ref: boolean;
+  };
   /** The 29 Oct 2026 outage notice: how the player closed it. */
   recovery_notice_dismissed: { via: "cta" | "later" | "backdrop" };
   // Home-screen campaign banner. Both events carry the campaign so the next
@@ -180,6 +197,11 @@ type EventMap = {
   };
   run_claim_sponsored: { had_badges: boolean; trigger: string };
   /**
+   * Over today's sponsor ceiling the claim is kept and minted later by the
+   * backlog (B071). Shown as "Minting tomorrow", never as a failure.
+   */
+  claim_deferred: { path: "router" | "two_tx"; trigger?: string };
+  /**
    * The relayer was asked first and handed the claim back, so the player paid
    * after all. `reason` is the server's: `player_can_pay` (the relayer is
    * below its claim floor), `daily_cap` (this wallet's allowance), or an HTTP
@@ -270,8 +292,16 @@ type EventMap = {
   run_claim_refused: { has_token: boolean };
   /** A tab older than the live build reloaded itself after a refusal. */
   stale_client_reload: { from: string; to: string };
-  /** The server would not hand this phone the wallet's owner key. */
-  owner_key_refused: { run_tokens: number };
+  /**
+   * The server would not hand this phone the wallet's owner key. `trigger`
+   * is "load" for a wallet with nothing yet (asked on load) and "action"
+   * for a rename or link code; before 22 Dec 2026 every load asked.
+   */
+  owner_key_refused: { run_tokens: number; trigger: "load" | "action" };
+  /** "Prove this phone" (B063c). Trust and Safety watches these. */
+  owner_key_rekey_started: { chain: string };
+  owner_key_rekeyed: { had_key: boolean; chain: string };
+  owner_key_rekey_failed: { reason: string; status?: number };
   batch_claim_network_error: {
     count: number;
     error: string;
@@ -320,8 +350,16 @@ type EventMap = {
     fees_tried?: string;
   };
   challenge_entered: { challenge: string; tx_hash: string; already?: boolean };
+  /**
+   * Every try that did not end in an entry, once, with why. "no-funds",
+   * "out-of-time", "entries-closed", "needs-approval" and "network" are the
+   * card's own; "approve-*" is the approval that comes before the entry (its
+   * detail is in challenge_approve_failed), and "wallet-not-ready" is a tap
+   * before the wallet or the challenge had loaded.
+   */
   challenge_enter_failed: {
     reason: string;
+    challenge?: string;
     tx_hash?: string;
     balance?: string;
     status?: number;
@@ -341,7 +379,14 @@ type EventMap = {
   challenge_opened: { challenge: string; pending_result: boolean };
   // Support form (in-app form posted to /api/support).
   support_form_opened: { source?: "direct_link" };
-  support_sent: { topic: string; chars: number; screenshot: boolean };
+  support_sent: {
+    topic: string;
+    chars: number;
+    screenshot: boolean;
+    has_wallet: boolean;
+    /** The id in the ticket's subject, so the mail leads to the player's events. */
+    ticket: string;
+  };
   support_failed: { status: number };
   // "Mint your blocks as NFTs" (Hexes v2).
   nft_mint_started: { count: number };
@@ -531,8 +576,64 @@ type EventMap = {
   wallet_missing: { env: string };
   sponsor_mint_failed: { reason: string };
 
+  // How each screen behaves (lib/client/uiTelemetry). Controls are named by
+  // i18n key, link target or tag; the text on screen is never sent.
+  /**
+   * One stay on a screen, sent when the player leaves it or hides the app.
+   * Counts that are zero are left out, so a missing `dead_taps` is none.
+   */
+  screen_left: {
+    screen: string;
+    visible_sec: number;
+    taps: number;
+    /** Taps per control, the ten most used. */
+    tap_map?: Record<string, number>;
+    first_tap_ms?: number;
+    /** The control did nothing that could be seen within a second. */
+    dead_taps?: number;
+    /** Bursts of three quick taps on the same control. */
+    rage_taps?: number;
+    /** Taps on a disabled button. */
+    disabled_taps?: number;
+    /** How far down the page they got; absent when they never scrolled. */
+    scroll_pct?: number;
+    /** CLS of this stay (worst session window), and what moved the most. */
+    layout_shift?: number;
+    shift_el?: string;
+    /** Our API answering 5xx, and the slowest call over a second. */
+    api_errors?: number;
+    slowest_api?: string;
+    slowest_api_ms?: number;
+  };
+  ui_rage_tap: { screen: string; control: string; capped?: boolean };
+  ui_dead_tap: {
+    screen: string;
+    control: string;
+    /** "not_control" is text or a card that looks tappable and is not. */
+    kind: "disabled" | "no_response" | "not_control";
+    capped?: boolean;
+  };
+  /** One of our API calls took over 3 s with the app on screen. */
+  ui_api_slow: { screen: string; route: string; ms: number; status: number; capped?: boolean };
+  /** A link to the run map, from whichever screen it was on. */
+  run_cta_tapped: { screen: string; control: string };
+  /**
+   * The first page of this load was one people share (a run, a profile), or
+   * carried a sharer's `?ref=`. The name in the ref is not sent.
+   */
+  referral_landing_viewed: {
+    surface: "run" | "profile" | "other";
+    has_ref: boolean;
+    src: "x" | "wa" | "fb" | "other" | "none";
+  };
+
   // Misc.
   locale_toggled: { from: "en" | "es"; to: "en" | "es" };
+  /** Tu > Ajustes > Apariencia. */
+  theme_changed: {
+    from: "auto" | "light" | "dark";
+    to: "auto" | "light" | "dark";
+  };
   share_button_pressed: {
     surface: "run_summary" | "profile";
     channel?: "x" | "facebook" | "instagram";
@@ -577,6 +678,9 @@ export function initAnalytics(): PostHog | null {
     // Autocapture was ~21k events a day (Oct 2026) and pushing the billing
     // limit; every decision we take reads our own named events instead.
     autocapture: false,
+    // The only source of $pageview. It patches pushState and replaceState, so
+    // App Router navigations are in it; a manual capture next to it counted
+    // every page twice until Dec 2026.
     capture_pageview: "history_change",
     capture_pageleave: true,
     capture_performance: true,
@@ -625,6 +729,12 @@ export function initAnalytics(): PostHog | null {
     session_recording: {
       maskAllInputs: true,
       maskTextSelector: "[data-ph-mask]",
+      // The network tab of a replay lists every request, and ours carry the
+      // player's position in the query.
+      maskCapturedNetworkRequestFn: (request) => ({
+        ...request,
+        ...(request.name ? { name: scrubUrl(request.name) } : {}),
+      }),
     },
     // Replay pulls a ~150 KB recorder script and records every DOM change.
     // On 2 GB Android phones and data-saver proxies (Opera Mini on itel, 15
@@ -673,7 +783,17 @@ export function syncClientContext(): void {
   posthog.register({
     wallet_host: clientWalletHost(),
     pathname: window.location.pathname,
+    ...(themeResolved ? { theme_resolved: themeResolved } : {}),
   });
+}
+
+// The theme the player sees (light or dark), as a super property so every
+// event says who plays dark. Kept here until analytics initializes.
+let themeResolved: "light" | "dark" | null = null;
+
+export function setThemeSuperProperty(theme: "light" | "dark"): void {
+  themeResolved = theme;
+  if (initialized) posthog.register({ theme_resolved: theme });
 }
 
 /**
@@ -806,13 +926,30 @@ export function setPersonUsername(username: string | null | undefined): void {
 }
 
 /**
- * Manual pageview capture. App Router's client-side navigations don't emit
- * popstate, so posthog-js's built-in history-change tracking misses them.
- * The provider calls this on every pathname/searchParams change.
+ * track() for an event sent as the page goes away: a beacon survives the
+ * unload, a normal request is cancelled with it.
  */
-export function capturePageview(url: string): void {
+export function trackOnLeave<E extends EventName>(event: E, properties: EventMap[E]): void {
   if (!initialized) return;
-  posthog.capture("$pageview", { $current_url: url });
+  posthog.capture(event, properties, { transport: "sendBeacon", send_instantly: true });
+}
+
+/** The id PostHog knows this phone by: the wallet once identified. */
+export function analyticsId(): string | null {
+  return initialized ? posthog.get_distinct_id() || null : null;
+}
+
+/** The PostHog session, so a Sentry error can be matched to its replay. */
+export function analyticsSession(): { id: string; replayUrl: string | null } | null {
+  if (!initialized) return null;
+  const id = posthog.get_session_id();
+  if (!id) return null;
+  return {
+    id,
+    replayUrl: posthog.sessionRecordingStarted()
+      ? posthog.get_session_replay_url({ withTimestamp: true, timestampLookBack: 30 })
+      : null,
+  };
 }
 
 /**

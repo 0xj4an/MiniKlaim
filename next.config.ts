@@ -63,6 +63,16 @@ const nextConfig: NextConfig = {
   // to ~/pnpm-lock.yaml and get confused about which project is the root.
   turbopack: {
     root: __dirname,
+    rules: {
+      // Client only: 21 KB gzipped of tracing code no phone uses. Not
+      // `removeTracing` below, which also turns tracing off on the server.
+      "*.js": {
+        condition: {
+          all: ["browser", { path: /node_modules\/@sentry\// }],
+        },
+        loaders: ["./lib/bundler/sentryClientNoTracing.cjs"],
+      },
+    },
   },
   // Ship browser source maps in production. The repo is public (MIT) so there
   // is no IP concern, and the maps let DevTools and Lighthouse insights reach
@@ -141,7 +151,6 @@ export default withSentryConfig(withBundleAnalyzer(nextConfig), {
     automaticVercelMonitors: false,
     treeshake: {
       removeDebugLogging: true,
-      removeTracing: true,
     },
   },
 });

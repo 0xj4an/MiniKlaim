@@ -225,6 +225,34 @@
       "when": 1797027158588,
       "tag": "0031_referral",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797884190852,
+      "tag": "0032_late_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797888323429,
+      "tag": "0033_sponsor_fee",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797906445899,
+      "tag": "0034_late_refused",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797915137132,
+      "tag": "0035_owner_key_challenges",
+      "breakpoints": true
     }
   ]
 }

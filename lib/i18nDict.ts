@@ -4,7 +4,8 @@ export type Locale = "en" | "es";
 
 export const dictionaries = {
   en: {
-    "home.tagline": "Capture the city. The blocks you cross are yours.",
+    "home.tagline": "Cross it. It's yours.",
+    "meta.share": "Cross it. It's yours. A territory game you play by moving, inside MiniPay.",
     "home.welcome.h": "Welcome to MiniKlaim",
     "home.welcome.body":
       "A territory-capture game on Celo. Every block of your city you cross, on foot, by bike or in a car, becomes yours on a shared map. Compete with your neighbors, defend the blocks you own, and watch your territory grow.",
@@ -33,14 +34,17 @@ export const dictionaries = {
     "home.pair.bestRun": "best route, in blocks",
     "home.pair.runs": "routes",
     "home.streak.days": "You are on a {n}-day streak",
+    "home.streak.days.one": "1 day in a row",
     "home.streak.toBadge": "{d} more to the {m}-day badge.",
     "home.streak.allBadges": "Every streak badge is yours. Keep it going.",
     "home.streak.rest": "{n} rest days saved. Each covers a day you miss.",
     "home.streak.rest.one": "1 rest day saved. It covers a day you miss.",
     "home.streak.restCovered":
       "A rest day covered the day you missed. Play today to keep going.",
-    "home.streak.restEarn": "{d} more days in a row earn a rest day.",
-    "home.streak.restEarn.one": "1 more day in a row earns a rest day.",
+    "home.streak.restEarn": "{d} more days played earn a rest day.",
+    "home.streak.restEarn.one": "1 more day played earns a rest day.",
+    "home.streak.restFull":
+      "5 rest days saved, the most you can hold. Each covers a day you miss.",
     "home.losses.title": "While you were away",
     "home.losses.captured": "{n} blocks taken from you",
     "home.losses.captured.one": "1 block taken from you",
@@ -52,20 +56,35 @@ export const dictionaries = {
     "me.username.taken":
       "That name already exists and belongs to wallet {wallet}. If that wallet is yours, open the game with it. To add this wallet to the same account, use Link wallet.",
     "me.username.proofNeeded":
-      "Your name stays as it is, and you can keep playing and capturing blocks. To change it, use the phone where you first set it, or write to support from this screen.",
+      "Your name stays as it is, and you can keep playing. To change it from this phone, verify this phone first.",
     "me.link.proofNeeded":
-      "You can keep playing and capturing blocks with this wallet. Only linking another wallet needs the phone where you started playing. If you no longer have it, write to support from this screen.",
+      "You can keep playing with this wallet. To link from this phone, verify this phone first.",
+    "prove.replaced": "This wallet was verified on another phone.",
+    "prove.body":
+      "Verify this phone with one confirmation in your wallet. It moves no money, only a small network fee.",
+    "prove.cta": "Verify this phone",
+    "prove.sending": "Open your wallet...",
+    "prove.confirming": "Checking...",
+    "prove.done": "This phone is verified. Try again now.",
+    "prove.err.cancelled": "You closed the wallet before sending. Nothing was charged.",
+    "prove.err.wallet": "Your wallet could not send it, or we could not read it yet. Try again in a minute.",
+    "prove.err.expired": "That took too long. Tap Verify this phone to start again.",
+    "prove.err.limit": "Too many tries today. Try again tomorrow.",
+    "prove.err.failed": "That did not work. Try again, or write to support from this screen.",
     "home.return.body":
       "It's been a few days. The blocks you cross are still yours.",
     "home.env.minipay.connecting": "Connecting to MiniPay...",
     "home.env.telegram.h": "Open in your browser",
     "home.env.telegram.body":
       "MiniKlaim needs a wallet. Telegram's built-in browser can't run wallets.",
-    "home.env.telegram.copy": "📋 Copy link",
-    "home.env.telegram.copied": "✅ Copied",
+    "home.env.telegram.copy": "Copy link",
+    "home.env.telegram.copied": "Copied",
+    "home.env.desktop.h": "Play on your phone",
+    "home.env.desktop.body":
+      "MiniKlaim captures the blocks you walk, ride or drive through, so it runs on a phone: inside MiniPay or a mobile wallet's browser.",
     "home.env.noWallet.h": "Open in your wallet",
     "home.env.noWallet.body":
-      "Mobile browsers don't expose your wallet. Tap below to open MiniKlaim inside MetaMask. Other wallets: paste this URL in their built-in browser.",
+      "This browser has no wallet. Open MiniKlaim inside MetaMask, or paste this link in your wallet's browser.",
     "home.env.noWallet.openMm": "Open in MetaMask",
     "home.env.noWallet.installMm": "Don't have one? Install MetaMask",
     "home.env.noWallet.minipay":
@@ -125,7 +144,7 @@ export const dictionaries = {
     "me.bestRun.suffix": "blocks",
     "me.rank.before": "You're",
     "me.rank.after": "worldwide",
-    "me.badges.header": "🏅 Badges",
+    "me.badges.header": "Badges",
     "me.badges.of": "of",
     "me.badges.toast": "Badge unlocked:",
     "home.badges.title": "You have {n} badges to claim",
@@ -143,10 +162,13 @@ export const dictionaries = {
     "me.badges.claim.error": "Could not claim. Please try again.",
     "me.badges.claim.errorDailyCap":
       "You reached today's limit of free badge claims. Claim the rest tomorrow, or keep a little balance in your wallet to pay the network fee yourself.",
+    "me.badges.claim.errorBudget":
+      "Today's free badges are all given out. Your badge is saved: claim it free tomorrow, or pay the small network fee now.",
+    "me.badges.claim.payNow": "Pay the fee and claim",
     "me.badges.claim.errorNeedsFee":
       "This claim needs a small network fee and your wallet has no balance for it. Finish a run on this phone to claim for free, or add a little balance.",
     "me.badges.claim.fee": "Network fee about ${usd}, paid from your balance.",
-    "me.rewards.header": "💰 Rewards",
+    "me.rewards.header": "Rewards",
     "me.rewards.pending": "You have {amount} USDm from {count} unclaimed",
     "me.rewards.pendingOne": "badge",
     "me.rewards.pendingMany": "badges",
@@ -156,7 +178,7 @@ export const dictionaries = {
     "me.rewards.noPending": "No rewards to claim right now.",
     "me.rewards.poolLow": "Rewards pool topping up soon.",
     "me.rewards.error": "Could not claim. Please try again.",
-    "me.nfts.header": "🧩 Your blocks as NFTs",
+    "me.nfts.header": "Your blocks as NFTs",
     "me.nfts.row.tokens": "NFTs in this wallet",
     "me.nfts.row.recorded": "left to mint in this wallet",
     "me.nfts.row.tokensOther": "NFTs in your other wallet",
@@ -190,7 +212,7 @@ export const dictionaries = {
     "me.nfts.mintFree": "Mint {count} as NFTs for free",
     "me.nfts.freeNote":
       "With no balance for the fee, MiniKlaim pays for up to 100 NFTs a day.",
-    "me.link.title": "🔗 Link another wallet",
+    "me.link.title": "Link another wallet",
     "me.link.desc":
       "Use the same MiniKlaim identity (name, profile) across chains.",
     "me.link.generate": "Generate link code",
@@ -229,7 +251,14 @@ export const dictionaries = {
     "me.wallet.subtitle":
       "Shown for reference. Playing is free. Saving a run on-chain uses a small network fee from this wallet, usually under $0.01; MiniKlaim pays it when you can't.",
     "me.signOut": "Sign out",
-    "me.username.pick": "✨ Pick a name. This is how people will see you.",
+    "error.id": "Error ID: {id}",
+    "me.settings.title": "Settings",
+    "me.settings.theme": "Appearance",
+    "me.settings.theme.auto": "Automatic",
+    "me.settings.theme.light": "Light",
+    "me.settings.theme.dark": "Dark",
+    "me.settings.theme.hint": "Automatic follows your phone.",
+    "me.username.pick": "Pick a name. This is how people will see you.",
     "me.username.change": "Change your name",
     "me.username.placeholder": "your name",
     "me.username.save": "Save",
@@ -706,6 +735,9 @@ export const dictionaries = {
     "pendingClaim.cta": "Claim now",
     "pendingClaim.pending": "Confirming...",
     "pendingClaim.later": "Dismiss",
+    "claim.deferred": "Minting tomorrow, your blocks are safe.",
+    "claim.deferred.body": "The free claims for today are used up. These blocks are already yours; nothing to do.",
+    "claim.deferred.ok": "OK",
     "pendingClaim.error": "Could not claim. Please try again.",
     "pendingClaim.errorRetry": "Failed 3 times. Auto-cleared.",
     "pendingClaim.total": "{runs} routes · {blocks} blocks waiting",
@@ -725,10 +757,11 @@ export const dictionaries = {
     "support.form.email": "Your email, so we can reply",
     "support.form.emailInvalid": "Enter a valid email address.",
     "support.form.screenshot": "Screenshot (optional)",
+    "support.form.attach": "Attach screenshot",
     "support.form.screenshotTooBig":
       "The image is too big. Use one under 5 MB.",
     "support.form.note":
-      "We add your wallet, phone model and app version for you. We usually reply within 24 hours.",
+      "We add your wallet, phone model, app version, last run and recent errors for you. We usually reply within 24 hours.",
     "support.form.send": "Send",
     "support.form.sending": "Sending...",
     "support.form.sentTitle": "Message sent",
@@ -768,7 +801,10 @@ export const dictionaries = {
     "about.faq.q4": "Is this safe?",
     "about.faq.a4":
       "Don't run while staring at your phone. Don't run in dangerous places just to grab a block. The street is more important than the map.",
-    "about.contact.header": "💬 Get in touch",
+    "about.faq.q6": "What is a rest day?",
+    "about.faq.a6":
+      "Every 7 days you play, you earn a rest day, up to 5 saved. If you miss a day, a rest day covers it and your streak keeps going. If you miss more days than the rest days you hold, the streak ends and your saved rest days go back to 0.",
+    "about.contact.header": "Get in touch",
     "about.contact.body": "Bugs, ideas, anything else:",
     "about.contact.handle": "support@miniklaim.fun",
     "about.sla.header": "Support & SLA",
@@ -822,6 +858,8 @@ export const dictionaries = {
     "stats.history.max": "max",
     "stats.history.failed": "Could not load the history.",
     "stats.history.retry": "Try again",
+    "stats.failed.title": "Stats did not load",
+    "stats.failed.body": "Your game is fine; only this page failed. Try again in a minute.",
     "stats.history.empty": "Not enough days yet to draw a line.",
     "stats.history.today": "today, still counting",
     "stats.history.day": "Day",
@@ -854,32 +892,41 @@ export const dictionaries = {
     "privacy.title": "Privacy",
     "privacy.stored.h": "What we store",
     "privacy.stored.intro":
-      "MiniKlaim is a public-by-design territory game. To make it work we store, on our database:",
+      "MiniKlaim is a public game. To run it we store, in our database:",
     "privacy.stored.l1":
-      "Your wallet address (Ethereum-format, 42 chars). This is your identity in the game.",
-    "privacy.stored.l2":
-      "Your runner name (optional, the alias you pick on the home page).",
+      "Your wallet address, and any other wallet you link. This is your identity in the game.",
+    "privacy.stored.l2": "Your runner name, if you pick one.",
     "privacy.stored.l3":
-      "The blocks you capture, with timestamps and which run captured them.",
+      "The blocks you capture (about 20 m across), with the time and the run that captured them.",
     "privacy.stored.l4":
-      "Run records (start time, end time, block count, distance).",
+      "Your runs: start and end time, distance, block count, how you said you moved, and your phone's time zone (for streaks).",
+    "privacy.stored.l5":
+      "For plane runs only: the aircraft near you and your position at that moment, kept 48 hours to check the flight.",
+    "privacy.stored.l6":
+      "Weekly challenge entries and prizes. These are also public on Celo.",
     "privacy.notStored.h": "What we do NOT store",
     "privacy.notStored.l1":
-      "Raw GPS tracks. We only save which blocks you crossed, not the full line of where you ran.",
+      "Your exact GPS line. We keep the blocks you crossed, which shows roughly where you moved, not every point.",
     "privacy.notStored.l2":
-      "Your phone number, email, real name, or any off-chain identity unless you choose to volunteer it via your runner name.",
+      "Your phone number or real name. Your email only reaches us if you write to support (see below).",
     "privacy.notStored.l3":
       "Private keys or seed phrases. Wallet authentication happens via your browser wallet; we never see secrets.",
     "privacy.public.h": "What is public",
     "privacy.public.body":
-      "Block ownership, runner names, run totals, and the leaderboard are visible to anyone visiting the app. If you do not want a public identifier, do not set a runner name; the app will fall back to your truncated wallet address.",
+      "Block ownership, runner names, run totals, and the leaderboard are visible to anyone visiting the app. If you do not want a public identifier, do not set a runner name; the app will fall back to your truncated wallet address. Challenge entries, prizes and saved blocks are on the Celo blockchain, which anyone can read and nobody can delete.",
     "privacy.deletion.h": "Deletion",
     "privacy.deletion.before": "To delete your data, contact",
     "privacy.deletion.after":
-      "with your wallet address. We will remove your account and your captured blocks within 7 days.",
+      "with your wallet address. Within 7 days we remove your account and your captured blocks, and start deleting your data in PostHog and Sentry. Those two services can take up to 30 days to finish. Records already on the Celo blockchain cannot be removed.",
+    "privacy.support.h": "Support messages",
+    "privacy.support.body":
+      "When you use the support form, your message, your email, your wallet if connected, your phone model and browser, the app language, any screenshot and a few technical details (the screens you were on, your last run, recent errors, and your PostHog and Sentry IDs) are emailed to our support inbox through Resend, our email provider. They are not saved in the game database. Ask us and we delete them.",
+    "privacy.analytics.h": "Analytics and error reports",
+    "privacy.analytics.body":
+      "We use PostHog to see how the app is used: screens, taps, game actions, load speed and errors. Some visits are recorded as a screen replay to find bugs; what you type is hidden in them, and the run screen is not recorded. We use Sentry to receive error reports. Both get your wallet address as your ID, and some details about your phone and connection. We never send them your GPS position. Neither is used for ads, and we do not sell data.",
     "privacy.cookies.h": "Cookies",
     "privacy.cookies.body":
-      "MiniKlaim uses a single cookie (`wagmi.store`) to remember your wallet connection across page reloads. No analytics, advertising, or third-party trackers.",
+      "MiniKlaim uses these cookies: wagmi.store (keeps your wallet connected), miniklaim.locale (your language), mk_named (whether you already picked a name) and PostHog's analytics cookie (see above). No advertising cookies.",
     "terms.title": "Terms",
     "terms.what.h": "What it is",
     "terms.what.body":
@@ -909,6 +956,7 @@ export const dictionaries = {
     "p.stat.dayStreak": "day streak",
     "p.stat.daysStreak": "days streak",
     "p.cta.play": "Play MiniKlaim",
+    "share.playInMiniPay": "Play MiniKlaim in MiniPay",
     "p.notFound": "Player not found",
     "r.title": "Run",
     "r.notFound": "Run not found",
@@ -919,7 +967,6 @@ export const dictionaries = {
     "r.stat.distance": "distance",
     "r.stat.time": "time",
     "r.stat.speed": "avg speed",
-    "r.card.tagline": "Run it. Klaim it.",
     "p.badges.header": "Badges",
     "p.badges.of": "of",
     "dashboard.metadata.desc":
@@ -964,7 +1011,8 @@ export const dictionaries = {
       "MiniKlaim is under maintenance. You can't play or do anything else right now.",
   },
   es: {
-    "home.tagline": "Captura la ciudad. Las cuadras que cruzas son tuyas.",
+    "home.tagline": "Crúzala. Es tuya.",
+    "meta.share": "Crúzala. Es tuya. Un juego de territorio que juegas moviéndote, dentro de MiniPay.",
     "home.welcome.h": "Bienvenido a MiniKlaim",
     "home.welcome.body":
       "Un juego de capturar territorio corriendo en Celo. Cada cuadra de tu ciudad que cruzas es tuya en un mapa compartido. Compite con tu barrio, defiende lo que ya conquistaste, y ve crecer tu territorio con cada ruta.",
@@ -993,6 +1041,7 @@ export const dictionaries = {
     "home.pair.bestRun": "mejor ruta, en cuadras",
     "home.pair.runs": "rutas",
     "home.streak.days": "Llevas {n} días seguidos",
+    "home.streak.days.one": "Llevas 1 día seguido",
     "home.streak.toBadge": "Te faltan {d} para la insignia de {m} días.",
     "home.streak.allBadges":
       "Ya tienes todas las insignias de racha. No la sueltes.",
@@ -1002,8 +1051,10 @@ export const dictionaries = {
       "Tienes 1 día de descanso. Cubre un día que faltes.",
     "home.streak.restCovered":
       "Un día de descanso cubrió el día que faltaste. Juega hoy para seguir.",
-    "home.streak.restEarn": "{d} días seguidos más y ganas un día de descanso.",
-    "home.streak.restEarn.one": "1 día seguido más y ganas un día de descanso.",
+    "home.streak.restEarn": "{d} días más jugando y ganas un día de descanso.",
+    "home.streak.restEarn.one": "1 día más jugando y ganas un día de descanso.",
+    "home.streak.restFull":
+      "Tienes 5 días de descanso, el máximo. Cada uno cubre un día que faltes.",
     "home.losses.title": "Mientras no estabas",
     "home.losses.captured": "Te quitaron {n} cuadras",
     "home.losses.captured.one": "Te quitaron 1 cuadra",
@@ -1015,20 +1066,35 @@ export const dictionaries = {
     "me.username.taken":
       "Ese nombre ya existe y es de la wallet {wallet}. Si esa wallet es tuya, entra al juego con ella. Para sumar esta wallet a la misma cuenta, usa Vincular wallet.",
     "me.username.proofNeeded":
-      "Tu nombre se queda como está, y puedes seguir jugando y capturando cuadras. Para cambiarlo, usa el teléfono donde lo pusiste, o escribe a soporte desde esta pantalla.",
+      "Tu nombre se queda como está, y puedes seguir jugando. Para cambiarlo desde este teléfono, primero verifica este teléfono.",
     "me.link.proofNeeded":
-      "Puedes seguir jugando y capturando cuadras con esta wallet. Solo vincular otra wallet necesita el teléfono donde empezaste a jugar. Si ya no lo tienes, escribe a soporte desde esta pantalla.",
+      "Puedes seguir jugando con esta wallet. Para vincular desde este teléfono, primero verifica este teléfono.",
+    "prove.replaced": "Esta wallet se verificó en otro teléfono.",
+    "prove.body":
+      "Verifica este teléfono con una confirmación en tu wallet. No mueve dinero, solo una pequeña comisión de red.",
+    "prove.cta": "Verificar este teléfono",
+    "prove.sending": "Abre tu wallet...",
+    "prove.confirming": "Comprobando...",
+    "prove.done": "Teléfono verificado. Inténtalo de nuevo.",
+    "prove.err.cancelled": "Cerraste la wallet antes de enviar. No se cobró nada.",
+    "prove.err.wallet": "Tu wallet no pudo enviarla, o aún no la vemos. Inténtalo en un minuto.",
+    "prove.err.expired": "Tardó demasiado. Toca Verificar este teléfono para empezar de nuevo.",
+    "prove.err.limit": "Demasiados intentos hoy. Inténtalo mañana.",
+    "prove.err.failed": "No funcionó. Inténtalo de nuevo, o escribe a soporte desde esta pantalla.",
     "home.return.body":
       "Hace unos días. Las cuadras que cruzas siguen siendo tuyas.",
     "home.env.minipay.connecting": "Conectando a MiniPay...",
     "home.env.telegram.h": "Abre desde tu navegador",
     "home.env.telegram.body":
       "MiniKlaim necesita una wallet. El navegador de Telegram no las soporta.",
-    "home.env.telegram.copy": "📋 Copiar enlace",
-    "home.env.telegram.copied": "✅ Copiado",
+    "home.env.telegram.copy": "Copiar enlace",
+    "home.env.telegram.copied": "Copiado",
+    "home.env.desktop.h": "Juega desde tu celular",
+    "home.env.desktop.body":
+      "MiniKlaim captura las cuadras por donde caminas, pedaleas o manejas, así que funciona en el celular: dentro de MiniPay o del navegador de una wallet móvil.",
     "home.env.noWallet.h": "Abre desde tu wallet",
     "home.env.noWallet.body":
-      "Los navegadores móviles no exponen tu wallet. Toca abajo para abrir MiniKlaim dentro de MetaMask. Otras wallets: pega el URL en su navegador integrado.",
+      "Este navegador no tiene wallet. Abre MiniKlaim dentro de MetaMask o pega este enlace en el navegador de tu wallet.",
     "home.env.noWallet.openMm": "Abrir en MetaMask",
     "home.env.noWallet.installMm": "¿No tienes una? Instala MetaMask",
     "home.env.noWallet.minipay":
@@ -1089,7 +1155,7 @@ export const dictionaries = {
     "me.bestRun.suffix": "cuadras",
     "me.rank.before": "Eres el",
     "me.rank.after": "del mundo",
-    "me.badges.header": "🏅 Insignias",
+    "me.badges.header": "Insignias",
     "me.badges.of": "de",
     "me.badges.toast": "Insignia desbloqueada:",
     "home.badges.title": "Tienes {n} insignias por reclamar",
@@ -1107,11 +1173,14 @@ export const dictionaries = {
     "me.badges.claim.error": "No se pudo reclamar. Intenta de nuevo.",
     "me.badges.claim.errorDailyCap":
       "Llegaste al límite de hoy de reclamos gratis de insignias. Reclama el resto mañana, o ten un poco de saldo en tu wallet para pagar tú la comisión de red.",
+    "me.badges.claim.errorBudget":
+      "Hoy ya se repartieron todas las insignias gratis. Tu insignia queda guardada: reclámala gratis mañana o paga ahora la pequeña comisión de red.",
+    "me.badges.claim.payNow": "Pagar la comisión y reclamar",
     "me.badges.claim.errorNeedsFee":
       "Este reclamo necesita una pequeña comisión de red y tu wallet no tiene saldo para pagarla. Termina una ruta en este teléfono para reclamar gratis, o agrega un poco de saldo.",
     "me.badges.claim.fee":
       "Comisión de red de unos ${usd}, que sale de tu saldo.",
-    "me.rewards.header": "💰 Recompensas",
+    "me.rewards.header": "Recompensas",
     "me.rewards.pending": "Tienes {amount} USDm de {count} sin reclamar",
     "me.rewards.pendingOne": "insignia",
     "me.rewards.pendingMany": "insignias",
@@ -1155,7 +1224,7 @@ export const dictionaries = {
     "me.nfts.mintFree": "Mintear {count} como NFT gratis",
     "me.nfts.freeNote":
       "Sin saldo para la comisión, MiniKlaim te paga hasta 100 NFT al día.",
-    "me.link.title": "🔗 Vincular otra wallet",
+    "me.link.title": "Vincular otra wallet",
     "me.link.desc":
       "Usa la misma identidad MiniKlaim (nombre, perfil) en todas las chains.",
     "me.link.generate": "Generar código",
@@ -1194,7 +1263,14 @@ export const dictionaries = {
     "me.wallet.subtitle":
       "Solo de referencia. Jugar es gratis. Guardar una ruta on-chain usa una pequeña comisión de red de esta billetera, normalmente menos de $0.01; MiniKlaim la paga cuando tú no puedes.",
     "me.signOut": "Cerrar sesión",
-    "me.username.pick": "✨ Elige un nombre. Así te verán los demás jugadores.",
+    "error.id": "ID del error: {id}",
+    "me.settings.title": "Ajustes",
+    "me.settings.theme": "Apariencia",
+    "me.settings.theme.auto": "Automático",
+    "me.settings.theme.light": "Claro",
+    "me.settings.theme.dark": "Oscuro",
+    "me.settings.theme.hint": "Automático sigue el modo de tu teléfono.",
+    "me.username.pick": "Elige un nombre. Así te verán los demás jugadores.",
     "me.username.change": "Cambia tu nombre",
     "me.username.placeholder": "tu nombre",
     "me.username.save": "Guardar",
@@ -1673,6 +1749,9 @@ export const dictionaries = {
     "pendingClaim.cta": "Reclamar",
     "pendingClaim.pending": "Confirmando...",
     "pendingClaim.later": "Después",
+    "claim.deferred": "Se mintea mañana, tus cuadras están a salvo.",
+    "claim.deferred.body": "Los reclamos gratis de hoy ya se usaron. Estas cuadras ya son tuyas; no tienes que hacer nada.",
+    "claim.deferred.ok": "Listo",
     "pendingClaim.error": "No se pudo reclamar. Intenta de nuevo.",
     "pendingClaim.total": "{runs} rutas, {blocks} cuadras pendientes",
     "support.subject": "Soporte MiniKlaim",
@@ -1692,10 +1771,11 @@ export const dictionaries = {
     "support.form.email": "Tu correo, para responderte",
     "support.form.emailInvalid": "Escribe un correo válido.",
     "support.form.screenshot": "Captura de pantalla (opcional)",
+    "support.form.attach": "Adjuntar captura",
     "support.form.screenshotTooBig":
       "La imagen es muy pesada. Usa una de menos de 5 MB.",
     "support.form.note":
-      "Agregamos por ti tu wallet, el modelo del teléfono y la versión de la app. Solemos responder en menos de 24 horas.",
+      "Agregamos por ti tu wallet, el modelo del teléfono, la versión de la app, tu última ruta y los errores recientes. Solemos responder en menos de 24 horas.",
     "support.form.send": "Enviar",
     "support.form.sending": "Enviando...",
     "support.form.sentTitle": "Mensaje enviado",
@@ -1735,7 +1815,10 @@ export const dictionaries = {
     "about.faq.q4": "¿Es seguro?",
     "about.faq.a4":
       "No corras mirando el celular. No corras a sitios peligrosos solo por agarrar una cuadra. La calle vale más que el mapa.",
-    "about.contact.header": "💬 Contacto",
+    "about.faq.q6": "¿Qué es un día de descanso?",
+    "about.faq.a6":
+      "Cada 7 días que juegas ganas un día de descanso, hasta 5 guardados. Si faltas un día, un día de descanso lo cubre y tu racha sigue. Si faltas más días de los que tienes guardados, la racha se corta y tus días de descanso vuelven a 0.",
+    "about.contact.header": "Contacto",
     "about.contact.body": "Errores, ideas, lo que sea:",
     "about.contact.handle": "support@miniklaim.fun",
     "about.sla.header": "Soporte y SLA",
@@ -1789,6 +1872,8 @@ export const dictionaries = {
     "stats.history.max": "máx",
     "stats.history.failed": "No se pudo cargar el historial.",
     "stats.history.retry": "Reintentar",
+    "stats.failed.title": "Las estadísticas no cargaron",
+    "stats.failed.body": "Tu juego está bien; solo falló esta página. Intenta de nuevo en un minuto.",
     "stats.history.empty": "Todavía no hay suficientes días para la gráfica.",
     "stats.history.today": "hoy, aún contando",
     "stats.history.day": "Día",
@@ -1817,36 +1902,45 @@ export const dictionaries = {
     "stats.card.hexesContract": "Hexes",
     "stats.card.badgesContract": "Insignias",
     "common.back": "Volver",
-    "common.lastUpdated": "Ultima actualización:",
+    "common.lastUpdated": "Última actualización:",
     "privacy.title": "Privacidad",
     "privacy.stored.h": "Qué guardamos",
     "privacy.stored.intro":
-      "MiniKlaim es un juego de territorio público por diseño. Para que funcione guardamos, en nuestra base de datos:",
+      "MiniKlaim es un juego público. Para que funcione guardamos en nuestra base de datos:",
     "privacy.stored.l1":
-      "Tu dirección de wallet (formato Ethereum, 42 caracteres). Es tu identidad en el juego.",
-    "privacy.stored.l2":
-      "Tu nombre de corredor (opcional, el alias que eliges en la página de inicio).",
+      "Tu dirección de wallet y cualquier otra wallet que vincules. Es tu identidad en el juego.",
+    "privacy.stored.l2": "Tu nombre de jugador, si eliges uno.",
     "privacy.stored.l3":
-      "Las cuadras que capturas, con la hora y la ruta que las capturó.",
+      "Las cuadras que capturas (unos 20 m de ancho), con la hora y la ruta que las capturó.",
     "privacy.stored.l4":
-      "Registros de rutas (hora de inicio, hora de fin, cuadras, distancia).",
+      "Tus rutas: hora de inicio y fin, distancia, número de cuadras, cómo dijiste que te movías y la zona horaria del celular (para las rachas).",
+    "privacy.stored.l5":
+      "Solo en rutas en avión: los aviones cerca de ti y tu posición en ese momento, guardados 48 horas para comprobar el vuelo.",
+    "privacy.stored.l6":
+      "Entradas y premios de los retos semanales. También son públicos en Celo.",
     "privacy.notStored.h": "Qué NO guardamos",
     "privacy.notStored.l1":
-      "El rastro GPS completo. Solo guardamos las cuadras por donde pasaste, no la línea entera de tu ruta.",
+      "Tu línea exacta de GPS. Guardamos las cuadras que cruzaste, que muestran más o menos por dónde te moviste, no cada punto.",
     "privacy.notStored.l2":
-      "Tu número de teléfono, correo, nombre real ni ninguna identidad fuera de la blockchain, a menos que la entregues voluntariamente en tu nombre de corredor.",
+      "Tu número de teléfono ni tu nombre real. Tu email solo nos llega si escribes a soporte (ver abajo).",
     "privacy.notStored.l3":
       "Llaves privadas ni frases semilla. La autenticación se hace en tu wallet del navegador; nunca vemos secretos.",
     "privacy.public.h": "Qué es público",
     "privacy.public.body":
-      "La propiedad de cuadras, los nombres de corredor, los totales de rutas y la tabla son visibles para cualquiera que abra la app. Si no quieres un identificador público, no pongas un nombre de corredor; la app mostrará tu dirección abreviada.",
+      "La propiedad de cuadras, los nombres de jugador, los totales de rutas y la tabla son visibles para cualquiera que abra la app. Si no quieres un identificador público, no pongas un nombre de jugador; la app mostrará tu dirección abreviada. Las entradas a retos, los premios y las cuadras guardadas están en la blockchain de Celo, que cualquiera puede leer y nadie puede borrar.",
     "privacy.deletion.h": "Eliminación",
     "privacy.deletion.before": "Para borrar tus datos, escribe a",
     "privacy.deletion.after":
-      "con tu dirección de wallet. Eliminaremos tu cuenta y las cuadras que capturaste en menos de 7 días.",
+      "con tu dirección de wallet. En 7 días eliminamos tu cuenta y las cuadras que capturaste, y empezamos a borrar tus datos en PostHog y Sentry. Esos dos servicios pueden tardar hasta 30 días en terminar. Lo que ya está en la blockchain de Celo no se puede borrar.",
+    "privacy.support.h": "Mensajes a soporte",
+    "privacy.support.body":
+      "Cuando usas el formulario de soporte, tu mensaje, tu email, tu wallet si está conectada, el modelo de tu celular y navegador, el idioma de la app, cualquier captura y algunos datos técnicos (las pantallas en que estabas, tu última ruta, los errores recientes y tus identificadores de PostHog y Sentry) se envían por email a nuestro buzón de soporte a través de Resend, nuestro proveedor de email. No se guardan en la base de datos del juego. Si nos lo pides, los borramos.",
+    "privacy.analytics.h": "Analítica y reportes de errores",
+    "privacy.analytics.body":
+      "Usamos PostHog para ver cómo se usa la app: pantallas, toques, acciones del juego, velocidad de carga y errores. Algunas visitas se graban como repetición de pantalla para encontrar errores; lo que escribes queda oculto y la pantalla de ruta no se graba. Usamos Sentry para recibir reportes de errores. Los dos reciben la dirección de tu wallet como identificador y algunos datos de tu teléfono y tu conexión. Nunca les enviamos tu posición GPS. Ninguno se usa para publicidad y no vendemos datos.",
     "privacy.cookies.h": "Cookies",
     "privacy.cookies.body":
-      "MiniKlaim usa una sola cookie (`wagmi.store`) para recordar tu conexión de wallet entre recargas. No hay analitica, publicidad ni rastreadores de terceros.",
+      "MiniKlaim usa estas cookies: wagmi.store (mantiene tu wallet conectada), miniklaim.locale (tu idioma), mk_named (si ya elegiste un nombre) y la cookie de analítica de PostHog (ver arriba). No hay cookies de publicidad.",
     "terms.title": "Términos",
     "terms.what.h": "Qué es",
     "terms.what.body":
@@ -1876,6 +1970,7 @@ export const dictionaries = {
     "p.stat.dayStreak": "día de racha",
     "p.stat.daysStreak": "días de racha",
     "p.cta.play": "Juega MiniKlaim",
+    "share.playInMiniPay": "Juega MiniKlaim en MiniPay",
     "p.notFound": "Jugador no encontrado",
     "r.title": "Ruta",
     "r.notFound": "Ruta no encontrada",
@@ -1887,7 +1982,6 @@ export const dictionaries = {
     "r.stat.distance": "distancia",
     "r.stat.time": "tiempo",
     "r.stat.speed": "velocidad",
-    "r.card.tagline": "Recórrelo. Klaimealo.",
     "p.badges.header": "Insignias",
     "p.badges.of": "de",
     "dashboard.metadata.desc":

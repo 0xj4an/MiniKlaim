@@ -5,6 +5,7 @@ import { setPersonUsername } from "@/lib/analytics";
 import { createLogger } from "@/lib/logger";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import { ensureOwnerKey, forgetOwnerKey, ownerKeyHeaders } from "@/lib/wallet/ownerKey";
+import { shouldAskOwnerKeyOnLoad } from "@/lib/wallet/ownerKeyRefusal";
 
 const log = createLogger("wallet:user");
 
@@ -22,6 +23,8 @@ export type SetUsernameResult = {
   takenBy?: string;
   /** This phone cannot prove it owns the wallet, so the name cannot change. */
   proofNeeded?: boolean;
+  /** The phone's key was replaced on another phone (first answer only). */
+  replaced?: boolean;
   /** HTTP status of a refused save; missing when the request never got an answer. */
   status?: number;
 };
@@ -53,8 +56,10 @@ export function useUser(address: string | null): UseUser {
         if (!cancelled) setUser(data.user);
         setPersonUsername(data.user?.username);
         // Get the owner key while the wallet is new: a wallet with nothing
-        // yet gets one for free, and naming it later needs it.
-        void ensureOwnerKey(address);
+        // yet gets one for free, and naming it later needs it. Any other
+        // wallet is asked only when it renames or links, since the answer
+        // on load was a refusal nobody acted on (B063).
+        if (shouldAskOwnerKeyOnLoad(data.user)) void ensureOwnerKey(address, "load");
       } catch (e) {
         log.error("fetch user failed", {
           message: e instanceof Error ? e.message : String(e),
@@ -87,7 +92,13 @@ export function useUser(address: string | null): UseUser {
         // drop it and try once more. Only when a key was sent: with none to
         // drop the second try is the same request, and it doubled every
         // refused rename (16 per wallet on 15 Nov 2026).
+        let replaced = false;
         if (res.status === 403 && sentKey) {
+          const first = (await res
+            .clone()
+            .json()
+            .catch(() => null)) as { replaced?: boolean } | null;
+          replaced = first?.replaced === true;
           forgetOwnerKey(address);
           res = await send();
         }
@@ -105,7 +116,7 @@ export function useUser(address: string | null): UseUser {
               ? { takenBy: data.owner ?? "" }
               : {}),
             ...("error" in data && data.code === "proof-needed"
-              ? { proofNeeded: true }
+              ? { proofNeeded: true, replaced }
               : {}),
           };
         }

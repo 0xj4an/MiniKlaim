@@ -3,7 +3,6 @@ import {
   FOOT_MAX_SUSTAINED_KMH,
   finalMoveMode,
   moveMode,
-  moveModeIcon,
   runMoveMode,
   tooFastOnFoot,
   tooFastForMode,
@@ -60,11 +59,6 @@ describe("runMoveMode", () => {
       }),
     ).toBeNull();
   });
-  it("has an icon per mode", () => {
-    expect(moveModeIcon("foot")).toBe("🚶");
-    expect(moveModeIcon("car")).toBe("🚗");
-    expect(moveModeIcon("train")).toBe("🚆");
-  });
 });
 
 describe("tooFastOnFoot", () => {
@@ -119,10 +113,14 @@ describe("finalMoveMode", () => {
 });
 
 describe("tooFastForMode", () => {
-  it("never stops the horse: it is the unicorn, not a vehicle", () => {
+  it("the horse is the unicorn: anything a vehicle does, up to 300 (21 Dec)", () => {
     // flypeztic, 12 to 14 Nov 2026: 1,420 blocks lost declaring it from a car.
     expect(tooFastForMode("horse", 71)).toBe(false);
     expect(tooFastForMode("horse", 206)).toBe(false);
+    // The fastest horse run to 21 Dec: 267.
+    expect(tooFastForMode("horse", 267)).toBe(false);
+    expect(tooFastForMode("horse", 300)).toBe(false);
+    expect(tooFastForMode("horse", 301)).toBe(true);
     expect(finalMoveMode({ declared: "horse", distanceMeters: 30000, durationSec: 1200, maxSustainedKmh: 150 })).toEqual({ mode: "horse", mismatch: false });
   });
   it("lets realistic vehicle speeds through", () => {
@@ -147,10 +145,23 @@ describe("tooFastForMode", () => {
     expect(tooFastForMode(null, 221)).toBe(true);
     expect(tooFastForMode(undefined, 200)).toBe(false);
   });
-  it("leaves trains and planes to the airborne check", () => {
-    expect(tooFastForMode("train", 240)).toBe(false);
-    expect(tooFastForMode("train", 400)).toBe(false);
-    expect(tooFastForMode("plane", 900)).toBe(false);
+  it("a train has the 250 ceiling (B024)", () => {
+    // 0x2bba6b..., 17 Dec: real high-speed train windows up to 237.
+    expect(tooFastForMode("train", 237)).toBe(false);
+    expect(tooFastForMode("train", 250)).toBe(false);
+    // 3082ac3f and 5defdc0d, 17 and 16 Dec: zigzag paths at 294 and 312.
+    expect(tooFastForMode("train", 251)).toBe(true);
+    expect(tooFastForMode("train", 294)).toBe(true);
+  });
+  it("a plane on the ground has the 250 ceiling; its label stays unbounded (B024)", () => {
+    // The owner's takeoff and landing rolls: 221 and 228.
+    expect(tooFastForMode("plane", 228)).toBe(false);
+    expect(tooFastForMode("plane", 250)).toBe(false);
+    // 8428008c and a90fe027: 325 and 573 on the ground, never airborne.
+    expect(tooFastForMode("plane", 325)).toBe(true);
+    expect(tooFastForMode("plane", 573)).toBe(true);
+    // A real flight is labelled plane with no mismatch.
+    expect(finalMoveMode({ declared: "plane", distanceMeters: 400000, durationSec: 3600, maxSustainedKmh: 800 })).toEqual({ mode: "plane", mismatch: false });
   });
   it("keeps the on-foot rule", () => {
     expect(tooFastForMode("foot", 25)).toBe(false);

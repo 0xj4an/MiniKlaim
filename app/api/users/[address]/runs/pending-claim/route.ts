@@ -2,6 +2,10 @@ import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
+import { BACKLOG_MIN_AGE_HOURS } from "@/lib/onchain/settleBacklog";
+import { hexAllowanceFreesAt, sponsoredLast24h } from "@/lib/onchain/sponsor";
+import { remainingHexAllowance } from "@/lib/onchain/sponsorRules";
+import { addressesForPlayer } from "@/lib/players";
 
 const log = createLogger("api:runs:pendingClaim");
 
@@ -13,6 +17,12 @@ export const dynamic = "force-dynamic";
  * retry when a run was interrupted between Finish and the mint tx (typically
  * poor signal at end of run). Voucher endpoint is idempotent per run so
  * retries are safe.
+ *
+ * `freeLeft` is what the relayer will still mint for the player today and
+ * `freesAt` when the oldest of today's sponsored blocks leave the 24 h
+ * window. With `freeLeft` 0 a claim tap only gets 429 daily_cap, so the
+ * client can show `autoMintAt` (the backlog pass, a day after the run ended)
+ * instead of the claim button.
  */
 export async function GET(
   _request: Request,
@@ -36,7 +46,9 @@ export async function GET(
         SELECT COUNT(*)::int FROM hexes h
         WHERE h.run_id = r.id AND h.minted_at IS NULL
       ) AS "pendingHexes",
-      r.pending_offers AS "offers"
+      r.pending_offers AS "offers",
+      r.mint_status AS "mintStatus",
+      r.ended_at + make_interval(hours => ${BACKLOG_MIN_AGE_HOURS}) AS "autoMintAt"
     FROM runs r
     WHERE r.user_address = ${lower}
       AND r.ended_at IS NOT NULL
@@ -52,5 +64,14 @@ export async function GET(
     address: lower,
     count: Array.isArray(rows) ? rows.length : 0,
   });
-  return NextResponse.json({ runs: rows });
+  const wallets = await addressesForPlayer(lower);
+  const [used, freesAt] = await Promise.all([
+    sponsoredLast24h(db, wallets, "hexes"),
+    hexAllowanceFreesAt(db, wallets),
+  ]);
+  return NextResponse.json({
+    runs: rows,
+    freeLeft: remainingHexAllowance(used),
+    freesAt: freesAt?.toISOString() ?? null,
+  });
 }

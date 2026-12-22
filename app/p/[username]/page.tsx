@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { PlayCta } from "@/app/PlayCta";
+import { HomeLink } from "@/app/HomeLink";
 import { notFound } from "next/navigation";
 import { fetchOwnApi } from "@/lib/server/ownApi";
 import type { Metadata } from "next";
@@ -72,22 +73,17 @@ export default async function PublicProfilePage({
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-4 py-6 pb-24">
       <header className="flex items-center justify-between">
-        <Link
-          href="/"
-          className="mk-tile px-3 py-1.5 text-sm font-semibold text-zinc-900"
-        >
-          ← {t("common.home")}
-        </Link>
+        <HomeLink />
         <h1 className="mk-title text-2xl">{t("p.title")}</h1>
         <span className="w-16" />
       </header>
 
       <div className="flex flex-col items-center gap-1">
         <p className="mk-title text-[1.75rem]">
-          <span className="text-zinc-500">@</span>
+          <span className="text-mk-sub">@</span>
           <span>{profile.username}</span>
         </p>
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-mk-sub">
           {t("p.joined")} {joinedLabel}
         </p>
       </div>
@@ -104,11 +100,11 @@ export default async function PublicProfilePage({
       </div>
 
       {(profile.bestRunHexes > 0 || profile.bestRunDistanceMeters > 0) && (
-        <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs text-zinc-500">
+        <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs text-mk-sub">
           {profile.bestRunHexes > 0 && (
             <span>
               {t("p.bestRun")}{" "}
-              <span className="font-semibold text-zinc-900">
+              <span className="font-semibold text-mk-text">
                 {profile.bestRunHexes} {t("p.bestRun.blocks")}
               </span>
             </span>
@@ -116,25 +112,25 @@ export default async function PublicProfilePage({
           {profile.bestRunDistanceMeters > 0 && (
             <span>
               {t("p.longest")}{" "}
-              <span className="font-semibold text-zinc-900">{bestKm}</span>
+              <span className="font-semibold text-mk-text">{bestKm}</span>
             </span>
           )}
         </div>
       )}
 
       <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
-        <p className="mb-1 text-center text-xs text-zinc-500">
+        <p className="mb-1 text-center text-xs text-mk-sub">
           {t("p.badges.header")} {unlockedCount} {t("p.badges.of")} {badges.length}
         </p>
         <BadgeGroups badges={badges} locale={locale === "es" ? "es" : "en"} />
       </div>
 
-      <Link
-        href="/"
-        className="mt-2 self-center rounded-md bg-orange-700 px-6 py-3 text-sm font-semibold text-white hover:bg-orange-800"
-      >
-        {t("p.cta.play")}
-      </Link>
+      <PlayCta
+        page="profile"
+        className="mt-2 self-center rounded-md bg-mk-deep px-6 py-3 text-sm font-semibold text-white hover:bg-mk-deep"
+        playLabel={t("p.cta.play")}
+        minipayLabel={t("share.playInMiniPay")}
+      />
     </main>
   );
 }
@@ -142,8 +138,8 @@ export default async function PublicProfilePage({
 function BigStat({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex flex-col items-center">
-      <span className="mk-num text-[2.25rem] leading-none text-zinc-900">{value}</span>
-      <span className="text-xs text-zinc-500">{label}</span>
+      <span className="mk-num text-[2.25rem] leading-none text-mk-text">{value}</span>
+      <span className="text-xs text-mk-sub">{label}</span>
     </div>
   );
 }

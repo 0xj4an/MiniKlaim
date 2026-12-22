@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { useLocale } from "@/lib/i18n";
 import { formatPrize } from "@/lib/drops/format";
 import { useClaimTreasures } from "@/lib/drops/useClaimTreasures";
@@ -36,14 +37,15 @@ export function TreasureFound({
   return (
     <div
       role="status"
-      className="absolute top-16 right-4 left-4 z-30 flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50 p-4 text-center shadow-lg"
+      className="absolute top-16 right-4 left-4 z-30 flex flex-col gap-2 rounded-md border border-mk-warn-edge bg-mk-warn p-4 text-center shadow-lg"
     >
-      <p className="text-base font-bold text-amber-900">🎁 {t("treasure.found.h")}</p>
-      <p className="text-sm text-amber-900">{body}</p>
+      <p className="text-base font-bold text-mk-warn-text"><Icon name="gift" className="mr-1 inline h-5 w-5 align-[-4px]" />
+        {t("treasure.found.h")}</p>
+      <p className="text-sm text-mk-warn-text">{body}</p>
       {state === "sent" ? (
         <>
-          <p className="text-sm font-medium text-emerald-800">{t("treasure.sent")}</p>
-          <button onClick={onClose} className="mx-auto text-xs text-zinc-600 underline">
+          <p className="text-sm font-medium text-mk-guard-text">{t("treasure.sent")}</p>
+          <button onClick={onClose} className="mx-auto text-xs text-mk-sub underline">
             OK
           </button>
         </>
@@ -52,13 +54,13 @@ export function TreasureFound({
           <button
             onClick={() => void claim(found.length)}
             disabled={state === "claiming" || !address}
-            className="mx-auto rounded-full bg-amber-600 px-8 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+            className="mx-auto rounded-full bg-mk-sun px-8 py-2 text-sm font-semibold text-mk-text disabled:opacity-60"
           >
             {state === "claiming" ? t("treasure.claiming") : t("treasure.claim")}
           </button>
-          <p className="text-xs text-amber-800">{t("treasure.free")}</p>
-          {state === "error" && <p className="text-xs text-red-700">{t("treasure.failed")}</p>}
-          <button onClick={onClose} className="mx-auto text-xs text-zinc-600 underline">
+          <p className="text-xs text-mk-warn-text">{t("treasure.free")}</p>
+          {state === "error" && <p className="text-xs text-mk-danger">{t("treasure.failed")}</p>}
+          <button onClick={onClose} className="mx-auto text-xs text-mk-sub underline">
             {t("treasure.later")}
           </button>
         </>

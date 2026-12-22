@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { createLogger } from "@/lib/logger";
 import { drawGrid } from "@/lib/map/gridDraw";
+import { useTheme } from "@/lib/theme";
 import { paintBox } from "@/lib/map/gridPaintGate";
 import {
   getGridData,
@@ -86,6 +87,11 @@ export default function GridMap({
 
   dataRef.current = data;
   fixedRef.current = isFixed;
+  // The player's theme (Tu > Ajustes), not only the phone's: this tier draws
+  // its own background.
+  const { resolved: theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -115,13 +121,6 @@ export default function GridMap({
       return;
     }
     const context = ctx;
-
-    const theme =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? ("dark" as const)
-        : ("light" as const);
 
     const paint = () => {
       frameRef.current = null;
@@ -163,7 +162,7 @@ export default function GridMap({
         const drawn = drawGrid(context, {
           ...dataRef.current,
           size: { width, height },
-          theme,
+          theme: themeRef.current,
         });
         if (!reportedRef.current) {
           reportedRef.current = true;
@@ -229,10 +228,11 @@ export default function GridMap({
     };
   }, [path]);
 
-  // New blocks or a new fix: repaint on the same canvas and context.
+  // New blocks, a new fix or a theme change: repaint on the same canvas and
+  // context.
   useEffect(() => {
     scheduleRef.current?.();
-  }, [data]);
+  }, [data, theme]);
 
   return (
     <canvas
