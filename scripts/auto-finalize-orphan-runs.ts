@@ -1,12 +1,11 @@
 import { config as loadEnv } from "dotenv";
 loadEnv({ path: ".env.local" });
 loadEnv();
-import { lt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { flightSnapshots } from "../lib/db/schema";
 import { createLogger } from "../lib/logger";
 import { ORPHAN_IDLE_HOURS, closeIdleRuns } from "../lib/runs/autoClose";
+import { trimFlightData } from "../lib/runs/flightRetention";
 
 const log = createLogger("script:finalize-orphans");
 
@@ -22,9 +21,6 @@ const log = createLogger("script:finalize-orphans");
  *
  * Run:  npm run runs:finalize-orphans
  */
-
-/** Aircraft snapshots of plane runs (lib/runs/flightCheck.ts) older than this prove nothing. */
-const FLIGHT_SNAPSHOT_KEEP_HOURS = 48;
 
 async function main() {
   const url = process.env.DATABASE_URL;
@@ -55,11 +51,9 @@ async function main() {
     }
   }
 
-  const pruned = await db
-    .delete(flightSnapshots)
-    .where(lt(flightSnapshots.at, new Date(Date.now() - FLIGHT_SNAPSHOT_KEEP_HOURS * 3600 * 1000)))
-    .returning({ id: flightSnapshots.id });
-  if (pruned.length > 0) log.info("pruned flight snapshots", { count: pruned.length });
+  // Flight data is kept 48 hours (Privacy): snapshots and the proof on the run.
+  const trimmed = await trimFlightData(db);
+  if (trimmed.snapshots > 0 || trimmed.proofs > 0) log.info("trimmed flight data", trimmed);
 
   await client.end();
 }
