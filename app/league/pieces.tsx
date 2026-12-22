@@ -163,9 +163,18 @@ export function useTimeLeft(endsAt: string | undefined): number | null {
 type Loaded<D> =
   { state: "loading" } | { state: "error" } | { state: "ok"; data: D };
 
+class HttpError extends Error {
+  constructor(
+    url: string,
+    readonly status: number,
+  ) {
+    super(`${url} ${status}`);
+  }
+}
+
 async function getJson<D>(url: string): Promise<D> {
   const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`${url} ${res.status}`);
+  if (!res.ok) throw new HttpError(url, res.status);
   return (await res.json()) as D;
 }
 
@@ -175,6 +184,9 @@ export function useLeague(address: string | null, reloadKey = 0) {
     state: "loading",
   });
   const [board, setBoard] = useState<LeagueBoard | null>(null);
+  // Leagues are not open to this player yet (404 from /api/league/me, the
+  // team-only weeks before the launch): show no card, no board, no result.
+  const [hidden, setHidden] = useState(false);
   useEffect(() => {
     if (!address) return;
     let live = true;
@@ -190,15 +202,19 @@ export function useLeague(address: string | null, reloadKey = 0) {
           `/api/league/${league.group.id}?address=${address}`,
         );
         if (live) setBoard(b);
-      } catch {
-        if (live) setCard({ state: "error" });
+      } catch (e) {
+        if (!live) return;
+        if (e instanceof HttpError && e.status === 404) {
+          setHidden(true);
+          setCard({ state: "ok", data: null });
+        } else setCard({ state: "error" });
       }
     })();
     return () => {
       live = false;
     };
   }, [address, reloadKey]);
-  return { card, board };
+  return { card, board, hidden };
 }
 
 export { getJson };
