@@ -337,12 +337,18 @@ export const sponsoredMints = pgTable(
     kind: text("kind").notNull(),
     count: integer("count").notNull(),
     txHash: text("tx_hash").notNull(),
+    // What the tx cost the relayer, in CELO wei (gas used x effective price,
+    // plus any L1 fee). Null for rows written before B021 and for badge and
+    // NFT mints, which do not wait for the receipt.
+    feeWei: numeric("fee_wei", { precision: 78, scale: 0 }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [
     index("sponsored_mints_user_created_idx").on(t.userAddress, t.createdAt),
+    // Today's spend across every player (SPONSOR_DAILY_CELO_CAP).
+    index("sponsored_mints_created_idx").on(t.createdAt),
   ],
 );
 
