@@ -29,7 +29,7 @@ export default async function HomePage() {
             PostHog data showed 0 discovery via the /about footer. */}
         <nav
           aria-label={t("home.legal.aria")}
-          className="mt-2 flex items-center gap-4 text-xs text-zinc-500"
+          className="mt-2 flex items-center gap-4 text-xs text-mk-sub"
         >
           <Link href="/privacy" className="py-2 hover:underline">
             {t("about.footer.privacy")}
@@ -41,7 +41,7 @@ export default async function HomePage() {
         </nav>
         <XLink
           label={t("about.footer.x")}
-          className="mk-tile px-4 py-2 text-sm font-semibold text-zinc-800"
+          className="mk-tile px-4 py-2 text-sm font-semibold text-mk-text"
         />
       </div>
     </main>

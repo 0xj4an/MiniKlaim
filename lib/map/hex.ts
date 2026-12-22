@@ -1,5 +1,5 @@
 import { cellToBoundary, cellToLatLng, gridDisk, latLngToCell } from "h3-js";
-import { rankForTopColor } from "@/lib/map/topColors";
+import { rankForTopColor, topColorDark } from "@/lib/map/topColors";
 import type { Feature, FeatureCollection, Polygon, Position } from "geojson";
 
 export type HexProperties = {
@@ -24,12 +24,16 @@ export type ClaimedHexProperties = {
   strength: number;
   /** Top-10 player color for someone else's block, or "" (see topColors.ts). */
   topColor: string;
+  /** Its dark value, or "" (the map's theme swap reads this one in dark). */
+  topColorDark: string;
   /** The player already acted on it today, so a pass does nothing. */
   usedToday: boolean;
   /** Leaderboard rank 1-10 of a top-10 owner, or 0. Printed on the block. */
   topRank: number;
   /** Someone else's block the player took a level off in this run. */
   hitInRun: boolean;
+  /** The run's newest capture: it carries the sun flag. */
+  isNewest?: boolean;
 };
 export type ClaimedHexFeature = Feature<Polygon, ClaimedHexProperties>;
 export type ClaimedHexFeatureCollection = FeatureCollection<
@@ -238,6 +242,7 @@ export function claimedHexesToFeatureCollection(
                 ? row.strength
                 : 0,
           topColor,
+          topColorDark: topColorDark(topColor),
           usedToday: usedToday.has(row.h3),
           topRank: rankForTopColor(topColor),
           hitInRun: !isMine && attackedLeft.has(row.h3),

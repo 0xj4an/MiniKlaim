@@ -229,27 +229,27 @@ export function BadgeClaimPrompt({
     return (
       <>
         {show && (
-          <section className="w-full rounded-md border border-orange-200 bg-orange-50 px-4 py-3 text-center">
-            <p className="text-sm font-bold text-zinc-900">
+          <section className="w-full rounded-md border border-mk-line bg-mk-me-tint px-4 py-3 text-center">
+            <p className="text-sm font-bold text-mk-text">
               {(claimable.length === 1
                 ? t("home.badges.title.one")
                 : t("home.badges.title")
               ).replace("{n}", String(claimable.length))}
             </p>
-            <p className="mt-1 text-xs text-zinc-600">{t("home.badges.body")}</p>
+            <p className="mt-1 text-xs text-mk-sub">{t("home.badges.body")}</p>
             <ul className="mt-3 flex flex-col gap-1.5 text-left">
               {preview.map((id) => (
-                <BadgeRow key={id} id={id} locale={locale} className="bg-white" />
+                <BadgeRow key={id} id={id} locale={locale} className="bg-mk-surface" />
               ))}
               {more > 0 && (
-                <li className="text-center text-[12px] font-semibold text-orange-700">
+                <li className="text-center text-[12px] font-semibold text-mk-orange-text">
                   +{more}
                 </li>
               )}
             </ul>
-            {feeLine && <p className="mt-2 text-[12px] text-zinc-500">{feeLine}</p>}
+            {feeLine && <p className="mt-2 text-[12px] text-mk-sub">{feeLine}</p>}
             {state === "error" && (
-              <p className="mt-2 text-xs text-red-600">{t(errorKey)}</p>
+              <p className="mt-2 text-xs text-mk-danger">{t(errorKey)}</p>
             )}
             <button
               onClick={runClaim}
@@ -263,14 +263,14 @@ export function BadgeClaimPrompt({
                   : t("home.badges.cta")}
             </button>
             <div className="mt-2 flex items-center justify-center gap-4 text-xs">
-              <Link href="/me" className="font-medium text-orange-700 underline">
+              <Link href="/me" className="font-medium text-mk-orange-text underline">
                 {t("home.badges.view")}
               </Link>
               <button
                 type="button"
                 onClick={later}
                 disabled={state === "pending"}
-                className="font-medium text-zinc-500 hover:text-zinc-700 disabled:opacity-60"
+                className="font-medium text-mk-sub hover:text-mk-sub disabled:opacity-60"
               >
                 {t("me.badges.claim.later")}
               </button>
@@ -278,8 +278,8 @@ export function BadgeClaimPrompt({
           </section>
         )}
         {state === "done" && (
-          <div className="fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900 px-5 py-3 text-sm text-white shadow-2xl">
-            <span className="text-orange-300">{t("me.badges.claim.done")}</span>
+          <div className="fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-mk-ink px-5 py-3 text-sm text-mk-on-ink shadow-2xl">
+            <span className="text-mk-orange-text">{t("me.badges.claim.done")}</span>
           </div>
         )}
       </>
@@ -296,7 +296,7 @@ export function BadgeClaimPrompt({
           }}
         >
           <div
-            className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
+            className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <CloseButton
@@ -305,22 +305,22 @@ export function BadgeClaimPrompt({
               }}
               className="absolute top-3 right-3"
             />
-            <p className="px-8 text-center text-base font-bold text-zinc-900">
+            <p className="px-8 text-center text-base font-bold text-mk-text">
               {t("me.badges.claim.title")}
             </p>
-            <p className="mt-2 text-center text-sm text-zinc-500">
+            <p className="mt-2 text-center text-sm text-mk-sub">
               {t("me.badges.claim.body")}
             </p>
             <ul className="mt-3 flex max-h-64 flex-col gap-1.5 overflow-y-auto text-left">
               {claimable.map((id) => (
-                <BadgeRow key={id} id={id} locale={locale} className="bg-orange-50" />
+                <BadgeRow key={id} id={id} locale={locale} className="bg-mk-me-tint" />
               ))}
             </ul>
             {feeLine && (
-              <p className="mt-3 text-center text-xs text-zinc-500">{feeLine}</p>
+              <p className="mt-3 text-center text-xs text-mk-sub">{feeLine}</p>
             )}
             {state === "error" && (
-              <p className="mt-3 text-center text-xs text-red-600">
+              <p className="mt-3 text-center text-xs text-mk-danger">
                 {t(errorKey)}
               </p>
             )}
@@ -341,8 +341,8 @@ export function BadgeClaimPrompt({
         </div>
       )}
       {state === "done" && (
-        <div className="fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900 px-5 py-3 text-sm text-white shadow-2xl">
-          <span className="text-orange-700">{t("me.badges.claim.done")}</span>
+        <div className="fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-mk-ink px-5 py-3 text-sm text-mk-on-ink shadow-2xl">
+          <span className="text-mk-orange-text">{t("me.badges.claim.done")}</span>
         </div>
       )}
     </>
@@ -371,9 +371,9 @@ function BadgeRow({
         dangerouslySetInnerHTML={{ __html: badgeSvg(id, 28) }}
       />
       <span className="min-w-0">
-        <span className="block text-xs font-semibold text-orange-700">{copy.name}</span>
+        <span className="block text-xs font-semibold text-mk-orange-text">{copy.name}</span>
         {copy.description && (
-          <span className="block text-[12px] leading-snug text-zinc-600">
+          <span className="block text-[12px] leading-snug text-mk-sub">
             {copy.description}
           </span>
         )}

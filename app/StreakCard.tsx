@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { useEffect } from "react";
 import { track } from "@/lib/analytics";
 import { useLocale } from "@/lib/i18n";
@@ -75,10 +76,13 @@ export function StreakCard({
 
   return (
     <div className="mk-flat w-full px-4 py-3 text-left">
-      <p className="text-[15px] leading-tight font-semibold text-zinc-900">
-        🔥 {t("home.streak.days").replace("{n}", String(streak))}
+      <p className="text-[15px] leading-tight font-semibold text-mk-text">
+        <Icon name="fire" className="mr-1 inline h-4 w-4 align-[-3px] text-mk-orange-text" />
+        {streak === 1
+          ? t("home.streak.days.one")
+          : t("home.streak.days").replace("{n}", String(streak))}
       </p>
-      <p className="mt-1 text-[13px] leading-tight text-zinc-600">
+      <p className="mt-1 text-[13px] leading-tight text-mk-sub">
         {badgeDay === null
           ? t("home.streak.allBadges")
           : t("home.streak.toBadge")
@@ -87,7 +91,7 @@ export function StreakCard({
       </p>
       {/* Old servers send no rest days: say nothing rather than a wrong count. */}
       {stats.restDays !== undefined && (
-        <p className="mt-0.5 text-[13px] leading-tight text-zinc-500">
+        <p className="mt-0.5 text-[13px] leading-tight text-mk-sub">
           {restLine}
         </p>
       )}

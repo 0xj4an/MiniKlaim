@@ -15,7 +15,7 @@ export function CloseButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`flex h-8 w-8 items-center justify-center rounded-full bg-zinc-100 text-zinc-600 transition-colors hover:bg-zinc-200 ${className}`}
+      className={`flex h-8 w-8 items-center justify-center rounded-full bg-mk-well text-mk-sub transition-colors hover:bg-mk-well ${className}`}
     >
       <svg
         width="16"

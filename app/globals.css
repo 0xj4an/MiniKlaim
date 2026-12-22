@@ -1,23 +1,74 @@
 @import "tailwindcss";
+@import "./tokens.css";
+
+/* Brand tokens as utilities (marca/files/tokens/tailwind-theme.css). */
+@theme inline {
+  --color-mk-bg: var(--mk-bg);
+  --color-mk-surface: var(--mk-surface);
+  --color-mk-text: var(--mk-text);
+  --color-mk-sub: var(--mk-sub);
+  --color-mk-line: var(--mk-line);
+  --color-mk-edge: var(--mk-edge);
+  --color-mk-drop: var(--mk-drop);
+  --color-mk-orange: var(--mk-orange);
+  --color-mk-deep: var(--mk-deep);
+  --color-mk-sun: var(--mk-sun);
+  --color-mk-sun-deep: var(--mk-sun-deep);
+  --color-mk-silver: var(--mk-silver);
+  --color-mk-silver-deep: var(--mk-silver-deep);
+  --color-mk-bronze: var(--mk-bronze);
+  --color-mk-bronze-deep: var(--mk-bronze-deep);
+  --color-mk-rival: var(--mk-rival);
+  --color-mk-rival-text: var(--mk-rival-text);
+  --color-mk-guard: var(--mk-guard);
+  --color-mk-guard-chip: var(--mk-guard-chip);
+  --color-mk-warn: var(--mk-warn);
+  --color-mk-warn-text: var(--mk-warn-text);
+  --color-mk-warn-edge: var(--mk-warn-edge);
+  --color-mk-reto: var(--mk-reto);
+  --color-mk-map: var(--mk-map);
+  --color-mk-grid: var(--mk-grid);
+  --color-mk-road: var(--mk-road);
+  --color-mk-block-edge: var(--mk-block-edge);
+  --color-mk-block-drop: var(--mk-block-drop);
+  --color-mk-ink: var(--mk-ink);
+  --color-mk-on-ink: var(--mk-on-ink);
+  --color-mk-ink-drop: var(--mk-ink-drop);
+  --color-mk-me-tint: var(--mk-me-tint);
+  --color-mk-well: var(--mk-well);
+  --color-mk-orange-text: var(--mk-orange-text);
+  --color-mk-danger: var(--mk-danger);
+  --color-mk-stop: var(--mk-stop);
+  --color-mk-stop-deep: var(--mk-stop-deep);
+  --color-mk-reto-tint: var(--mk-reto-tint);
+  --color-mk-reto-text: var(--mk-reto-text);
+  --color-mk-guard-tint: var(--mk-guard-tint);
+  --color-mk-guard-text: var(--mk-guard-text);
+  --color-mk-rival-tint: var(--mk-rival-tint);
+  --font-display: var(--mk-font-display);
+  --font-body: var(--mk-font-body);
+}
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+/* With @custom-variant above, dark: utilities follow the player's pick. For "auto", the app reads matchMedia and sets data-theme itself. */
 
 /* ------------------------------------------------------------------
-   MiniKlaim's look, in one place.
+   MiniKlaim's look, in one place: the approved brand (Tablero, BRAND.md
+   in the team folder). Light is the default; dark follows the phone unless
+   the player picked a theme (data-theme on <html>). Every color comes from
+   a token in tokens.css: components use the bg-mk-*, text-mk-* and
+   border-mk-* utilities, never a palette color or a hex.
 
    A street game set in street-sign type. Drawn for 360 x 640, the phone
    half the players hold. The hexagonal block is the only ornament, and it
-   stays small. Anything that can be tapped sits on a tile edge; anything
-   that is only read is flat.
+   stays small. Anything that can be tapped sits on an edge with a drop;
+   anything that is only read is flat.
    ------------------------------------------------------------------ */
+
 @theme {
-  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", Roboto, Arial, sans-serif;
-  --font-display: var(--font-barlow-condensed), "Roboto Condensed",
-    "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
-  /* What used the monospace face (times, distances, counts in lists) now
-     uses the body face with tabular figures (see .font-mono below), so the
-     columns still line up without a third typeface on the screen. */
-  --font-mono: var(--font-barlow), ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: var(--mk-font-body);
+  /* What used the monospace face (times, distances, counts in lists) uses
+     the body face with tabular figures (see .font-mono below). */
+  --font-mono: var(--mk-font-body);
 
   /* MiniPay asks for readable text on small phones. The two small steps
      move up a pixel each: 12 becomes 13, 14 becomes 15. */
@@ -25,32 +76,14 @@
   --text-xs--line-height: calc(1.125 / 0.8125);
   --text-sm: 0.9375rem;
   --text-sm--line-height: calc(1.3125 / 0.9375);
-
-  /* Greys with a little asphalt in them, in place of the neutral scale. */
-  --color-zinc-50: #f5f7f9;
-  --color-zinc-100: #e9edf1;
-  --color-zinc-200: #d3d9e0;
-  --color-zinc-300: #b9c2cd;
-  --color-zinc-400: #8b96a5;
-  --color-zinc-500: #667182;
-  --color-zinc-600: #4d5767;
-  --color-zinc-700: #384150;
-  --color-zinc-800: #232a36;
-  --color-zinc-900: #141a22;
-  --color-zinc-950: #0c1016;
-
-  --color-mine: #f2541b;
-  --color-mine-deep: #b83c0c;
-  --color-mine-band: #e64a12;
-  --color-rival: #d83a78;
-  --color-guard: #0f9a72;
-  --color-reto: #6a3fd3;
-  --color-gold: #9a6100;
 }
 
 html {
-  font-family: var(--font-sans);
+  font-family: var(--mk-font-body);
+  background: var(--mk-bg);
+  color: var(--mk-text);
 }
+
 .font-mono {
   font-variant-numeric: tabular-nums;
 }
@@ -68,106 +101,180 @@ html {
   line-height: 1.05;
 }
 
+/* Piece values that differ by theme, derived from the tokens (edge rule in
+   tokens.css): in light colored pieces sit on the ink edge and drop on ink;
+   in dark they lose the edge and drop on their own deep shade. */
+:root {
+  --mk-btn-border: var(--mk-edge-width) solid var(--mk-edge);
+  --mk-btn-drop: var(--mk-edge);
+  --mk-reto-drop: #4a2a9c;
+  --mk-alert-drop: var(--mk-rival);
+  --mk-sun-drop: var(--mk-edge);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --mk-btn-border: none;
+    --mk-btn-drop: var(--mk-deep);
+    --mk-reto-drop: #4a2a9c;
+    --mk-alert-drop: var(--mk-drop);
+    --mk-sun-drop: var(--mk-sun-deep);
+  }
+}
+:root[data-theme="dark"] {
+  --mk-btn-border: none;
+  --mk-btn-drop: var(--mk-deep);
+  --mk-reto-drop: #4a2a9c;
+  --mk-alert-drop: var(--mk-drop);
+  --mk-sun-drop: var(--mk-sun-deep);
+}
+
+/* Leaderboard rank chips 1-3 (manual, Fichas): sun, silver, bronze, with
+   the number in ink #1B2140 on all three in both themes (9.7, 10.2 and
+   8.5 to 1). Light: ink edge and drop. Dark: no edge, own deep drop. */
+.mk-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: var(--mk-btn-border);
+  color: #1b2140;
+  font-family: var(--mk-font-display);
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 1;
+}
+.mk-rank-1 {
+  background: var(--mk-sun);
+  box-shadow: 0 3px 0 var(--mk-sun-drop);
+}
+.mk-rank-2 {
+  background: var(--mk-silver);
+  box-shadow: 0 3px 0 var(--mk-silver-deep);
+}
+.mk-rank-3 {
+  background: var(--mk-bronze);
+  box-shadow: 0 3px 0 var(--mk-bronze-deep);
+}
+
 /* Surfaces. Written outside Tailwind's layers on purpose, so that a
    surface's edge, fill and radius are the same wherever it is used and a
    stray utility cannot quietly change one of them. Padding and size stay
-   with the utilities. */
+   with the utilities. Cards and tiles both sit on the 2 px edge and the
+   drop (manual, token rule); a tappable tile also presses. */
 .mk-flat,
 .mk-tile {
-  background: #fff;
-  border: 1.5px solid var(--color-zinc-200);
-  border-radius: 0.875rem;
+  background: var(--mk-surface);
+  color: var(--mk-text);
+  border: var(--mk-edge-width) solid var(--mk-edge);
+  border-radius: var(--mk-radius-card);
+}
+.mk-flat,
+.mk-tile {
+  box-shadow: var(--mk-shadow);
 }
 .mk-tile {
-  box-shadow: 0 3px 0 var(--color-zinc-300);
+  transition: transform 0.1s, box-shadow 0.1s;
 }
 a.mk-tile:active,
 button.mk-tile:active,
 summary.mk-tile:active {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--color-zinc-300);
+  box-shadow: 0 2px 0 var(--mk-drop);
 }
-/* A tile carrying news the player should not miss: blocks taken from them. */
+/* A tile carrying news the player should not miss: blocks taken from them.
+   Rival pink, the color of the player who took them. */
 .mk-tile-alert {
-  border-color: #fdba74;
-  box-shadow: 0 3px 0 #fdba74;
+  border-color: var(--mk-rival);
+  box-shadow: 0 4px 0 var(--mk-alert-drop);
 }
 .mk-well {
-  background: var(--color-zinc-100);
-  border-radius: 0.75rem;
+  background: var(--mk-well);
+  border-radius: 12px;
 }
 
-/* Buttons. One primary per screen. */
+/* Buttons. One primary per screen: 52 tall (44 for -sm), the control
+   radius, orange with white Barlow Condensed. */
 .mk-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 3rem;
-  border-radius: 0.875rem;
-  background: var(--color-mine);
+  min-height: 3.25rem;
+  border-radius: var(--mk-radius-control);
+  background: var(--mk-orange);
   color: #fff;
+  border: var(--mk-btn-border);
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 1.25rem;
   line-height: 1.1;
   letter-spacing: 0.015em;
   text-align: center;
-  box-shadow: 0 4px 0 var(--color-mine-deep);
+  box-shadow: 0 4px 0 var(--mk-btn-drop);
   transition: transform 0.1s, box-shadow 0.1s;
 }
 .mk-btn:active:not(:disabled) {
   transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--color-mine-deep);
+  box-shadow: 0 1px 0 var(--mk-btn-drop);
 }
 .mk-btn:disabled {
-  background: var(--color-zinc-300);
-  box-shadow: 0 4px 0 var(--color-zinc-400);
+  background: var(--mk-line);
+  color: var(--mk-sub);
+  box-shadow: 0 4px 0 var(--mk-line);
   cursor: not-allowed;
 }
 .mk-btn-sm {
   min-height: 2.75rem;
   font-size: 1.125rem;
-  box-shadow: 0 3px 0 var(--color-mine-deep);
 }
 .mk-btn-ghost {
-  background: #fff;
-  color: var(--color-zinc-900);
-  border: 1.5px solid var(--color-zinc-200);
-  box-shadow: 0 3px 0 var(--color-zinc-300);
+  background: var(--mk-surface);
+  color: var(--mk-text);
+  border: var(--mk-edge-width) solid var(--mk-edge);
+  box-shadow: 0 4px 0 var(--mk-drop);
 }
 .mk-btn-ghost:active:not(:disabled) {
-  box-shadow: 0 1px 0 var(--color-zinc-300);
+  box-shadow: 0 1px 0 var(--mk-drop);
 }
+/* Ink: the Finish button. */
 .mk-btn-ink {
-  background: var(--color-zinc-900);
-  box-shadow: 0 4px 0 #000;
+  background: var(--mk-ink);
+  color: var(--mk-on-ink);
+  box-shadow: 0 4px 0 var(--mk-ink-drop);
 }
 .mk-btn-ink:active:not(:disabled) {
-  box-shadow: 0 1px 0 #000;
+  box-shadow: 0 1px 0 var(--mk-ink-drop);
 }
 .mk-btn-stop {
-  background: #dc2626;
-  box-shadow: 0 4px 0 #991b1b;
+  background: var(--mk-stop);
+  box-shadow: 0 4px 0 var(--mk-stop-deep);
 }
 .mk-btn-stop:active:not(:disabled) {
-  box-shadow: 0 1px 0 #991b1b;
+  box-shadow: 0 1px 0 var(--mk-stop-deep);
 }
 .mk-btn-reto {
-  background: var(--color-reto);
-  box-shadow: 0 4px 0 #4a2a9c;
+  background: var(--mk-reto);
+  box-shadow: 0 4px 0 var(--mk-reto-drop);
 }
 .mk-btn-reto:active:not(:disabled) {
-  box-shadow: 0 1px 0 #4a2a9c;
+  box-shadow: 0 1px 0 var(--mk-reto-drop);
 }
 
-/* The orange band that opens the home screen. A fine honeycomb in one
-   corner, fading out, so the band is not a flat slab and the hexagons stay
-   small. */
+/* The selected segment of a segmented control (Tu > Ajustes). */
+.theme-seg-on {
+  box-shadow: 0 3px 0 var(--mk-btn-drop);
+}
+
+/* The orange band that opens the home screen, in the one brand orange. A
+   fine honeycomb in one corner, fading out, so the band is not a flat slab
+   and the hexagons stay small. */
 .mk-band {
   position: relative;
   isolation: isolate;
-  background: var(--color-mine-band);
+  background: var(--mk-orange);
   color: #fff;
 }
 .mk-band::before {
@@ -189,7 +296,7 @@ summary.mk-tile:active {
   width: 0.625rem;
   height: 0.6875rem;
   flex: none;
-  background: var(--color-zinc-300);
+  background: var(--mk-line);
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   border-radius: 1px;
 }
@@ -255,7 +362,7 @@ summary.mk-tile:active {
   font-weight: 900;
   letter-spacing: -0.02em;
   /* A white rim, so the number reads over any map color. */
-  -webkit-text-stroke: 6px #fff;
+  -webkit-text-stroke: 6px var(--mk-surface);
   paint-order: stroke fill;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.28));
 }
