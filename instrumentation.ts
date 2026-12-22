@@ -64,6 +64,17 @@ export async function register() {
         message: e instanceof Error ? e.message : String(e),
       });
     }
+    // /stats analytics takes 4 to 10 s to build: build it at boot too, so
+    // the first visitor after a deploy gets a copy at once (B023). Not
+    // awaited, like the world list.
+    try {
+      const { warmAnalytics } = await import("./lib/stats/analytics");
+      void warmAnalytics();
+    } catch (e) {
+      createLogger("stats:analytics").warn("analytics warm could not start", {
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
   }
   if (process.env.NEXT_RUNTIME === "edge") {
     await import("./sentry.edge.config");
