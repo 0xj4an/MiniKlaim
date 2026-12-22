@@ -44,6 +44,8 @@ export function PendingClaimPrompt({
   const [closed, setClosed] = useState(false);
   // "Minting tomorrow" after a deferred claim, until the player closes it.
   const [deferredNote, setDeferredNote] = useState(false);
+  // The relayer's tx is out but not mined within the wait (B084).
+  const [confirmingNote, setConfirmingNote] = useState(false);
   // After a deferred claim today's sponsor ceiling is spent, so any other
   // pending run would be deferred too: stop offering until the next UTC day
   // (the ceiling's day) instead of asking once per run.
@@ -87,6 +89,30 @@ export function PendingClaimPrompt({
       // Best effort; the next visit counts it.
     });
   }, [nextId, enabled, address]);
+
+  if (confirmingNote && !closed && enabled && address) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+        onClick={() => setConfirmingNote(false)}
+      >
+        <div
+          role="status"
+          className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 text-center shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <p className="text-base font-bold text-mk-text">{t("claim.confirming")}</p>
+          <button
+            type="button"
+            onClick={() => setConfirmingNote(false)}
+            className="mk-btn mt-5 w-full px-4"
+          >
+            {t("claim.deferred.ok")}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (deferredNote && !closed && enabled && address) {
     return (
@@ -153,6 +179,14 @@ export function PendingClaimPrompt({
           localStorage.setItem("dismissed_pending_claims", JSON.stringify([...updated]));
           return updated;
         });
+        setState("idle");
+        return;
+      }
+      if (outcome === "confirming") {
+        // Not offered again this visit: the server records the tx when it
+        // lands, and asking again would only wait on the same tx.
+        setConfirmingNote(true);
+        setDismissed((s) => new Set(s).add(next.id));
         setState("idle");
         return;
       }

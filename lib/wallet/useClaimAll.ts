@@ -357,6 +357,7 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
         if (outcome === "user-claimed") return "claimed";
         if (outcome === "sponsored") return "sponsored";
         if (outcome === "deferred") return "deferred";
+        if (outcome === "confirming") return "confirming";
         if (outcome === "no-hexes") return "nothing";
         return "failed";
       }
