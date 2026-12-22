@@ -28,6 +28,8 @@ export type UserStats = {
   /** Best run that went through today's speed ceilings (badges 74-77, 89, 90, 92, 93). Absent on old servers. */
   bestCheckedRunHexes?: number;
   bestCheckedRunDistanceMeters?: number;
+  /** Conquests without running companions (B055, badges 68, 79, 80). Absent on old servers. */
+  fairConquests?: number;
   /** Thumbnail of the player's land. Absent on old servers, null with no blocks. */
   mini?: { cells: Array<[number, number]>; blocks: number } | null;
 };

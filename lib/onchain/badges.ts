@@ -153,14 +153,14 @@ export const BADGE_IDS = {
   planetary: BigInt(53),
   hemispheric: BigInt(54),
   worldwide: BigInt(55),
-  // 56-63 are reserved for the crew badges (B019); 68, 79 and 80 are
-  // approved but wait for the B055 conquest guard.
+  // 56-63 are reserved for the crew badges (B019).
   // From 64 on, ids are no longer grouped by category: the display groups in
   // badgeCatalog.ts order them.
   tenRuns: BigInt(64),
   twentyFiveRuns: BigInt(65),
   regular: BigInt(66),
   sovereign: BigInt(67),
+  tyrant: BigInt(68),
   titan: BigInt(69),
   colossus: BigInt(70),
   behemoth: BigInt(71),
@@ -171,6 +171,8 @@ export const BADGE_IDS = {
   expedition: BigInt(76),
   crossing: BigInt(77),
   trekker: BigInt(78),
+  scourge: BigInt(79),
+  unstoppable: BigInt(80),
   sweep: BigInt(81),
   landslide: BigInt(82),
   blitz: BigInt(83),

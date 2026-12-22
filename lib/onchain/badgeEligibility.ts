@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { hexes, runs, users } from "@/lib/db/schema";
 import { addressesForPlayer } from "@/lib/players";
 import { bestCheckedRunsOf } from "@/lib/onchain/checkedRuns";
+import { companionCaptures, fairConquests } from "@/lib/fairConquests";
 import { conquestsOf } from "@/lib/playerConquests";
 import {
   type BadgeStats,
@@ -107,6 +108,7 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
     streaks,
     bestWeek,
     checked,
+    captureLog,
   ] = await Promise.all([
     db
       .select({ h3Id: hexes.h3Id })
@@ -142,6 +144,7 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
     getPlayerStreaks(lower),
     bestWeekBigRunDaysOf(linked),
     bestCheckedRunsOf(linked),
+    companionCaptures(linked),
   ]);
 
   const stats: BadgeStats = {
@@ -154,6 +157,11 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
       ownedHexes.map((h) => cellToParent(h.h3Id, CITY_RESOLUTION)),
     ).size,
     conquests,
+    fairConquests: fairConquests(
+      conquests,
+      captureLog.logged,
+      captureLog.companion,
+    ),
     countryCount: countryRows.length,
     // Streaks: consecutive days with at least one captured block. The best
     // streak ever counts, so a player who reached it but did not claim while it

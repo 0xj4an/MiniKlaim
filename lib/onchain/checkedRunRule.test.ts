@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { B024_LIVE_AT, isCheckedRun, type RunForCheck } from "./checkedRunRule";
+import { B024_LIVE_AT, FLIGHT_MATCH_LIVE_AT, isCheckedRun, type RunForCheck } from "./checkedRunRule";
 
 const before = new Date("2026-12-17T21:36:51Z");
 const run = (r: Partial<RunForCheck>): RunForCheck => ({
@@ -33,13 +33,19 @@ describe("isCheckedRun (B024 trimmed runs)", () => {
   it("an older honest train or plane roll under the ceiling counts", () => {
     expect(isCheckedRun(run({ declaredMode: "train", maxSustainedKmh: 222 }))).toBe(true);
     expect(isCheckedRun(run({ declaredMode: "plane", maxSustainedKmh: 228 }))).toBe(true);
-    expect(isCheckedRun(run({ declaredMode: "train", maxSustainedKmh: null }))).toBe(true);
   });
 
-  it("a declared flight with an aircraft proof counts", () => {
-    expect(
-      isCheckedRun(run({ declaredMode: "plane", maxSustainedKmh: 780, airborne: true, flightProof: { icao24: "abc" } })),
-    ).toBe(true);
+  it("an older train, plane or horse run whose speed was never measured does not count", () => {
+    expect(isCheckedRun(run({ declaredMode: "train", maxSustainedKmh: null }))).toBe(false);
+    expect(isCheckedRun(run({ declaredMode: "plane", maxSustainedKmh: null }))).toBe(false);
+    expect(isCheckedRun(run({ declaredMode: "horse", maxSustainedKmh: null }))).toBe(false);
+    expect(isCheckedRun(run({ declaredMode: "car", maxSustainedKmh: null }))).toBe(true);
+  });
+
+  it("a declared flight with an aircraft proof since #510 counts", () => {
+    const flight = { declaredMode: "plane", maxSustainedKmh: 780, airborne: true, flightProof: { icao24: "abc" } };
+    expect(isCheckedRun(run({ ...flight, startedAt: FLIGHT_MATCH_LIVE_AT }))).toBe(true);
+    expect(isCheckedRun(run({ ...flight, startedAt: new Date("2026-12-10T12:00:00Z") }))).toBe(false);
     expect(isCheckedRun(run({ declaredMode: "plane", maxSustainedKmh: 780, airborne: true }))).toBe(false);
   });
 });

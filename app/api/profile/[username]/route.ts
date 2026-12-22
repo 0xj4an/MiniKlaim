@@ -1,4 +1,5 @@
 import { bestCheckedRunsOf } from "@/lib/onchain/checkedRuns";
+import { fairConquestsOf } from "@/lib/fairConquests";
 import { cellToParent } from "h3-js";
 import { and, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -48,6 +49,8 @@ export async function GET(
   const bestWeekP = bestWeekBigRunDaysOf(linked).catch(() => 0);
   // Vehicle-range badges (74-77, 89, 90, 92, 93) read checked runs only.
   const checkedP = bestCheckedRunsOf(linked).catch(() => ({ hexes: 0, distance: 0 }));
+  // Conquest top tiers (68, 79, 80) read conquests without running companions (B055).
+  const fairP = fairConquestsOf(linked).catch(() => 0);
 
   const [
     runResult,
@@ -113,5 +116,6 @@ export async function GET(
     bestWeekBigRunDays: await bestWeekP,
     bestCheckedRunHexes: (await checkedP).hexes,
     bestCheckedRunDistanceMeters: (await checkedP).distance,
+    fairConquests: await fairP,
   });
 }

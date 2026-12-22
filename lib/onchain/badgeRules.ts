@@ -8,6 +8,10 @@ export type BadgeStats = {
   lifetimeDistance: number;
   cityCount: number;
   conquests: number;
+  // Conquests without those taken from a player running at the same time
+  // (B055, lib/fairConquestsRule.ts). Read only by the conquest badges that
+  // the companion rule gates.
+  fairConquests: number;
   countryCount: number;
   streak: number;
   /**
@@ -145,6 +149,11 @@ export const BADGE_RULES: ReadonlyArray<
   ["journey", "bestCheckedRunDistance", 250_000],
   ["expedition", "bestCheckedRunDistance", 500_000],
   ["crossing", "bestCheckedRunDistance", 1_000_000],
+  // B051 conquest top tiers, after B055 (2026-12-22): conquests taken from a
+  // player running alongside do not count (lib/fairConquestsRule.ts).
+  ["tyrant", "fairConquests", 2_500],
+  ["scourge", "fairConquests", 5_000],
+  ["unstoppable", "fairConquests", 10_000],
 ];
 
 /** Badge IDs these stats qualify for. */

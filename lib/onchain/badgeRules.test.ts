@@ -18,6 +18,7 @@ const zero: BadgeStats = {
   lifetimeDistance: 0,
   cityCount: 0,
   conquests: 0,
+  fairConquests: 0,
   countryCount: 0,
   streak: 0,
   bestWeekBigRunDays: 0,
@@ -77,12 +78,12 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
   });
 
   it("ships only the ungated ids", () => {
-    // 56-63 ship with crew (B019); 68, 79, 80 wait for the B055 conquest guard.
-    for (const gated of [56, 57, 58, 59, 60, 61, 62, 63, 68, 79, 80]) {
+    // 56-63 ship with crew (B019).
+    for (const gated of [56, 57, 58, 59, 60, 61, 62, 63]) {
       expect(ids).not.toContain(gated);
       expect(BADGE_META[gated]).toBeUndefined();
     }
-    for (const live of [64, 65, 66, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94]) {
+    for (const live of [64, 65, 66, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 68, 79, 80]) {
       expect(ids).toContain(live);
     }
   });
@@ -109,7 +110,14 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
     expect(at({ hexesOwned: 25_000 })).toContain(67);
     expect(at({ hexesOwned: 1_000_000 })).toEqual(expect.arrayContaining([69, 70, 71, 72, 73]));
     expect(at({ conquests: 10 })).toContain(85);
-    expect(at({ conquests: 1_000_000 })).not.toContain(79);
+    // The conquest top tiers read fair conquests (B055), never the raw count.
+    for (const id of [68, 79, 80]) expect(at({ conquests: 1_000_000 })).not.toContain(id);
+    expect(at({ conquests: 1_000_000 })).toEqual(expect.arrayContaining([43, 85, 44, 45, 46, 47]));
+    expect(at({ fairConquests: 2_499 })).not.toContain(68);
+    expect(at({ fairConquests: 2_500 })).toContain(68);
+    expect(at({ fairConquests: 5_000 })).toEqual(expect.arrayContaining([68, 79]));
+    expect(at({ fairConquests: 9_999 })).not.toContain(80);
+    expect(at({ fairConquests: 10_000 })).toEqual(expect.arrayContaining([68, 79, 80]));
     expect(at({ bestRunHexes: 500 })).toEqual(expect.arrayContaining([16, 81, 82, 91, 83]));
     expect(at({ bestRunHexes: 499 })).not.toContain(83);
     // The vehicle range reads checked runs only (B024), never the raw best run.
@@ -153,6 +161,7 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       bestWeekBigRunDays: 4,
       bestCheckedRunHexes: 2_600,
       bestCheckedRunDistanceMeters: 260_000,
+      fairConquests: 2_600,
     };
     const fromCatalog = evaluateBadges(s, "en")
       .filter((b) => b.unlocked)
@@ -171,6 +180,7 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       bestWeekBigRunDays: 4,
       bestCheckedRunHexes: 2_600,
       bestCheckedRunDistance: 260_000,
+      fairConquests: 2_600,
     })
       .map(Number)
       .sort((a, b) => a - b);

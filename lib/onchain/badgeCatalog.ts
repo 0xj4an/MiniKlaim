@@ -28,6 +28,8 @@ export type BadgeStats = {
   /** Best checked run (B024), blocks and metres: badges 74-77, 89, 90, 92, 93. */
   bestCheckedRunHexes?: number;
   bestCheckedRunDistanceMeters?: number;
+  /** Conquests without those from a running companion (B055): badges 68, 79, 80. */
+  fairConquests?: number;
 };
 
 export type EvaluatedBadge = {
@@ -47,10 +49,17 @@ export const BADGE_GROUPS: { en: string; es: string; ids: number[] }[] = [
     ids: [1, 2, 3, 84, 4, 5, 6, 7, 8, 9, 67, 69, 70, 71, 72, 73],
   },
   { en: "Runs", es: "Rutas", ids: [10, 64, 65, 11, 12, 13, 14, 15] },
+  // One ladder per metric, not per way of moving: every mode is a full way to
+  // play (owner). 5 to 10,000 blocks, and 2 km to 1,000 km (Design 2026-12-22).
   {
-    en: "Single run",
-    es: "Una ruta",
-    ids: [16, 81, 82, 91, 83, 89, 90, 92, 93, 94, 87, 17, 18, 19, 74, 75, 76, 77],
+    en: "Blocks in one run",
+    es: "Cuadras en una ruta",
+    ids: [16, 81, 82, 91, 83, 89, 90, 92, 93],
+  },
+  {
+    en: "Distance in one run",
+    es: "Distancia en una ruta",
+    ids: [94, 87, 17, 18, 19, 74, 75, 76, 77],
   },
   { en: "Distance", es: "Distancia", ids: [88, 20, 21, 78, 22, 23, 24, 25] },
   { en: "Streaks", es: "Rachas", ids: [26, 66, 27, 28, 29, 30, 31, 32, 33] },
@@ -59,7 +68,7 @@ export const BADGE_GROUPS: { en: string; es: string; ids: number[] }[] = [
     es: "Ciudades",
     ids: [34, 35, 86, 36, 37, 38, 39, 40, 41, 42],
   },
-  { en: "Conquest", es: "Conquista", ids: [43, 85, 44, 45, 46, 47] },
+  { en: "Conquest", es: "Conquista", ids: [43, 85, 44, 45, 46, 47, 68, 79, 80] },
   { en: "Countries", es: "Países", ids: [48, 49, 50, 51, 52, 53, 54, 55] },
 ];
 
@@ -92,6 +101,7 @@ export function evaluateBadges(
     bestWeekBigRunDays: s.bestWeekBigRunDays ?? 0,
     bestCheckedRunHexes: s.bestCheckedRunHexes ?? 0,
     bestCheckedRunDistance: s.bestCheckedRunDistanceMeters ?? 0,
+    fairConquests: s.fairConquests ?? 0,
   };
   return BADGE_GROUPS.flatMap((g) => g.ids).map((onchainId) => {
     const rule = RULE_BY_ID.get(onchainId);
