@@ -161,17 +161,6 @@ jobs:
           set -eu
           docker push "ghcr.io/0xj4an/miniklaim:$SHA"
           if [ "$EVENT" = push ]; then docker push ghcr.io/0xj4an/miniklaim:main; fi
-          # Transition, remove after the first deploy of this change: the
-          # deploy that brings it still runs the previous ops/deploy.sh,
-          # which pulls ghcr.io/0xj4an/miniklaim-app:<sha> (#635). The
-          # same image under that name too, so that deploy pulls instead of
-          # building on the VPS. miniklaim-app is private as well.
-          docker tag "ghcr.io/0xj4an/miniklaim:$SHA" "ghcr.io/0xj4an/miniklaim-app:$SHA"
-          docker push "ghcr.io/0xj4an/miniklaim-app:$SHA"
 
       - name: Package is private (after the push)
-        run: |
-          set -eu
-          .ci-tools/.github/scripts/check-package-private.sh 0xj4an/miniklaim "$SHA"
-          # Transition (see Push): the second name must be private too.
-          .ci-tools/.github/scripts/check-package-private.sh 0xj4an/miniklaim-app "$SHA"
+        run: .ci-tools/.github/scripts/check-package-private.sh 0xj4an/miniklaim "$SHA"
