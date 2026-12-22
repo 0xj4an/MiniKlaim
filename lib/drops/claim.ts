@@ -290,16 +290,21 @@ export async function claimDropsForPlayer(database: Db, player: string, now = ne
 /**
  * Settle sent claims from their receipts: success marks the finds and drops
  * claimed, a revert releases the finds so the next tap retries. Called when
- * the player's treasures are read, so no cron is needed for the pilot.
+ * the player's treasures are read, and by reconcilePendingClaims from the
+ * settle job for winners who never come back (B031). Reads receipts only:
+ * it never sends a transaction.
  */
-export async function reconcileClaims(database: Db, player: string): Promise<void> {
+export async function reconcileClaims(
+  database: Db,
+  player: string,
+  client: ReceiptReader = dropsPublicClient(),
+): Promise<void> {
   const lower = player.toLowerCase();
   const sent = await database
     .select({ id: dropFinds.id, dropId: dropFinds.dropId, claimTx: dropFinds.claimTx })
     .from(dropFinds)
     .where(and(eq(dropFinds.player, lower), isNotNull(dropFinds.claimTx), isNull(dropFinds.claimedAt)));
   if (sent.length === 0) return;
-  const client = dropsPublicClient();
   const byTx = new Map<string, typeof sent>();
   for (const s of sent) {
     const list = byTx.get(s.claimTx!) ?? [];
@@ -333,6 +338,34 @@ export async function reconcileClaims(database: Db, player: string): Promise<voi
       log.error("treasure claim reverted", { player: lower, txHash: tx });
     }
   }
+}
+
+/** The one call reconcileClaims makes on chain; injectable for tests. */
+export type ReceiptReader = {
+  getTransactionReceipt(args: { hash: Hex }): Promise<{ status: "success" | "reverted" }>;
+};
+
+/**
+ * B031: settle every sent, unsettled claim, whoever it belongs to. Before
+ * this, a winner who claimed and never reopened their treasures stayed
+ * unpaid in our records (and their drop open) although the tx had landed.
+ * Oldest claims first, at most `limit` players per pass. Returns how many
+ * players were looked at.
+ */
+export async function reconcilePendingClaims(
+  database: Db,
+  client: ReceiptReader = dropsPublicClient(),
+  limit = 50,
+): Promise<number> {
+  const rows = await database
+    .select({ player: dropFinds.player })
+    .from(dropFinds)
+    .where(and(isNotNull(dropFinds.claimTx), isNull(dropFinds.claimedAt)))
+    .groupBy(dropFinds.player)
+    .orderBy(sql`min(${dropFinds.claimRequestedAt}) asc nulls first`)
+    .limit(limit);
+  for (const r of rows) await reconcileClaims(database, r.player, client);
+  return rows.length;
 }
 
 /** The player's won treasures, newest first, with drop details. */

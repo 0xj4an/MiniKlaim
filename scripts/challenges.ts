@@ -17,7 +17,7 @@ import { missionsDone, parseMissionSpec } from "../lib/challenges/missions";
 import { resolveQualified } from "../lib/challenges/qualified";
 import { challengeDepositAddress, challengePool, entriesTotal, syncEntries } from "../lib/challenges/server";
 import { CHALLENGE_ABI, challengeKey } from "../lib/challenges/allowance";
-import { DROPS_ABI, DROPS_READ_ABI, dropsPublicClient, sendDropsTx, sendRelayerTokenTransfer } from "../lib/drops/claim";
+import { DROPS_ABI, DROPS_READ_ABI, dropsPublicClient, reconcilePendingClaims, sendDropsTx, sendRelayerTokenTransfer } from "../lib/drops/claim";
 import { DROP_TOKENS, type DropTokenSymbol, dropsAddress, dropTokenByAddress } from "../lib/drops/config";
 import { dropIdToUint } from "../lib/drops/ids";
 import { onchainBadgeIdsHeldOrThrow } from "../lib/onchain/badges";
@@ -559,6 +559,28 @@ function freeFailures(id: string): { failures: number; nextAt: number } {
   }
 }
 
+/**
+ * B031: prize claims are settled from their receipts here too, not only when
+ * the winner reopens their treasures. At most once every RECONCILE_EVERY_MS
+ * (the mark is a file: each settle pass is a new process), so a pass with
+ * nothing pending costs one query and no RPC most of the time. Reads
+ * receipts and writes our rows; it sends nothing on chain.
+ */
+const RECONCILE_EVERY_MS = 5 * 60_000;
+const reconcileMark = join(tmpdir(), "miniklaim-drops-reconcile");
+async function reconcilePrizeClaims(now: Date) {
+  let last = 0;
+  try {
+    last = Number(readFileSync(reconcileMark, "utf8")) || 0;
+  } catch {
+    last = 0;
+  }
+  if (now.getTime() - last < RECONCILE_EVERY_MS) return;
+  writeFileSync(reconcileMark, String(now.getTime()));
+  const players = await reconcilePendingClaims(db, pub);
+  if (players > 0) console.log(now.toISOString(), "prize claims reconciled for", players, "players");
+}
+
 /** B060: build every closed free week not built yet (lib/freeTrack/store.ts). */
 async function buildFreeWeeks(now: Date) {
   for (const c of await weeksToBuild(db, now)) {
@@ -603,6 +625,11 @@ async function settle() {
     await buildFreeWeeks(now).catch((e) => {
       console.log("free track build failed", e instanceof Error ? e.message : e);
       Sentry.captureException(e, { tags: { area: "challenge-settle", step: "free-track" } });
+    });
+    // B031: never fatal; the next due pass tries again.
+    await reconcilePrizeClaims(now).catch((e) => {
+      console.log("prize claim reconcile failed", e instanceof Error ? e.message : e);
+      Sentry.captureException(e, { tags: { area: "challenge-settle", step: "prize-reconcile" } });
     });
     // Never fatal either: the next pass, 30 seconds later, tries again.
     await alignFeeRecipient(pending, now).catch((e) => {
