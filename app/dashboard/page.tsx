@@ -29,14 +29,14 @@ export default async function DashboardPage() {
   return (
     <main className="mx-auto min-h-screen max-w-5xl px-6 py-10">
       <header className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-zinc-900">
+        <h1 className="text-3xl font-bold tracking-tight text-mk-text">
           {t("dashboard.title")}
         </h1>
-        <p className="mt-1 text-sm text-zinc-500">{t("dashboard.subtitle")}</p>
+        <p className="mt-1 text-sm text-mk-sub">{t("dashboard.subtitle")}</p>
       </header>
 
       <section className="mb-10">
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-zinc-400">
+        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-mk-sub">
           {t("dashboard.section.all")}
         </h2>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
@@ -68,7 +68,7 @@ export default async function DashboardPage() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-zinc-400">
+        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-mk-sub">
           {t("dashboard.section.perChain")}
         </h2>
         <div className="grid gap-6 md:grid-cols-2">
@@ -83,11 +83,11 @@ export default async function DashboardPage() {
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3">
-      <div className="text-2xl font-bold text-zinc-900">
+    <div className="rounded-xl border border-mk-line bg-mk-surface px-4 py-3">
+      <div className="text-2xl font-bold text-mk-text">
         {value.toLocaleString()}
       </div>
-      <div className="mt-0.5 text-xs text-zinc-500">{label}</div>
+      <div className="mt-0.5 text-xs text-mk-sub">{label}</div>
     </div>
   );
 }
@@ -101,16 +101,16 @@ function ChainCard({
 }) {
   const configured = c.hexes !== null || c.badges !== null;
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-6">
+    <div className="rounded-2xl border border-mk-line bg-mk-surface p-6">
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-lg font-bold text-zinc-900">{c.label}</h3>
-        <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-500">
+        <h3 className="text-lg font-bold text-mk-text">{c.label}</h3>
+        <span className="rounded-full bg-mk-well px-2.5 py-0.5 text-xs font-medium text-mk-sub">
           {t("dashboard.chain.prefix")} {c.chainId}
         </span>
       </div>
 
       {!configured ? (
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-mk-sub">
           {t("dashboard.chain.notDeployed")}
         </p>
       ) : (
@@ -139,7 +139,7 @@ function ChainCard({
         </div>
       )}
 
-      <div className="mt-5 space-y-1 text-xs text-zinc-400">
+      <div className="mt-5 space-y-1 text-xs text-mk-sub">
         {c.hexesAddress && (
           <ContractLink
             label={t("dashboard.contract.hexes")}
@@ -161,11 +161,11 @@ function ChainCard({
 
 function Mini({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg bg-zinc-50 px-3 py-2">
-      <div className="text-lg font-semibold text-zinc-900">
+    <div className="rounded-lg bg-mk-bg px-3 py-2">
+      <div className="text-lg font-semibold text-mk-text">
         {value.toLocaleString()}
       </div>
-      <div className="text-[12px] text-zinc-500">{label}</div>
+      <div className="text-[12px] text-mk-sub">{label}</div>
     </div>
   );
 }
@@ -181,12 +181,12 @@ function ContractLink({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="w-12 shrink-0 text-zinc-500">{label}</span>
+      <span className="w-12 shrink-0 text-mk-sub">{label}</span>
       <a
         href={`${explorerBase}/address/${address}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="break-all font-mono text-orange-700 underline hover:text-orange-800"
+        className="break-all font-mono text-mk-orange-text underline hover:text-mk-orange-text"
       >
         {address}
       </a>

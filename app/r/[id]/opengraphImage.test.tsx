@@ -36,7 +36,8 @@ const labels = {
   time: "time",
   speed: "avg speed",
   mode: "On foot",
-  tagline: "Run it. Klaim it.",
+  tagline: "Cross it. It's yours.",
+  locale: "en",
 };
 
 describe("run OG image", () => {
@@ -50,7 +51,15 @@ describe("run OG image", () => {
     const png = await render(
       runCard(
         { ...base, username: null, city: null, country: null, h3Ids: [], hexesClaimed: 1, distanceMeters: 0 },
-        { ...labels, player: "Un jugador de MiniKlaim", blocks: "cuadra capturada", place: "", mode: "" },
+        {
+          ...labels,
+          player: "Un jugador de MiniKlaim",
+          blocks: "cuadra capturada",
+          place: "",
+          mode: "",
+          tagline: "Crúzala. Es tuya.",
+          locale: "es",
+        },
       ),
     );
     expect([...png.slice(0, 4)]).toEqual(PNG_MAGIC);

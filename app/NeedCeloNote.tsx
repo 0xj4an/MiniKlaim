@@ -25,7 +25,7 @@ export function NeedCeloNote({
   if (!enabled || !address) return null;
   if (!needsCeloForGas(getChain(chainKey).feeCurrencies, balances)) return null;
   return (
-    <div className="w-full rounded-[0.875rem] border-[1.5px] border-amber-300 bg-amber-50 px-4 py-3 text-left text-sm text-amber-950">
+    <div className="w-full rounded-[0.875rem] border-[1.5px] border-mk-warn-edge bg-mk-warn px-4 py-3 text-left text-sm text-mk-warn-text">
       <p className="font-semibold">{t("fee.needCelo.title")}</p>
       <p className="mt-1">{t("fee.needCelo.body")}</p>
     </div>

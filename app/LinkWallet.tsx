@@ -92,22 +92,22 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
   return (
     <div className="mk-flat flex flex-col gap-3 px-4 py-3 text-sm">
       <div>
-        <p className="font-semibold text-zinc-900">{t("me.link.title")}</p>
-        <p className="text-xs text-zinc-500">{t("me.link.desc")}</p>
+        <p className="font-semibold text-mk-text">{t("me.link.title")}</p>
+        <p className="text-xs text-mk-sub">{t("me.link.desc")}</p>
       </div>
 
       <div className="flex flex-col gap-1">
         {code ? (
-          <div className="rounded-md bg-white px-3 py-2 text-center">
-            <span className="font-mono text-lg font-bold tracking-widest text-orange-700">
+          <div className="rounded-md bg-mk-surface px-3 py-2 text-center">
+            <span className="font-mono text-lg font-bold tracking-widest text-mk-orange-text">
               {code}
             </span>
-            <p className="mt-1 text-[12px] text-zinc-500">
+            <p className="mt-1 text-[12px] text-mk-sub">
               {t("me.link.codeHint")}
             </p>
           </div>
         ) : proofNeeded ? (
-          <p className="text-xs text-zinc-600">{t("me.link.proofNeeded")}</p>
+          <p className="text-xs text-mk-sub">{t("me.link.proofNeeded")}</p>
         ) : (
           <button
             onClick={generate}
@@ -124,7 +124,7 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
           (409 same-player) against one real link. */}
       {redeemOffered && !code && (
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-zinc-500">
+          <label className="text-xs text-mk-sub">
             {t("me.link.enterLabel")}
           </label>
           <div className="flex gap-2">
@@ -132,7 +132,7 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={t("me.link.placeholder")}
-              className="min-w-0 flex-1 rounded-md border border-zinc-300 px-3 py-2 font-mono text-sm uppercase"
+              className="min-w-0 flex-1 rounded-md border border-mk-line px-3 py-2 font-mono text-sm uppercase"
             />
             <button
               onClick={() => void redeem(input)}
@@ -147,10 +147,10 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
             </button>
           </div>
           {state === "linked" && (
-            <p className="text-xs text-green-700">{t("me.link.linked")}</p>
+            <p className="text-xs text-mk-guard-text">{t("me.link.linked")}</p>
           )}
           {state === "error" && (
-            <p className="text-xs text-red-600">
+            <p className="text-xs text-mk-danger">
               {t(
                 error === "same"
                   ? "me.link.errorSame"

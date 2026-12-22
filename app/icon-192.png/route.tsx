@@ -1,40 +1,15 @@
 import { ImageResponse } from "next/og";
+import { ICON_LIGHT_SVG, svgDataUrl } from "@/lib/brand-app-icons";
 
 export const runtime = "nodejs";
 
 const size = { width: 192, height: 192 };
 
+/** The app icon (brand kit icon-light) at 192, for the manifest. */
 export async function GET() {
   return new ImageResponse(
-    <div
-      style={{
-        width: "100%",
-        height: "100%",
-        background: "white",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          background: "#FF6B35",
-          clipPath:
-            "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "white",
-          fontWeight: 800,
-          fontSize: 84,
-          letterSpacing: -4,
-        }}
-      >
-        MK
-      </div>
-    </div>,
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={svgDataUrl(ICON_LIGHT_SVG)} width={192} height={192} alt="" />,
     {
       ...size,
       headers: {

@@ -121,8 +121,8 @@ export function ChallengeRunChip({
       role="status"
       className={`absolute top-[3.75rem] right-3 left-3 z-10 mx-auto flex max-w-md items-center justify-between gap-3 rounded-[0.875rem] border-[1.5px] px-3 py-2 text-sm leading-tight ${
         done
-          ? "border-emerald-700 bg-emerald-700 font-semibold text-white"
-          : `border-zinc-200 bg-white font-medium text-zinc-900 ${mission ? "" : ""}`
+          ? "border-mk-guard-chip bg-mk-guard-chip font-semibold text-white"
+          : `border-mk-line bg-mk-surface font-medium text-mk-text ${mission ? "" : ""}`
       }`}
     >
       <span className="min-w-0 truncate">
@@ -134,7 +134,7 @@ export function ChallengeRunChip({
         <Pips
           n={need}
           on={have}
-          className={done ? "text-white" : mission ? "text-reto" : "text-mine"}
+          className={done ? "text-white" : mission ? "text-mk-reto-text" : "text-mk-orange"}
           label={`${have}/${need}`}
         />
       ) : (
@@ -165,15 +165,15 @@ export function ChallengeMovedNote({ address }: { address: string | null }) {
   return (
     // Not a link: the claim for this run may still be open in the wallet, and
     // leaving the card mid-claim would strand it.
-    <div className="flex items-center gap-2.5 border-b border-zinc-200 py-2 text-left">
-      <HexRing className="h-5 w-[18px] shrink-0 text-reto" />
-      <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-zinc-900">
+    <div className="flex items-center gap-2.5 border-b border-mk-line py-2 text-left">
+      <HexRing className="h-5 w-[18px] shrink-0 text-mk-reto-text" />
+      <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-mk-text">
         {t("challenge.kicker")}
       </span>
       <Pips
         n={total}
         on={n}
-        className="text-reto"
+        className="text-mk-reto-text"
         label={t("challenge.teaser.count")
           .replace("{n}", String(n))
           .replace("{m}", String(total))}
