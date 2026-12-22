@@ -76,8 +76,10 @@ export function passengerFits(a: Aircraft, kmh: number, phone?: PhoneAltitude | 
   if (a.altFt < LOW_ALT_FT && kmh > LOW_ALT_MAX_KMH) return false;
   if (phone) {
     const sure = phone.accuracyM !== null && phone.accuracyM <= PHONE_ALT_ACCURACY_M;
+    // Both checks only with a good vertical fix: some Android phones report
+    // altitude 0 with no accuracy when they have none (Reviewer, T&S, #655).
     if (sure && Math.abs(phone.ft - a.altFt) > PHONE_ALT_GAP_FT) return false;
-    if (phone.ft < PHONE_GROUND_FT && a.altFt > AIRCRAFT_AIRBORNE_FT) return false;
+    if (sure && phone.ft < PHONE_GROUND_FT && a.altFt > AIRCRAFT_AIRBORNE_FT) return false;
   }
   return true;
 }

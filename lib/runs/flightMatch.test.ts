@@ -173,8 +173,10 @@ describe("B025 passenger tolerance (T&S sign-off cases)", () => {
     expect(passengerFits(a, 820, { ft: 30_000, accuracyM: 50 })).toBe(false);
     // A vague phone altitude is not compared closely...
     expect(passengerFits(a, 820, { ft: 30_000, accuracyM: 400 })).toBe(true);
-    // ...but a phone on the ground is never on an aircraft at altitude.
-    expect(passengerFits(a, 820, { ft: 600, accuracyM: 400 })).toBe(false);
+    // A phone on the ground with a good fix is never on an aircraft at altitude...
+    expect(passengerFits(a, 820, { ft: 600, accuracyM: 30 })).toBe(false);
+    // ...but a low reading with a vague or missing accuracy is not trusted.
+    expect(passengerFits(a, 820, { ft: 600, accuracyM: 400 })).toBe(true);
     expect(passengerFits(a, 820, null)).toBe(true);
   });
 });
@@ -220,6 +222,14 @@ describe("phoneAltitudeOf (B025b: the phone sends metres)", () => {
     expect(phoneAltitudeOf([{ altitude: "high" }, { altitude: Number.NaN }, { altitude: 99_999 }, { altitude: -2_000 }])).toBeNull();
     expect(phoneAltitudeOf([{ altitude: 500, altitudeAccuracy: -1 }])).toMatchObject({ accuracyM: null });
     expect(phoneAltitudeOf([{ altitude: 500, altitudeAccuracy: "x" }])).toMatchObject({ accuracyM: null });
+  });
+
+  it("altitude 0 with no accuracy (an Android phone with no vertical fix) passes at 35,000 ft", () => {
+    const a = plane({ lat: 5.51, lon: -74.8, altFt: 35_000, gsKmh: 850 });
+    const phone = phoneAltitudeOf([{ altitude: 0 }]);
+    expect(phone).toEqual({ ft: 0, accuracyM: null });
+    expect(passengerFits(a, 820, phone)).toBe(true);
+    expect(liveMatch({ at: { lat: 5.5, lon: -74.8, at: T }, kmh: 820, bearing: null, aircraft: [a], phone })?.hex).toBe("0acb03");
   });
 
   it("feeds rule 5 in feet: 9,150 m fits an aircraft at 30,000 ft, 914 m does not", () => {
