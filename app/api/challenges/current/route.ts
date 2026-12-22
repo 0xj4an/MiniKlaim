@@ -224,7 +224,7 @@ async function build(params: URLSearchParams, address: string | null): Promise<R
       // without a trip to the profile. Null: still open, or not a winner.
       prize: wonHere ? await prizeState(c.dropId, [address]) : null,
       // B060 free weekly track, null for a week that does not count for it
-      // (before w54, or no missions). weekDone: this week finished so far
+      // (before w51, or no missions). weekDone: this week finished so far
       // (null when the runs or, for a week with badges, the chain could not
       // be read). weeksCompleted: reviewed weeks, what badges 95-99 read;
       // awaitingReview: built weeks T&S has not signed off yet.

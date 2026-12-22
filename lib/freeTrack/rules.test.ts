@@ -16,8 +16,8 @@ const week = (opensAt: string, m: unknown = missions) => {
 };
 
 describe("free weekly track", () => {
-  it("starts counting at w54 and never back-fills", () => {
-    expect(countsForFreeTrack(week("2027-01-04T00:00:00Z"))).toBe(false);
+  it("starts counting at w51 and never back-fills", () => {
+    expect(countsForFreeTrack(week("2026-12-14T00:00:00Z"))).toBe(false);
     expect(countsForFreeTrack(week(FREE_TRACK_FROM.toISOString()))).toBe(true);
   });
 

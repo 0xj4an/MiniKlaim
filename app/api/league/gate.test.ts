@@ -26,10 +26,10 @@ async function call(path: "me" | "result" | "group", address: string | null) {
   });
 }
 
-describe("/api/league/* before 2027-01-04", () => {
+describe("/api/league/* before 2026-12-21", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+    vi.setSystemTime(new Date("2026-12-17T12:00:00Z"));
     vi.stubEnv("LEAGUE_PREVIEW_ADDRESSES", A);
   });
   afterEach(() => {
@@ -55,8 +55,8 @@ describe("/api/league/* before 2027-01-04", () => {
     expect((await call("me", A)).status).toBe(404);
   });
 
-  it("answers everyone from 2027-01-04 00:00Z", async () => {
-    vi.setSystemTime(new Date("2027-01-04T00:00:00Z"));
+  it("answers everyone from 2026-12-21 00:00Z", async () => {
+    vi.setSystemTime(new Date("2026-12-21T00:00:00Z"));
     vi.stubEnv("LEAGUE_PREVIEW_ADDRESSES", "");
     for (const p of ["me", "result", "group"] as const) {
       expect((await call(p, B)).status).toBe(200);

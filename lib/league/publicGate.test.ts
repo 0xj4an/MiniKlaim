@@ -3,12 +3,12 @@ import { LEAGUE_PUBLIC_FROM, leagueVisible, previewAddresses } from "@/lib/leagu
 
 const A = "0x00000000000000000000000000000000000a1001";
 const B = "0x00000000000000000000000000000000000a1002";
-const before = new Date("2027-01-03T23:59:59Z");
+const before = new Date("2026-12-20T23:59:59Z");
 const at = LEAGUE_PUBLIC_FROM;
 
 describe("leagueVisible", () => {
-  it("opens to everyone at 2027-01-04 00:00Z", () => {
-    expect(LEAGUE_PUBLIC_FROM.toISOString()).toBe("2027-01-04T00:00:00.000Z");
+  it("opens to everyone at 2026-12-21 00:00Z", () => {
+    expect(LEAGUE_PUBLIC_FROM.toISOString()).toBe("2026-12-21T00:00:00.000Z");
     expect(leagueVisible(A, at, "")).toBe(true);
     expect(leagueVisible(null, at, undefined)).toBe(true);
   });

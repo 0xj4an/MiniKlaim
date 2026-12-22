@@ -1,10 +1,10 @@
 /**
- * When the leagues open to everyone. Weeks are still built from
- * FIRST_LEAGUE_WEEK (2026-12-28), so T&S can replay the groups, but before
- * this instant /api/league/* answers 404 to anyone not in
- * LEAGUE_PREVIEW_ADDRESSES (Engineering Lead, 2026-12-22).
+ * When the leagues open to everyone. Planned for 2027-01-04; the owner opened
+ * them at once on 2026-12-22 ("solo prende todo ya"), from the week of
+ * 2026-12-21. Before this instant /api/league/* answers 404 to anyone not in
+ * LEAGUE_PREVIEW_ADDRESSES.
  */
-export const LEAGUE_PUBLIC_FROM = new Date("2027-01-04T00:00:00Z");
+export const LEAGUE_PUBLIC_FROM = new Date("2026-12-21T00:00:00Z");
 
 /**
  * Wallets that see the leagues before LEAGUE_PUBLIC_FROM: a comma or space
