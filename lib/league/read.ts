@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { ensureWeek, joinMidWeek, weekScores } from "@/lib/league/buildWeek";
+import { joinMidWeek, weekExists, weekScores } from "@/lib/league/buildWeek";
 import {
   addWeeks,
   duel,
@@ -126,22 +126,45 @@ function view(g: GroupRow, ranked: RankedRow[]): GroupView {
   };
 }
 
+/** Weeks this process has seen built: a built week never goes away. */
+const builtWeeks = new Set<string>();
+
+/**
+ * Whether a week's groups are built. Reads never build it (B089): the settle
+ * loop does, once, in its own process at Monday 00:00Z, so a read never waits
+ * on that build or holds a connection for it. Until then reads answer
+ * "building".
+ */
+export async function weekBuilt(weekStart: string): Promise<boolean> {
+  if (builtWeeks.has(weekStart)) return true;
+  if (!(await weekExists(weekStart))) return false;
+  builtWeeks.add(weekStart);
+  return true;
+}
+
+type Membership = {
+  weekStart: string;
+  key: string;
+  groupId: string | null;
+  /** This week's groups are not built yet. */
+  building: boolean;
+};
+
 /** The current week's member row of a wallet, seating it mid-week if it ran. */
-async function currentMembership(
-  address: string,
-  now: Date,
-): Promise<{ weekStart: string; key: string; groupId: string | null }> {
+async function currentMembership(address: string, now: Date): Promise<Membership> {
   const weekStart = weekStartOf(now);
-  if (weekStart < FIRST_LEAGUE_WEEK) return { weekStart, key: "", groupId: null };
-  await ensureWeek(weekStart);
+  if (weekStart < FIRST_LEAGUE_WEEK) {
+    return { weekStart, key: "", groupId: null, building: false };
+  }
+  if (!(await weekBuilt(weekStart))) return { weekStart, key: "", groupId: null, building: true };
   const key = await memberKeyFor(address);
   const [m] = await rows<{ group_id: string }>(
     sql`SELECT group_id FROM league_members WHERE week_start = ${weekStart} AND member_key = ${key}`,
   );
-  if (m) return { weekStart, key, groupId: m.group_id };
+  if (m) return { weekStart, key, groupId: m.group_id, building: false };
   const scores = await weekScores(db, weekStart, [key], "live");
-  if (!scores.get(key)?.played) return { weekStart, key, groupId: null };
-  return { weekStart, key, groupId: await joinMidWeek(weekStart, key) };
+  if (!scores.get(key)?.played) return { weekStart, key, groupId: null, building: false };
+  return { weekStart, key, groupId: await joinMidWeek(weekStart, key), building: false };
 }
 
 export type LeagueCard = {
@@ -167,9 +190,17 @@ export async function seatAfterRun(address: string, now = new Date()): Promise<v
   }
 }
 
-/** The home card. Null when the wallet is in no league this week. */
-export async function leagueCard(address: string, now = new Date()): Promise<LeagueCard | null> {
-  const { key, groupId } = await currentMembership(address, now);
+/**
+ * The home card. Null when the wallet is in no league this week, "building"
+ * while this week's groups are not built yet (Monday, until the settle loop
+ * builds them).
+ */
+export async function leagueCard(
+  address: string,
+  now = new Date(),
+): Promise<LeagueCard | "building" | null> {
+  const { key, groupId, building } = await currentMembership(address, now);
+  if (building) return "building";
   if (!groupId) return null;
   const g = await groupById(groupId);
   if (!g) return null;
@@ -237,8 +268,8 @@ export async function leagueResult(
   const current = weekStartOf(now);
   const weekStart = week ?? addWeeks(current, -1);
   if (weekStart >= current || weekStart < FIRST_LEAGUE_WEEK) return null;
-  // Building this week closes the last one.
-  await ensureWeek(current);
+  // Building this week closes the last one: until then it has no final ranks.
+  if (!(await weekBuilt(current))) return null;
   const key = await memberKeyFor(address);
   const [m] = await rows<{
     group_id: string;

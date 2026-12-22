@@ -187,15 +187,23 @@ export function useLeague(address: string | null, reloadKey = 0) {
   // Leagues are not open to this player yet (404 from /api/league/me, the
   // team-only weeks before the launch): show no card, no board, no result.
   const [hidden, setHidden] = useState(false);
+  // This week's groups are being built (Monday, right after 00:00Z, B089):
+  // say so and ask again a minute later.
+  const [building, setBuilding] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (!address) return;
     let live = true;
+    let again: ReturnType<typeof setTimeout> | undefined;
     (async () => {
       try {
-        const { league } = await getJson<{ league: LeagueCardData | null }>(
-          `/api/league/me?address=${address}`,
-        );
+        const { league, building: wait } = await getJson<{
+          league: LeagueCardData | null;
+          building?: boolean;
+        }>(`/api/league/me?address=${address}`);
         if (!live) return;
+        setBuilding(!!wait);
+        if (wait) again = setTimeout(() => setRetry((n) => n + 1), BUILDING_RETRY_MS);
         setCard({ state: "ok", data: league });
         if (!league) return;
         const b = await getJson<LeagueBoard>(
@@ -212,9 +220,13 @@ export function useLeague(address: string | null, reloadKey = 0) {
     })();
     return () => {
       live = false;
+      if (again) clearTimeout(again);
     };
-  }, [address, reloadKey]);
-  return { card, board, hidden };
+  }, [address, reloadKey, retry]);
+  return { card, board, hidden, building };
 }
+
+/** How long the league screens wait before asking again while groups build. */
+export const BUILDING_RETRY_MS = 60_000;
 
 export { getJson };

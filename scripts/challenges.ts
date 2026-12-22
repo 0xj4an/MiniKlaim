@@ -605,6 +605,21 @@ async function buildFreeWeeks(now: Date) {
   }
 }
 
+/**
+ * B089: build this week's league groups, once, here in the settle loop (its
+ * own process and pool) right after Monday 00:00Z, so no player read waits
+ * on the build. A pass that finds the week built costs one indexed select; a
+ * pass that finds another build running moves on (try-lock, no wait).
+ */
+async function buildLeagueWeek(now: Date) {
+  const { ensureWeek } = await import("../lib/league/buildWeek");
+  const { weekStartOf } = await import("../lib/league/rules");
+  const week = weekStartOf(now);
+  const started = Date.now();
+  const built = await ensureWeek(week, { wait: false, database: db });
+  if (built) await report("league_week_built", { week, ms: Date.now() - started });
+}
+
 async function settle() {
   Sentry.init({ dsn: process.env.NEXT_PUBLIC_SENTRY_DSN, enabled: Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN) && execute });
   const pending = await db
@@ -615,6 +630,12 @@ async function settle() {
   // Runs every 30 seconds: with nothing closed it must cost one query and no RPC.
   const now = new Date();
   if (execute) {
+    // First: a Monday draw can take minutes, and the leagues wait on this.
+    // Never fatal: the next pass tries again, and `league:build --write` can.
+    await buildLeagueWeek(now).catch((e) => {
+      console.log("league build failed", e instanceof Error ? e.message : e);
+      Sentry.captureException(e, { tags: { area: "challenge-settle", step: "league-build" } });
+    });
     for (const c of pending) {
       if (c.status !== "open") continue;
       // Never fatal: without it the draw reads the whole week itself.

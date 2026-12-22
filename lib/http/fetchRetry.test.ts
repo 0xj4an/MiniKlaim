@@ -71,3 +71,22 @@ describe("retryWaitMs", () => {
     expect(retryWaitMs("0.2")).toBe(1000);
   });
 });
+
+describe("fetchRetrying503 init", () => {
+  it("passes the same init to every ask", async () => {
+    const inits: Array<RequestInit | undefined> = [];
+    let n = 0;
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      inits.push(init);
+      n += 1;
+      return new Response(null, { status: n === 1 ? 503 : 200 });
+    }) as unknown as typeof fetch;
+    const res = await fetchRetrying503("/api/challenges/current", {
+      init: { cache: "no-store" },
+      fetchImpl,
+      sleep: async () => undefined,
+    });
+    expect(res.status).toBe(200);
+    expect(inits).toEqual([{ cache: "no-store" }, { cache: "no-store" }]);
+  });
+});
