@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { installIdHeaders } from "@/lib/client/installId";
 import { heldOwnerKeyHeaders } from "@/lib/wallet/ownerKey";
 import { type CrewResponse, parseCrewResponse } from "./view";
 
@@ -20,7 +21,11 @@ async function load(address: string): Promise<CrewResponse | null> {
   try {
     const headers = heldOwnerKeyHeaders(address);
     if (Object.keys(headers).length === 0) return null;
-    const res = await fetch(`/api/crew?address=${address}`, { headers });
+    // The phone's install id rides along; the server keeps its hash only for
+    // players in a crew, for the same-device hold (Privacy, crews line).
+    const res = await fetch(`/api/crew?address=${address}`, {
+      headers: { ...headers, ...installIdHeaders() },
+    });
     if (!res.ok) return null;
     return parseCrewResponse(await res.json());
   } catch {
