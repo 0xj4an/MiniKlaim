@@ -2487,8 +2487,11 @@ export default function RunPage() {
         layout: {
           "icon-image": FLAG_IMAGE,
           "icon-anchor": "bottom-left",
-          // Clear of the position dot, which sits on the newest block mid-run.
-          "icon-offset": [8, 0],
+          // Mid-run the newest block is under the player: the pole (4 px into
+          // the image) stands on the block's center, raised to the top edge
+          // of the position dot (8 + 3 white) plus 4 px. Moved above the dot
+          // once that layer exists.
+          "icon-offset": [-4, -15],
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
@@ -2560,6 +2563,9 @@ export default function RunPage() {
           "circle-stroke-width": 3,
         },
       });
+
+      // The run's flag draws above the position dot (Design, #575).
+      if (map.getLayer("claimed-hex-flag")) map.moveLayer("claimed-hex-flag");
 
       // If the eager primer already got a fix before the map finished loading
       // (common when the user has cached permission), paint the dot now that
