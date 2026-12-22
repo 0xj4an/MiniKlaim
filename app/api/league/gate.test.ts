@@ -63,3 +63,16 @@ describe("/api/league/* before 2027-01-04", () => {
     }
   });
 });
+
+describe("/api/league/me while the week is being built (B089)", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("answers building: true and no card, without waiting for the build", async () => {
+    vi.stubEnv("LEAGUE_PREVIEW_ADDRESSES", A);
+    const { leagueCard } = await import("@/lib/league/read");
+    vi.mocked(leagueCard).mockResolvedValueOnce("building");
+    const res = await call("me", A);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ league: null, building: true });
+  });
+});

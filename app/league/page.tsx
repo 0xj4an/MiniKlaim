@@ -35,7 +35,7 @@ export default function LeaguePage() {
   const { t, locale } = useLocale();
   const { address } = useWallet();
   const [reload, setReload] = useState(0);
-  const { card, board, hidden } = useLeague(address ?? null, reload);
+  const { card, board, hidden, building } = useLeague(address ?? null, reload);
   const router = useRouter();
   // Leagues not open to this player yet: there is no screen to show.
   useEffect(() => {
@@ -86,7 +86,11 @@ export default function LeaguePage() {
         </div>
       )}
 
-      {(!address || (card.state === "ok" && !visible && !hidden)) && (
+      {building && !hidden && (
+        <p className="mk-flat px-4 py-5 text-center text-sm text-mk-sub">{t("league.building")}</p>
+      )}
+
+      {(!address || (card.state === "ok" && !visible && !hidden && !building)) && (
         <p className="mk-flat px-4 py-5 text-center text-sm text-mk-sub">{t("league.empty")}</p>
       )}
 

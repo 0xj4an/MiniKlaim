@@ -19,6 +19,12 @@ const SMALL_SET = Array.from({ length: 12 }, (_, i) => wallet(500 + i));
 const NEWCOMER = wallet(900);
 const ALL = [...MANY, ...SMALL_SET, NEWCOMER];
 
+/** A card read after the week is built: never "building". */
+function ready<T>(card: T | "building"): T {
+  expect(card).not.toBe("building");
+  return card as T;
+}
+
 async function run(address: string, at: string, blocks: number, minutes = 20) {
   await client!`insert into runs (user_address, started_at, ended_at, hexes_claimed)
     values (${address}, ${at}, ${at}::timestamptz + make_interval(mins => ${minutes}), ${blocks})`;
@@ -53,6 +59,36 @@ describe.skipIf(!url)("weekly league build", () => {
     }
   });
 
+  it("answers 'building' before the week is built, and a read never builds it (B089)", async () => {
+    const { leagueCard, leagueResult, seatAfterRun } = await import("./read");
+    const { weekExists } = await import("./buildWeek");
+    const monday = new Date("2030-01-07T00:00:30Z");
+    expect(await leagueCard(MANY[6], monday)).toBe("building");
+    expect(await leagueResult(MANY[6], null, monday)).toBeNull();
+    await seatAfterRun(MANY[6], monday);
+    expect(await weekExists(WEEK)).toBe(false);
+  });
+
+  it("a build that cannot take the lock moves on without waiting", async () => {
+    const { ensureWeek, weekExists } = await import("./buildWeek");
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    let locked = () => {};
+    const isLocked = new Promise<void>((r) => (locked = r));
+    const holder = client!.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtext(${`league:${WEEK}`}))`;
+      locked();
+      await held;
+    });
+    await isLocked;
+    const started = Date.now();
+    expect(await ensureWeek(WEEK, { wait: false })).toBe(false);
+    expect(Date.now() - started).toBeLessThan(2000);
+    release();
+    await holder;
+    expect(await weekExists(WEEK)).toBe(false);
+  });
+
   it("builds once, even when called at the same time, with groups of 20 to 40", async () => {
     const { ensureWeek } = await import("./buildWeek");
     const built = await Promise.all([ensureWeek(WEEK), ensureWeek(WEEK), ensureWeek(WEEK)]);
@@ -85,22 +121,22 @@ describe.skipIf(!url)("weekly league build", () => {
     await run(MANY[5], "2030-01-08T09:00:00Z", 30);
     await run(MANY[6], "2030-01-09T09:00:00Z", 12);
     await run(MANY[6], "2030-01-10T09:00:00Z", 10);
-    const card = await leagueCard(MANY[6], new Date("2030-01-10T12:00:00Z"));
+    const card = ready(await leagueCard(MANY[6], new Date("2030-01-10T12:00:00Z")));
     expect(card?.group.level).toBe("gold");
     expect(card?.group.week).toMatchObject({ start: WEEK, dryRun: false });
     expect(card?.group.played).toBe(2);
     expect(card).toMatchObject({ rank: 2, blocks: 22 });
     expect(card?.duel).toMatchObject({ kind: "gap", blocks: 9, place: 1 });
-    const leader = await leagueCard(MANY[5], new Date("2030-01-10T12:00:00Z"));
+    const leader = ready(await leagueCard(MANY[5], new Date("2030-01-10T12:00:00Z")));
     expect(leader?.duel).toMatchObject({ kind: "lead", blocks: 8 });
   });
 
   it("seats a first-time runner mid-week in a new novice group", async () => {
     const { leagueCard } = await import("./read");
     const now = new Date("2030-01-10T12:00:00Z");
-    expect(await leagueCard(NEWCOMER, now)).toBeNull();
+    expect(ready(await leagueCard(NEWCOMER, now))).toBeNull();
     await run(NEWCOMER, "2030-01-10T10:00:00Z", 4);
-    const card = await leagueCard(NEWCOMER, now);
+    const card = ready(await leagueCard(NEWCOMER, now));
     expect(card?.group.level).toBe("novice");
     expect(card).toMatchObject({ rank: 1, blocks: 4 });
   });
@@ -108,7 +144,7 @@ describe.skipIf(!url)("weekly league build", () => {
   it("shows the board with '-' rows for members who did not run, and the player's name", async () => {
     const { leagueBoard, leagueCard } = await import("./read");
     await run(MANY[1], "2030-01-11T09:00:00Z", 3);
-    const card = await leagueCard(MANY[0], new Date("2030-01-11T12:00:00Z"));
+    const card = ready(await leagueCard(MANY[0], new Date("2030-01-11T12:00:00Z")));
     const board = await leagueBoard(card!.group.id, MANY[0]);
     const me = board!.rows.find((r) => r.you);
     expect(me).toMatchObject({ name: "linkedtwo", blocks: 3 });
