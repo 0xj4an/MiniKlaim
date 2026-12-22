@@ -98,7 +98,7 @@ describe("fillFor", () => {
   });
 
   it("darkens the player's own blocks with their level", () => {
-    expect(fillFor({ isMine: true, strength: 1 })).toBe("#f97316");
+    expect(fillFor({ isMine: true, strength: 1 })).toBe("#f2541b");
     expect(fillFor({ isMine: true, strength: 10 })).toBe(LEVEL_DARK.mine.toLowerCase());
   });
 
@@ -106,8 +106,8 @@ describe("fillFor", () => {
     expect(fillFor({ topColor: "#123456" })).toBe("#123456");
   });
 
-  it("falls back to the neutral ramp for everyone else", () => {
-    expect(fillFor({ strength: 1 })).toBe("#9ca3af");
+  it("falls back to the rival ramp for everyone else", () => {
+    expect(fillFor({ strength: 1 })).toBe("#d83a78");
   });
 });
 

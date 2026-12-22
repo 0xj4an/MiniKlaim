@@ -33,6 +33,7 @@ import { useMapTier } from "@/lib/map/useMapTier";
 import { useMaplibre } from "@/lib/map/useMaplibre";
 import type { LngLat } from "@/lib/map/mercator";
 import {
+  BLOCK_EDGE,
   HEX_COLORS,
   LEVEL_DARK,
   levelColor,
@@ -204,7 +205,7 @@ export function TerritoryMap({ address }: { address: string | null }) {
             source: "mine",
             minzoom: 11,
             paint: {
-              "line-color": levelColor(HEX_COLORS.mine, LEVEL_DARK.mine),
+              "line-color": BLOCK_EDGE,
               "line-width": levelLineWidth(1.5, 3),
               "line-opacity": 0.95,
             },

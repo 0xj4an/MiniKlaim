@@ -1,29 +1,38 @@
 import type { ExpressionSpecification } from "maplibre-gl";
 
 /**
- * One palette for every map so a color means the same thing everywhere.
- *   - yours: orange, the brand color
- *   - this run: red, what you are capturing or stealing right now
- *   - reinforced this run: green, fill and a thick rim. Rank 2 of the top
- *     10 is also a green fill (lib/map/topColors.ts); the thick rim and the
- *     absence of a rank number are what tell the two apart
- *   - others: gray, territory you could take
+ * One palette for every map so a color means the same thing everywhere
+ * (brand manual, "Mapa y cuadras"; values from marca/files/tokens).
+ *   - yours: brand orange on an ink edge
+ *   - this run: the same orange, never red: a capture is yours. Pending
+ *     captures stay fainter until the server agrees
+ *   - reinforced this run: guard green, fill and a thick rim. Rank 2 of the
+ *     top 10 is also a green fill (lib/map/topColors.ts); the thick rim and
+ *     the absence of a rank number are what tell the two apart
+ *   - others: rival pink, a light fill with a rival edge, territory you
+ *     could take
  *   - here: a white outline on the cell under the player, no fill, so the
  *     color underneath (and whether it is already yours) stays visible
  */
 export const HEX_COLORS = {
-  mine: "#F97316",
-  run: "#EF4444",
-  reinforced: "#059669",
-  others: "#9CA3AF",
+  mine: "#F2541B",
+  run: "#F2541B",
+  reinforced: "#0F9A72",
+  others: "#D83A78",
   here: "#FFFFFF",
 } as const;
 
 /** Darkest shade at level 10 for your blocks and for other players'. */
 export const LEVEL_DARK = {
-  mine: "#9A3412",
-  others: "#374151",
+  mine: "#B83C0C",
+  others: "#B8285F",
 } as const;
+
+/** The ink edge of your own blocks (--mk-block-edge, light). */
+export const BLOCK_EDGE = "#1B2140";
+
+/** Fill opacity of other players' blocks at level 1 (--mk-rival-fill). */
+export const OTHERS_FILL = 0.22;
 
 /**
  * A block's level (hex strength) as a MapLibre expression, 1-10. Rows with

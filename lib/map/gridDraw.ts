@@ -1,5 +1,10 @@
 import type { ClaimedHexFeatureCollection } from "@/lib/map/hex";
-import { HEX_COLORS, LEVEL_DARK } from "@/lib/map/hexColors";
+import {
+  BLOCK_EDGE,
+  HEX_COLORS,
+  LEVEL_DARK,
+  OTHERS_FILL,
+} from "@/lib/map/hexColors";
 import { project, type LngLat, type Size } from "@/lib/map/mercator";
 
 /**
@@ -52,8 +57,8 @@ export type GridScene = {
   theme?: "light" | "dark";
 };
 
-const BACKGROUND = { light: "#F4F4F5", dark: "#18181B" } as const;
-const GRIDLINE = { light: "#E4E4E7", dark: "#27272A" } as const;
+const BACKGROUND = { light: "#EEF1F4", dark: "#121829" } as const;
+const GRIDLINE = { light: "#D5DCE4", dark: "#263049" } as const;
 
 /** A block's level, 1 to 10, the same floor the WebGL style applies. */
 export function levelOf(strength: unknown): number {
@@ -167,19 +172,23 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
       strength: number;
       topColor: string;
     }> = feature.properties ?? {};
-    // A capture still on its way to the server is the same red, fainter, as
+    // A capture still on its way to the server is the same orange, fainter, as
     // on the WebGL tiers: it firms up when the server agrees.
     ctx.globalAlpha = props.isPending
       ? 0.28
       : props.isMine || props.isRun
         ? 0.55
-        : 0.35;
+        : OTHERS_FILL;
     ctx.fillStyle = fillFor(props);
     ctx.fill();
     ctx.globalAlpha = 1;
-    // Reinforced in this run: green like its fill, with a rim thicker than
-    // any other outline, so it does not rest on telling green from red.
-    ctx.strokeStyle = fillFor(props);
+    // Yours (this run or before) sits on the ink edge. Reinforced in this
+    // run: green like its fill, with a rim thicker than any other outline,
+    // so it does not rest on telling green from orange.
+    ctx.strokeStyle =
+      (props.isMine || props.isRun) && !props.isReinforced
+        ? BLOCK_EDGE
+        : fillFor(props);
     ctx.lineWidth = props.isReinforced
       ? 3
       : levelOf(props.strength) >= 10
@@ -200,7 +209,7 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
     ctx.fill();
     ctx.beginPath();
     ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
-    ctx.fillStyle = "#2563EB";
+    ctx.fillStyle = HEX_COLORS.mine;
     ctx.fill();
   }
 

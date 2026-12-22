@@ -76,8 +76,10 @@ import {
 } from "@/lib/map/mapTelemetry";
 import GridMap from "@/app/GridMap";
 import {
+  BLOCK_EDGE,
   HEX_COLORS,
   LEVEL_DARK,
+  OTHERS_FILL,
   levelColor,
   levelLineWidth,
   levelValue,
@@ -2279,9 +2281,9 @@ export default function RunPage() {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
       });
-      // Red: captured or stolen in this run. Orange: already yours.
-      // A top-10 player's own color, else gray: someone else's, yours to
-      // take. Higher levels (hex strength) are darker and more solid; rows
+      // Orange on an ink edge: yours, captured in this run or before.
+      // A top-10 player's own color, else rival pink: someone else's, yours
+      // to take. Higher levels (hex strength) are darker and more solid; rows
       // without a level look like level 1, which is the old look.
       const hasTopColor: maplibregl.ExpressionSpecification = [
         "!=",
@@ -2320,7 +2322,7 @@ export default function RunPage() {
             levelValue(0.4, 0.85),
             hasTopColor,
             levelValue(0.35, 0.8),
-            levelValue(0.25, 0.6),
+            levelValue(OTHERS_FILL, 0.6),
           ],
         },
       });
@@ -2329,7 +2331,12 @@ export default function RunPage() {
         type: "line",
         source: "claimed-hexes",
         paint: {
-          "line-color": ownerColor,
+          "line-color": [
+            "case",
+            ["any", ["get", "isMine"], ["get", "isRun"]],
+            BLOCK_EDGE,
+            ownerColor,
+          ],
           "line-width": levelLineWidth(1.4, 3),
           "line-opacity": [
             "case",
