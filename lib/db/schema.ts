@@ -39,6 +39,10 @@ export const players = pgTable("players", {
   // clicked, as the client reports it. Null when unknown.
   referredSrc: text("referred_src"),
   referredClickedAt: timestamp("referred_clicked_at", { withTimezone: true }),
+  // SHA-256 of a random id the app makes once per phone (lib/installId.ts),
+  // last seen on a crew join or crew view. Crews hold a member whose phone is
+  // the recruiter's or another member's (lib/crew/rules.ts, same-device).
+  installHash: text("install_hash"),
 }, (t) => [
   // A crew is read by its recruiter (lib/crew).
   index("players_referred_by_idx").on(t.referredByPlayer),

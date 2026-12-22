@@ -135,7 +135,7 @@ export function isPending(v: MemberView, now: Date): boolean {
 export type HoldInput = {
   joinedAt: Date;
   clickedAt: Date | null;
-  /** Owner key hashes of the member's wallets (one per phone). */
+  /** Install id hashes of the member's phone (lib/installId.ts). */
   deviceKeys?: string[];
 };
 
@@ -144,7 +144,7 @@ export type HoldInput = {
  * - many-joins: 10+ members joined in one week (hold, never reject: a creator
  *   post can bring a real spike).
  * - no-click: a member joined without a click time, or before it.
- * - same-device: a member's phone (owner key) is the recruiter's or another
+ * - same-device: a member's phone (install id) is the recruiter's or another
  *   member's: alt wallets on one phone.
  */
 export function holdReasons(members: HoldInput[], recruiterKeys: string[] = []): string[] {

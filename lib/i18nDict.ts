@@ -903,6 +903,8 @@ export const dictionaries = {
       "For plane runs only: the aircraft near you and your position at that moment, kept 48 hours to check the flight.",
     "privacy.stored.l6":
       "Weekly challenge entries and prizes. These are also public on Celo.",
+    "privacy.stored.l7":
+      "Crews: who invited you, when you opened their link and where (X, WhatsApp, Facebook or other). A crew's score is calculated from its members' runs. If you are in a crew, we also keep a one-way hash of a random ID this app creates once on your phone, so we can spot several wallets on one phone in the same crew. Both stay until you delete your account.",
     "privacy.notStored.h": "What we do NOT store",
     "privacy.notStored.l1":
       "Your exact GPS line. We keep the blocks you crossed, which shows roughly where you moved, not every point.",
@@ -1994,6 +1996,8 @@ export const dictionaries = {
       "Solo en rutas en avión: los aviones cerca de ti y tu posición en ese momento, guardados 48 horas para comprobar el vuelo.",
     "privacy.stored.l6":
       "Entradas y premios de los retos semanales. También son públicos en Celo.",
+    "privacy.stored.l7":
+      "Crews: quién te invitó, cuándo abriste su enlace y desde dónde (X, WhatsApp, Facebook u otro). El puntaje de una crew se calcula con las rutas de sus miembros. Si estás en una crew, también guardamos un hash de un solo sentido de un ID aleatorio que la app crea una vez en tu celular, para detectar varias wallets de un mismo celular en la misma crew. Ambos se guardan hasta que borres tu cuenta.",
     "privacy.notStored.h": "Qué NO guardamos",
     "privacy.notStored.l1":
       "Tu línea exacta de GPS. Guardamos las cuadras que cruzaste, que muestran más o menos por dónde te moviste, no cada punto.",
