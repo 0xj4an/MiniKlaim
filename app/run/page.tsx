@@ -128,6 +128,7 @@ import {
 import { scheduleQueueSweep } from "@/lib/client/queueSweepRunner";
 import { buildDiffers, claimReload, liveBuild } from "@/lib/runs/staleClient";
 import { useLinkedAddresses } from "@/lib/wallet/useLinkedAddresses";
+import { needsFirstName } from "@/lib/wallet/fetchUser";
 import { useUser } from "@/lib/wallet/useUser";
 import { useWallet } from "@/lib/wallet/useWallet";
 import { GeoStatusBanner, type GeoStatus } from "./GeoStatusBanner";
@@ -238,7 +239,7 @@ function writeClaimQueue(runId: string, items: QueuedHex[]) {
 
 export default function RunPage() {
   const { address, isConnected, isWrongChain } = useWallet();
-  const { user } = useUser(isConnected ? address : null);
+  const { user, status: userStatus } = useUser(isConnected ? address : null);
   const { t } = useLocale();
 
   // Measured on mount, not where the map is built: on /me the map only
@@ -3017,6 +3018,7 @@ export default function RunPage() {
         <RunSummaryModal
           summary={lastFinishedRun}
           username={user?.username ?? null}
+          askName={needsFirstName(userStatus, user)}
           address={address ?? null}
           onClose={() => setLastFinishedRun(null)}
           onClaim={async () => {

@@ -33,6 +33,7 @@ import {
   type EvaluatedBadge,
 } from "@/lib/onchain/badgeCatalog";
 import { type Balance, useBalances } from "@/lib/wallet/useBalances";
+import { needsFirstName } from "@/lib/wallet/fetchUser";
 import { type UseUser, useUser } from "@/lib/wallet/useUser";
 import { useUserRuns } from "@/lib/wallet/useUserRuns";
 import {
@@ -99,8 +100,7 @@ export default function MePage() {
   const statsReady = statsSettled || isWrongChain;
   // A player with no name yet sees only the name field: zeros, an empty map
   // and 55 locked badges are noise before the one step that matters.
-  const naming =
-    isConnected && !userInfo.isLoading && !userInfo.user?.username;
+  const naming = isConnected && needsFirstName(userInfo.status, userInfo.user);
   const recentRuns = useUserRuns(
     isConnected && !isWrongChain ? address : null,
     50,
@@ -371,7 +371,7 @@ function usernameIssueText(
 }
 
 function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
-  const { user, isLoading, setUsername } = userInfo;
+  const { user, isLoading, status, retry, setUsername } = userInfo;
   const { t } = useLocale();
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -411,6 +411,19 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
   if (isLoading) {
     return <p className="text-sm text-mk-sub">{t("common.loading")}</p>;
   }
+  if (status === "unknown" && !user?.username) {
+    // The server never answered: this may be a named player, so no
+    // first-name form until it does.
+    return (
+      <div className="flex flex-col items-center gap-2">
+        <p className="text-sm text-mk-sub">{t("me.username.unknown")}</p>
+        <button type="button" onClick={retry} className="mk-btn mk-btn-sm mk-btn-ghost px-4">
+          {t("me.username.retry")}
+        </button>
+      </div>
+    );
+  }
+  if (status !== "known" && !user?.username) return null;
   if (user?.username && !isEditing) {
     return (
       <div className="flex flex-col items-center gap-1">

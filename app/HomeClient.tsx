@@ -31,6 +31,7 @@ import { LogoWordmark } from "@/app/Logo";
 import { TerritoryMini } from "@/app/TerritoryMini";
 import { StreakCard } from "@/app/StreakCard";
 import { NoticeStack } from "@/app/NoticeStack";
+import { needsFirstName } from "@/lib/wallet/fetchUser";
 import { useUser } from "@/lib/wallet/useUser";
 import { type UserStats, useUserStatsState } from "@/lib/wallet/useUserStats";
 import { NAMED_COOKIE } from "@/lib/namedCookie";
@@ -48,7 +49,7 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
     switchToCelo,
   } = useWallet();
 
-  const { user } = useUser(isConnected ? address : null);
+  const { user, status: userStatus } = useUser(isConnected ? address : null);
   const { active: activeRun } = useActiveRun(
     isConnected && !isWrongChain ? address : null,
   );
@@ -199,7 +200,7 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
               isMiniPay={isMiniPay}
               isWrongChain={isWrongChain}
               isSwitchingChain={isSwitchingChain}
-              username={user?.username ?? null}
+              askName={needsFirstName(userStatus, user)}
               lastRunAt={user?.lastRunAt ?? null}
               hasActiveRun={activeRun !== null}
               env={env}
@@ -592,7 +593,7 @@ function PrimaryCTA({
   isMiniPay,
   isWrongChain,
   isSwitchingChain,
-  username,
+  askName,
   lastRunAt,
   hasActiveRun,
   env,
@@ -604,7 +605,11 @@ function PrimaryCTA({
   isMiniPay: boolean;
   isWrongChain: boolean;
   isSwitchingChain: boolean;
-  username: string | null;
+  /**
+   * The server said this wallet has no name yet. False while loading or
+   * when it never answered: a named player must not be offered a first name.
+   */
+  askName: boolean;
   lastRunAt: string | null;
   hasActiveRun: boolean;
   env: WalletEnvironment;
@@ -666,7 +671,7 @@ function PrimaryCTA({
     );
   }
 
-  if (!username) {
+  if (askName) {
     // Capture first, name after. The name used to be a gate on another
     // screen: of 1,576 players who picked one in 14 days, 720 never opened
     // the map (PostHog, to 23 Nov 2026). The first block is the reason to

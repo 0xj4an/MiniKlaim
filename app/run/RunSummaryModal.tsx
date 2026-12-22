@@ -67,12 +67,15 @@ export type RunSummary = {
 export function RunSummaryModal({
   summary,
   username,
+  askName,
   address,
   onClose,
   onClaim,
 }: {
   summary: RunSummary;
   username: string | null;
+  /** The server said this wallet has no name yet (not just "no answer"). */
+  askName: boolean;
   address: string | null;
   onClose: () => void;
   onClaim?: () => Promise<ClaimAllOutcome>;
@@ -593,7 +596,7 @@ export function RunSummaryModal({
         {/* A player with no name yet meets the ask here, on blocks they
             already hold, and only once the claim is settled: leaving the
             sheet mid-claim would strand it. */}
-        {!username && (phase === "done" || (previewReady && !canClaim)) && (
+        {askName && !username && (phase === "done" || (previewReady && !canClaim)) && (
           <div className="mk-well mt-2.5 flex items-center justify-between gap-3 px-3 py-2">
             <p className="min-w-0 text-[13px] leading-snug text-mk-sub">
               {t("run.summary.nameless")}
