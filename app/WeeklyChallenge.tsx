@@ -114,7 +114,12 @@ type Payload = {
  * the player stands on each, and the paid entry. Hidden when no challenge is
  * running or recently closed.
  */
-export function WeeklyChallenge() {
+export function WeeklyChallenge({
+  compact = false,
+}: {
+  /** One row (title, pool, chevron) for players with no run yet. */
+  compact?: boolean;
+} = {}) {
   const { t, locale } = useLocale();
   const { address } = useWallet();
   const [data, setData] = useState<Payload | null>(null);
@@ -407,38 +412,76 @@ export function WeeklyChallenge() {
         }}
         className="mk-tile relative flex w-full items-center gap-3 px-3 py-3 text-left"
       >
-        <HexRing className="h-7 w-[26px] shrink-0 text-mk-reto-text" />
-        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="truncate text-base leading-tight font-semibold text-mk-text">
-            {resultPending
-              ? t("challenge.teaser.result")
-              : t("challenge.kicker")}
-          </span>
-          <span className="flex items-center gap-2">
-            <Pips
-              n={totalMissions}
-              on={heldCount}
-              className="text-mk-reto-text"
-            />
-            <span className="truncate text-[13px] leading-none text-mk-sub">
-              {t("challenge.teaser.count")
-                .replace("{n}", String(heldCount))
-                .replace("{m}", String(totalMissions))}
+        {compact ? (
+          <>
+            <span
+              aria-hidden
+              className="-mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-mk-reto-tint"
+            >
+              <HexRing className="h-[18px] w-4 text-mk-reto-text" />
             </span>
-          </span>
-        </span>
-        <span className="flex shrink-0 flex-col items-end gap-1">
-          <span className="mk-num text-2xl leading-none text-mk-text">
-            {formatPrize(c.token, c.pool, locale)}
-          </span>
-          <span className="text-[13px] leading-none text-mk-sub">
-            {closed
-              ? t("challenge.teaser.closedShort")
-              : entered
-                ? t("challenge.teaser.inShort")
-                : (shortLeft(new Date(c.entryClosesAt).getTime() - now) ?? "")}
-          </span>
-        </span>
+            <span className="min-w-0 flex-1 truncate text-[15px] leading-tight font-semibold whitespace-nowrap text-mk-text">
+              {t("challenge.compact.title")}
+            </span>
+            {c.pool !== "0" && (
+              <span className="shrink-0 text-[13px] leading-none whitespace-nowrap text-mk-sub">
+                {t("challenge.compact.pool").replace(
+                  "{pool}",
+                  formatPrize(c.token, c.pool, locale),
+                )}
+              </span>
+            )}
+            <svg
+              aria-hidden
+              viewBox="0 0 20 20"
+              className="h-4 w-4 shrink-0 text-mk-sub"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                d="M7.5 4.5 13 10l-5.5 5.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </>
+        ) : (
+          <>
+            <HexRing className="h-7 w-[26px] shrink-0 text-mk-reto-text" />
+            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <span className="truncate text-base leading-tight font-semibold text-mk-text">
+                {resultPending
+                  ? t("challenge.teaser.result")
+                  : t("challenge.kicker")}
+              </span>
+              <span className="flex items-center gap-2">
+                <Pips
+                  n={totalMissions}
+                  on={heldCount}
+                  className="text-mk-reto-text"
+                />
+                <span className="truncate text-[13px] leading-none text-mk-sub">
+                  {t("challenge.teaser.count")
+                    .replace("{n}", String(heldCount))
+                    .replace("{m}", String(totalMissions))}
+                </span>
+              </span>
+            </span>
+            <span className="flex shrink-0 flex-col items-end gap-1">
+              <span className="mk-num text-2xl leading-none text-mk-text">
+                {formatPrize(c.token, c.pool, locale)}
+              </span>
+              <span className="text-[13px] leading-none text-mk-sub">
+                {closed
+                  ? t("challenge.teaser.closedShort")
+                  : entered
+                    ? t("challenge.teaser.inShort")
+                    : (shortLeft(new Date(c.entryClosesAt).getTime() - now) ?? "")}
+              </span>
+            </span>
+          </>
+        )}
         {resultPending && (
           <span
             aria-hidden
