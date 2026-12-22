@@ -201,10 +201,15 @@ export function BadgeClaimPrompt({
   const errorKey =
     failure === "daily_cap"
       ? "me.badges.claim.errorDailyCap"
-      : failure === "no_run_token"
+      : failure === "budget_cap"
+        ? "me.badges.claim.errorBudget"
+        : failure === "no_run_token"
         ? "me.badges.claim.errorNeedsFee"
         : "me.badges.claim.error";
   const show = claimable.length > 0 && !dismissed && state !== "done";
+  // Free claims are out for today but the player can pay the fee: the same
+  // button retries, and with a fee balance the claim goes through the wallet.
+  const payNow = state === "error" && failure === "budget_cap" && playerPays;
   // Only when the player's own wallet sends the claim: otherwise the relayer
   // pays and there is nothing to quote.
   const feeLine =
@@ -253,7 +258,9 @@ export function BadgeClaimPrompt({
             >
               {state === "pending"
                 ? t("me.badges.claim.pending")
-                : t("home.badges.cta")}
+                : payNow
+                  ? t("me.badges.claim.payNow")
+                  : t("home.badges.cta")}
             </button>
             <div className="mt-2 flex items-center justify-center gap-4 text-xs">
               <Link href="/me" className="font-medium text-orange-700 underline">
@@ -325,7 +332,9 @@ export function BadgeClaimPrompt({
               >
                 {state === "pending"
                   ? t("me.badges.claim.pending")
-                  : t("me.badges.claim.cta")}
+                  : payNow
+                    ? t("me.badges.claim.payNow")
+                    : t("me.badges.claim.cta")}
               </button>
             </div>
           </div>

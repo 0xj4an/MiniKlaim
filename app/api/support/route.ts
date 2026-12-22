@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { createLogger } from "@/lib/logger";
 import {
   buildSupportEmail,
+  newTicketId,
   parseSupportRequest,
   SUPPORT_EMAIL,
   SUPPORT_SCREENSHOT_MAX_BYTES,
   SUPPORT_SCREENSHOT_TYPES,
 } from "@/lib/supportMail";
+import { parseSupportContext } from "@/lib/supportContext";
 import { allowSupportRequest } from "@/lib/supportRateLimit";
 
 export const dynamic = "force-dynamic";
@@ -82,9 +84,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
 
+  const ticketId = newTicketId();
   const { subject, text } = buildSupportEmail(parsed.data, {
+    ticketId,
     userAgent: request.headers.get("user-agent"),
     screenshot: attachment !== null,
+    context: parseSupportContext(form.get("context")),
   });
 
   try {
@@ -115,5 +120,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "send_failed" }, { status: 502 });
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ticket: ticketId });
 }

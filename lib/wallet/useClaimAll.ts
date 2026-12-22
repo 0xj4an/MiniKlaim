@@ -10,6 +10,7 @@ import { useCallback } from "react";
 import { encodeFunctionData, type Hex } from "viem";
 import { useWalletClient } from "wagmi";
 import { track } from "@/lib/analytics";
+import { reportIssue } from "@/lib/client/sentryReport";
 import { createLogger } from "@/lib/logger";
 import { withAttribution } from "@/lib/onchain/attribution";
 import { getChain } from "@/lib/onchain/chains";
@@ -181,9 +182,10 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
               ? `sponsor_http_${res.status}:${detail}`
               : `sponsor_http_${res.status}`,
           });
-          Sentry.captureMessage("run sponsor mint failed", {
+          reportIssue("run sponsor mint failed", {
             level: "warning",
             tags: { claim: "sponsor" },
+            fingerprint: ["run-sponsor-mint-failed"],
             extra: { runId, status: res.status, reason: detail },
           });
           return "failed";
@@ -212,11 +214,26 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
             // 402/429 are refusals (can pay, daily cap), not failures; the
             // badges stay claimable from the badge prompt.
             if (bRes.status !== 402 && bRes.status !== 429) {
-              Sentry.captureMessage("badge sponsor mint failed", {
+              reportIssue("badge sponsor mint failed", {
                 level: "warning",
                 tags: { claim: "badge-sponsor" },
+                fingerprint: ["badge-sponsor-mint-failed"],
                 extra: { runId, status: bRes.status },
               });
+            }
+            // The day's shared badge budget is spent: counted apart from the
+            // player's own cap. The badges stay claimable (free tomorrow, or
+            // paid now from the badge prompt). The count is not known here.
+            if (bRes.status === 429) {
+              const refusal = (await bRes.json().catch(() => null)) as {
+                reason?: string;
+              } | null;
+              if (refusal?.reason === "budget_cap")
+                track("badge_claim_failed", {
+                  count: 0,
+                  reason: "budget_cap",
+                  surface: "run_claim",
+                });
             }
             track("run_claim_sponsored", { had_badges: true, trigger });
             return "badges_failed";
@@ -234,9 +251,10 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
         // Offline after three tries is the player's signal, not our bug. The
         // run stays pending and the claim prompt offers it again.
         if (isNetworkError(e)) {
-          Sentry.captureMessage("sponsor unreachable after retries", {
+          reportIssue("sponsor unreachable after retries", {
             level: "warning",
             tags: { claim: "sponsor", network: "offline" },
+            fingerprint: ["sponsor-unreachable"],
             extra: { runId, message: reasonOf(e) },
           });
         } else {

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
+import { pendingRef } from "@/lib/client/ref";
+import { submitReferral } from "@/lib/client/referral";
 import { groupNumber } from "@/lib/formatNumber";
 import { useFirstVisit } from "@/lib/useFirstVisit";
 import { useGlobalStats } from "@/lib/useGlobalStats";
@@ -28,7 +30,7 @@ import { TerritoryMini } from "@/app/TerritoryMini";
 import { StreakCard } from "@/app/StreakCard";
 import { NoticeStack } from "@/app/NoticeStack";
 import { useUser } from "@/lib/wallet/useUser";
-import { type UserStats, useUserStats } from "@/lib/wallet/useUserStats";
+import { type UserStats, useUserStatsState } from "@/lib/wallet/useUserStats";
 import { NAMED_COOKIE } from "@/lib/namedCookie";
 import { useWallet } from "@/lib/wallet/useWallet";
 
@@ -72,6 +74,15 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
     if (!had) router.refresh();
   }, [named, router]);
 
+  // A player who came from a shared link: tell the server who sent them,
+  // once, after the welcome and once there is a named wallet to tie it to.
+  const referralSentRef = useRef(false);
+  useEffect(() => {
+    if (!named || showOnboarding || !address || referralSentRef.current) return;
+    referralSentRef.current = true;
+    void submitReferral(address);
+  }, [named, showOnboarding, address]);
+
   // Auto-navigate to /run once the wallet is ready after the user tapped the
   // sign-in CTA. Skips the intermediate "Run" button-tap so the whole flow
   // is a single "Sign in to run" action. Only fires when the user explicitly
@@ -93,7 +104,9 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
   // The band shows the player as soon as the server knows this browser has
   // one (the cookie), so nothing jumps when the wallet connects.
   const showPlayer = named || (namedHint && !mounted);
-  const stats = useUserStats(named ? address : null);
+  const { stats, settled: statsSettled } = useUserStatsState(
+    named ? address : null,
+  );
   const { losses, clear: clearLosses } = useLosses(
     named ? (address ?? null) : null,
   );
@@ -217,7 +230,15 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
 
         {mounted && <WeeklyChallenge />}
 
-        {named && stats && stats.totalRuns > 0 && <PlayerPair stats={stats} />}
+        {named && stats && stats.totalRuns > 0 ? (
+          <PlayerPair stats={stats} />
+        ) : named && !statsSettled ? (
+          // Same height as the pair, so Home does not jump when it lands.
+          <div aria-hidden className="grid w-full grid-cols-2 gap-3">
+            <div className="h-16 animate-pulse rounded-2xl bg-zinc-100" />
+            <div className="h-16 animate-pulse rounded-2xl bg-zinc-100" />
+          </div>
+        ) : null}
 
         {mounted && (
           <PendingClaimPrompt
@@ -504,7 +525,7 @@ const ONBOARDING_STEPS = [
 function OnboardingModal({ onClose }: { onClose: () => void }) {
   const { t } = useLocale();
   const closeWith = (via: "cta" | "backdrop") => {
-    track("onboarding_completed", { via });
+    track("onboarding_completed", { via, ref: pendingRef() !== null });
     onClose();
   };
   return (

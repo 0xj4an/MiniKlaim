@@ -43,8 +43,13 @@ describe("the streak itself survives a day that has not counted yet", () => {
     expect(computeStreak(DAYS, earlyToday, "America/Nassau")).toBe(7);
   });
 
-  it("breaks only once a whole day has passed with nothing", () => {
+  it("lets the rest day earned by the week cover one whole missed day", () => {
     const dayAfter = Date.parse("2026-11-03T18:00:00Z");
-    expect(computeStreak(DAYS, dayAfter, "America/Nassau")).toBe(0);
+    expect(computeStreak(DAYS, dayAfter, "America/Nassau")).toBe(7);
+  });
+
+  it("breaks once the missed days outrun the rest days", () => {
+    const twoDaysAfter = Date.parse("2026-11-04T18:00:00Z");
+    expect(computeStreak(DAYS, twoDaysAfter, "America/Nassau")).toBe(0);
   });
 });

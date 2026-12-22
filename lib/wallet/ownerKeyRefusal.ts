@@ -57,3 +57,22 @@ export function rememberRefusal(
     // Private mode or storage full: the copy in memory covers this page.
   }
 }
+
+/**
+ * Whether the app should ask for the owner key as soon as the wallet loads.
+ *
+ * The server hands a key on its own only to a wallet with nothing yet: no
+ * name and no runs (lib/ownerKeyRules.ts). Any other wallet is refused unless
+ * this phone shows a run token from before owner keys existed, and those
+ * phones were served on load from 13 Nov 2026 on. Asking every other wallet
+ * on load turned 498 wallets away 1,603 times in 30 days (to 21 Dec 2026)
+ * while none of them was trying to do anything that needs the key. They are
+ * now asked when they rename or link (ownerKeyHeaders), which still lets an
+ * old run token prove the wallet.
+ */
+export function shouldAskOwnerKeyOnLoad(
+  user: { username: string | null; lastRunAt: string | null } | null,
+): boolean {
+  if (!user) return true;
+  return !user.username && !user.lastRunAt;
+}

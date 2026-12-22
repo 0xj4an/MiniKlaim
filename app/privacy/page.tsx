@@ -14,7 +14,7 @@ export default function PrivacyPage() {
         <span className="w-16" />
       </header>
 
-      <p className="text-xs text-zinc-500">{t("common.lastUpdated")} 2026-05-20.</p>
+      <p className="text-xs text-zinc-500">{t("common.lastUpdated")} 2026-12-21.</p>
 
       <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
         <h2 className="text-lg font-semibold text-zinc-900">
@@ -26,6 +26,8 @@ export default function PrivacyPage() {
           <li>{t("privacy.stored.l2")}</li>
           <li>{t("privacy.stored.l3")}</li>
           <li>{t("privacy.stored.l4")}</li>
+          <li>{t("privacy.stored.l5")}</li>
+          <li>{t("privacy.stored.l6")}</li>
         </ul>
       </section>
 
@@ -56,6 +58,20 @@ export default function PrivacyPage() {
           <SupportLink label={t("support.link.inline")} className="text-blue-600 underline" />{" "}
           {t("privacy.deletion.after")}
         </p>
+      </section>
+
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
+        <h2 className="text-lg font-semibold text-zinc-900">
+          {t("privacy.support.h")}
+        </h2>
+        <p>{t("privacy.support.body")}</p>
+      </section>
+
+      <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
+        <h2 className="text-lg font-semibold text-zinc-900">
+          {t("privacy.analytics.h")}
+        </h2>
+        <p>{t("privacy.analytics.body")}</p>
       </section>
 
       <section className="flex flex-col gap-2 text-sm leading-relaxed text-zinc-700">
