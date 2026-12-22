@@ -5,6 +5,7 @@ vi.mock("@/lib/crew/read", () => ({
   crewFor: vi.fn(async () => ({ crew: null, memberOf: { recruiter: "x", counted: false, memberDays: 1 } })),
   crewLeaderboard: vi.fn(async () => ({ week: "2027-01-04", crews: [] })),
 }));
+vi.mock("@/lib/crew/autoWeek", () => ({ ensureCrewWeek: vi.fn(async () => {}) }));
 vi.mock("@/lib/installRecord", () => ({ recordInstall: vi.fn(async () => {}) }));
 const hasKey = vi.fn(async () => true);
 vi.mock("@/lib/ownerKey", () => ({ requestHasOwnerKey: (...a: unknown[]) => hasKey(...(a as [])) }));
