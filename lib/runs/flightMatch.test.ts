@@ -3,8 +3,11 @@ import {
   bearingDeg,
   distanceKm,
   inFlightEnvelope,
+  liveFit,
   liveMatch,
   originCandidates,
+  otherTripAircraft,
+  passengerFits,
 } from "@/lib/runs/flightMatch";
 import type { Aircraft } from "@/lib/runs/flightSources";
 
@@ -43,14 +46,17 @@ describe("liveMatch", () => {
   const bearing = bearingDeg(MDE, BOG);
 
   it("matches an airborne aircraft near the player at a similar speed and heading", () => {
-    const a = plane({ lat: 5.55, lon: -74.82 });
+    const a = plane({ lat: 5.52, lon: -74.81 });
     expect(liveMatch({ at: here, kmh, bearing, aircraft: [a] })?.hex).toBe("0acb03");
+    expect(liveFit({ at: here, kmh, bearing, aircraft: [a] })?.km).toBeLessThan(3);
   });
 
   it("ignores aircraft on the ground, far away, too slow or going elsewhere", () => {
     const aircraft = [
       plane({ hex: "a1", lat: 5.5, lon: -74.8, onGround: true }),
       plane({ hex: "a2", lat: 6.0, lon: -74.8 }),
+      // 15 km away: matched before B025, not any more (5 km).
+      plane({ hex: "a5", lat: 5.635, lon: -74.8 }),
       plane({ hex: "a3", lat: 5.5, lon: -74.8, gsKmh: 200 }),
       plane({ hex: "a4", lat: 5.5, lon: -74.8, track: (bearing + 180) % 360 }),
     ];
@@ -58,15 +64,17 @@ describe("liveMatch", () => {
   });
 
   it("gives an old fix the distance the aircraft flew since", () => {
-    const old = plane({ lat: 5.55 + 0.15, lon: -74.82, at: new Date(T.getTime() - 60_000) });
+    // 11 km off; 60 s at 750 km/h is 12.5 km of slack.
+    const old = plane({ lat: 5.6, lon: -74.8, at: new Date(T.getTime() - 60_000) });
     expect(liveMatch({ at: here, kmh, bearing, aircraft: [old] })).not.toBeNull();
-    const fresh = plane({ lat: 5.55 + 0.15, lon: -74.82 });
+    const fresh = plane({ lat: 5.6, lon: -74.8 });
     expect(liveMatch({ at: here, kmh, bearing, aircraft: [fresh] })).toBeNull();
   });
 
-  it("skips speed and heading when the run has none", () => {
-    const a = plane({ lat: 5.5, lon: -74.8, gsKmh: 300, track: 10 });
-    expect(liveMatch({ at: here, kmh: null, bearing: null, aircraft: [a] })).not.toBeNull();
+  it("skips heading when the run has none, but never speed (B025 rule 1)", () => {
+    const a = plane({ lat: 5.5, lon: -74.8, track: 10 });
+    expect(liveMatch({ at: here, kmh, bearing: null, aircraft: [a] })).not.toBeNull();
+    expect(liveMatch({ at: here, kmh: null, bearing: null, aircraft: [a] })).toBeNull();
   });
 
   it("after a match only the same aircraft counts", () => {
@@ -111,5 +119,86 @@ describe("inFlightEnvelope", () => {
   it("refuses a point outside the time between the bookends", () => {
     const mid = { lat: (MDE.lat + BOG.lat) / 2, lon: (MDE.lon + BOG.lon) / 2, at: at(90) };
     expect(inFlightEnvelope(origin, dest, mid)).toBe(false);
+  });
+});
+
+describe("B025 passenger tolerance (T&S sign-off cases)", () => {
+  const here = { lat: 5.5, lon: -74.8, at: T };
+  const near = { lat: 5.51, lon: -74.8 };
+
+  it("a passenger at cruise passes", () => {
+    const a = plane({ ...near, altFt: 36_000, gsKmh: 850 });
+    expect(liveMatch({ at: here, kmh: 820, bearing: null, aircraft: [a] })?.hex).toBe("0acb03");
+  });
+
+  it("a 300 km/h approach under FL100 passes", () => {
+    const a = plane({ ...near, altFt: 8_000, gsKmh: 320 });
+    expect(liveMatch({ at: here, kmh: 300, bearing: null, aircraft: [a] })?.hex).toBe("0acb03");
+  });
+
+  it("36,000 ft at 511 km/h fails, on speed ratio and on altitude alone", () => {
+    // AIQ3171, run 36cfc8eb: an airliner at FL360 does about 850 over the ground.
+    expect(liveMatch({ at: here, kmh: 511, bearing: null, aircraft: [plane({ ...near, altFt: 36_000, gsKmh: 850 })] })).toBeNull();
+    // Even with a ground speed inside the ratio, FL360 needs 600 km/h or more.
+    expect(passengerFits(plane({ ...near, altFt: 36_000, gsKmh: 560 }), 511)).toBe(false);
+  });
+
+  it("no measured speed fails", () => {
+    const a = plane({ ...near, altFt: 36_000, gsKmh: 850 });
+    expect(liveMatch({ at: here, kmh: null, bearing: null, aircraft: [a] })).toBeNull();
+  });
+
+  it("needs altitude and ground speed from the aircraft", () => {
+    expect(passengerFits(plane({ ...near, altFt: null }), 760)).toBe(false);
+    expect(passengerFits(plane({ ...near, gsKmh: null }), 760)).toBe(false);
+    expect(passengerFits(plane({ ...near, onGround: true }), 760)).toBe(false);
+  });
+
+  it("speed ratio 0.75 to 1.33", () => {
+    expect(passengerFits(plane({ ...near, gsKmh: 750 }), 1000)).toBe(true);
+    expect(passengerFits(plane({ ...near, gsKmh: 740 }), 1000)).toBe(false);
+    expect(passengerFits(plane({ ...near, gsKmh: 798 }), 600)).toBe(true);
+    expect(passengerFits(plane({ ...near, gsKmh: 810 }), 600)).toBe(false);
+  });
+
+  it("below FL100 the run cannot be faster than 560 km/h", () => {
+    expect(passengerFits(plane({ ...near, altFt: 9_000, gsKmh: 600 }), 580)).toBe(false);
+    expect(passengerFits(plane({ ...near, altFt: 15_000, gsKmh: 600 }), 580)).toBe(true);
+  });
+
+  it("phone altitude, when sent, must agree", () => {
+    const a = plane({ ...near, altFt: 36_000, gsKmh: 850 });
+    expect(passengerFits(a, 820, { ft: 35_000, accuracyM: 50 })).toBe(true);
+    expect(passengerFits(a, 820, { ft: 30_000, accuracyM: 50 })).toBe(false);
+    // A vague phone altitude is not compared closely...
+    expect(passengerFits(a, 820, { ft: 30_000, accuracyM: 400 })).toBe(true);
+    // ...but a phone on the ground is never on an aircraft at altitude.
+    expect(passengerFits(a, 820, { ft: 600, accuracyM: 400 })).toBe(false);
+    expect(passengerFits(a, 820, null)).toBe(true);
+  });
+});
+
+describe("B025 rule 7: one aircraft per trip", () => {
+  const t = (min: number) => new Date(T.getTime() + min * 60_000);
+
+  it("two aircraft in 3 min fails", () => {
+    expect(otherTripAircraft([{ hex: "aaaaaa", at: t(0) }], "bbbbbb", t(3))).toEqual([{ hex: "aaaaaa", at: t(0) }]);
+  });
+
+  it("the same aircraft, or another one more than 3 h later, is fine", () => {
+    expect(otherTripAircraft([{ hex: "aaaaaa", at: t(0) }], "aaaaaa", t(3))).toEqual([]);
+    expect(otherTripAircraft([{ hex: "aaaaaa", at: t(0) }], "bbbbbb", t(181))).toEqual([]);
+  });
+
+  it("names each other aircraft once, at its latest proof", () => {
+    const prev = [
+      { hex: "aaaaaa", at: t(0) },
+      { hex: "aaaaaa", at: t(2) },
+      { hex: "cccccc", at: t(4) },
+    ];
+    expect(otherTripAircraft(prev, "bbbbbb", t(5))).toEqual([
+      { hex: "aaaaaa", at: t(2) },
+      { hex: "cccccc", at: t(4) },
+    ]);
   });
 });
