@@ -4,6 +4,7 @@ import { createLogger } from "@/lib/logger";
 import {
   addWeeks,
   FIRST_LEAGUE_WEEK,
+  floorFrom,
   isPodium,
   type Level,
   levelRank,
@@ -162,13 +163,35 @@ async function podiumsOf(q: Exec, weekStart: string): Promise<Promotion[]> {
 }
 
 /**
+ * Level floors against sandbagging: for each player who finished (ran) in a
+ * group in the 4 weeks before, one level below the highest such level.
+ */
+export async function floorsFor(q: Exec, weekStart: string): Promise<Map<string, number>> {
+  const found = await rows<{ member_key: string; level: Level }>(
+    q,
+    sql`
+    SELECT DISTINCT ON (m.member_key) m.member_key, g.level
+    FROM league_members m JOIN league_groups g ON g.id = m.group_id
+    WHERE m.week_start >= ${addWeeks(weekStart, -VOLUME_WEEKS)} AND m.week_start < ${weekStart}
+      AND m.final_rank IS NOT NULL AND g.level NOT IN ('single', 'novice')
+    ORDER BY m.member_key, g.level_rank`,
+  );
+  const out = new Map<string, number>();
+  for (const r of found) {
+    const floor = floorFrom(r.level);
+    if (floor !== undefined) out.set(r.member_key, floor);
+  }
+  return out;
+}
+
+/**
  * The groups a week would get, written nowhere: for the manual script and
  * for replaying past weeks. Promotions come from the week before when it
  * was built and closed.
  */
 export async function planWeek(weekStart: string) {
   const promotions = await podiumsOf(db, addWeeks(weekStart, -1));
-  return planGroups(await candidates(db, weekStart), promotions);
+  return planGroups(await candidates(db, weekStart), promotions, await floorsFor(db, weekStart));
 }
 
 export async function weekExists(weekStart: string): Promise<boolean> {
@@ -207,7 +230,11 @@ export async function ensureWeek(weekStart: string): Promise<boolean> {
         ? await podiumsOf(tx, prev)
         : await closeWeek(tx, prev);
 
-    const plan = planGroups(await candidates(tx, weekStart), promotions);
+    const plan = planGroups(
+      await candidates(tx, weekStart),
+      promotions,
+      await floorsFor(tx, weekStart),
+    );
     const single = plan.length === 1 && plan[0].level === "single";
     await tx.execute(
       sql`INSERT INTO league_weeks (week_start, single_league) VALUES (${weekStart}, ${single})`,

@@ -3,6 +3,7 @@ import {
   addWeeks,
   duel,
   evenSizes,
+  floorFrom,
   GROUP_MAX,
   GROUP_MIN,
   isDryRunWeek,
@@ -143,6 +144,26 @@ describe("planGroups", () => {
     const moved = g.flatMap((x) => x.members.filter((m) => m.promotedFrom === "bronze").map(() => x.level));
     expect(moved).toHaveLength(12);
     expect(moved.every((l) => l === "silver" || l === "gold" || l === "diamond")).toBe(true);
+  });
+
+  it("keeps a player who played less within one level of their best of the last 4 weeks", () => {
+    // p090 sits in silver by volume but finished in diamond two weeks ago:
+    // the floor is gold.
+    const g = planGroups(players(90), [], new Map([["p090", floorFrom("diamond")!]]));
+    const gold = g.find((x) => x.level === "gold")!;
+    expect(gold.members.find((m) => m.key === "p090")).toMatchObject({ promotedFrom: null });
+    expect(floorFrom("single")).toBeUndefined();
+    expect(floorFrom("novice")).toBeUndefined();
+    expect(floorFrom("gold")).toBe(2);
+  });
+
+  it("uses the higher of the podium move and the floor", () => {
+    const g = planGroups(
+      players(120),
+      [{ key: "p120", finishedLevel: "bronze" }],
+      new Map([["p120", floorFrom("diamond")!]]),
+    );
+    expect(g.find((x) => x.level === "gold")!.members.find((m) => m.key === "p120")?.promotedFrom).toBe("bronze");
   });
 
   it("never moves anyone down for a podium", () => {

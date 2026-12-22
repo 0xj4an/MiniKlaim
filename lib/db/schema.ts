@@ -524,6 +524,9 @@ export const leagueWeeks = pgTable("league_weeks", {
   singleLeague: boolean("single_league").notNull().default(false),
   // Set when the week's final ranks were written (at the next Monday build).
   closedAt: timestamp("closed_at", { withTimezone: true }),
+  // Set by scripts/league-review.ts once Trust and Safety signed the week's
+  // podiums off (Wednesday mark). Podiums count for badges only after it.
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
 });
 
 export const leagueGroups = pgTable(
@@ -570,6 +573,9 @@ export const leagueMembers = pgTable(
     score: integer("score"),
     daysPlayed: integer("days_played"),
     reachedAt: timestamp("reached_at", { withTimezone: true }),
+    // A podium T&S held at the review: it still ranks and moves up, but does
+    // not count for a badge until the owner decides.
+    badgeHeld: boolean("badge_held").notNull().default(false),
   },
   (t) => [
     primaryKey({ columns: [t.weekStart, t.memberKey] }),

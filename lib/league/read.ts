@@ -218,6 +218,12 @@ export type LeagueResult = {
   rank: number | null;
   blocks: number;
   podium: boolean;
+  /**
+   * Whether Trust and Safety reviewed the week: a podium counts for the
+   * badge only then (and not when held). Until then the badge is pending.
+   */
+  reviewed: boolean;
+  badgeHeld: boolean;
   /** Where the player sits the week after, once it is built. */
   next: { level: Level; idx: number | null; promoted: boolean } | null;
 };
@@ -238,9 +244,12 @@ export async function leagueResult(
     group_id: string;
     final_rank: number | null;
     score: number | null;
+    badge_held: boolean;
+    reviewed: boolean;
   }>(sql`
-    SELECT group_id, final_rank, score FROM league_members
-    WHERE week_start = ${weekStart} AND member_key = ${key}`);
+    SELECT m.group_id, m.final_rank, m.score, m.badge_held, w.reviewed_at IS NOT NULL AS reviewed
+    FROM league_members m JOIN league_weeks w ON w.week_start = m.week_start
+    WHERE m.week_start = ${weekStart} AND m.member_key = ${key}`);
   if (!m) return null;
   const g = await groupById(m.group_id);
   if (!g) return null;
@@ -258,24 +267,43 @@ export async function leagueResult(
     rank: m.final_rank,
     blocks,
     podium: isPodium({ rank: m.final_rank, score: blocks }),
+    reviewed: m.reviewed,
+    badgeHeld: m.badge_held,
     next: n
       ? { level: n.level, idx: n.level_count > 1 ? n.idx : null, promoted: n.promoted_from !== null }
       : null,
   };
 }
 
+/** Days with a run a player needs, ever, before podiums count for badges. */
+export const BADGE_MIN_RUN_DAYS = 3;
+
 /**
  * League podiums of a player across linked wallets, for the "League podium"
- * badge tiers (ids 100-102: 1, 5, 20). Dry-run weeks do not count.
+ * badge tiers (ids 100-102: 1, 5, 20). Rules from Trust and Safety
+ * (2026-12-22): only weeks T&S reviewed (league_weeks.reviewed_at), not a
+ * podium held at that review, never a dry-run week, and none at all until
+ * the player has run on 3 different days (a fresh wallet farming Novatos).
+ * The podium still ranks and moves the player up either way.
  */
 export async function leaguePodiums(address: string): Promise<number> {
   const keys = await keysForAddress(address);
+  const wallets = keys.filter((k) => k.startsWith("0x"));
+  const [days] = await rows<{ n: number }>(sql`
+    SELECT count(DISTINCT (started_at AT TIME ZONE 'UTC')::date)::int AS n FROM runs
+    WHERE user_address IN (${sql.join(
+      wallets.map((w) => sql`${w}`),
+      sql`, `,
+    )})`);
+  if ((days?.n ?? 0) < BADGE_MIN_RUN_DAYS) return 0;
   const [r] = await rows<{ n: number }>(sql`
-    SELECT count(*)::int AS n FROM league_members
-    WHERE member_key IN (${sql.join(
+    SELECT count(*)::int AS n FROM league_members m
+    JOIN league_weeks w ON w.week_start = m.week_start
+    WHERE m.member_key IN (${sql.join(
       keys.map((k) => sql`${k}`),
       sql`, `,
     )})
-      AND final_rank <= ${PODIUM} AND score > 0 AND week_start >= ${FIRST_REAL_WEEK}`);
+      AND m.final_rank <= ${PODIUM} AND m.score > 0 AND NOT m.badge_held
+      AND w.reviewed_at IS NOT NULL AND m.week_start >= ${FIRST_REAL_WEEK}`);
   return r?.n ?? 0;
 }

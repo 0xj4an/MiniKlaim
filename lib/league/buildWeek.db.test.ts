@@ -152,10 +152,54 @@ describe.skipIf(!url)("weekly league build", () => {
       rank: 3,
       blocks: 3,
       podium: true,
+      reviewed: false,
+      badgeHeld: false,
       next: { level: "diamond", promoted: true },
     });
-    expect(await leaguePodiums(MANY[0])).toBe(1);
+    // Not reviewed yet: no podium counts for the badge.
+    expect(await leaguePodiums(MANY[0])).toBe(0);
     expect(await leaguePodiums(MANY[40])).toBe(0);
+  });
+
+  it("counts a podium for badges only once T&S reviewed the week, not held, after 3 run days", async () => {
+    const { leaguePodiums } = await import("./read");
+    const { markWeekReviewed, weekPodiums } = await import("./review");
+    const podiums = await weekPodiums(WEEK);
+    expect(podiums.find((p) => p.key === player)?.wallets).toEqual([MANY[0], MANY[1]].sort());
+
+    expect(await markWeekReviewed(WEEK, [MANY[40]])).toEqual({
+      ok: false,
+      reason: "not-a-podium",
+      key: MANY[40],
+    });
+    expect(await markWeekReviewed(NEXT, [])).toEqual({ ok: false, reason: "not-closed" });
+    const res = await markWeekReviewed(WEEK, [MANY[6]]);
+    expect(res).toMatchObject({ ok: true, held: 1 });
+    expect(await markWeekReviewed(WEEK, [])).toEqual({ ok: false, reason: "already-reviewed" });
+
+    // The linked player ran on 2 days only (12-20 and 01-11): no badge yet.
+    expect(await leaguePodiums(MANY[0])).toBe(0);
+    await run(MANY[0], "2030-01-12T09:00:00Z", 1);
+    expect(await leaguePodiums(MANY[1])).toBe(1);
+    // Wallet 5 ran on 12-20 and 01-08; one more day makes 3.
+    await run(MANY[5], "2030-01-09T09:00:00Z", 1);
+    expect(await leaguePodiums(MANY[5])).toBe(1);
+    // Wallet 6 has 3 days but T&S held its podium.
+    expect(await leaguePodiums(MANY[6])).toBe(0);
+  });
+
+  it("keeps last weeks' finishers within one level of their best level", async () => {
+    const { floorsFor } = await import("./buildWeek");
+    const { db } = await import("@/lib/db");
+    const floors = await floorsFor(db, "2030-01-21");
+    // Gold finishers in WEEK may not drop below silver (level rank 2); NEXT
+    // is not closed, so their diamond seat there sets nothing yet.
+    expect(floors.get(MANY[5])).toBe(2);
+    expect(floors.get(player)).toBe(2);
+    // Members who did not run in WEEK finished nowhere.
+    expect(floors.has(MANY[44])).toBe(false);
+    // The newcomer finished in novice: no floor.
+    expect(floors.has(NEWCOMER)).toBe(false);
   });
 
   it("puts everyone in one league when under 40 players", async () => {

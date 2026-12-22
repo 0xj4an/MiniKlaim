@@ -92,6 +92,16 @@ export type PlannedGroup = {
   members: { key: string; volume: number; promotedFrom: Level | null }[];
 };
 
+/**
+ * The lowest level rank a player may sit at, from the highest level they
+ * finished in over the last 4 weeks: one level below it. A single league
+ * sets no floor (everyone was in it), nor does novice (nothing is below).
+ */
+export function floorFrom(bestFinished: Level): number | undefined {
+  if (bestFinished === "single" || bestFinished === "novice") return undefined;
+  return levelRank(bestFinished) + 1;
+}
+
 /** The level a podium must reach next week: one up, diamond stays diamond. */
 export function promotionTarget(finished: Level): number {
   if (finished === "single") return 0;
@@ -110,9 +120,16 @@ function byVolume(a: Candidate, b: Candidate): number {
  *    (a group that takes them may grow to 40); a higher natural place is kept;
  * 3. a diamond podium stays in diamond;
  * 4. under 40 players there is one single league;
- * 5. nobody is moved down for a podium week.
+ * 5. nobody is moved down for a podium week;
+ * 6. no sandbagging (T&S 2026-12-22): a player sits no lower than one level
+ *    below the highest level they finished in during the last 4 weeks
+ *    (`floors`: key to the level rank they may sit at, at most).
  */
-export function planGroups(candidates: Candidate[], promotions: Promotion[]): PlannedGroup[] {
+export function planGroups(
+  candidates: Candidate[],
+  promotions: Promotion[],
+  floors: Map<string, number> = new Map(),
+): PlannedGroup[] {
   const ranked = [...candidates].sort(byVolume);
   if (ranked.length === 0) return [];
   if (ranked.length < SINGLE_LEAGUE_BELOW) {
@@ -137,15 +154,19 @@ export function planGroups(candidates: Candidate[], promotions: Promotion[]): Pl
   });
 
   const finished = new Map(promotions.map((p) => [p.key, p.finishedLevel]));
-  const movers: { c: Candidate; target: number; from: Level }[] = [];
+  const movers: { c: Candidate; target: number; from: Level | null }[] = [];
   const stay: Candidate[] = [];
   for (const c of ranked) {
-    const from = finished.get(c.key);
-    if (from === undefined) {
+    const from = finished.get(c.key) ?? null;
+    const floor = floors.get(c.key);
+    if (from === null && floor === undefined) {
       stay.push(c);
       continue;
     }
-    const target = promotionTarget(from);
+    const target = Math.min(
+      from === null ? Infinity : promotionTarget(from),
+      floor ?? Infinity,
+    );
     if ((naturalLevel.get(c.key) ?? Infinity) <= target) stay.push(c);
     else movers.push({ c, target, from });
   }
