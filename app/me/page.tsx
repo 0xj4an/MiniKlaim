@@ -815,11 +815,11 @@ function RunsList({
             key={run.id}
             className={`flex flex-col gap-0.5 border-b border-mk-line pb-2 ${hasMore ? "" : "last:border-0 last:pb-0"}`}
           >
-            {/* Wraps under the date on a narrow phone instead of running
-                past the card edge. */}
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
-              <span className="shrink-0 whitespace-nowrap text-mk-sub">{dateLabel}</span>
-              <div className="ml-auto flex items-center justify-end gap-x-2 whitespace-nowrap">
+            {/* Date on its own line, then the run on a right-aligned line,
+                the same on every row so a long run never crosses the edge. */}
+            <div className="flex flex-col gap-0.5 text-xs">
+              <span className="whitespace-nowrap text-mk-sub">{dateLabel}</span>
+              <div className="flex items-center justify-end gap-x-2 whitespace-nowrap">
                 <span className="font-mono text-mk-sub">{duration}</span>
                 <span className="font-mono text-mk-sub">{distLabel}</span>
                 {mode && (
@@ -915,11 +915,13 @@ function BalanceRow({
   );
 }
 
+/** "6 h 19 min", "36 min" or "45 s": a length of time, never a clock time. */
 function formatDuration(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
+  if (totalSec < 60) return `${totalSec} s`;
+  const totalMin = Math.floor(totalSec / 60);
+  if (totalMin < 60) return `${totalMin} min`;
+  return `${Math.floor(totalMin / 60)} h ${totalMin % 60} min`;
 }
 
 function formatAmount(formatted: string): string {
