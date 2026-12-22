@@ -9,13 +9,16 @@ import { db } from "@/lib/db";
 import { hexes, runs } from "@/lib/db/schema";
 import { createLogger } from "@/lib/logger";
 import { parseChainKey } from "@/lib/onchain/chains";
+import { BACKLOG_MIN_AGE_HOURS } from "@/lib/onchain/settleBacklog";
 import {
+  hexAllowanceFreesAt,
   playerCanPay,
   relayerFundsClaims,
   setMintStatus,
   sponsorRunHexes,
 } from "@/lib/onchain/sponsor";
 import { RUN_TOKEN_HEADER, runTokenMatches } from "@/lib/onchain/sponsorRules";
+import { addressesForPlayer } from "@/lib/players";
 
 const log = createLogger("api:runs:sponsor-mint");
 
@@ -37,6 +40,11 @@ const inFlight = new Set<string>();
  * A failure on our side marks the run `sponsor_failed`, which the retry cron
  * picks up. Nothing else is retried.
  */
+/** Start of the next UTC day, when the daily sponsor ceiling frees. */
+function nextUtcMidnight(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -138,11 +146,29 @@ export async function POST(
         capped: false,
         deferred: true,
         txHash: result.txHash,
+        // Deferred runs are minted by the backlog pass whatever their age,
+        // as soon as the day's ceiling frees: from the next UTC midnight at
+        // the earliest (oldest runs first, so it can take longer on a busy
+        // day). The claim screen shows it instead of a bare "later".
+        autoMintAt: nextUtcMidnight(new Date()).toISOString(),
       });
     }
+    // Over the daily allowance: tell the client why, when the allowance
+    // frees, and that the backlog pass puts these blocks on-chain by itself
+    // a day after the run ended, so the claim screen can say so instead of
+    // inviting taps that keep getting 429.
+    const cap =
+      result.status === "sponsor_capped"
+        ? {
+            freesAt: (
+              await hexAllowanceFreesAt(db, await addressesForPlayer(player))
+            )?.toISOString() ?? null,
+            autoMintAt: new Date(run.endedAt.getTime() + BACKLOG_MIN_AGE_HOURS * 3_600_000).toISOString(),
+          }
+        : null;
     if (result.status === "sponsor_capped" && result.minted === 0) {
       return NextResponse.json(
-        { error: "daily limit", reason: "daily_cap", left: result.left },
+        { error: "daily limit", reason: "daily_cap", left: result.left, ...cap },
         { status: 429 },
       );
     }
@@ -152,6 +178,7 @@ export async function POST(
       minted: result.minted,
       left: result.left,
       capped: result.status === "sponsor_capped",
+      ...(cap ?? {}),
       txHash: result.txHash,
     });
   } finally {
