@@ -19,6 +19,14 @@ export type BadgeStats = {
    * a run of at least REGULAR_RUN_HEXES blocks (badge 66, Regular).
    */
   bestWeekBigRunDays: number;
+  /**
+   * Best run in blocks and in metres among runs that went through today's
+   * speed ceilings (lib/onchain/checkedRuns.ts, B024). The vehicle-range
+   * ladders read these: Road trip to Crossing (74-77), Storm, Hurricane,
+   * Typhoon and Cataclysm (89, 90, 92, 93).
+   */
+  bestCheckedRunHexes: number;
+  bestCheckedRunDistance: number;
 };
 
 type Metric = keyof BadgeStats;
@@ -132,6 +140,20 @@ export const BADGE_RULES: ReadonlyArray<
   ["warmUp", "lifetimeDistance", 10_000],
   ["trekker", "lifetimeDistance", 250_000],
   ["roamer", "cityCount", 5],
+  // B051 vehicle range, after B024 (2026-12-22): read checked runs only.
+  ["storm", "bestCheckedRunHexes", 1_000],
+  ["hurricane", "bestCheckedRunHexes", 2_500],
+  ["typhoon", "bestCheckedRunHexes", 5_000],
+  ["cataclysm", "bestCheckedRunHexes", 10_000],
+  ["roadTrip", "bestCheckedRunDistance", 100_000],
+  ["journey", "bestCheckedRunDistance", 250_000],
+  ["expedition", "bestCheckedRunDistance", 500_000],
+  ["crossing", "bestCheckedRunDistance", 1_000_000],
+  // B051 conquest top tiers, after B055 (2026-12-22): conquests taken from a
+  // player running alongside do not count (lib/fairConquestsRule.ts).
+  ["tyrant", "fairConquests", 2_500],
+  ["scourge", "fairConquests", 5_000],
+  ["unstoppable", "fairConquests", 10_000],
 ];
 
 /** Badge IDs these stats qualify for. */
