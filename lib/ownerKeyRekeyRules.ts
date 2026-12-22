@@ -15,6 +15,14 @@ import { keccak256, toBytes, type Hex } from "viem";
 
 /** How long a challenge stays open, for the tx and for the redeem. */
 export const REKEY_CHALLENGE_TTL_MS = 10 * 60_000;
+/**
+ * How long after expires_at a redeem is still taken, when the tx itself landed
+ * inside the challenge window (rekeyTxMiss). MiniPay can take minutes to mine
+ * a tx, and the player has already paid its fee by then (T&S, B063b note a).
+ */
+export const REKEY_REDEEM_GRACE_MS = 5 * 60_000;
+/** Unused challenges are deleted, and every challenge's IP cleared, after this. */
+export const REKEY_CHALLENGE_KEEP_DAYS = 30;
 /** Clock skew allowed between the chain's block time and ours. */
 export const REKEY_CLOCK_SKEW_MS = 60_000;
 /** Successful re-keys per wallet per day. */

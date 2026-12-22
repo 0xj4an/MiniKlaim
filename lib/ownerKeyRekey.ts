@@ -11,6 +11,7 @@ import {
   REKEY_CHALLENGES_PER_ADDRESS_HOUR,
   REKEY_CHALLENGES_PER_IP_HOUR,
   REKEY_MAX_PER_DAY,
+  REKEY_REDEEM_GRACE_MS,
   rekeyPayload,
   rekeySecretMatches,
   rekeyTxMiss,
@@ -169,7 +170,13 @@ export async function redeemRekey(args: {
       ),
     )
     .limit(1);
-  if (!challenge || challenge.usedAt || challenge.expiresAt.getTime() <= Date.now()) {
+  // A tx sent in time but mined late is still taken for REKEY_REDEEM_GRACE_MS;
+  // rekeyTxMiss below refuses a tx whose block is outside the window.
+  if (
+    !challenge ||
+    challenge.usedAt ||
+    challenge.expiresAt.getTime() + REKEY_REDEEM_GRACE_MS <= Date.now()
+  ) {
     return { ok: false, reason: "bad-challenge" };
   }
   if (!rekeySecretMatches(challenge.secretHash, args.secret)) {
@@ -221,7 +228,7 @@ export async function redeemRekey(args: {
         and(
           eq(ownerKeyChallenges.id, challenge.id),
           sql`${ownerKeyChallenges.usedAt} is null`,
-          sql`${ownerKeyChallenges.expiresAt} > now()`,
+          sql`${ownerKeyChallenges.expiresAt} + make_interval(secs => ${REKEY_REDEEM_GRACE_MS / 1000}) > now()`,
         ),
       )
       .returning({ id: ownerKeyChallenges.id });
