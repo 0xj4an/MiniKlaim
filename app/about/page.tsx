@@ -57,6 +57,10 @@ export default function AboutPage() {
           <p className="font-medium text-zinc-900">{t("about.faq.q4")}</p>
           <p>{t("about.faq.a4")}</p>
         </div>
+        <div className="text-sm leading-relaxed text-zinc-700">
+          <p className="font-medium text-zinc-900">{t("about.faq.q6")}</p>
+          <p>{t("about.faq.a6")}</p>
+        </div>
       </section>
 
       <section className="flex flex-col gap-3">

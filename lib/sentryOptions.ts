@@ -1,32 +1,56 @@
-import type { ErrorEvent } from "@sentry/nextjs";
+import type { Breadcrumb, ErrorEvent, NodeOptions } from "@sentry/nextjs";
 import { clientWalletHost } from "@/lib/client/walletHost";
+import { currentDeviceTags } from "@/lib/client/deviceTags";
 import { headSnapshot } from "@/lib/client/headWatch";
 import {
   isBrowserNoise,
   isWalletBridgeRejection,
 } from "@/lib/errors/browserNoise";
 import { isWebglFailure } from "@/lib/map/isWebglFailure";
+import { isOwnUrl, scrubRecord, scrubText, scrubUrl } from "@/lib/scrubUrl";
 
+
+/** The part of Sentry's sampling context used here. */
+type TraceContext = {
+  parentSampled?: boolean;
+  normalizedRequest?: { url?: string };
+};
 
 type SentryInitOptions = {
   dsn: string | undefined;
   enabled: boolean;
   environment: string | undefined;
   release: string | undefined;
-  tracesSampleRate: number;
+  tracesSampler: (context: TraceContext) => number;
   sendDefaultPii: false;
   ignoreErrors: string[];
   beforeSend: (event: ErrorEvent) => ErrorEvent | null;
+  beforeBreadcrumb: (crumb: Breadcrumb) => Breadcrumb;
+  beforeSendSpan: NonNullable<NodeOptions["beforeSendSpan"]>;
 };
 
 /**
- * Tracing is tree-shaken out of the client bundle (`removeTracing` in
- * next.config.ts, for bundle size), so a sample rate there is a number that
- * does nothing. Saying 0 keeps the config honest about what actually runs.
+ * Server requests that get a trace. Measured on 21 Dec 2026: tracing costs
+ * about 0.5 ms of CPU per request and a traced one sends about 14 spans, so
+ * the rate is set by the monthly span quota, not by the server.
  */
-function tracesSampleRate(): number {
+const TRACE_RATE = 0.05;
+/** Asked by machines every few seconds, or only passed on to another service. */
+const UNTRACED = /^\/(?:api\/(?:ready|health|metrics)|ingest|monitoring|_next)(?:[/?]|$)/;
+
+/**
+ * Tracing is taken out of the client bundle (the Turbopack rule in
+ * next.config.ts, for bundle size), so a rate there is a number that does
+ * nothing. Saying 0 keeps the config honest about what actually runs.
+ */
+export function traceRate({ parentSampled, normalizedRequest }: TraceContext): number {
   if (typeof window !== "undefined") return 0;
-  return process.env.NODE_ENV === "production" ? 0.1 : 1.0;
+  // The span's name is only "GET" when this is asked; the path is in the URL.
+  const path = (normalizedRequest?.url ?? "").replace(/^https?:\/\/[^/]+/, "");
+  if (UNTRACED.test(path)) return 0;
+  // Next opens a second span for some requests: both or neither.
+  if (parentSampled !== undefined) return parentSampled ? 1 : 0;
+  return process.env.NODE_ENV === "production" ? TRACE_RATE : 1.0;
 }
 
 export function sentryInitOptions(): SentryInitOptions {
@@ -41,14 +65,44 @@ export function sentryInitOptions(): SentryInitOptions {
     // commit timestamps by hand (31 Oct, MINIKLAIM-Q). Empty string on a
     // local build, which Sentry should read as absent, not as "".
     release: process.env.NEXT_PUBLIC_SENTRY_RELEASE || undefined,
-    tracesSampleRate: tracesSampleRate(),
+    tracesSampler: traceRate,
     sendDefaultPii: false,
     ignoreErrors: [
       "Connection closed",
       "Script error.",
       "Java bridge method invocation error",
     ],
+    // Requests are remembered as breadcrumbs with their URL, and ours say
+    // where the player is.
+    beforeBreadcrumb(crumb) {
+      return {
+        ...crumb,
+        ...(crumb.message ? { message: scrubText(crumb.message) } : {}),
+        // The raw console arguments repeat the message, unscrubbed.
+        ...(crumb.data
+          ? { data: scrubRecord({ ...crumb.data, arguments: undefined }) }
+          : {}),
+      };
+    },
+    // The span's name already says the route (/api/users/[address]/stats). Our
+    // own full URLs would only add whose page it was.
+    beforeSendSpan(span) {
+      const attributes = scrubRecord(span.attributes ?? {});
+      for (const key of ["http.target", "http.url", "url.full", "url.path"]) {
+        if (typeof attributes[key] === "string" && isOwnUrl(attributes[key])) {
+          delete attributes[key];
+        }
+      }
+      return { ...span, name: scrubText(span.name), attributes };
+    },
     beforeSend(event) {
+      if (event.request) {
+        event.request = {
+          ...event.request,
+          ...(event.request.url ? { url: scrubUrl(event.request.url) } : {}),
+          query_string: undefined,
+        };
+      }
       const parts = [
         event.message ?? "",
         ...(event.exception?.values ?? []).map((v) => v.value ?? ""),
@@ -59,6 +113,7 @@ export function sentryInitOptions(): SentryInitOptions {
       if (onlyThirdPartyFrames(event)) return null;
       if (typeof window !== "undefined") {
         event.tags = {
+          ...currentDeviceTags(),
           ...event.tags,
           wallet_host: clientWalletHost(),
           pathname: window.location.pathname,
