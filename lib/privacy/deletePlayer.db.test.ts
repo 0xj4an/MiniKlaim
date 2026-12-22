@@ -137,6 +137,7 @@ describe.skipIf(!db)("deletePlayer (database)", () => {
       hexes: 2,
       runs: 2,
       link_codes: 1,
+      owner_key_challenges: 0,
       player_wallets: 2,
       players: 1,
       users: 2,
