@@ -98,7 +98,10 @@ describe.skipIf(!url)("crew v1 (database)", () => {
     const { crewFor } = await import("./read");
     expect((await crewFor(ids.m1, NOW)).memberOf).toEqual({ recruiter: "crewboss", counted: true, memberDays: 3 });
     expect((await crewFor(ids.o, NOW)).crew?.underReview).toBe(true);
-    expect((await crewFor(ids.ar, NOW)).crew?.underReview).toBe(true);
+    const alt = (await crewFor(ids.ar, NOW)).crew;
+    expect(alt?.underReview).toBe(true);
+    // The held crew with a score (no-click) does not count in the live rank.
+    expect((await crewFor(ids.r, NOW)).crew?.crews).toBe(1);
   });
 
   it("gives no badge figures before any week is reviewed", async () => {

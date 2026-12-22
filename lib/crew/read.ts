@@ -192,7 +192,8 @@ export async function crewFor(
     const views = mine.members
       .map((m) => memberView(m, week, now))
       .sort((a, b) => b.weekBlocks - a.weekBlocks || a.joinedAt.getTime() - b.joinedAt.getTime());
-    const scores = crews.filter((c) => c.score > 0).map((c) => c.score);
+    // Held crews stay off the board, so they do not push a clean crew down.
+    const scores = crews.filter((c) => c.score > 0 && c.holds.length === 0).map((c) => c.score);
     crew = {
       week,
       score: mine.score,
@@ -298,6 +299,12 @@ export async function crewLeaderboard(): Promise<{
     ORDER BY c.score DESC, c.recruiter_player LIMIT 10`);
   return {
     week: w.week,
-    crews: top.map((c, i) => ({ rank: i + 1, name: c.name, size: Number(c.size), score: Number(c.score) })),
+    // Ties share a rank, like the live rank on /api/crew.
+    crews: top.map((c) => ({
+      rank: 1 + top.filter((o) => Number(o.score) > Number(c.score)).length,
+      name: c.name,
+      size: Number(c.size),
+      score: Number(c.score),
+    })),
   };
 }
