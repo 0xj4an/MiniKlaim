@@ -1,12 +1,15 @@
 "use client";
 
-import Link from "next/link";
+import { Icon } from "@/app/Icon";
+import { HomeLink } from "@/app/HomeLink";
 import { useEffect, useState } from "react";
 import countries from "i18n-iso-countries";
 import en from "i18n-iso-countries/langs/en.json";
 import es from "i18n-iso-countries/langs/es.json";
+import { HexRing } from "@/app/Hex";
 import { LegalFooter } from "@/app/LegalFooter";
 import { useLocale } from "@/lib/i18n";
+import { fixedNumber, groupNumber } from "@/lib/formatNumber";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { HistoryChart } from "@/app/stats/HistoryChart";
 import type { MoveMode } from "@/lib/runs/moveMode";
@@ -60,53 +63,76 @@ type Analytics = {
 export default function StatsPage() {
   const { t } = useLocale();
   const [data, setData] = useState<Analytics | null>(null);
+  // Loading, loaded or failed: a refused or unreachable server must not
+  // leave the spinner up for ever. Retry bumps the attempt.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
         const res = await fetch("/api/stats/analytics");
+        if (!res.ok) throw new Error(`status ${res.status}`);
         const json = (await res.json()) as Analytics;
         if (!cancelled) setData(json);
       } catch (e) {
         log.error("fetch failed", {
           message: e instanceof Error ? e.message : String(e),
         });
+        if (!cancelled) setFailed(true);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   return (
     <main className="min-h-screen">
       <div className="mx-auto flex max-w-2xl flex-col gap-5 px-4 py-6 pb-24">
         <header className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <Link
-              href="/"
-              className="mk-tile px-3 py-1.5 text-sm font-semibold text-zinc-900"
-            >
-              ← {t("common.home")}
-            </Link>
+            <HomeLink />
             <h1 className="mk-title text-2xl">{t("stats.title")}</h1>
             <span className="flex w-16 justify-end">
-              <span className="flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-[12px] font-semibold text-zinc-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+              <span className="flex items-center gap-1 rounded-full bg-mk-well px-2 py-0.5 text-[12px] font-semibold text-mk-sub">
+                <span className="h-1.5 w-1.5 rounded-full bg-mk-guard-chip"></span>
                 LIVE
               </span>
             </span>
           </div>
-          <p className="text-center text-xs text-zinc-500">
+          <p className="text-center text-xs text-mk-sub">
             {t("stats.subtitle")}
           </p>
         </header>
 
-        {!data && (
+        {!data && failed && (
+          <div className="flex flex-col gap-1 rounded-2xl bg-mk-bg px-4 py-5 text-left">
+            <p className="flex items-start gap-2 text-[15px] leading-snug font-semibold text-mk-text">
+              <HexRing className="mt-0.5 h-[18px] w-5 shrink-0 text-mk-sub" />
+              {t("stats.failed.title")}
+            </p>
+            <p className="text-[13px] leading-snug text-mk-sub">
+              {t("stats.failed.body")}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setFailed(false);
+                setAttempt((n) => n + 1);
+              }}
+              className="mk-btn mk-btn-sm mk-btn-ghost mt-2 self-start px-5"
+            >
+              {t("stats.history.retry")}
+            </button>
+          </div>
+        )}
+
+        {!data && !failed && (
           <div className="flex flex-col items-center gap-3 py-12">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-200 border-t-orange-600"></div>
-            <p className="text-xs font-medium text-zinc-500">
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-mk-line border-t-mk-orange"></div>
+            <p className="text-xs font-medium text-mk-sub">
               {t("common.loading")}
             </p>
           </div>
@@ -115,24 +141,24 @@ export default function StatsPage() {
       {data && (
         <>
           <section className="flex flex-col gap-2">
-            <h2 className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-              <span className="text-base">🏆</span>
+            <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
+              <Icon name="cup" className="h-4 w-4" />
               {t("stats.section.lifetime")}
             </h2>
-            <div className="grid w-full grid-cols-3 gap-2">
+            <div className="grid w-full grid-cols-2 gap-2">
               <StatCard
                 label={t("stats.card.players")}
                 value={data.totalPlayers}
-              />
-              <StatCard
-                label={t("stats.card.blocksOwned")}
-                value={data.totalBlocks}
               />
               <StatCard
                 label={t("stats.card.finishedRuns")}
                 value={data.runsLifetime}
               />
             </div>
+            <StatCard
+              label={t("stats.card.blocksOwned")}
+              value={data.totalBlocks}
+            />
             <div className="grid w-full grid-cols-2 gap-2">
               <StatCard
                 label={t("stats.card.kmTraveled")}
@@ -149,8 +175,8 @@ export default function StatsPage() {
           <RunsSection data={data} />
 
           <section className="flex flex-col gap-2">
-            <h2 className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-              <span className="text-base">👥</span>
+            <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
+              <Icon name="community" className="h-4 w-4" />
               {t("stats.section.active")}
             </h2>
             <div className="grid w-full grid-cols-3 gap-2">
@@ -172,8 +198,8 @@ export default function StatsPage() {
           <RetentionSection data={data} />
 
           <section className="flex flex-col gap-2">
-            <h2 className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-              <span className="text-base">⛓️</span>
+            <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
+              <Icon name="link" className="h-4 w-4" />
               {t("stats.section.onchain")}
             </h2>
             <div className="grid w-full grid-cols-2 gap-2">
@@ -216,29 +242,29 @@ export default function StatsPage() {
           )}
 
           <section className="flex flex-col gap-2 mk-flat p-3">
-            <h3 className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-              <span className="text-base">📄</span>
+            <h3 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
+              <Icon name="doc" className="h-4 w-4" />
               {t("stats.section.contracts")}
             </h3>
             <div className="flex flex-col gap-2 text-[12px]">
               <div className="flex justify-between gap-2">
-                <span className="text-zinc-500">{t("stats.card.hexesContract")}:</span>
+                <span className="text-mk-sub">{t("stats.card.hexesContract")}:</span>
                 <a
                   href={`https://celoscan.io/address/${data.hexesContract}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="break-all text-right font-mono text-orange-700"
+                  className="break-all text-right font-mono text-mk-orange-text"
                 >
                   {data.hexesContract}
                 </a>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-zinc-500">{t("stats.card.badgesContract")}:</span>
+                <span className="text-mk-sub">{t("stats.card.badgesContract")}:</span>
                 <a
                   href={`https://celoscan.io/address/${data.badgesContract}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="break-all text-right font-mono text-orange-700"
+                  className="break-all text-right font-mono text-mk-orange-text"
                 >
                   {data.badgesContract}
                 </a>
@@ -260,11 +286,11 @@ export default function StatsPage() {
  */
 const MIN_RETENTION_COHORT = 100;
 
-const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
-const km = (v: number) => `${v.toLocaleString()} km`;
+const pct = (locale: string) => (v: number) => `${fixedNumber(v * 100, locale, 1)}%`;
+const km = (locale: string) => (v: number) => `${groupNumber(v, locale, 1)} km`;
 
 function RetentionSection({ data }: { data: Analytics }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const sizes = data.retentionCohort;
   const cards = (
     [
@@ -276,8 +302,8 @@ function RetentionSection({ data }: { data: Analytics }) {
   if (cards.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-        <span className="text-base">📈</span>
+      <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
+        <Icon name="stats" className="h-4 w-4" />
         {t("stats.section.retention")}
       </h2>
       <div className={`grid w-full gap-2 ${cards.length === 1 ? "grid-cols-1" : cards.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
@@ -288,9 +314,9 @@ function RetentionSection({ data }: { data: Analytics }) {
       <HistoryChart
         url="/api/stats/retention-history"
         metrics={[
-          { key: "d1", label: t("stats.card.d1"), format: pct },
-          { key: "d7", label: t("stats.card.d7"), format: pct },
-          { key: "d30", label: t("stats.card.d30"), format: pct },
+          { key: "d1", label: t("stats.card.d1"), format: pct(locale) },
+          { key: "d7", label: t("stats.card.d7"), format: pct(locale) },
+          { key: "d30", label: t("stats.card.d30"), format: pct(locale) },
         ]}
         note={t("stats.retention.note")}
         partialLast={false}
@@ -301,8 +327,8 @@ function RetentionSection({ data }: { data: Analytics }) {
 
 const MODE_ORDER: MoveMode[] = ["foot", "bike", "moto", "car", "bus", "train", "plane", "boat", "horse"];
 
-function formatMeters(m: number): string {
-  return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
+function formatMeters(m: number, locale: string): string {
+  return m >= 1000 ? `${fixedNumber(m / 1000, locale, 1)} km` : `${groupNumber(m, locale)} m`;
 }
 
 function RunsSection({ data }: { data: Analytics }) {
@@ -315,13 +341,13 @@ function RunsSection({ data }: { data: Analytics }) {
   const maxDay = Math.max(1, ...days.map((d) => d.runs));
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-        <span className="text-base">🏃</span>
+      <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
+        <Icon name="foot" className="h-4 w-4" />
         {t("stats.section.runs")}
       </h2>
 
       <div className="flex flex-col gap-2 mk-flat p-3">
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-mk-sub">
           {t("stats.runs.byMode")}
         </p>
         {MODE_ORDER.map((mode) => {
@@ -332,15 +358,15 @@ function RunsSection({ data }: { data: Analytics }) {
           return (
             <div key={mode} className="flex flex-col gap-1">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <MoveModeIcon mode={mode} showLabel className="font-semibold text-zinc-800" />
-                <span className="tabular-nums text-zinc-500">
-                  {row.runs.toLocaleString()} {t("stats.card.runs")} · {row.blocks.toLocaleString()}{" "}
-                  {t("stats.runs.blocks")} · {formatMeters(row.meters)}
+                <MoveModeIcon mode={mode} showLabel className="font-semibold text-mk-text" />
+                <span className="tabular-nums text-mk-sub">
+                  {groupNumber(row.runs, locale)} {t("stats.card.runs")} · {groupNumber(row.blocks, locale)}{" "}
+                  {t("stats.runs.blocks")} · {formatMeters(row.meters, locale)}
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-[12px] tabular-nums text-zinc-400">
-                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-200">
-                  <span className="block h-full rounded-full bg-orange-600" style={{ width: `${runPct}%` }} />
+              <div className="flex items-center gap-2 text-[12px] tabular-nums text-mk-sub">
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-mk-well">
+                  <span className="block h-full rounded-full bg-mk-orange" style={{ width: `${runPct}%` }} />
                 </span>
                 <span className="shrink-0 whitespace-nowrap text-right">
                   {runPct}% {t("stats.runs.ofRuns")} · {blockPct}% {t("stats.runs.ofBlocks")}
@@ -351,7 +377,7 @@ function RunsSection({ data }: { data: Analytics }) {
         })}
       </div>
 
-      <p className="mt-1 text-xs text-zinc-500">
+      <p className="mt-1 text-xs text-mk-sub">
         {t("stats.runs.typical")}
       </p>
       <div className="grid w-full grid-cols-3 gap-2">
@@ -383,8 +409,8 @@ function RunsSection({ data }: { data: Analytics }) {
       <HistoryChart
         url="/api/stats/runs-history"
         metrics={[
-          { key: "minutes", label: t("stats.history.perRoute.duration"), format: (v) => `${v} min` },
-          { key: "typicalKm", label: t("stats.history.perRoute.distance"), format: km },
+          { key: "minutes", label: t("stats.history.perRoute.duration"), format: (v) => `${groupNumber(v, locale)} min` },
+          { key: "typicalKm", label: t("stats.history.perRoute.distance"), format: km(locale) },
           { key: "typicalBlocks", label: t("stats.history.perRoute.blocks") },
         ]}
         note={t("stats.typical.note")}
@@ -392,13 +418,13 @@ function RunsSection({ data }: { data: Analytics }) {
 
       {days.length > 0 && (
         <div className="flex flex-col gap-2 mk-flat p-3">
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-mk-sub">
             {t("stats.runs.perDay")}
           </p>
           <div className="flex h-24 items-end gap-1">
             {days.map((d) => (
               <div key={d.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                <span className="h-4 shrink-0 text-[12px] leading-4 tabular-nums text-zinc-500">
+                <span className="h-4 shrink-0 text-[12px] leading-4 tabular-nums text-mk-sub">
                   {d.runs > 0 ? d.runs : ""}
                 </span>
                 {/* The bar shares its column with the number above it, so it
@@ -406,7 +432,7 @@ function RunsSection({ data }: { data: Analytics }) {
                     Sized against the whole column, every tall bar was squeezed
                     to the same height: 141, 168 and 169 looked alike. */}
                 <span
-                  className="w-full shrink-0 rounded-t bg-orange-600"
+                  className="w-full shrink-0 rounded-t bg-mk-orange"
                   style={{
                     height: `max(2px, calc((100% - 1.25rem) * ${d.runs / maxDay}))`,
                   }}
@@ -415,7 +441,7 @@ function RunsSection({ data }: { data: Analytics }) {
               </div>
             ))}
           </div>
-          <div className="flex justify-between text-[12px] text-zinc-400">
+          <div className="flex justify-between text-[12px] text-mk-sub">
             <span>{new Date(`${days[0].day}T12:00:00Z`).toLocaleDateString(locale, { month: "short", day: "numeric" })}</span>
             <span>{new Date(`${days[days.length - 1].day}T12:00:00Z`).toLocaleDateString(locale, { month: "short", day: "numeric" })}</span>
           </div>
@@ -426,7 +452,7 @@ function RunsSection({ data }: { data: Analytics }) {
         metrics={[
           { key: "runs", label: t("stats.history.perDay.routes") },
           { key: "blocks", label: t("stats.history.perDay.blocks") },
-          { key: "km", label: t("stats.history.perDay.distance"), format: km },
+          { key: "km", label: t("stats.history.perDay.distance"), format: km(locale) },
         ]}
         note={t("stats.runs.note")}
       />
@@ -445,16 +471,20 @@ function StatCard({
   suffix?: string;
   subtitle?: string;
 }) {
+  const { locale } = useLocale();
+  // The number's size follows the tile's width, never its own length, so
+  // the tiles of one row (equal widths) show one size: 24 px where there is
+  // room, smaller in a three-tile row on a narrow phone.
   return (
-    <div className="mk-flat p-3 text-center">
+    <div className="mk-flat @container p-3 text-center">
       <div className="flex flex-col items-center gap-1">
-        <span className="mk-num text-2xl leading-tight text-zinc-900">
-          {value.toLocaleString()}
+        <span className="mk-num text-[min(1.5rem,26cqw)] leading-tight text-mk-text">
+          {groupNumber(value, locale, 1)}
           {suffix && <span className="text-sm">{suffix}</span>}
         </span>
-        <span className="break-words text-xs text-zinc-500">{label}</span>
+        <span className="break-words text-xs text-mk-sub">{label}</span>
         {subtitle && (
-          <span className="break-words text-[12px] font-medium text-zinc-400">{subtitle}</span>
+          <span className="break-words text-[12px] font-medium text-mk-sub">{subtitle}</span>
         )}
       </div>
     </div>
@@ -495,8 +525,8 @@ function TopCountriesSection({
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="flex items-center justify-center gap-1.5 text-xs text-zinc-500">
-        <span className="text-base">🌍</span>
+      <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
+        <Icon name="globe" className="h-4 w-4" />
         {t("stats.section.countries")}
       </h2>
       <div className="flex flex-col gap-2 mk-flat p-3">
@@ -504,25 +534,25 @@ function TopCountriesSection({
           const cities = citiesMap.get(country.country) ?? [];
           const isExpanded = expandedCountries.has(country.country);
           return (
-            <div key={country.country} className="flex flex-col rounded-md border border-zinc-200 bg-white">
+            <div key={country.country} className="flex flex-col rounded-md border border-mk-line bg-mk-surface">
               <div className="flex items-center justify-between p-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-200 text-[12px] font-bold text-zinc-800">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-mk-well text-[12px] font-bold text-mk-text">
                     {idx + 1}
                   </span>
                   <span className="text-lg">{getFlag(country.country)}</span>
-                  <span className="text-xs font-semibold text-zinc-900">
+                  <span className="text-xs font-semibold text-mk-text">
                     {getCountryName(country.country, locale)}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-zinc-200 px-2.5 py-0.5 text-xs font-bold text-zinc-800">
-                    {country.count.toLocaleString()}
+                  <span className="rounded-full bg-mk-well px-2.5 py-0.5 text-xs font-bold text-mk-text">
+                    {groupNumber(country.count, locale)}
                   </span>
                   {/* Always show expand button - every country should be expandable */}
                   <button
                     onClick={() => toggleCountry(country.country)}
-                    className="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-200 text-zinc-600 hover:bg-zinc-300"
+                    className="flex h-5 w-5 items-center justify-center rounded-full bg-mk-well text-mk-sub hover:bg-mk-line"
                     aria-label={isExpanded ? t("stats.cities.hide") : t("stats.cities.show")}
                     title={isExpanded ? t("stats.cities.hide") : t("stats.cities.show")}
                   >
@@ -533,9 +563,9 @@ function TopCountriesSection({
               {/* Cities open inside the country's own box, not as boxes of
                   their own under it. */}
               {isExpanded && (
-                <div className="flex flex-col gap-1 border-t border-zinc-100 py-1.5 pl-9 pr-2.5">
+                <div className="flex flex-col gap-1 border-t border-mk-line py-1.5 pl-9 pr-2.5">
                   {cities.length === 0 ? (
-                    <div className="py-1 text-xs italic text-zinc-500">
+                    <div className="py-1 text-xs italic text-mk-sub">
                       {t("stats.cities.processing")}
                     </div>
                   ) : (
@@ -544,9 +574,9 @@ function TopCountriesSection({
                         key={city.city}
                         className="flex items-center justify-between py-1"
                       >
-                        <span className="text-xs text-zinc-700">{city.city}</span>
-                        <span className="text-xs font-semibold text-zinc-600">
-                          {city.count.toLocaleString()}
+                        <span className="text-xs text-mk-sub">{city.city}</span>
+                        <span className="text-xs font-semibold text-mk-sub">
+                          {groupNumber(city.count, locale)}
                         </span>
                       </div>
                     ))
@@ -559,7 +589,7 @@ function TopCountriesSection({
         {hasMore && (
           <button
             onClick={() => setExpandedCount((prev) => Math.min(prev + 5, countries.length))}
-            className="mt-1 flex items-center justify-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+            className="mt-1 flex items-center justify-center gap-1 rounded-lg border border-mk-line bg-mk-bg py-2 text-xs font-medium text-mk-sub hover:bg-mk-well"
           >
             {t("stats.countries.showMore")}
             <svg
@@ -587,7 +617,7 @@ function getFlag(code: string): string {
       return String.fromCodePoint(...codePoints);
     }
   }
-  return "🌍";
+  return "";
 }
 
 function getCountryName(code: string, locale: "en" | "es" = "en"): string {

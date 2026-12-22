@@ -53,15 +53,15 @@ export function TreasuresSection({ address }: { address: `0x${string}` | null })
 
   return (
     <div className="flex flex-col gap-2 mk-flat px-4 py-3 text-sm">
-      <p className="text-center text-xs text-zinc-500">{t("prizes.h")}</p>
+      <p className="text-center text-xs text-mk-sub">{t("prizes.h")}</p>
       <ul className="flex flex-col gap-1">
         {treasures.map((x) => (
-          <li key={x.findId} className="flex items-center justify-between gap-2 text-zinc-800">
+          <li key={x.findId} className="flex items-center justify-between gap-2 text-mk-text">
             <span className="truncate">
               {formatPrize(x.token, x.amount, locale)}
               {x.label ? ` · ${x.label}` : ""}
             </span>
-            <span className="shrink-0 text-xs text-zinc-600">
+            <span className="shrink-0 text-xs text-mk-sub">
               {x.claimedAt
                 ? t("treasures.paid")
                 : x.claimTx
@@ -82,11 +82,11 @@ export function TreasuresSection({ address }: { address: `0x${string}` | null })
           >
             {state === "claiming" ? t("treasure.claiming") : t("treasure.claim")}
           </button>
-          <p className="text-center text-xs text-zinc-600">{t("treasure.free")}</p>
+          <p className="text-center text-xs text-mk-sub">{t("treasure.free")}</p>
         </>
       )}
-      {state === "sent" && <p className="text-center text-xs text-emerald-800">{t("treasure.sent")}</p>}
-      {state === "error" && <p className="text-center text-xs text-red-700">{t("treasure.failed")}</p>}
+      {state === "sent" && <p className="text-center text-xs text-mk-guard-text">{t("treasure.sent")}</p>}
+      {state === "error" && <p className="text-center text-xs text-mk-danger">{t("treasure.failed")}</p>}
     </div>
   );
 }

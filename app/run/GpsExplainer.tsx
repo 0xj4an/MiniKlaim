@@ -15,21 +15,21 @@ export function GpsExplainer({ onAllow }: { onAllow: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="gps-explainer-title"
-        className="w-full max-w-sm rounded-2xl bg-white p-6 text-left shadow-2xl"
+        className="w-full max-w-sm rounded-2xl bg-mk-surface p-6 text-left shadow-2xl"
       >
         <p
           id="gps-explainer-title"
-          className="text-base font-bold text-zinc-900"
+          className="text-base font-bold text-mk-text"
         >
           {t("run.gps.explain.title")}
         </p>
-        <p className="mt-3 text-sm text-zinc-700">
+        <p className="mt-3 text-sm text-mk-sub">
           {t("run.gps.explain.body")}
         </p>
-        <p className="mt-2 text-sm text-zinc-700">
+        <p className="mt-2 text-sm text-mk-sub">
           {t("run.gps.explain.privacy")}
         </p>
-        <p className="mt-2 text-xs text-zinc-500">
+        <p className="mt-2 text-xs text-mk-sub">
           {t("run.gps.explain.next")}
         </p>
         <button

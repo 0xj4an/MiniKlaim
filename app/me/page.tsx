@@ -1,6 +1,8 @@
 "use client";
 
 import { withRef, withSrc } from "@/lib/client/ref";
+import { HomeLink } from "@/app/HomeLink";
+import { ThemeSettings } from "./ThemeSettings";
 import Link from "next/link";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { BadgeGroups } from "@/app/BadgeGroups";
@@ -32,7 +34,10 @@ import {
 import { type Balance, useBalances } from "@/lib/wallet/useBalances";
 import { type UseUser, useUser } from "@/lib/wallet/useUser";
 import { useUserRuns } from "@/lib/wallet/useUserRuns";
-import { type UserStats, useUserStats } from "@/lib/wallet/useUserStats";
+import {
+  type UserStats,
+  useUserStatsState,
+} from "@/lib/wallet/useUserStats";
 import { groupNumber } from "@/lib/formatNumber";
 import { useWallet } from "@/lib/wallet/useWallet";
 import { type TokenSymbol } from "@/lib/tokens";
@@ -40,10 +45,36 @@ import { useGeoSummary } from "@/lib/wallet/useGeoSummary";
 import { LegalFooter } from "@/app/LegalFooter";
 import { ProvePhone } from "@/app/ProvePhone";
 
+// The card's own shape while the chunk loads, so the badges below do not
+// drop 300 px when the map arrives (B043 M1).
 const TerritoryMap = dynamic(
   () => import("./TerritoryMap").then((m) => m.TerritoryMap),
-  { ssr: false },
+  { ssr: false, loading: () => <MapCardSkeleton /> },
 );
+
+function MapCardSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col gap-1 mk-flat px-4 py-3">
+      <div className="mx-auto h-4 w-32 rounded bg-mk-well" />
+      <div className="h-60 w-full animate-pulse rounded-2xl bg-mk-well" />
+    </div>
+  );
+}
+
+/**
+ * The page's final shape while stats load: stat row, map, badges. Nothing
+ * else renders below the name until stats answer, so the wallet link, More
+ * and the footer no longer flash at the top and fall away (B043 M1, CLS 0.9).
+ */
+function MeSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col gap-5">
+      <div className="h-16 w-full animate-pulse rounded-2xl bg-mk-well" />
+      <div className="h-[284px] w-full animate-pulse rounded-2xl bg-mk-well" />
+      <div className="h-48 w-full animate-pulse rounded-2xl bg-mk-well" />
+    </div>
+  );
+}
 
 export default function MePage() {
   const { address, isConnected, isWrongChain, disconnect, isMiniPay } =
@@ -60,7 +91,11 @@ export default function MePage() {
   }, []);
   const { t, locale } = useLocale();
   const userInfo = useUser(isConnected ? address : null);
-  const stats = useUserStats(isConnected && !isWrongChain ? address : null);
+  const { stats, settled: statsSettled } = useUserStatsState(
+    isConnected && !isWrongChain ? address : null,
+  );
+  // Wrong chain asks nothing, so it has nothing to wait for.
+  const statsReady = statsSettled || isWrongChain;
   // A player with no name yet sees only the name field: zeros, an empty map
   // and 55 locked badges are noise before the one step that matters.
   const naming =
@@ -77,17 +112,12 @@ export default function MePage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-4 py-6 pb-24">
       <header className="flex items-center justify-between">
-        <Link
-          href="/"
-          className="mk-tile px-3 py-1.5 text-sm font-semibold text-zinc-900"
-        >
-          ← {t("common.home")}
-        </Link>
+        <HomeLink />
         <h1 className="mk-title text-2xl">{t("me.title")}</h1>
         <button
           onClick={() => window.location.reload()}
           aria-label={t("me.refresh")}
-          className="flex h-11 w-16 items-center justify-end rounded-md text-zinc-500"
+          className="flex h-11 w-16 items-center justify-end rounded-md text-mk-sub"
         >
           <svg
             width="18"
@@ -106,9 +136,9 @@ export default function MePage() {
       </header>
 
       {mounted && !isConnected && (
-        <p className="text-center text-sm text-zinc-500">
+        <p className="text-center text-sm text-mk-sub">
           {t("me.signInPrompt.before")}{" "}
-          <Link href="/" className="text-orange-700 underline">
+          <Link href="/" className="text-mk-orange-text underline">
             {t("me.signInPrompt.link")}
           </Link>{" "}
           {t("me.signInPrompt.after")}
@@ -122,9 +152,11 @@ export default function MePage() {
           </div>
 
           {naming ? (
-            <p className="text-center text-sm text-zinc-600">
+            <p className="text-center text-sm text-mk-sub">
               {t("me.naming.hint")}
             </p>
+          ) : !statsReady ? (
+            <MeSkeleton />
           ) : (
             <>
               {stats && !isWrongChain && (
@@ -149,11 +181,11 @@ export default function MePage() {
                   </div>
 
                   {(stats.bestRunHexes > 0 || stats.hexesOwned > 0) && (
-                    <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs text-zinc-500">
+                    <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs text-mk-sub">
                       {stats.bestRunHexes > 0 && (
                         <span>
                           {t("me.bestRun.label")}{" "}
-                          <span className="font-semibold text-zinc-900">
+                          <span className="font-semibold text-mk-text">
                             {groupNumber(stats.bestRunHexes, locale)}{" "}
                             {t("me.bestRun.suffix")}
                           </span>
@@ -162,7 +194,7 @@ export default function MePage() {
                       {stats.hexesOwned > 0 && (
                         <span>
                           {t("me.rank.before")}{" "}
-                          <span className="font-semibold text-zinc-900">
+                          <span className="font-semibold text-mk-text">
                             #{stats.rank}
                           </span>{" "}
                           {t("me.rank.after")}
@@ -182,7 +214,10 @@ export default function MePage() {
                 </Link>
               )}
 
-              {address && <TerritoryMap address={address} />}
+              {/* Decided from stats before paint: no blocks, no map card. */}
+              {address && stats && !isWrongChain && stats.hexesOwned > 0 && (
+                <TerritoryMap address={address} />
+              )}
 
               {stats && !isWrongChain && (
                 <>
@@ -218,12 +253,12 @@ export default function MePage() {
               inside the same card as the row, not as cards of their own. */}
               {!isWrongChain && (
                 <details className="group flex flex-col mk-flat">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium text-zinc-900 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium text-mk-text [&::-webkit-details-marker]:hidden">
                     {t("me.more")}
                     <svg
                       aria-hidden
                       viewBox="0 0 24 24"
-                      className="h-4 w-4 text-zinc-500 transition-transform group-open:rotate-180"
+                      className="h-4 w-4 text-mk-sub transition-transform group-open:rotate-180"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="2"
@@ -232,7 +267,7 @@ export default function MePage() {
                       <path d="M6 9l6 6 6-6" />
                     </svg>
                   </summary>
-                  <div className="flex flex-col divide-y divide-zinc-200 border-t border-zinc-200">
+                  <div className="flex flex-col divide-y divide-mk-line border-t border-mk-line">
                     {stats && <NftSection address={address ?? null} />}
                     {balances && <BalancesCard balances={balances} />}
                   </div>
@@ -241,17 +276,19 @@ export default function MePage() {
             </>
           )}
 
-          {!isMiniPay && (
+          {(naming || statsReady) && <ThemeSettings />}
+
+          {!isMiniPay && (naming || statsReady) && (
             <button
               onClick={disconnect}
-              className="mt-2 self-center text-xs text-zinc-500 underline hover:text-zinc-700"
+              className="mt-2 self-center text-xs text-mk-sub underline hover:text-mk-sub"
             >
               {t("me.signOut")}
             </button>
           )}
         </>
       )}
-      <LegalFooter />
+      {mounted && (!isConnected || naming || statsReady) && <LegalFooter />}
     </main>
   );
 }
@@ -287,7 +324,7 @@ function CopyProfileLink({ username }: { username: string }) {
   return (
     <button
       onClick={onShare}
-      className="text-zinc-500 underline hover:text-zinc-600"
+      className="text-mk-sub underline hover:text-mk-sub"
     >
       {copied ? t("me.share.copied") : t("me.share.button")}
     </button>
@@ -299,10 +336,10 @@ function BigStat({ label, value }: { label: string; value: number }) {
   const { locale } = useLocale();
   return (
     <div className="flex flex-col items-center">
-      <span className="mk-num text-[2.25rem] leading-none text-zinc-900">
+      <span className="mk-num text-[2.25rem] leading-none text-mk-text">
         {groupNumber(value, locale)}
       </span>
-      <span className="mt-1 text-xs text-zinc-500">{label}</span>
+      <span className="mt-1 text-xs text-mk-sub">{label}</span>
     </div>
   );
 }
@@ -367,13 +404,13 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
   }
 
   if (isLoading) {
-    return <p className="text-sm text-zinc-500">{t("common.loading")}</p>;
+    return <p className="text-sm text-mk-sub">{t("common.loading")}</p>;
   }
   if (user?.username && !isEditing) {
     return (
       <div className="flex flex-col items-center gap-1">
         <p className="mk-title text-[1.75rem]">
-          <span className="text-zinc-500">@</span>
+          <span className="text-mk-sub">@</span>
           <span>{user.username}</span>
         </p>
         <div className="flex items-center gap-4 text-[13px]">
@@ -385,7 +422,7 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
               setError(null);
               setIsEditing(true);
             }}
-            className="py-1 text-zinc-500 underline"
+            className="py-1 text-mk-sub underline"
           >
             {t("me.username.edit")}
           </button>
@@ -444,7 +481,7 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
       }}
       className="flex flex-col items-center gap-2"
     >
-      <p className="text-sm text-zinc-700">
+      <p className="text-sm text-mk-sub">
         {user?.username ? t("me.username.change") : t("me.username.pick")}
       </p>
       <div className="flex items-center gap-2">
@@ -466,7 +503,7 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          className="w-44 rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-500 focus:outline-none disabled:opacity-50"
+          className="w-44 rounded-md border border-mk-line px-3 py-2 text-sm focus:border-mk-edge focus:outline-none disabled:opacity-50"
         />
         <button
           type="submit"
@@ -486,7 +523,7 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
               setError(null);
             }}
             disabled={isSaving}
-            className="text-xs text-zinc-500 underline hover:text-zinc-700"
+            className="text-xs text-mk-sub underline hover:text-mk-sub"
           >
             {t("me.username.cancel")}
           </button>
@@ -499,19 +536,19 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
       >
         {issueText ? (
           <>
-            <span className="text-amber-800">{issueText}</span>
+            <span className="text-mk-warn-text">{issueText}</span>
             {suggestion && (
               <button
                 type="button"
                 onClick={() => typed(suggestion, true)}
-                className="rounded-full border-[1.5px] border-zinc-300 bg-white px-2.5 py-0.5 font-semibold text-zinc-800"
+                className="rounded-full border-[1.5px] border-mk-line bg-mk-surface px-2.5 py-0.5 font-semibold text-mk-text"
               >
                 {t("me.username.try").replace("{name}", suggestion)}
               </button>
             )}
           </>
         ) : (
-          <span className="text-zinc-500">{t("me.username.rule")}</span>
+          <span className="text-mk-sub">{t("me.username.rule")}</span>
         )}
       </div>
       {error && !proof && <p className="text-xs text-red-600">{error}</p>}
@@ -599,7 +636,7 @@ function Achievements({ stats }: { stats: UserStats }) {
   return (
     <>
       <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
-        <p className="mb-1 text-center text-xs text-zinc-500">
+        <p className="mb-1 text-center text-xs text-mk-sub">
           {t("me.badges.header")} {unlockedCount} {t("me.badges.of")}{" "}
           {achievements.length}
         </p>
@@ -611,8 +648,8 @@ function Achievements({ stats }: { stats: UserStats }) {
         />
       </div>
       {newlyUnlocked && (
-        <div className="fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900 px-5 py-3 text-sm text-white shadow-2xl">
-          <span className="text-orange-700">{t("me.badges.toast")}</span>{" "}
+        <div className="fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-mk-ink px-5 py-3 text-sm text-mk-on-ink shadow-2xl">
+          <span className="text-mk-orange-text">{t("me.badges.toast")}</span>{" "}
           <span className="font-semibold">{newlyUnlocked.name}</span>
         </div>
       )}
@@ -653,7 +690,7 @@ function GeoSummarySection({
 
   return (
     <div className="flex flex-col gap-2 mk-flat px-4 py-3 text-sm">
-      <p className="mb-1 text-center text-xs text-zinc-500">
+      <p className="mb-1 text-center text-xs text-mk-sub">
         {t("me.geo.header")}
       </p>
       <div className="flex flex-col gap-2">
@@ -667,13 +704,13 @@ function GeoSummarySection({
                   <span className="text-base">
                     {getCountryFlag(country.country)}
                   </span>
-                  <span className="text-xs font-semibold text-zinc-900">
+                  <span className="text-xs font-semibold text-mk-text">
                     {getCountryNameSimple(country.country, locale)}
                   </span>
                   {cities.length > 0 && (
                     <button
                       onClick={() => toggleCountry(country.country)}
-                      className="text-zinc-500 hover:text-zinc-700"
+                      className="text-mk-sub hover:text-mk-sub"
                       aria-label={
                         isExpanded
                           ? t("me.geo.hideCities")
@@ -694,7 +731,7 @@ function GeoSummarySection({
                     </button>
                   )}
                 </div>
-                <span className="font-mono text-xs font-semibold text-zinc-900">
+                <span className="font-mono text-xs font-semibold text-mk-text">
                   {groupNumber(country.count, locale)}
                 </span>
               </div>
@@ -705,8 +742,8 @@ function GeoSummarySection({
                       key={city.city}
                       className="flex items-center justify-between text-[12px]"
                     >
-                      <span className="text-zinc-600">{city.city}</span>
-                      <span className="font-mono text-zinc-900">
+                      <span className="text-mk-sub">{city.city}</span>
+                      <span className="font-mono text-mk-text">
                         {groupNumber(city.count, locale)}
                       </span>
                     </div>
@@ -741,7 +778,7 @@ function RunsList({
   const hasMore = visibleCount < runs.length;
   return (
     <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
-      <p className="mb-2 text-center text-xs text-zinc-500">
+      <p className="mb-2 text-center text-xs text-mk-sub">
         {t("me.runs.header")}
       </p>
       {visible.map((run) => {
@@ -776,21 +813,17 @@ function RunsList({
         return (
           <div
             key={run.id}
-            className={`flex flex-col gap-0.5 border-b border-zinc-200 pb-2 ${hasMore ? "" : "last:border-0 last:pb-0"}`}
+            className={`flex flex-col gap-0.5 border-b border-mk-line pb-2 ${hasMore ? "" : "last:border-0 last:pb-0"}`}
           >
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-zinc-600">{dateLabel}</span>
-              <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
-                <span className="font-mono text-zinc-500">{duration}</span>
-                <span className="font-mono text-zinc-500">{distLabel}</span>
+              <span className="shrink-0 whitespace-nowrap text-mk-sub">{dateLabel}</span>
+              <div className="flex items-center justify-end gap-x-2 whitespace-nowrap">
+                <span className="font-mono text-mk-sub">{duration}</span>
+                <span className="font-mono text-mk-sub">{distLabel}</span>
                 {mode && (
-                  <MoveModeIcon
-                    mode={mode}
-                    showLabel
-                    className="text-zinc-500"
-                  />
+                  <MoveModeIcon mode={mode} className="text-mk-sub" />
                 )}
-                <span className="font-mono font-semibold text-zinc-900">
+                <span className="font-mono font-semibold text-mk-text">
                   {run.hexesClaimed}{" "}
                   {run.hexesClaimed === 1
                     ? t("me.runs.block")
@@ -799,7 +832,7 @@ function RunsList({
               </div>
             </div>
             {hasLocation && (
-              <div className="flex items-center gap-1 text-[12px] text-zinc-500">
+              <div className="flex items-center gap-1 text-[12px] text-mk-sub">
                 {flag && <span className="text-sm">{flag}</span>}
                 <span>
                   {cityName && countryName && `${cityName}, ${countryName}`}
@@ -818,7 +851,7 @@ function RunsList({
           onClick={() =>
             setVisibleCount((count) => Math.min(count + 5, runs.length))
           }
-          className="mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700"
+          className="mt-2 flex min-h-11 w-full items-center justify-center gap-1 rounded-lg border border-mk-line bg-mk-surface text-xs font-medium text-mk-sub"
         >
           {t("stats.countries.showMore")}
           <svg
@@ -850,10 +883,10 @@ function BalancesCard({
   const { t } = useLocale();
   return (
     <div className="flex flex-col gap-1 px-4 py-3 text-sm">
-      <p className="text-center text-xs text-zinc-500">
+      <p className="text-center text-xs text-mk-sub">
         {t("me.wallet.header")}
       </p>
-      <p className="mb-1 text-center text-[12px] text-zinc-500">
+      <p className="mb-1 text-center text-[12px] text-mk-sub">
         {t("me.wallet.subtitle")}
       </p>
       <BalanceRow symbol="USDm" balance={balances.USDm} />
@@ -872,8 +905,8 @@ function BalanceRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 py-0.5 font-mono text-xs">
-      <span className="text-zinc-600">{symbol}</span>
-      <span className="text-zinc-900">
+      <span className="text-mk-sub">{symbol}</span>
+      <span className="text-mk-text">
         {balance ? formatAmount(balance.formatted) : "..."}
       </span>
     </div>
@@ -906,7 +939,7 @@ function getCountryFlag(code: string): string {
       return String.fromCodePoint(...codePoints);
     }
   }
-  return "🌍";
+  return "";
 }
 
 function getCountryNameSimple(

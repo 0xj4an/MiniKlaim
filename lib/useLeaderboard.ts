@@ -47,17 +47,26 @@ export function useLeaderboard(
         const qs = new URLSearchParams({ limit: String(limit) });
         if (me) qs.set("me", me);
         const res = await fetch(`/api/leaderboard?${qs}`);
+        // Same as useActivity: an error answer must settle, not crash or
+        // leave the list loading for ever.
+        if (!res.ok) throw new Error(`status ${res.status}`);
         const json = (await res.json()) as {
-          leaderboard: LeaderboardEntry[];
+          leaderboard?: unknown;
           me?: MyRank | null;
         };
         if (!cancelled) {
-          setData({ entries: json.leaderboard, me: json.me ?? null });
+          setData({
+            entries: Array.isArray(json.leaderboard)
+              ? (json.leaderboard as LeaderboardEntry[])
+              : [],
+            me: json.me ?? null,
+          });
         }
       } catch (e) {
         log.error("fetch failed", {
           message: e instanceof Error ? e.message : String(e),
         });
+        if (!cancelled) setData((prev) => prev ?? { entries: [], me: null });
       }
     })();
     return () => {

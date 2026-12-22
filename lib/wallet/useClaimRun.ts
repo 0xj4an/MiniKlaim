@@ -6,6 +6,7 @@ import { encodeFunctionData, type Address, type Hex } from "viem";
 import { useWalletClient } from "wagmi";
 import * as Sentry from "@sentry/nextjs";
 import { reportIssue } from "@/lib/client/sentryReport";
+import { track } from "@/lib/analytics";
 import { createLogger } from "@/lib/logger";
 import { withAttribution } from "@/lib/onchain/attribution";
 import { getChain } from "@/lib/onchain/chains";
@@ -23,6 +24,7 @@ import { sendWithFeeFallback } from "@/lib/wallet/sendWithFees";
 import { useBalances } from "@/lib/wallet/useBalances";
 import { reportDeclined, runTokenHeaders } from "@/lib/wallet/runTokens";
 import {
+  sponsorDeferred,
   sponsorRefusalFor,
   sponsorWantsPlayerToPay,
 } from "@/lib/wallet/sponsorOutcome";
@@ -42,7 +44,13 @@ function orFailed(
     : outcome;
 }
 
-export type ClaimOutcome = "user-claimed" | "sponsored" | "no-hexes" | "failed";
+export type ClaimOutcome =
+  | "user-claimed"
+  | "sponsored"
+  /** Over today's sponsor ceiling: kept, minted later (B071). */
+  | "deferred"
+  | "no-hexes"
+  | "failed";
 
 type Voucher = {
   tokenIds: string[];
@@ -117,6 +125,18 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
             extra: { runId, status: res.status },
           });
           return "failed";
+        }
+        if (
+          sponsorDeferred(
+            await res
+              .clone()
+              .json()
+              .catch(() => null),
+          )
+        ) {
+          log.info("sponsor claim deferred to the backlog", { runId });
+          track("claim_deferred", { path: "two_tx" });
+          return "deferred";
         }
         log.info("sponsored mint done", { runId });
         return "sponsored";

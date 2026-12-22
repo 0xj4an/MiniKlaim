@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/nextjs";
 import { takeLimitedSlot, track, trackOnLeave } from "@/lib/analytics";
 import { apiRoute, elementName, screenName, textKey } from "@/lib/client/uiNames";
 import { reportServerError } from "@/lib/client/sentryReport";
+import { noteRequest, noteScreen } from "@/lib/client/supportContext";
 import { ScreenVisit } from "@/lib/client/uiVisit";
 import { referralSource } from "@/lib/referralInput";
 
@@ -45,6 +46,7 @@ let cancelWatch: (() => void) | null = null;
 export function enterScreen(pathname: string): void {
   if (typeof window === "undefined") return;
   const next = screenName(pathname);
+  noteScreen(next);
   if (!installed) {
     installed = true;
     install();
@@ -227,9 +229,11 @@ function onShift(entry: PerformanceEntry): void {
 function onResource(entry: PerformanceEntry): void {
   const res = entry as PerformanceResourceTiming & { responseStatus?: number };
   if (!res.name.startsWith(`${location.origin}/api/`)) return;
-  const route = apiRoute(res.name.slice(location.origin.length));
+  const path = res.name.slice(location.origin.length);
+  const route = apiRoute(path);
   // Older WebViews do not tell the status; 0 there means unknown.
   const status = res.responseStatus ?? 0;
+  noteRequest(path, route, res.responseStatus ?? null, res.responseEnd || res.startTime);
   const foreground = res.startTime >= shownSince && document.visibilityState === "visible";
   visit?.api(route, foreground ? res.duration : 0, status);
   if (status >= 500 && !REPORTED_ELSEWHERE.has(route)) {

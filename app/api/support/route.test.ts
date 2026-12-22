@@ -53,6 +53,8 @@ describe("POST /api/support", () => {
     expect(payload.to).toEqual(["support@miniklaim.fun"]);
     expect(payload.reply_to).toBe("player@example.com");
     expect(payload.subject).toMatch(/^MiniKlaim support · Can't start a run · #[0-9A-F]{8}$/);
+    const { ticket } = await res.json();
+    expect(payload.subject.endsWith(`#${ticket}`)).toBe(true);
     expect(payload.text).toContain(
       "Wallet: 0x8f51DC0791CdDDDCE08052FfF939eb7cf0c17856",
     );
@@ -81,6 +83,18 @@ describe("POST /api/support", () => {
     expect(payload.attachments).toEqual([
       { filename: "screenshot.png", content: "iVBORw==" },
     ]);
+  });
+
+  it("adds the app context, and still sends when it is broken", async () => {
+    const context = JSON.stringify({
+      screens: ["/run"],
+      apiErrors: [{ route: "/api/hexes", status: 504, secondsAgo: 5 }],
+    });
+    expect((await POST(form({ ...valid, context }))).status).toBe(200);
+    expect((await POST(form({ ...valid, context: "{" }))).status).toBe(200);
+    const [first, second] = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).text);
+    expect(first).toContain("504 /api/hexes (5 s ago)");
+    expect(second).not.toContain("API errors");
   });
 
   it("rate limits after three messages", async () => {

@@ -10,6 +10,9 @@ import {
   rememberRefusal,
 } from "@/lib/wallet/ownerKeyRefusal";
 
+/** Why the key was asked for: the wallet just loaded, or the player acted. */
+export type OwnerKeyTrigger = "load" | "action";
+
 const log = createLogger("wallet:ownerKey");
 
 /**
@@ -62,7 +65,10 @@ function save(address: string, key: string) {
  * The key for this wallet, asking the server for one when the phone has
  * none yet. Null when the server will not hand it to this phone.
  */
-export function ensureOwnerKey(address: string): Promise<string | null> {
+export function ensureOwnerKey(
+  address: string,
+  trigger: OwnerKeyTrigger = "action",
+): Promise<string | null> {
   const lower = address.toLowerCase();
   const held = load()[lower];
   if (held) return Promise.resolve(held);
@@ -87,7 +93,10 @@ export function ensureOwnerKey(address: string): Promise<string | null> {
         if (res.status === 403) {
           refusedAt.set(lower, Date.now());
           rememberRefusal(phoneStorage(), lower, Date.now());
-          track("owner_key_refused", { run_tokens: runTokensFor(lower).length });
+          track("owner_key_refused", {
+            run_tokens: runTokensFor(lower).length,
+            trigger,
+          });
         }
         return null;
       }
@@ -136,6 +145,6 @@ export function forgetOwnerKey(address: string) {
 export async function ownerKeyHeaders(
   address: string,
 ): Promise<Record<string, string>> {
-  const key = await ensureOwnerKey(address);
+  const key = await ensureOwnerKey(address, "action");
   return key ? { [OWNER_KEY_HEADER]: key } : {};
 }

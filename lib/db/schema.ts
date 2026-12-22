@@ -140,10 +140,13 @@ export const runs = pgTable(
     // queue size the phone declared at /finish (null: none declared);
     // lateClaims counts blocks taken late; lateAfterClose those of them that
     // landed after a challenge this run counts for had closed, which the
-    // challenge then leaves out.
+    // challenge then leaves out. lateRefused counts late blocks refused one
+    // by one as crossed outside the run (late-crossing), so a player who
+    // keeps sending blocks from outside their runs shows up per wallet.
     lateAllowance: integer("late_allowance"),
     lateClaims: integer("late_claims").notNull().default(0),
     lateAfterClose: integer("late_after_close").notNull().default(0),
+    lateRefused: integer("late_refused").notNull().default(0),
     // IANA zone the phone reported when this run started. The streak cuts
     // this run's day in it, so a later trip does not move past days. Null
     // for runs from before 17 Nov 2026 that had no saved zone, and from

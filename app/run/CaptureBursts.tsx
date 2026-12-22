@@ -28,16 +28,16 @@ export type CaptureBurst = {
   late?: boolean;
 };
 
-// The same meaning as on the map (lib/map/hexColors.ts): red is a capture,
-// green a reinforce. Red is a shade darker than the map's fill so the number
-// holds up as text inside its white rim.
+// The same meaning as on the map (lib/map/hexColors.ts): orange is a
+// capture, green a reinforce, rival pink a block taken from someone. Text
+// shades of the tokens, so the number holds up inside its surface rim.
 const COLOR: Record<CaptureBurst["kind"], string> = {
-  new: "#dc2626",
+  new: "var(--mk-orange-text)",
   // Its own color: a block taken from someone is the event of a run, and
   // in red it was the same "+1" as an empty block (0xj4an, 14 Nov 2026).
-  stolen: "#be185d",
+  stolen: "var(--mk-rival-text)",
   reinforced: HEX_COLORS.reinforced,
-  attacked: "#18181b",
+  attacked: "var(--mk-text)",
 };
 
 /**

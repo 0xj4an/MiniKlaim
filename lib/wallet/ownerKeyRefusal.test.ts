@@ -4,6 +4,7 @@ import {
   forgetRefusal,
   refusedRecently,
   rememberRefusal,
+  shouldAskOwnerKeyOnLoad,
 } from "@/lib/wallet/ownerKeyRefusal";
 
 function fakeStore(initial?: string) {

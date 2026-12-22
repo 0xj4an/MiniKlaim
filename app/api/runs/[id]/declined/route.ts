@@ -11,8 +11,9 @@ const log = createLogger("api:runs:declined");
 export const dynamic = "force-dynamic";
 
 /**
- * The player closed the wallet sheet. Recorded so the retry cron leaves the
- * run alone; the player can still claim it later and pay the fee.
+ * The player closed the wallet sheet. Recorded so the offer-based retry
+ * leaves the run alone; the player can still claim it from the app, and the
+ * backlog pass settles it on the relayer a day after the run ended.
  */
 export async function POST(
   request: Request,

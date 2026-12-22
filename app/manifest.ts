@@ -8,8 +8,10 @@ export default function manifest(): MetadataRoute.Manifest {
       "Capture city blocks by moving through them. Walk, bike, or drive.",
     start_url: "/",
     display: "standalone",
-    background_color: "#FF6B35",
-    theme_color: "#FF6B35",
+    // The app background (light) behind the splash icon; the brand orange
+    // for the browser bar, as in app/layout.tsx.
+    background_color: "#F5F7F9",
+    theme_color: "#F2541B",
     orientation: "portrait",
     icons: [
       {
@@ -21,6 +23,12 @@ export default function manifest(): MetadataRoute.Manifest {
         src: "/icon-512.png",
         sizes: "512x512",
         type: "image/png",
+      },
+      {
+        src: "/icon-maskable-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
       },
     ],
   };

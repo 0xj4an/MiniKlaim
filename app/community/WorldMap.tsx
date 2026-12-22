@@ -20,6 +20,9 @@ import {
   mapRenderStarted,
 } from "@/lib/map/mapTelemetry";
 import { useMapStyle } from "@/lib/map/useMapStyle";
+import { applyBlockTheme, bindBlockTheme } from "@/lib/map/blockTheme";
+import { applyBasemapTheme } from "@/lib/map/basemapTheme";
+import { useTheme } from "@/lib/theme";
 import { useMapTier } from "@/lib/map/useMapTier";
 import { useMaplibre } from "@/lib/map/useMaplibre";
 import { zoomForSpan, type LngLat } from "@/lib/map/mercator";
@@ -31,7 +34,8 @@ import {
 } from "@/lib/map/claimedView";
 import { claimedHexesToFeatureCollection } from "@/lib/map/hex";
 import { foldAttributionLater } from "@/lib/map/attribution";
-import { HEX_COLORS } from "@/lib/map/hexColors";
+import { topColorDark } from "@/lib/map/topColors";
+import { HEX_COLORS, blockEdge, othersFill } from "@/lib/map/hexColors";
 import {
   thinWorldRows,
   WORLD_FILL_ZOOM,
@@ -52,6 +56,8 @@ type HexFeatureProps = {
   isMine: boolean;
   /** Top-10 player color, or "" (lib/map/topColors.ts). */
   topColor: string;
+  /** Its dark value, or "". */
+  topColorDark: string;
 };
 
 type HexRow = { h3: string; owner: string; ownerUsername: string | null };
@@ -75,6 +81,9 @@ function hexesToPointCollection(
           topColor: myAddresses.has(h.owner.toLowerCase())
             ? ""
             : (topColors.get(h.owner.toLowerCase()) ?? ""),
+          topColorDark: myAddresses.has(h.owner.toLowerCase())
+            ? ""
+            : topColorDark(topColors.get(h.owner.toLowerCase())),
         },
       };
     }),
@@ -182,6 +191,16 @@ export function WorldMap({
   const gl = useMaplibre(mapTier);
   // Only the MapLibre branch waits on this; the grid draws no basemap.
   const mapStyle = useMapStyle();
+  // Tu > Ajustes theme: repaint the basemap on change, without a rebuild.
+  const { resolved: theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  useEffect(() => {
+    if (mapRef.current) {
+      applyBasemapTheme(mapRef.current, theme);
+      applyBlockTheme(mapRef.current, theme);
+    }
+  }, [theme]);
   const glRef = useRef<ReturnType<typeof useMaplibre>>(null);
   glRef.current = gl;
 
@@ -225,7 +244,7 @@ export function WorldMap({
         const link = document.createElement("a");
         link.href = `/p/${props.ownerUsername}`;
         link.textContent = `@${props.ownerUsername}`;
-        link.style.color = "#FF6B35";
+        link.style.color = "var(--mk-orange-text)";
         link.style.textDecoration = "underline";
         el.appendChild(link);
       } else {
@@ -321,7 +340,7 @@ export function WorldMap({
           type: "fill",
           source: "others",
           minzoom: WORLD_FILL_ZOOM,
-          paint: { "fill-color": HEX_COLORS.others, "fill-opacity": 0.45 },
+          paint: { "fill-color": HEX_COLORS.others, "fill-opacity": othersFill(themeRef.current) },
         });
         map.addLayer({
           id: "others-line",
@@ -435,7 +454,7 @@ export function WorldMap({
           source: "mine",
           minzoom: WORLD_FILL_ZOOM,
           paint: {
-            "line-color": HEX_COLORS.mine,
+            "line-color": blockEdge(themeRef.current),
             "line-width": 1.5,
             "line-opacity": 0.95,
           },
@@ -620,6 +639,8 @@ export function WorldMap({
       if (rowsRef.current.length > 0) paintRef.current(map);
     });
     map.on("load", () => {
+      applyBasemapTheme(map, themeRef.current);
+      bindBlockTheme(map, () => themeRef.current);
       if (cancelled) return;
       foldAttributionLater(map);
       const now =
@@ -756,14 +777,14 @@ export function WorldMap({
 
   return (
     <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
-      <p className="text-center text-xs text-zinc-500">
+      <p className="text-center text-xs text-mk-sub">
         {t("community.worldmap.header")}
         {count !== null
           ? ` (${count} ${t("community.worldmap.captured")})`
           : ""}
       </p>
       {mapUnavailable && (
-        <p className="py-2 text-center text-xs text-zinc-600">
+        <p className="py-2 text-center text-xs text-mk-sub">
           {t("map.unavailable")}
         </p>
       )}
@@ -773,9 +794,9 @@ export function WorldMap({
           position: "relative",
           display: mapUnavailable ? "none" : undefined,
           height: 320,
-          borderRadius: 6,
+          borderRadius: 16,
           overflow: "hidden",
-          backgroundColor: "#f4f4f5",
+          backgroundColor: "var(--mk-map)",
         }}
       >
         {isGrid && grid && (
@@ -789,7 +810,7 @@ export function WorldMap({
         )}
       </div>
       {isGrid && (
-        <p className="text-center text-[12px] text-zinc-400">
+        <p className="text-center text-[12px] text-mk-sub">
           {t("map.gridShort")}
         </p>
       )}
