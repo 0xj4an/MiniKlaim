@@ -106,6 +106,18 @@ export const runs = pgTable(
       .notNull()
       .defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
+    // Set when the server closed the run for lack of activity
+    // (lib/runs/autoClose.ts), never by /finish.
+    autoClosedAt: timestamp("auto_closed_at", { withTimezone: true }),
+    // Late claims (lib/runs/lateClaims.ts): blocks the phone still had queued
+    // when the run ended may land for a while after. lateAllowance is the
+    // queue size the phone declared at /finish (null: none declared);
+    // lateClaims counts blocks taken late; lateAfterClose those of them that
+    // landed after a challenge this run counts for had closed, which the
+    // challenge then leaves out.
+    lateAllowance: integer("late_allowance"),
+    lateClaims: integer("late_claims").notNull().default(0),
+    lateAfterClose: integer("late_after_close").notNull().default(0),
     // IANA zone the phone reported when this run started. The streak cuts
     // this run's day in it, so a later trip does not move past days. Null
     // for runs from before 17 Nov 2026 that had no saved zone, and from
@@ -325,12 +337,18 @@ export const sponsoredMints = pgTable(
     kind: text("kind").notNull(),
     count: integer("count").notNull(),
     txHash: text("tx_hash").notNull(),
+    // What the tx cost the relayer, in CELO wei (gas used x effective price,
+    // plus any L1 fee). Null for rows written before B021 and for badge and
+    // NFT mints, which do not wait for the receipt.
+    feeWei: numeric("fee_wei", { precision: 78, scale: 0 }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [
     index("sponsored_mints_user_created_idx").on(t.userAddress, t.createdAt),
+    // Today's spend across every player (SPONSOR_DAILY_CELO_CAP).
+    index("sponsored_mints_created_idx").on(t.createdAt),
   ],
 );
 

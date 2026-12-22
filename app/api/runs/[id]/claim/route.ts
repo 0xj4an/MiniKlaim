@@ -1,7 +1,7 @@
-import { and, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { hexActions, hexes, runs, users } from "@/lib/db/schema";
+import { challenges, hexActions, hexes, runs, users } from "@/lib/db/schema";
 import { cellToLatLng } from "h3-js";
 import { checkAirborneBatch, snapshotGround, type FlightProof } from "@/lib/runs/flightCheck";
 import { BEARING_MIN_KM, bearingDeg, distanceKm } from "@/lib/runs/flightMatch";
@@ -11,6 +11,7 @@ import { countryForHex } from "@/lib/geo/country";
 import { detectDrops, type FoundDrop } from "@/lib/drops/detect";
 import { createLogger } from "@/lib/logger";
 import { hexClaimAction } from "@/lib/runs/claimDecision";
+import { LATE_MAX_BLOCKS, lateCrossingMiss, lateVerdict, type LateCrossingMiss } from "@/lib/runs/lateClaims";
 import { isHexStrengthEnabled, playerKey } from "@/lib/runs/hexStrength";
 import { isMoveMode, tooFastForMode } from "@/lib/runs/moveMode";
 import { applyStrengthBatch } from "@/lib/runs/strengthClaim";
@@ -66,14 +67,65 @@ export async function POST(
     (message, data) => log.warn(message, data),
     request.signal,
   );
+  const lateLedger: LateLedger = { granted: 0, kept: 0 };
   try {
-    return await claimBatch(request, id, timing);
+    return await claimBatch(request, id, timing, lateLedger);
   } finally {
     stopWatch();
+    // Late blocks reserved for this batch that did not land go back to the
+    // run's cap, also when the batch failed (5xx) or the phone gave up
+    // waiting, so an honest retry of the same blocks is not refused as
+    // late-cap. If the batch failed after some blocks landed and before they
+    // were counted, the refund is a few blocks generous; never short.
+    const refund = lateLedger.granted - Math.min(lateLedger.granted, lateLedger.kept);
+    if (refund > 0) {
+      try {
+        await db
+          .update(runs)
+          .set({ lateClaims: sql`greatest(0, ${runs.lateClaims} - ${refund})` })
+          .where(eq(runs.id, id));
+      } catch (e) {
+        log.error("late cap refund failed", {
+          runId: id,
+          refund,
+          error: (e instanceof Error ? e.message : String(e)).slice(0, 300),
+        });
+      }
+    }
   }
 }
 
-async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
+/**
+ * Late blocks this batch took from the run's cap (`granted`, by reserveLate)
+ * and how many of them landed (`kept`). The difference is refunded when the
+ * request ends, so late_claims counts the late blocks that landed plus any
+ * still held by a batch in progress.
+ */
+type LateLedger = { granted: number; kept: number };
+
+/**
+ * Take up to `want` late blocks from the run's cap (late_allowance, bounded
+ * by LATE_MAX_BLOCKS; see lateCap) and count them in late_claims, in one
+ * statement under the row lock. Returns how many were granted. Two late
+ * batches sent at once used to read the same late_claims and both pass.
+ */
+async function reserveLate(runId: string, want: number): Promise<number> {
+  const rows = (await db.execute(sql`
+    WITH cur AS (SELECT late_claims AS before FROM runs WHERE id = ${runId} FOR UPDATE)
+    UPDATE runs
+    SET late_claims = greatest(
+      cur.before,
+      least(least(${LATE_MAX_BLOCKS}, greatest(0, coalesce(runs.late_allowance, 0))), cur.before + ${want})
+    )
+    FROM cur
+    WHERE runs.id = ${runId}
+    RETURNING cur.before AS before, runs.late_claims AS after
+  `)) as unknown as Array<{ before: number; after: number }>;
+  const row = rows[0];
+  return row ? Math.max(0, Number(row.after) - Number(row.before)) : 0;
+}
+
+async function claimBatch(request: Request, id: string, timing: PhaseTimer, lateLedger: LateLedger) {
   // Where a slow batch spends its time. Up to 34 s had been seen with every
   // query fast (pg_stat_statements, 16 Nov 2026), so the time is either in
   // reading the body off a slow phone or somewhere in here. "body" is the
@@ -106,6 +158,9 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
       id: runs.id,
       userAddress: runs.userAddress,
       endedAt: runs.endedAt,
+      autoClosedAt: runs.autoClosedAt,
+      lateAllowance: runs.lateAllowance,
+      lateClaims: runs.lateClaims,
       startedAt: runs.startedAt,
       distanceMeters: runs.distanceMeters,
       lastH3: runs.lastH3,
@@ -136,8 +191,56 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
     log.warn("claim without the run token", { runId: id });
     return NextResponse.json({ error: "not your run" }, { status: 403 });
   }
-  if (run.endedAt) {
-    return NextResponse.json({ error: "run already ended" }, { status: 409 });
+  // An ended run still takes the blocks the phone had queued, within the
+  // late window and cap (lib/runs/lateClaims.ts), through the same guard.
+  // They land unminted; the settle backlog mints them.
+  const late = run.endedAt
+    ? lateVerdict(
+        {
+          endedAt: run.endedAt,
+          autoClosedAt: run.autoClosedAt,
+          lastClaimAt: run.lastClaimAt,
+          startedAt: run.startedAt,
+          declaredMode: run.declaredMode,
+          lateAllowance: run.lateAllowance,
+          lateClaims: run.lateClaims,
+        },
+        new Date(),
+      )
+    : null;
+  if (late && late.ok === false) {
+    log.info("late batch refused", { runId: id, player: run.userAddress, reason: late.reason, hexes: items.length });
+    return NextResponse.json({ error: "late window closed", reason: late.reason }, { status: 410 });
+  }
+  // Late blocks are judged one by one: those crossed outside the run come
+  // back with a reason and the rest go on. Only a closed window (or a spent
+  // cap) refuses the whole batch, because the phone then drops its queue.
+  const lateMisses: Array<{ h3: string; miss: LateCrossingMiss }> = [];
+  let overCap: typeof items = [];
+  if (late?.ok) {
+    const lateNow = new Date();
+    const lateLastAt = run.lastClaimAt ?? run.startedAt;
+    const inside = items.filter((raw) => {
+      const miss = lateCrossingMiss({ ageMs: raw.ageMs, now: lateNow, lastAt: lateLastAt, limitAt: late.limitAt });
+      if (miss) lateMisses.push({ h3: typeof raw.h3 === "string" ? raw.h3 : "", miss });
+      return miss === null;
+    });
+    items.splice(0, items.length, ...inside);
+    if (lateMisses.length > 0) {
+      log.warn("late blocks crossed outside the run", {
+        runId: id,
+        player: run.userAddress,
+        refused: lateMisses.length,
+        taken: inside.length,
+        limitAt: late.limitAt.toISOString(),
+      });
+    }
+    // Reserve the cap in one locked statement, so two late batches sent at
+    // once cannot both see the same room and overshoot it. Past the cap the
+    // rest of the batch is refused; the phone drops it.
+    const granted = items.length > 0 ? await reserveLate(id, items.length) : 0;
+    lateLedger.granted = granted;
+    overCap = items.splice(granted);
   }
 
   timing.mark("body+run");
@@ -286,6 +389,13 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
         endH3: chain.endH3,
         now: crossed,
         pathMeters: run.serverDistanceMeters + Math.round(chain.meters),
+        // The run's first batch is measured from its first block, with the
+        // window open since the server started the run.
+        start: {
+          h3: chain.accepted[0],
+          at: run.startedAt,
+          meters: run.serverDistanceMeters,
+        },
       })
     : null;
   const airborne = air?.airborne === true;
@@ -364,16 +474,15 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
   // the same 30 s+ window the air check uses: the position moves on, the
   // blocks are not captured. Between measurements the last decision holds
   // (the window restarts every 90 s, and a bus must not keep a third of its
-  // blocks). Trains and planes are the air check's business. The run is
-  // relabelled by its speed at finish (finalMoveMode). The flag keeps its
+  // blocks). In the air it is the air check's business. The run is
+  // relabelled by its speed at finish (finalMoveMode). Every mode counts,
+  // a train and a plane on the ground too (B024). The flag keeps its
   // historical column name, foot_too_fast. Inside the first window there is
   // no measurement yet: the straight line so far over a full window (a lower
   // bound, never one batch's speed) can already show the mode is wrong.
   const footMeasured = !airborne && air !== null && air.pathKmh !== null;
   const footTooFast =
     !airborne &&
-    run.declaredMode !== "train" &&
-    run.declaredMode !== "plane" &&
     (footMeasured
       ? tooFastForMode(run.declaredMode, air?.pathKmh)
       : run.footTooFast || tooFastForMode(run.declaredMode, air?.earlyKmh));
@@ -642,6 +751,50 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
       .where(eq(runs.id, id));
   }
 
+  if (late?.ok && run.endedAt) {
+    const taken = moving.length;
+    const landed = newlyCaptured + reinforcedDelta;
+    // Every pass with an effect keeps its share of the cap; the rest
+    // (guard refusals, repeats, in-flight) is refunded when the request ends.
+    lateLedger.kept = landed + damagedDelta;
+    // A challenge this run counts for that has closed since: these blocks
+    // must not change it (missionRunsOf leaves them out).
+    const [closedSince] =
+      landed > 0
+        ? await db
+            .select({ id: challenges.id })
+            .from(challenges)
+            .where(
+              and(
+                lte(challenges.opensAt, run.startedAt),
+                gte(challenges.closesAt, run.endedAt),
+                lte(challenges.closesAt, now),
+              ),
+            )
+            .limit(1)
+        : [];
+    // late_claims counts granted late blocks: reserved up front
+    // (reserveLate), net of what is refunded when the request ends
+    // (LateLedger). Per batch, the blocks that actually landed are in the
+    // log line below (landed), and after a challenge closed also in
+    // late_after_close.
+    if (closedSince) {
+      await db
+        .update(runs)
+        .set({ lateAfterClose: sql`${runs.lateAfterClose} + ${landed}` })
+        .where(eq(runs.id, id));
+    }
+    log.info("run_queue_late_accepted", {
+      runId: id,
+      player: run.userAddress,
+      count: taken,
+      landed,
+      refusedOverCap: overCap.length,
+      minutesAfterEnd: Math.round((now.getTime() - run.endedAt.getTime()) / 60_000),
+      afterChallengeClose: Boolean(closedSince),
+    });
+  }
+
   timing.mark("write");
 
   // Treasures: found on any accepted pass (capture, reinforce, attack or
@@ -690,6 +843,13 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer) {
       ok: true,
       alreadyOwned: only?.alreadyOwned === true,
     });
+  }
+
+  for (const raw of overCap) {
+    results.push({ h3: typeof raw.h3 === "string" ? raw.h3 : "", rejected: { reason: "late-cap" } });
+  }
+  for (const { h3, miss } of lateMisses) {
+    results.push({ h3, rejected: { reason: "late-crossing", detail: miss } });
   }
 
   return NextResponse.json({

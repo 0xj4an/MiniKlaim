@@ -5,6 +5,7 @@ import * as Sentry from "@sentry/nextjs";
 import { useCallback } from "react";
 import { encodeFunctionData, type Address, type Hex } from "viem";
 import { useWalletClient } from "wagmi";
+import { reportIssue } from "@/lib/client/sentryReport";
 import { createLogger } from "@/lib/logger";
 import { withAttribution } from "@/lib/onchain/attribution";
 import { getChain } from "@/lib/onchain/chains";
@@ -85,9 +86,10 @@ export function useClaimBadges(address: Address | null, enabled: boolean) {
         if (!res.ok) {
           log.error("badge sponsor fallback failed", { status: res.status });
           if (!sponsorRefusalFor(res.status))
-            Sentry.captureMessage("badge sponsor mint failed", {
+            reportIssue("badge sponsor mint failed", {
               level: "warning",
               tags: { claim: "badge-sponsor" },
+              fingerprint: ["badge-sponsor-mint-failed"],
               extra: { status: res.status },
             });
           const refusal = (await res.json().catch(() => null)) as {

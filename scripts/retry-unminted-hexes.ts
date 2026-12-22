@@ -98,6 +98,7 @@ async function main() {
   let failed = 0;
   let capped = 0;
   let denied = 0;
+  let deferred = 0;
   for (const job of jobs) {
     if (!job.failed) {
       // Offered enough times. Only pay if the player still cannot.
@@ -131,6 +132,9 @@ async function main() {
       break;
     }
     if (result.status === "sponsor_capped") capped += 1;
+    // Over the daily ceiling or the player's share of it: the backlog mints
+    // these once there is room. Another player's run may still fit.
+    if (result.status === "sponsor_deferred") deferred += 1;
   }
 
   log.warn("retry complete", {
@@ -139,6 +143,7 @@ async function main() {
     failed,
     capped,
     denied,
+    deferred,
   });
   if (failed === 0) await settleOldBacklog(client);
   await client.end();

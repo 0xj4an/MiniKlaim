@@ -8,6 +8,7 @@ import {
   moveModeLabelKey,
 } from "@/lib/runs/moveMode";
 import type { CaptureStatus } from "@/lib/runs/captureStatus";
+import { screenTipShowing } from "@/lib/runs/longRun";
 import { useEffect, useState } from "react";
 import { ElapsedBanner } from "./ElapsedBanner";
 import type { GeoStatus } from "./GeoStatusBanner";
@@ -213,7 +214,7 @@ export function RunControls({
       className="absolute right-3 left-3 z-20 mx-auto flex max-w-md flex-col items-center gap-2.5"
       style={{ bottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
     >
-      <CaptureLine capture={capture} />
+      <CaptureLine capture={capture} startTime={runStartTime} />
       <ElapsedBanner
         startTime={runStartTime}
         hexCount={hexCount}
@@ -312,8 +313,23 @@ function SignalRow({
  * One line that says whether blocks are being captured, and why not when
  * they are not. Announced politely so a screen reader hears each change.
  */
-function CaptureLine({ capture }: { capture: CaptureStatus }) {
+function CaptureLine({
+  capture,
+  startTime,
+}: {
+  capture: CaptureStatus;
+  startTime: number | null;
+}) {
   const { t } = useLocale();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (startTime === null) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [startTime]);
+  // After 30 minutes the pill takes turns with a reminder to keep the screen
+  // on: on one line in the same pill, so the panel never grows over the map.
+  const screenTip = screenTipShowing(startTime, now);
   const good = capture.kind === "saved" || capture.kind === "acted";
   const waiting =
     capture.kind === "queued" ||
@@ -343,14 +359,19 @@ function CaptureLine({ capture }: { capture: CaptureStatus }) {
       role="status"
       aria-live="polite"
       className={`max-w-[19rem] rounded-full px-3.5 py-1.5 text-center text-[13px] leading-tight font-semibold ${
-        good
-          ? "bg-emerald-700 text-white"
-          : waiting
-            ? "border-[1.5px] border-amber-300 bg-amber-100 text-amber-950"
-            : "border-[1.5px] border-zinc-200 bg-white text-zinc-800"
+        screenTip
+          ? "truncate border-[1.5px] border-zinc-200 bg-white text-zinc-800"
+          : good
+            ? "bg-emerald-700 text-white"
+            : waiting
+              ? "border-[1.5px] border-amber-300 bg-amber-100 text-amber-950"
+              : "border-[1.5px] border-zinc-200 bg-white text-zinc-800"
       }`}
     >
-      {text}
+      {/* Screen readers keep hearing the capture status only: the reminder
+          coming back every 20 s would be read out each time. */}
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>{screenTip ? t("run.longRun.screenOn") : text}</span>
     </div>
   );
 }

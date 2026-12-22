@@ -40,6 +40,11 @@ const inFlight = new Set<string>();
  * A failure on our side marks the run `sponsor_failed`, which the retry cron
  * picks up. Nothing else is retried.
  */
+/** Start of the next UTC day, when the daily sponsor ceiling frees. */
+function nextUtcMidnight(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -128,6 +133,25 @@ export async function POST(
         },
         { status: 503 },
       );
+    }
+    if (result.status === "sponsor_deferred") {
+      // Over today's sponsor ceiling (B021). Not a 429: the client reads that
+      // as "the player pays", and a deferred claim is never the player's
+      // bill. The blocks stay theirs and the backlog mints them tomorrow.
+      log.info("sponsor mint deferred", { runId: id, ...result });
+      return NextResponse.json({
+        ok: true,
+        minted: result.minted,
+        left: result.left,
+        capped: false,
+        deferred: true,
+        txHash: result.txHash,
+        // Deferred runs are minted by the backlog pass whatever their age,
+        // as soon as the day's ceiling frees: from the next UTC midnight at
+        // the earliest (oldest runs first, so it can take longer on a busy
+        // day). The claim screen shows it instead of a bare "later".
+        autoMintAt: nextUtcMidnight(new Date()).toISOString(),
+      });
     }
     // Over the daily allowance: tell the client why, when the allowance
     // frees, and that the backlog pass puts these blocks on-chain by itself
