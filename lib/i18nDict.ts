@@ -4,7 +4,7 @@ export type Locale = "en" | "es";
 
 export const dictionaries = {
   en: {
-    "home.tagline": "Capture the city. The blocks you cross are yours.",
+    "home.tagline": "Cross it. It's yours.",
     "home.welcome.h": "Welcome to MiniKlaim",
     "home.welcome.body":
       "A territory-capture game on Celo. Every block of your city you cross, on foot, by bike or in a car, becomes yours on a shared map. Compete with your neighbors, defend the blocks you own, and watch your territory grow.",
@@ -995,7 +995,7 @@ export const dictionaries = {
       "MiniKlaim is under maintenance. You can't play or do anything else right now.",
   },
   es: {
-    "home.tagline": "Captura la ciudad. Las cuadras que cruzas son tuyas.",
+    "home.tagline": "Crúzala. Es tuya.",
     "home.welcome.h": "Bienvenido a MiniKlaim",
     "home.welcome.body":
       "Un juego de capturar territorio corriendo en Celo. Cada cuadra de tu ciudad que cruzas es tuya en un mapa compartido. Compite con tu barrio, defiende lo que ya conquistaste, y ve crecer tu territorio con cada ruta.",
