@@ -85,8 +85,9 @@ export async function GET() {
   // is not an outage and deliberately does not change `status`: the game
   // keeps working, the claim just stops being free.
   const funding = await relayerFunding("celo").catch(() => null);
-  // Claim gas spent today (UTC) against SPONSOR_DAILY_CELO_CAP, and runs
-  // waiting for room under it. capCelo null means no ceiling. 60s cache.
+  // Claim gas spent today (UTC) against SPONSOR_DAILY_CELO_CAP, runs
+  // waiting for room under it, and badge mint gas against
+  // SPONSOR_BADGE_DAILY_CELO_CAP. capCelo null means no ceiling. 60s cache.
   const today = dbOk ? await sponsorToday(db).catch(() => null) : null;
 
   const body = {

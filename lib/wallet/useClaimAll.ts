@@ -241,6 +241,20 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
                 extra: { runId, status: bRes.status },
               });
             }
+            // The day's shared badge budget is spent: counted apart from the
+            // player's own cap. The badges stay claimable (free tomorrow, or
+            // paid now from the badge prompt). The count is not known here.
+            if (bRes.status === 429) {
+              const refusal = (await bRes.json().catch(() => null)) as {
+                reason?: string;
+              } | null;
+              if (refusal?.reason === "budget_cap")
+                track("badge_claim_failed", {
+                  count: 0,
+                  reason: "budget_cap",
+                  surface: "run_claim",
+                });
+            }
             if (deferred) return "deferred";
             track("run_claim_sponsored", { had_badges: true, trigger });
             return "badges_failed";

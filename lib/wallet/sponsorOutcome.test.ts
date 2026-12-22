@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   sponsorDeferred,
+  badgeRefusalWhy,
   sponsorRefusalFor,
   sponsorWantsPlayerToPay,
 } from "./sponsorOutcome";
@@ -60,5 +61,19 @@ describe("sponsorDeferred", () => {
     expect(sponsorDeferred({ deferred: "true" })).toBe(false);
     expect(sponsorDeferred(null)).toBe(false);
     expect(sponsorDeferred("deferred")).toBe(false);
+  });
+});
+
+describe("badgeRefusalWhy", () => {
+  it("tells the shared daily budget apart from the player's own cap", () => {
+    expect(badgeRefusalWhy(429, "budget_cap")).toBe("budget_cap");
+    expect(badgeRefusalWhy(429, "daily_cap")).toBe("daily_cap");
+  });
+  it("reads a 429 without a reason as the player's cap", () => {
+    expect(badgeRefusalWhy(429, undefined)).toBe("daily_cap");
+  });
+  it("keeps the status for anything else", () => {
+    expect(badgeRefusalWhy(503, undefined)).toBe("sponsor_503");
+    expect(badgeRefusalWhy(403, "no_token")).toBe("sponsor_403");
   });
 });

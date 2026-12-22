@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CloseButton } from "@/app/CloseButton";
 import { knownWalletAddress, track } from "@/lib/analytics";
+import { readSupportContext } from "@/lib/client/supportContext";
 import { useLocale } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18nDict";
 import {
@@ -116,6 +117,8 @@ function SupportForm({ onClose }: { onClose: () => void }) {
     wallet: address,
     userAgent: typeof navigator !== "undefined" ? navigator.userAgent : undefined,
     locale,
+    // The link shows only after a failed send.
+    context: status === "error" ? readSupportContext() : null,
   });
 
   async function send() {
@@ -129,13 +132,21 @@ function SupportForm({ onClose }: { onClose: () => void }) {
     body.set("wallet", address ?? "");
     body.set("locale", locale);
     body.set("appVersion", APP_VERSION);
+    body.set("context", JSON.stringify(readSupportContext()));
     body.set("website", website);
     if (screenshot) body.set("screenshot", screenshot);
     try {
       const res = await fetch("/api/support", { method: "POST", body });
       if (res.ok) {
         saveEmail(email.trim());
-        track("support_sent", { topic, chars: text.trim().length, screenshot: screenshot !== null });
+        const sent = (await res.json().catch(() => ({}))) as { ticket?: string };
+        track("support_sent", {
+          topic,
+          chars: text.trim().length,
+          screenshot: screenshot !== null,
+          has_wallet: Boolean(address),
+          ticket: sent.ticket ?? "unknown",
+        });
         setStatus("sent");
         return;
       }

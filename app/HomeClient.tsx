@@ -24,13 +24,13 @@ import { PendingClaimPrompt } from "@/app/PendingClaimPrompt";
 import { NeedCeloNote } from "@/app/NeedCeloNote";
 import { ReturnNote } from "@/app/ReturnNote";
 import { type Losses, useLosses } from "@/app/LossNotice";
-import { HexDot, HexMinus } from "@/app/Hex";
+import { HexAlert, HexCheck, HexDot, HexMinus } from "@/app/Hex";
 import { LogoWordmark } from "@/app/Logo";
 import { TerritoryMini } from "@/app/TerritoryMini";
 import { StreakCard } from "@/app/StreakCard";
 import { NoticeStack } from "@/app/NoticeStack";
 import { useUser } from "@/lib/wallet/useUser";
-import { type UserStats, useUserStats } from "@/lib/wallet/useUserStats";
+import { type UserStats, useUserStatsState } from "@/lib/wallet/useUserStats";
 import { NAMED_COOKIE } from "@/lib/namedCookie";
 import { useWallet } from "@/lib/wallet/useWallet";
 
@@ -104,7 +104,9 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
   // The band shows the player as soon as the server knows this browser has
   // one (the cookie), so nothing jumps when the wallet connects.
   const showPlayer = named || (namedHint && !mounted);
-  const stats = useUserStats(named ? address : null);
+  const { stats, settled: statsSettled } = useUserStatsState(
+    named ? address : null,
+  );
   const { losses, clear: clearLosses } = useLosses(
     named ? (address ?? null) : null,
   );
@@ -128,7 +130,7 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
             {named && user?.username && (
               <Link
                 href="/me"
-                className="min-w-0 truncate py-1 text-sm font-semibold text-white"
+                className="inline-flex min-h-11 min-w-0 items-center truncate text-sm font-semibold text-white"
               >
                 @{user.username}
               </Link>
@@ -228,7 +230,15 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
 
         {mounted && <WeeklyChallenge />}
 
-        {named && stats && stats.totalRuns > 0 && <PlayerPair stats={stats} />}
+        {named && stats && stats.totalRuns > 0 ? (
+          <PlayerPair stats={stats} />
+        ) : named && !statsSettled ? (
+          // Same height as the pair, so Home does not jump when it lands.
+          <div aria-hidden className="grid w-full grid-cols-2 gap-3">
+            <div className="h-16 animate-pulse rounded-2xl bg-zinc-100" />
+            <div className="h-16 animate-pulse rounded-2xl bg-zinc-100" />
+          </div>
+        ) : null}
 
         {mounted && (
           <PendingClaimPrompt
@@ -626,8 +636,9 @@ function PrimaryCTA({
 
   if (isWrongChain) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-5 py-4">
-        <p className="text-sm text-amber-900">
+      <div className="flex w-full flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-left">
+        <p className="flex items-start gap-2 text-sm text-amber-950">
+          <HexAlert className="mt-0.5 h-[18px] w-5 shrink-0 text-amber-700" />
           {isSwitchingChain
             ? t("home.cta.switching")
             : t("home.cta.wrongNetwork")}
@@ -635,7 +646,7 @@ function PrimaryCTA({
         <button
           onClick={switchToCelo}
           disabled={isSwitchingChain}
-          className="rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+          className="mk-btn mk-btn-sm w-full px-6 disabled:opacity-60"
         >
           {t("home.cta.switchChain")}
         </button>
@@ -677,7 +688,8 @@ function PrimaryCTA({
   );
 }
 
-function TelegramBrowserBlock() {
+/** Copies this page's link; shows a tick for 2 s. Primary: it is the one action. */
+function CopyLinkButton() {
   const { t } = useLocale();
   const [copied, setCopied] = useState(false);
 
@@ -693,17 +705,28 @@ function TelegramBrowserBlock() {
   }
 
   return (
-    <div className="flex flex-col items-center gap-3 rounded-md border border-amber-300 bg-amber-50 px-5 py-4 text-center">
-      <p className="text-base font-semibold text-amber-900">
+    <button
+      type="button"
+      onClick={copy}
+      className="mk-btn mk-btn-sm mt-1 w-full gap-2 px-6"
+    >
+      {copied && <HexCheck className="h-[18px] w-5 text-white" />}
+      {copied ? t("home.env.telegram.copied") : t("home.env.telegram.copy")}
+    </button>
+  );
+}
+
+function TelegramBrowserBlock() {
+  const { t } = useLocale();
+
+  return (
+    <div className="flex w-full flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-left">
+      <p className="flex items-start gap-2 text-base font-semibold text-amber-950">
+        <HexAlert className="mt-1 h-[18px] w-5 shrink-0 text-amber-700" />
         {t("home.env.telegram.h")}
       </p>
-      <p className="text-xs text-amber-900">{t("home.env.telegram.body")}</p>
-      <button
-        onClick={copy}
-        className="rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
-      >
-        {copied ? t("home.env.telegram.copied") : t("home.env.telegram.copy")}
-      </button>
+      <p className="text-sm text-amber-900">{t("home.env.telegram.body")}</p>
+      <CopyLinkButton />
     </div>
   );
 }
@@ -718,9 +741,12 @@ function NoWalletBlock({ isMobile }: { isMobile: boolean }) {
   return (
     <div className="flex w-full flex-col items-center gap-3 text-center">
       <p className="text-base font-semibold text-zinc-900">
-        {t("home.env.noWallet.h")}
+        {t(isMobile ? "home.env.noWallet.h" : "home.env.desktop.h")}
       </p>
-      <p className="text-xs text-zinc-700">{t("home.env.noWallet.body")}</p>
+      <p className="text-sm text-zinc-700">
+        {t(isMobile ? "home.env.noWallet.body" : "home.env.desktop.body")}
+      </p>
+      {!isMobile && <CopyLinkButton />}
       {isMobile && (
         <a
           href={mmDeepLink}
@@ -733,7 +759,7 @@ function NoWalletBlock({ isMobile }: { isMobile: boolean }) {
         href="https://metamask.io/download/"
         target="_blank"
         rel="noopener noreferrer"
-        className="text-xs text-zinc-500 underline hover:text-zinc-700"
+        className="inline-flex min-h-11 items-center text-sm text-zinc-600 underline hover:text-zinc-800"
       >
         {t("home.env.noWallet.installMm")}
       </a>

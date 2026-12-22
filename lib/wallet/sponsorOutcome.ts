@@ -53,3 +53,18 @@ export function sponsorDeferred(body: unknown): boolean {
     (body as { deferred?: unknown }).deferred === true
   );
 }
+
+/**
+ * Why a sponsored badge mint was refused, for the prompt's copy and for
+ * `badge_claim_failed`. `budget_cap` is the day's shared badge budget (every
+ * player), `daily_cap` this wallet's own allowance. A 429 without a reason
+ * (older server) still reads as the player's own cap.
+ */
+export function badgeRefusalWhy(
+  status: number,
+  reason: string | undefined,
+): "budget_cap" | "daily_cap" | `sponsor_${number}` {
+  if (reason === "budget_cap") return "budget_cap";
+  if (status === 429 || reason === "daily_cap") return "daily_cap";
+  return `sponsor_${status}`;
+}

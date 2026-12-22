@@ -178,9 +178,10 @@ export function remainingHexAllowance(
  * Daily ceiling, in CELO, on what the relayer spends minting claimed blocks:
  * sponsored claims and the backlog, counted per UTC day from the fee of each
  * confirmed tx (`sponsored_mints.fee_wei`). Unset, empty, zero or not a
- * number means no ceiling, which is how it behaved before (B021). Badges,
- * NFTs and challenge txs are not counted: they are a small share of the
- * spend and have caps of their own.
+ * number means no ceiling, which is how it behaved before (B021). Only
+ * block claims count: badges have their own ceiling
+ * (`SPONSOR_BADGE_DAILY_CELO_CAP`), and NFTs and challenge txs have caps of
+ * their own.
  *
  * Over the ceiling a claim is deferred, never charged: the blocks stay
  * unminted and the backlog mints them once a new day has room, oldest first.
@@ -194,6 +195,50 @@ export function sponsorDailyCeloCap(): number | null {
   if (!raw) return null;
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * A separate daily ceiling, in CELO, on the gas of sponsored badge mints
+ * (`SPONSOR_BADGE_DAILY_CELO_CAP`). The claim ceiling above counts only
+ * blocks; this one keeps a wave of badges (a new catalog makes thousands
+ * claimable at once from what players already did) from draining the relayer
+ * below the floor, which would stop free claims for everyone. Unset, empty,
+ * zero or not a number means no ceiling, which is how it behaved before.
+ *
+ * Over it the player is told the free badges are done for today: the badge
+ * stays earned, and they can claim it free tomorrow or pay for it now. Soft
+ * in the same way as the claim ceiling: a mint still in flight is counted at
+ * its estimate until its receipt replaces it.
+ */
+export function sponsorBadgeDailyCeloCap(): number | null {
+  const raw = process.env.SPONSOR_BADGE_DAILY_CELO_CAP?.trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Gas of one relayer mintBatch of `count` badges, the same estimate as the claim fee. */
+export function estimateBadgeMintGas(count: number): bigint {
+  return GAS_BASE + GAS_PER_BADGE * BigInt(Math.max(0, count));
+}
+
+/**
+ * How many badges still fit in what is left of today's badge ceiling. No
+ * per-player share: the per-player limit is already `dailyBadgeCap` badges a
+ * day. A gas price of zero or below fits nothing, as for blocks.
+ */
+export function badgesWithinBudget(o: {
+  capWei: bigint;
+  spentWei: bigint;
+  gasPrice: bigint;
+}): number {
+  if (o.gasPrice <= 0n || o.capWei <= 0n) return 0;
+  const room = o.capWei - o.spentWei;
+  const base = GAS_BASE * o.gasPrice;
+  if (room <= base) return 0;
+  const n = (room - base) / (GAS_PER_BADGE * o.gasPrice);
+  const max = BigInt(Number.MAX_SAFE_INTEGER);
+  return Number(n > max ? max : n);
 }
 
 /**

@@ -297,7 +297,7 @@ export function TerritoryMap({ address }: { address: string | null }) {
           style={{
             position: "relative",
             height: 240,
-            borderRadius: 6,
+            borderRadius: 16,
             overflow: "hidden",
             backgroundColor: "#f4f4f5",
           }}

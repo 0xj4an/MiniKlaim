@@ -773,7 +773,7 @@ export function WorldMap({
           position: "relative",
           display: mapUnavailable ? "none" : undefined,
           height: 320,
-          borderRadius: 6,
+          borderRadius: 16,
           overflow: "hidden",
           backgroundColor: "#f4f4f5",
         }}
