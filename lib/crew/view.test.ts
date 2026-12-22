@@ -8,6 +8,7 @@ import {
   parseCrewBoard,
   parseCrewResponse,
   sortMembers,
+  withCountRule,
 } from "./view";
 
 const member = (over: Partial<CrewMember>): CrewMember => ({
@@ -110,5 +111,11 @@ describe("crewsPublic", () => {
   it("opens on the launch date", () => {
     expect(crewsPublic(CREW_PUBLIC_FROM - 1)).toBe(false);
     expect(crewsPublic(CREW_PUBLIC_FROM)).toBe(true);
+  });
+});
+
+describe("withCountRule", () => {
+  it("fills the rule numbers", () => {
+    expect(withCountRule("after {days} days in {weeks} weeks")).toBe("after 3 days in 2 weeks");
   });
 });

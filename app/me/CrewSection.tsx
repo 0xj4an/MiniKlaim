@@ -13,6 +13,7 @@ import {
   type OwnCrew,
   crewCardView,
   sortMembers,
+  withCountRule,
 } from "@/lib/crew/view";
 
 /**
@@ -55,7 +56,7 @@ export function CrewSection({
 
       {view.kind === "empty" && (
         <p className="text-center text-sm leading-snug text-mk-text [text-wrap:balance]">
-          {t("crew.empty")}
+          {withCountRule(t("crew.empty"))}
         </p>
       )}
 
@@ -116,7 +117,7 @@ function OwnCrewBody({ crew }: { crew: OwnCrew }) {
             .replace("{counted}", groupNumber(crew.counted, locale))
             .replace("{pending}", groupNumber(crew.pending, locale))}
         </p>
-        <p className="text-[12px] text-mk-sub">{t("crew.counts.hint")}</p>
+        <p className="text-[12px] text-mk-sub">{withCountRule(t("crew.counts.hint"))}</p>
       </div>
 
       {members.length > 0 && (
@@ -174,8 +175,8 @@ function MemberOfLine({
       <p className="text-sm font-semibold text-mk-text">
         {t("crew.memberOf").replace("{name}", `@${memberOf.recruiter}`)}
       </p>
-      {!memberOf.counted && memberOf.memberDays === 0 && (
-        <p className="text-[12px] text-mk-sub">{t("crew.memberOf.pending")}</p>
+      {!memberOf.counted && (
+        <p className="text-[12px] text-mk-sub">{withCountRule(t("crew.memberOf.pending"))}</p>
       )}
     </div>
   );

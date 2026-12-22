@@ -47,8 +47,20 @@ export type TopCrew = { rank: number; name: string; size: number; score: number 
 
 export type CrewBoard = { week: string | null; crews: TopCrew[] };
 
-/** Member days a recruit needs to count (contract: 3 within 14 days). */
+/**
+ * The counting rule, equal to Backend's lib/crew/rules.ts (COUNT_DAYS,
+ * COUNT_WINDOW_DAYS): a recruit counts after 3 different days played within
+ * 14 days of joining. The copy reads these, so it cannot drift from the rule.
+ */
 export const COUNT_DAYS = 3;
+export const COUNT_WINDOW_DAYS = 14;
+
+/** Fill {days} and {weeks} in a crew rule sentence. */
+export function withCountRule(text: string): string {
+  return text
+    .replace("{days}", String(COUNT_DAYS))
+    .replace("{weeks}", String(COUNT_WINDOW_DAYS / 7));
+}
 
 /**
  * What the /me card shows:
