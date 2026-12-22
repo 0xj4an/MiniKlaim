@@ -1,6 +1,7 @@
 "use client";
 
 import { withRef, withSrc } from "@/lib/client/ref";
+import { fetchRetrying503 } from "@/lib/http/fetchRetry";
 import { HomeLink } from "@/app/HomeLink";
 import { ThemeSettings } from "./ThemeSettings";
 import Link from "next/link";
@@ -600,7 +601,7 @@ function Achievements({ stats }: { stats: UserStats }) {
   const [challengeIds, setChallengeIds] = useState<number[]>([]);
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/challenges/current")
+    fetchRetrying503("/api/challenges/current", { cancelled: () => cancelled })
       .then((r) => (r.ok ? r.json() : null))
       .then(
         (

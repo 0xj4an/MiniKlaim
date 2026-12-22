@@ -1,6 +1,7 @@
 "use client";
 
 import { HexRing, Pips } from "@/app/Hex";
+import { fetchRetrying503 } from "@/lib/http/fetchRetry";
 import { useEffect, useState } from "react";
 import { badgeCopy } from "@/lib/onchain/badgeArt";
 import { useLocale } from "@/lib/i18n";
@@ -37,8 +38,10 @@ function useChallenge(address: string | null, delayMs = 0) {
     if (!address) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      fetch(`/api/challenges/current?address=${address.toLowerCase()}`, {
-        cache: "no-store",
+      // A deploy's switchover answers 503 for a moment: ask again (MINIKLAIM-3F).
+      fetchRetrying503(`/api/challenges/current?address=${address.toLowerCase()}`, {
+        init: { cache: "no-store" },
+        cancelled: () => cancelled,
       })
         .then((r) => (r.ok ? r.json() : null))
         .then((body: Payload | null) => {
