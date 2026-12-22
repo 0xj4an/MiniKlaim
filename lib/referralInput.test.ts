@@ -23,13 +23,13 @@ describe("referralSource", () => {
 });
 
 describe("referralClickedAt", () => {
-  it("takes an ISO time or epoch ms from the last 30 days", () => {
+  it("takes an ISO time or epoch ms from the last 7 days", () => {
     expect(referralClickedAt(ago(60_000).toISOString(), NOW)).toEqual(ago(60_000));
-    expect(referralClickedAt(ago(29 * DAY).getTime(), NOW)).toEqual(ago(29 * DAY));
+    expect(referralClickedAt(ago(6 * DAY).getTime(), NOW)).toEqual(ago(6 * DAY));
   });
 
-  it("drops a click older than 30 days, in the future, or unreadable", () => {
-    expect(referralClickedAt(ago(31 * DAY).toISOString(), NOW)).toBeNull();
+  it("drops a click older than 7 days, in the future, or unreadable", () => {
+    expect(referralClickedAt(ago(8 * DAY).toISOString(), NOW)).toBeNull();
     expect(referralClickedAt(new Date(NOW.getTime() + 10 * 60_000).toISOString(), NOW)).toBeNull();
     expect(referralClickedAt("yesterday", NOW)).toBeNull();
     expect(referralClickedAt({}, NOW)).toBeNull();

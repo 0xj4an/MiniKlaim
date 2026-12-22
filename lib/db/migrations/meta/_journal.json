@@ -274,6 +274,13 @@
       "when": 1797921721502,
       "tag": "0038_free_track",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797921881470,
+      "tag": "0039_crew_weeks",
+      "breakpoints": true
     }
   ]
 }

@@ -39,7 +39,10 @@ export const players = pgTable("players", {
   // clicked, as the client reports it. Null when unknown.
   referredSrc: text("referred_src"),
   referredClickedAt: timestamp("referred_clicked_at", { withTimezone: true }),
-});
+}, (t) => [
+  // A crew is read by its recruiter (lib/crew).
+  index("players_referred_by_idx").on(t.referredByPlayer),
+]);
 
 export const playerWallets = pgTable(
   "player_wallets",
@@ -647,5 +650,37 @@ export const leagueMembers = pgTable(
     primaryKey({ columns: [t.weekStart, t.memberKey] }),
     index("league_members_group_idx").on(t.groupId),
     index("league_members_key_idx").on(t.memberKey),
+  ],
+);
+
+// Crew v1 (B016): one row per closed week, written by scripts/crew-week.ts.
+// The public "Top crews" board shows the last week with reviewed_at set
+// (scripts/crew-review.ts, after Trust and Safety's sign-off).
+export const crewWeeks = pgTable("crew_weeks", {
+  weekStart: date("week_start").primaryKey(),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+});
+
+// Each crew's frozen figures for a closed week (lib/crew/rules.ts). Held
+// crews are kept with their reasons for the review and never shown.
+export const crewWeekly = pgTable(
+  "crew_weekly",
+  {
+    weekStart: date("week_start")
+      .notNull()
+      .references(() => crewWeeks.weekStart, { onDelete: "cascade" }),
+    recruiterPlayer: uuid("recruiter_player")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    score: integer("score").notNull(),
+    size: integer("size").notNull(),
+    counted: integer("counted").notNull(),
+    held: boolean("held").notNull().default(false),
+    holdReasons: text("hold_reasons").array().notNull().default(sql`'{}'::text[]`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.weekStart, t.recruiterPlayer] }),
+    index("crew_weekly_week_score_idx").on(t.weekStart, t.score),
   ],
 );
