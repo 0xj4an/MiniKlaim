@@ -7,6 +7,7 @@ import type * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
+import { groupNumber } from "@/lib/formatNumber";
 import { useLocale } from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
 import { lightMapOptions } from "@/lib/map/config";
@@ -185,7 +186,7 @@ export function WorldMap({
     center: LngLat;
     zoom: number;
   } | null>(null);
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const mapTier = useMapTier();
   const isGrid = mapTier === "grid";
   const gl = useMaplibre(mapTier);
@@ -780,7 +781,7 @@ export function WorldMap({
       <p className="text-center text-xs text-mk-sub">
         {t("community.worldmap.header")}
         {count !== null
-          ? ` (${count} ${t("community.worldmap.captured")})`
+          ? ` (${groupNumber(count, locale)} ${t("community.worldmap.captured")})`
           : ""}
       </p>
       {mapUnavailable && (
