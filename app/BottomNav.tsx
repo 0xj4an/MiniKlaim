@@ -59,7 +59,7 @@ export function BottomNav() {
             <Link
               key={tab.href}
               href={tab.href}
-              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11.5px] leading-tight tracking-tight transition-colors ${
+              className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[12px] leading-tight font-semibold tracking-tight transition-colors max-[359px]:text-[11.5px] max-[359px]:font-medium ${
                 isActive ? "text-orange-700" : "text-zinc-500"
               }`}
               aria-current={isActive ? "page" : undefined}
