@@ -10,6 +10,7 @@ import { useClaimTreasures } from "@/lib/drops/useClaimTreasures";
 import { formatPrize } from "@/lib/drops/format";
 import { ChallengeComeback } from "@/app/ChallengeComeback";
 import { PrizeClaim, type PrizeStatus } from "@/app/ChallengePrize";
+import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
 import { WinnerCrewOffer } from "@/app/CrewPieces";
 import { type FreeTrack, FreeTrackLine } from "@/app/FreeTrackLine";
 import { ChallengeReminder } from "@/app/ChallengeReminder";
@@ -127,6 +128,10 @@ export function WeeklyChallenge() {
   }, []);
 
   const load = useCallback(() => setRefresh((n) => n + 1), []);
+  const [claimAsk, setClaimAsk] = useState<{
+    surface: "card" | "sheet";
+    n: number;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -284,6 +289,18 @@ export function WeeklyChallenge() {
     .replace("{n}", String(c.entrants))
     .replace("{w}", String(Math.min(c.entrants, c.winners)));
 
+  // B050: a badge the challenge needs that the player has earned but not
+  // minted on any linked wallet. One tap opens the usual claim flow.
+  const nudgeBadge = closed
+    ? undefined
+    : c.badgeIds.find((id) => !held.has(id) && claimable.has(id));
+  const askClaim = (surface: "card" | "sheet", badgeId: number) => {
+    track("challenge_badge_nudge_tapped", { badgeId, surface });
+    // One modal at a time: the claim prompt replaces the sheet.
+    setOpen(false);
+    setClaimAsk((prev) => ({ surface, n: (prev?.n ?? 0) + 1 }));
+  };
+
   const missions: HexMissionData[] = c.badgeIds.map((id) => {
     const status: HexMissionData["status"] = held.has(id)
       ? "held"
@@ -429,6 +446,25 @@ export function WeeklyChallenge() {
           />
         )}
       </button>
+      {nudgeBadge !== undefined && (
+        <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-violet-50 py-1 pr-1 pl-3">
+          <span className="text-[13px] leading-snug text-zinc-800">
+            {t("challenge.nudge.claimBadge").replace(
+              "{badge}",
+              badgeCopy(nudgeBadge, locale === "es" ? "es" : "en").name,
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => askClaim("card", nudgeBadge)}
+            className="inline-flex min-h-11 shrink-0 items-center px-1"
+          >
+            <span className="rounded-full bg-violet-100 px-2.5 py-1 text-[13px] font-semibold text-reto">
+              {t("challenge.mission.claim")}
+            </span>
+          </button>
+        </div>
+      )}
 
       <Sheet
         open={open}
@@ -579,6 +615,7 @@ export function WeeklyChallenge() {
               items={[...missions, ...runMissions]}
               claimLabel={t("challenge.reminder.ctaClaim")}
               badgeLabel={t("challenge.m.badgeChip")}
+              onClaim={(id) => askClaim("sheet", id)}
             />
             <p className="text-center text-xs text-mk-sub">
               {t(hasMissions ? "challenge.ruleMissions" : "challenge.rule")}
@@ -638,10 +675,16 @@ export function WeeklyChallenge() {
               <p className="mt-1 text-[13px] leading-snug text-mk-warn-text">
                 {t(
                   standing.state === "claim"
-                    ? "challenge.reminder.claim"
+                    ? standing.missing === 1
+                      ? "challenge.reminder.claim.one"
+                      : "challenge.reminder.claim"
                     : hasMissions
-                      ? "challenge.reminder.runMissions"
-                      : "challenge.reminder.run",
+                      ? standing.missing === 1
+                        ? "challenge.reminder.runMissions.one"
+                        : "challenge.reminder.runMissions"
+                      : standing.missing === 1
+                        ? "challenge.reminder.run.one"
+                        : "challenge.reminder.run",
                 )}
               </p>
               <Link
@@ -650,17 +693,12 @@ export function WeeklyChallenge() {
               >
                 {t(
                   standing.state === "claim"
-                    ? "challenge.reminder.ctaClaim"
+                    ? standing.missing === 1
+                      ? "challenge.reminder.ctaClaim.one"
+                      : "challenge.reminder.ctaClaim"
                     : "challenge.reminder.ctaRun",
                 )}
               </Link>
-              <ChallengeReminder
-                challengeId={c.id}
-                standing={standing}
-                missions={hasMissions}
-                total={totalMissions}
-                closesLabel={fmtDate(c.closesAt)}
-              />
             </div>
           ) : entered ? (
             <p className="rounded-xl bg-mk-reto-tint px-3 py-2.5 text-center text-[15px] font-semibold text-mk-reto-text">
@@ -771,6 +809,26 @@ export function WeeklyChallenge() {
           )}
         </div>
       </Sheet>
+      {/* On the page, never inside the sheet: the sheet already says it, and
+          the reminder's backdrop covered the sheet's Close. */}
+      {!open && !closed && entered && standing && standing.state !== "in" && (
+        <ChallengeReminder
+          challengeId={c.id}
+          standing={standing}
+          missions={hasMissions}
+          total={totalMissions}
+          closesLabel={fmtDate(c.closesAt)}
+        />
+      )}
+      {claimAsk && (
+        <BadgeClaimPrompt
+          key={claimAsk.n}
+          address={address ?? null}
+          enabled
+          variant="modal"
+          surface={`challenge_${claimAsk.surface}`}
+        />
+      )}
     </>
   );
 }

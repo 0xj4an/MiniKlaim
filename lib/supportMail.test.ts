@@ -110,7 +110,7 @@ describe("buildSupportEmail", () => {
       },
       { userAgent: "Mozilla/5.0 (Linux; Android 15)", screenshot: true, ticketId: "A1B2C3D4" },
     );
-    expect(mail.subject).toBe("MiniKlaim support · Can't start a run · #A1B2C3D4");
+    expect(mail.subject).toBe("MiniKlaim support · Run, GPS or map · #A1B2C3D4");
     expect(mail.text).toContain("Ticket: #A1B2C3D4");
     expect(mail.text.startsWith("I tapped Start and the map stayed white\n")).toBe(true);
     expect(mail.text).toContain("Reply to: player@example.com");
@@ -133,7 +133,7 @@ describe("buildSupportEmail ticket ids", () => {
     };
     const a = buildSupportEmail(req, {});
     const b = buildSupportEmail(req, {});
-    expect(a.subject).toMatch(/^MiniKlaim support · Wallet or MiniPay · #[0-9A-F]{8}$/);
+    expect(a.subject).toMatch(/^MiniKlaim support · Wallet link · #[0-9A-F]{8}$/);
     expect(a.subject).not.toBe(b.subject);
   });
 });
@@ -149,5 +149,35 @@ describe("allowSupportRequest", () => {
     expect(allowSupportRequest("ip|wallet", now + 3)).toBe(false);
     expect(allowSupportRequest("other", now + 3)).toBe(true);
     expect(allowSupportRequest("ip|wallet", now + 60 * 60 * 1000 + 1)).toBe(true);
+  });
+});
+
+describe("support topic detail and auto-reply", () => {
+  it("keeps the topic's one answer, squashed and capped", async () => {
+    const { parseSupportRequest } = await import("./supportMail");
+    const parsed = parseSupportRequest({
+      topic: "start",
+      description: "The map stayed white after Start",
+      email: "player@example.com",
+      detail: "  Map   loaded:\n no  ",
+    });
+    expect(parsed.ok && parsed.data.detail).toBe("Map loaded: no");
+    const long = parseSupportRequest({
+      topic: "howto",
+      description: "How do I capture a block here?",
+      email: "player@example.com",
+      detail: "x".repeat(500),
+    });
+    expect(long.ok && long.data.detail?.length).toBe(200);
+  });
+
+  it("writes the auto-reply in Spanish or English with the ticket and the FAQ", async () => {
+    const { buildSupportAutoReply, SUPPORT_FAQ_URL } = await import("./supportMail");
+    const es = buildSupportAutoReply("A1B2C3D4", "es-CO");
+    expect(es.subject).toBe("Recibimos tu mensaje · #A1B2C3D4");
+    expect(es.text).toContain(SUPPORT_FAQ_URL);
+    const en = buildSupportAutoReply("A1B2C3D4", null);
+    expect(en.subject).toBe("We got your message · #A1B2C3D4");
+    expect(en.text).toContain("#A1B2C3D4");
   });
 });
