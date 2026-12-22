@@ -270,16 +270,16 @@ function Leaderboard({
             {isExpanded && (
               <div className="ml-8 flex flex-col gap-1.5 rounded-md bg-mk-surface p-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-mk-sub">Blocks:</span>
+                  <span className="text-mk-sub">{t("community.sheet.blocks")}</span>
                   <span className="font-semibold">{e.hexCount}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-mk-sub">Runs:</span>
+                  <span className="text-mk-sub">{t("community.sheet.runs")}</span>
                   <span className="font-semibold">{e.runCount}</span>
                 </div>
                 {e.countries.length > 0 && (
                   <div className="flex flex-col gap-0.5">
-                    <span className="text-mk-sub">Countries:</span>
+                    <span className="text-mk-sub">{t("community.sheet.countries")}</span>
                     <div className="flex flex-wrap gap-1">
                       {e.countries.map((country) => (
                         <span
