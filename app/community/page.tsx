@@ -294,7 +294,7 @@ function Leaderboard({
                 )}
                 {e.badgeIds && e.badgeIds.length > 0 && (
                   <div className="flex flex-col gap-1">
-                    <span className="text-mk-sub">Badges:</span>
+                    <span className="text-mk-sub">{t("community.sheet.badges")}</span>
                     <CompactBadgeGroups
                       earnedIds={e.badgeIds}
                       locale={badgeLocale}
@@ -306,7 +306,7 @@ function Leaderboard({
                     href={profileUrl}
                     className="mt-1 text-center text-mk-orange-text hover:underline"
                   >
-                    View full profile →
+                    {t("community.sheet.profile")}
                   </Link>
                 )}
               </div>
