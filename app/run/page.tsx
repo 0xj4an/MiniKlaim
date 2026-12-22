@@ -111,6 +111,7 @@ import {
   queueStorageKey,
   takeBatch,
   claimPayload,
+  altitudeFields,
   CLAIM_TIMEOUT_MS,
   type ClaimResultRow,
   type QueuedHex,
@@ -1504,7 +1505,12 @@ export default function RunPage() {
    * every later retry has landed.
    */
   const claimHexes = useCallback(
-    async (h3Ids: string[], totalDistance: number, accuracy?: number) => {
+    async (
+      h3Ids: string[],
+      totalDistance: number,
+      accuracy?: number,
+      altitude: { altitude?: number; altitudeAccuracy?: number } = {},
+    ) => {
       const id = runIdRef.current;
       if (!id || h3Ids.length === 0) return;
       const fresh = hexesToQueue(
@@ -1531,6 +1537,7 @@ export default function RunPage() {
           h3,
           distanceMeters: perHexDistance,
           ...(accuracyOk !== undefined ? { accuracy: accuracyOk } : {}),
+          ...altitude,
           at: queuedAt,
         })),
       );
@@ -2150,7 +2157,18 @@ export default function RunPage() {
                 staleGap ? GPS_GAP_STALE_SECONDS + 1 : gapSeconds,
                 HEX_RESOLUTION,
               );
-              void claimHexes(claimList, delta, accuracy);
+              // Plane runs also send the phone's height, so the server can
+              // check it against the matched aircraft (B025b).
+              void claimHexes(
+                claimList,
+                delta,
+                accuracy,
+                altitudeFields(
+                  declaredModeRef.current === "plane",
+                  pos.coords.altitude,
+                  pos.coords.altitudeAccuracy,
+                ),
+              );
               if (!alive) return;
             }
             // Follow the player: during a run, and whenever the map is
