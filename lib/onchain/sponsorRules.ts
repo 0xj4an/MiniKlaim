@@ -325,6 +325,16 @@ export function runTokenMatches(
 
 export const RUN_TOKEN_HEADER = "x-run-token";
 
+/**
+ * How long the run sponsor route waits for the receipt once the relayer has
+ * sent the first tx, before it answers 202 with the tx hash and finishes in
+ * the background (B081). A client that drops the connection during a long
+ * wait otherwise shows an error for a claim that was mined (#7008C187).
+ */
+export function sponsorSentWaitMs(): number {
+  return intFromEnv("SPONSOR_SENT_WAIT_MS", 5000);
+}
+
 /** Visits that must show an unminted run before the relayer steps in. */
 export const OFFERS_BEFORE_SPONSOR = 3;
 /** Two prompts closer together than this count as one visit. */
