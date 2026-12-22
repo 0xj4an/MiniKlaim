@@ -7,6 +7,7 @@ import { track } from "@/lib/analytics";
 import { reloadForStaleChunk } from "@/lib/client/chunkReload";
 import { reloadForDetachedHead } from "@/lib/client/headWatch";
 import { isWebglFailure } from "@/lib/map/isWebglFailure";
+import { useLocale } from "@/lib/i18n";
 
 export default function ErrorBoundary({
   error,
@@ -15,6 +16,7 @@ export default function ErrorBoundary({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { t } = useLocale();
   useEffect(() => {
     if (reloadForDetachedHead(error)) {
       track("head_detach_reload", { path: window.location.pathname });
@@ -48,28 +50,22 @@ export default function ErrorBoundary({
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-mk-bg p-4">
-      <div className="flex max-w-md flex-col gap-4 rounded-lg border border-mk-line bg-mk-surface p-6 text-center shadow-sm">
-        <h2 className="mk-title text-2xl text-mk-text">Something went wrong</h2>
-        <p className="text-sm text-mk-sub">
-          The app encountered an unexpected error. This has been logged and
-          we&apos;ll look into it.
-        </p>
+      <div className="mk-flat flex w-full max-w-md flex-col gap-4 p-6 text-center">
+        <h2 className="mk-title text-2xl text-mk-text">{t("error.title")}</h2>
+        <p className="text-sm text-mk-sub">{t("error.body")}</p>
         {error.digest && (
           <p className="font-mono text-xs text-mk-sub">
-            Error ID: {error.digest}
+            {t("error.id").replace("{id}", error.digest)}
           </p>
         )}
-        <button
-          onClick={reset}
-          className="rounded-full bg-mk-orange px-6 py-2 text-sm font-semibold text-white hover:bg-mk-deep active:bg-mk-deep"
-        >
-          Try again
+        <button onClick={reset} className="mk-btn w-full px-6">
+          {t("error.tryAgain")}
         </button>
         <Link
           href="/"
-          className="text-sm text-mk-orange-text hover:underline"
+          className="text-sm font-semibold text-mk-orange-text underline"
         >
-          Return home
+          {t("common.home")}
         </Link>
       </div>
     </div>

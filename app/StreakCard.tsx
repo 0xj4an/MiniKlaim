@@ -76,7 +76,10 @@ export function StreakCard({
   return (
     <div className="mk-flat w-full px-4 py-3 text-left">
       <p className="text-[15px] leading-tight font-semibold text-mk-text">
-        🔥 {t("home.streak.days").replace("{n}", String(streak))}
+        🔥{" "}
+        {streak === 1
+          ? t("home.streak.days.one")
+          : t("home.streak.days").replace("{n}", String(streak))}
       </p>
       <p className="mt-1 text-[13px] leading-tight text-mk-sub">
         {badgeDay === null

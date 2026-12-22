@@ -4,7 +4,7 @@ export type Locale = "en" | "es";
 
 export const dictionaries = {
   en: {
-    "home.tagline": "Capture the city. The blocks you cross are yours.",
+    "home.tagline": "Cross it. It's yours.",
     "home.welcome.h": "Welcome to MiniKlaim",
     "home.welcome.body":
       "A territory-capture game on Celo. Every block of your city you cross, on foot, by bike or in a car, becomes yours on a shared map. Compete with your neighbors, defend the blocks you own, and watch your territory grow.",
@@ -33,6 +33,7 @@ export const dictionaries = {
     "home.pair.bestRun": "best route, in blocks",
     "home.pair.runs": "routes",
     "home.streak.days": "You are on a {n}-day streak",
+    "home.streak.days.one": "1 day in a row",
     "home.streak.toBadge": "{d} more to the {m}-day badge.",
     "home.streak.allBadges": "Every streak badge is yours. Keep it going.",
     "home.streak.rest": "{n} rest days saved. Each covers a day you miss.",
@@ -237,6 +238,7 @@ export const dictionaries = {
     "me.wallet.subtitle":
       "Shown for reference. Playing is free. Saving a run on-chain uses a small network fee from this wallet, usually under $0.01; MiniKlaim pays it when you can't.",
     "me.signOut": "Sign out",
+    "error.id": "Error ID: {id}",
     "me.settings.title": "Settings",
     "me.settings.theme": "Appearance",
     "me.settings.theme.auto": "Automatic",
@@ -993,7 +995,7 @@ export const dictionaries = {
       "MiniKlaim is under maintenance. You can't play or do anything else right now.",
   },
   es: {
-    "home.tagline": "Captura la ciudad. Las cuadras que cruzas son tuyas.",
+    "home.tagline": "Crúzala. Es tuya.",
     "home.welcome.h": "Bienvenido a MiniKlaim",
     "home.welcome.body":
       "Un juego de capturar territorio corriendo en Celo. Cada cuadra de tu ciudad que cruzas es tuya en un mapa compartido. Compite con tu barrio, defiende lo que ya conquistaste, y ve crecer tu territorio con cada ruta.",
@@ -1022,6 +1024,7 @@ export const dictionaries = {
     "home.pair.bestRun": "mejor ruta, en cuadras",
     "home.pair.runs": "rutas",
     "home.streak.days": "Llevas {n} días seguidos",
+    "home.streak.days.one": "Llevas 1 día seguido",
     "home.streak.toBadge": "Te faltan {d} para la insignia de {m} días.",
     "home.streak.allBadges":
       "Ya tienes todas las insignias de racha. No la sueltes.",
@@ -1231,6 +1234,7 @@ export const dictionaries = {
     "me.wallet.subtitle":
       "Solo de referencia. Jugar es gratis. Guardar una ruta on-chain usa una pequeña comisión de red de esta billetera, normalmente menos de $0.01; MiniKlaim la paga cuando tú no puedes.",
     "me.signOut": "Cerrar sesión",
+    "error.id": "ID del error: {id}",
     "me.settings.title": "Ajustes",
     "me.settings.theme": "Apariencia",
     "me.settings.theme.auto": "Automático",
