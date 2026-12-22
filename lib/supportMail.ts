@@ -6,15 +6,32 @@ export const SUPPORT_EMAIL = "support@miniklaim.fun";
 export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "dev";
 
 /** What the player's problem is about. Picked in the support form. */
-export const SUPPORT_TOPICS = ["start", "claim", "wallet", "badges", "other"] as const;
+/**
+ * Ordered by how often each comes up in the ticket history (2026-12-21).
+ * The first ids are the old ones, so a form already open on an old build
+ * still validates.
+ */
+export const SUPPORT_TOPICS = [
+  "start",
+  "claim",
+  "wallet",
+  "badges",
+  "username",
+  "challenge",
+  "howto",
+  "other",
+] as const;
 export type SupportTopic = (typeof SUPPORT_TOPICS)[number];
 
 /** English labels for the subject line support reads, whatever the app locale. */
 export const SUPPORT_TOPIC_LABELS: Record<SupportTopic, string> = {
-  start: "Can't start a run",
-  claim: "Claiming blocks",
-  wallet: "Wallet or MiniPay",
-  badges: "Badges or rewards",
+  start: "Run, GPS or map",
+  claim: "Claim or blocks",
+  wallet: "Wallet link",
+  badges: "Badge or NFT",
+  username: "Username",
+  challenge: "Challenge or prizes",
+  howto: "How to play",
   other: "Something else",
 };
 
@@ -55,6 +72,8 @@ export type SupportRequest = {
   wallet: string | null;
   locale: string | null;
   appVersion: string | null;
+  /** The answer to the topic's one question (map loaded, which wallet, which badge). */
+  detail?: string | null;
 };
 
 export type SupportError = "topic" | "description" | "email" | "wallet";
@@ -67,6 +86,7 @@ export function parseSupportRequest(fields: {
   wallet?: unknown;
   locale?: unknown;
   appVersion?: unknown;
+  detail?: unknown;
 }): { ok: true; data: SupportRequest } | { ok: false; error: SupportError } {
   if (!isSupportTopic(fields.topic)) return { ok: false, error: "topic" };
   const description = typeof fields.description === "string" ? fields.description.trim() : "";
@@ -86,6 +106,10 @@ export function parseSupportRequest(fields: {
       wallet: rawWallet || null,
       locale: short(fields.locale),
       appVersion: short(fields.appVersion),
+      detail:
+        typeof fields.detail === "string" && fields.detail.trim()
+          ? fields.detail.trim().replace(/\s+/g, " ").slice(0, 200)
+          : null,
     },
   };
 }
@@ -124,6 +148,7 @@ export function buildSupportEmail(
       "---",
       `Ticket: #${ticket}`,
       `Topic: ${SUPPORT_TOPIC_LABELS[req.topic]}`,
+      ...(req.detail ? [`Detail: ${req.detail}`] : []),
       `Reply to: ${req.email}`,
       `Wallet: ${req.wallet ?? "not connected"}`,
       `Device: ${meta.userAgent || "unknown"}`,
@@ -132,6 +157,49 @@ export function buildSupportEmail(
       `Screenshot: ${meta.screenshot ? "attached" : "none"}`,
       ...(meta.context ? supportContextLines(meta.context) : []),
       "Sent from the in-app support form.",
+    ].join("\n"),
+  };
+}
+
+/** Where the auto-reply points players for answers they can find alone. */
+export const SUPPORT_FAQ_URL = "https://miniklaim.fun/about";
+
+/**
+ * The mail the player gets right after sending the form: their ticket id, so
+ * they can quote it, and the FAQ. In the language the app was in.
+ */
+export function buildSupportAutoReply(
+  ticket: string,
+  locale: string | null,
+): { subject: string; text: string } {
+  if (locale?.toLowerCase().startsWith("es")) {
+    return {
+      subject: `Recibimos tu mensaje \u00b7 #${ticket}`,
+      text: [
+        "Hola,",
+        "",
+        `Gracias por escribir a soporte de MiniKlaim. Tu ticket es #${ticket}. Leemos cada mensaje y te respondemos a este correo, normalmente en 24 horas.`,
+        "",
+        `Muchas preguntas ya tienen respuesta en las preguntas frecuentes: ${SUPPORT_FAQ_URL}`,
+        "",
+        `Si quieres agregar algo, responde a este correo y deja #${ticket} en el asunto.`,
+        "",
+        "MiniKlaim",
+      ].join("\n"),
+    };
+  }
+  return {
+    subject: `We got your message \u00b7 #${ticket}`,
+    text: [
+      "Hi,",
+      "",
+      `Thanks for writing to MiniKlaim support. Your ticket is #${ticket}. We read every message and reply to this address, usually within 24 hours.`,
+      "",
+      `Many questions are already answered in the FAQ: ${SUPPORT_FAQ_URL}`,
+      "",
+      `To add anything, reply to this email and keep #${ticket} in the subject.`,
+      "",
+      "MiniKlaim",
     ].join("\n"),
   };
 }
