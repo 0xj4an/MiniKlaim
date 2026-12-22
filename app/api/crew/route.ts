@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
  * Hold reasons never leave the server: a held crew only shows underReview.
  * Before CREW_PUBLIC_FROM, 404 outside the preview list. An x-install-id
  * header records the phone (hash only) for the same-device hold. The first
- * crew read after Monday 00:00Z also stores the week that closed (B080).
+ * crew read after Monday 00:15Z also stores the week that closed (B080).
  */
 export async function GET(request: Request) {
   const address = (new URL(request.url).searchParams.get("address") ?? "").toLowerCase();

@@ -157,13 +157,13 @@ describe.skipIf(!url)("crew v1 (database)", () => {
     await client!`update crew_weekly set held = false where recruiter_player = ${ids.r}`;
   });
 
-  it("stores the closed week at the first crew read after Monday, once", async () => {
+  it("stores the closed week at the first crew read after Monday 00:15Z, once", async () => {
     const { ensureCrewWeek, resetCrewWeekForTests } = await import("./autoWeek");
     resetCrewWeekForTests();
-    const monday = new Date("2031-01-20T00:00:01Z");
+    const monday = new Date("2031-01-20T00:16:00Z");
     await Promise.all([ensureCrewWeek(monday), ensureCrewWeek(monday)]);
     resetCrewWeekForTests(); // a second server
-    await ensureCrewWeek(new Date("2031-01-20T00:05:00Z"));
+    await ensureCrewWeek(new Date("2031-01-20T00:30:00Z"));
     const weeks = await client!`select reviewed_at from crew_weeks where week_start = '2031-01-13'`;
     expect(weeks).toHaveLength(1);
     expect(weeks[0].reviewed_at).toBeNull();

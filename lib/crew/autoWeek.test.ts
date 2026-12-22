@@ -7,12 +7,13 @@ vi.mock("@/lib/logger", () => ({
 import {
   FIRST_AUTO_WEEK,
   RETRY_MS,
+  STORE_GRACE_MS,
   ensureCrewWeek,
   lastClosedWeek,
   resetCrewWeekForTests,
 } from "./autoWeek";
 
-const MONDAY = new Date("2027-01-11T00:00:05Z");
+const MONDAY = new Date("2027-01-11T00:20:00Z");
 
 describe("ensureCrewWeek", () => {
   beforeEach(() => resetCrewWeekForTests());
@@ -29,6 +30,15 @@ describe("ensureCrewWeek", () => {
     expect(store).not.toHaveBeenCalled();
   });
 
+  it("waits STORE_GRACE_MS after Monday 00:00Z for late uploads", async () => {
+    const store = vi.fn(async () => ({ ok: true as const, crews: 1 }));
+    const closed = new Date("2027-01-11T00:00:00Z").getTime();
+    await ensureCrewWeek(new Date(closed + STORE_GRACE_MS - 1), store);
+    expect(store).not.toHaveBeenCalled();
+    await ensureCrewWeek(new Date(closed + STORE_GRACE_MS), store);
+    expect(store).toHaveBeenCalledWith("2027-01-04", expect.any(Date));
+  });
+
   it("stores the closed week once per process, even with reads at the same time", async () => {
     const store = vi.fn(async () => ({ ok: true as const, crews: 4 }));
     await Promise.all([ensureCrewWeek(MONDAY, store), ensureCrewWeek(MONDAY, store)]);
@@ -36,7 +46,7 @@ describe("ensureCrewWeek", () => {
     expect(store).toHaveBeenCalledTimes(1);
     expect(store).toHaveBeenCalledWith("2027-01-04", MONDAY);
     expect(logged.info).toHaveBeenCalledWith("crew week stored", { week: "2027-01-04", crews: 4 });
-    await ensureCrewWeek(new Date("2027-01-18T00:01:00Z"), store);
+    await ensureCrewWeek(new Date("2027-01-18T00:20:00Z"), store);
     expect(store).toHaveBeenLastCalledWith("2027-01-11", expect.any(Date));
   });
 
