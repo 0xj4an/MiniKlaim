@@ -187,7 +187,10 @@ export function CompactBadgeGroups({
 }) {
   const earned = new Set(earnedIds);
   return (
-    <div className="grid grid-cols-3 gap-x-1 gap-y-2">
+    // Three per row; a short last row sits centered, whatever the group count
+    // (Design 2026-12-22). px-0.5 on each tile gives the old gap-x-1, which a
+    // wrapping row of w-1/3 tiles cannot take as a gap without overflowing.
+    <div className="flex flex-wrap justify-center gap-y-2">
       {BADGE_GROUPS.map((group) => {
         const got = group.ids.filter((id) => earned.has(id));
         const top = got[got.length - 1];
@@ -195,7 +198,7 @@ export function CompactBadgeGroups({
         return (
           <div
             key={group.en}
-            className="flex flex-col items-center gap-0.5 text-center"
+            className="flex w-1/3 flex-col items-center gap-0.5 px-0.5 text-center"
             title={name}
           >
             <BadgeArt id={top ?? group.ids[0]} unlocked={top !== undefined} />
