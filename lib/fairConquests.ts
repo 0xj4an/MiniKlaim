@@ -1,9 +1,12 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { fairConquests } from "@/lib/fairConquestsRule";
+import {
+  fairConquests,
+  MIN_LOGGED_FOR_SCALING,
+} from "@/lib/fairConquestsRule";
 import { conquestsOf } from "@/lib/playerConquests";
 
-export { fairConquests };
+export { fairConquests, MIN_LOGGED_FOR_SCALING };
 
 /**
  * How close in time a victim's run must be to a capture for the two players
@@ -64,6 +67,18 @@ export async function companionCaptures(
     logged: Number(rows[0]?.logged ?? 0),
     companion: Number(rows[0]?.companion ?? 0),
   };
+}
+
+/**
+ * The badge count from a total already read and the capture log, for the
+ * profile routes. A log that could not be read gives 0, so a gated badge shows
+ * locked rather than unlocked on an unchecked count.
+ */
+export function fairConquestsFrom(
+  total: number,
+  log: { logged: number; companion: number } | null,
+): number {
+  return log ? fairConquests(total, log.logged, log.companion) : 0;
 }
 
 /**

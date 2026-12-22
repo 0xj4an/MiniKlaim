@@ -111,11 +111,18 @@ describe.skipIf(!client)("companionCaptures", () => {
   it("scales the whole conquest count by the companion share", async () => {
     await client!`update users set conquests = 100 where address = ${A}`;
     await run(C, 0, 60);
+    // 50 logged (the scaling minimum), 10 of them from the companion.
+    for (let i = 0; i < 50; i++) await loss(A, i < 10 ? C : R, `h${i}`, 30);
+    const { fairConquestsOf } = await import("@/lib/fairConquests");
+    expect(await fairConquestsOf([A])).toBe(80);
+  });
+
+  it("only subtracts when fewer than 50 captures are logged", async () => {
+    await client!`update users set conquests = 100 where address = ${A}`;
+    await run(C, 0, 60);
     await loss(A, C, "h1", 30);
     await loss(A, R, "h2", 30);
-    await loss(A, R, "h3", 30);
-    await loss(A, R, "h4", 30);
     const { fairConquestsOf } = await import("@/lib/fairConquests");
-    expect(await fairConquestsOf([A])).toBe(75);
+    expect(await fairConquestsOf([A])).toBe(99);
   });
 });

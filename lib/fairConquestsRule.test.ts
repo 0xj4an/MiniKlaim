@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fairConquests } from "@/lib/fairConquestsRule";
+import { fairConquests, MIN_LOGGED_FOR_SCALING } from "@/lib/fairConquestsRule";
 
 describe("fairConquests", () => {
   it("is the whole count when nothing was logged", () => {
@@ -25,12 +25,20 @@ describe("fairConquests", () => {
   });
 
   it("never gives more than the plain subtraction", () => {
-    // 10 logged, 1 companion, 5 total: scaling gives 5 (rounded 4.5), the
-    // subtraction 4.
-    expect(fairConquests(5, 10, 1)).toBe(4);
+    // 40 logged, 2 companion, 30 total: scaling gives 29 (rounded 28.5), the
+    // subtraction 28.
+    expect(fairConquests(30, 40, 2)).toBe(28);
+  });
+
+  it("only subtracts below MIN_LOGGED_FOR_SCALING logged captures", () => {
+    expect(MIN_LOGGED_FOR_SCALING).toBe(50);
+    // 1 of 2 logged would halve 3,000 if scaled.
+    expect(fairConquests(3000, 2, 1)).toBe(2999);
+    expect(fairConquests(3000, 49, 49)).toBe(2951);
+    expect(fairConquests(3000, 50, 50)).toBe(0);
   });
 
   it("is never negative", () => {
-    expect(fairConquests(3, 10, 10)).toBe(0);
+    expect(fairConquests(3, 30, 30)).toBe(0);
   });
 });
