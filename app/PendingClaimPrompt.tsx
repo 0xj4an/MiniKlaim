@@ -1,5 +1,6 @@
 "use client";
 
+import { HexCheck } from "@/app/Hex";
 import { useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
 import { CloseButton } from "@/app/CloseButton";
@@ -19,6 +20,14 @@ const log = createLogger("ui:pendingClaim");
  * The server is the source of truth via `hexes.mint_tx_hash`, and the
  * voucher endpoint is idempotent per run, so retries here are safe.
  */
+const DEFERRED_UNTIL_KEY = "claim_deferred_until";
+
+/** The next 00:00 UTC after `now`, in ms. */
+function nextUtcMidnight(now: number): number {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+}
+
 export function PendingClaimPrompt({
   address,
   enabled,
@@ -33,6 +42,19 @@ export function PendingClaimPrompt({
   // Closed for this visit. It comes back next time the app opens, which is
   // what counts the offers toward a sponsored mint.
   const [closed, setClosed] = useState(false);
+  // "Minting tomorrow" after a deferred claim, until the player closes it.
+  const [deferredNote, setDeferredNote] = useState(false);
+  // After a deferred claim today's sponsor ceiling is spent, so any other
+  // pending run would be deferred too: stop offering until the next UTC day
+  // (the ceiling's day) instead of asking once per run.
+  const [deferredToday, setDeferredToday] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return Date.now() < Number(localStorage.getItem(DEFERRED_UNTIL_KEY) ?? 0);
+    } catch {
+      return false;
+    }
+  });
   const [dismissed, setDismissed] = useState<Set<string>>(() => {
     // Load dismissed runs from localStorage
     if (typeof window === "undefined") return new Set();
@@ -66,7 +88,35 @@ export function PendingClaimPrompt({
     });
   }, [nextId, enabled, address]);
 
-  if (!next || !enabled || !address || closed) return null;
+  if (deferredNote && !closed && enabled && address) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+        onClick={() => setDeferredNote(false)}
+      >
+        <div
+          role="status"
+          className="relative w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <HexCheck className="mx-auto h-8 w-8 text-emerald-600" />
+          <p className="mt-3 text-base font-bold text-zinc-900">
+            {t("claim.deferred")}
+          </p>
+          <p className="mt-1 text-sm text-zinc-500">{t("claim.deferred.body")}</p>
+          <button
+            type="button"
+            onClick={() => setDeferredNote(false)}
+            className="mk-btn mt-5 w-full px-4"
+          >
+            {t("claim.deferred.ok")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!next || !enabled || !address || closed || deferredToday) return null;
 
   const close = () => {
     if (state !== "pending") setClosed(true);
@@ -86,6 +136,24 @@ export function PendingClaimPrompt({
       log.info("pending claim outcome", { id: next.id, outcome });
       if (outcome === "failed") {
         setState("error");
+        return;
+      }
+      if (outcome === "deferred") {
+        // Kept by the server and minted later: not this prompt's job any
+        // more, and offering it again would only ask for it again.
+        setDeferredNote(true);
+        setDeferredToday(true);
+        try {
+          localStorage.setItem(DEFERRED_UNTIL_KEY, String(nextUtcMidnight(Date.now())));
+        } catch {
+          // Private mode: this visit still stops asking.
+        }
+        setDismissed((s) => {
+          const updated = new Set(s).add(next.id);
+          localStorage.setItem("dismissed_pending_claims", JSON.stringify([...updated]));
+          return updated;
+        });
+        setState("idle");
         return;
       }
       if (outcome === "no-hexes") {

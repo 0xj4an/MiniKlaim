@@ -197,6 +197,11 @@ type EventMap = {
   };
   run_claim_sponsored: { had_badges: boolean; trigger: string };
   /**
+   * Over today's sponsor ceiling the claim is kept and minted later by the
+   * backlog (B071). Shown as "Minting tomorrow", never as a failure.
+   */
+  claim_deferred: { path: "router" | "two_tx"; trigger?: string };
+  /**
    * The relayer was asked first and handed the claim back, so the player paid
    * after all. `reason` is the server's: `player_can_pay` (the relayer is
    * below its claim floor), `daily_cap` (this wallet's allowance), or an HTTP
