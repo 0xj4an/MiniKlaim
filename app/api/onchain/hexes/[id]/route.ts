@@ -3,6 +3,7 @@ import { cellToLatLng } from "h3-js";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hexes } from "@/lib/db/schema";
+import { HEX_ART_VERSION } from "@/lib/onchain/blockArt";
 import { tokenIdToH3 } from "@/lib/onchain/hexes";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +47,7 @@ export async function GET(
       description: place
         ? `A block in ${place}, captured by moving through it in MiniKlaim, the territory game on Celo.`
         : "A block captured by moving through it in MiniKlaim, the territory game on Celo.",
-      image: `${base}/opengraph-image`,
+      image: `${base}/api/onchain/hexes/${id}/image?v=${HEX_ART_VERSION}`,
       external_url: base,
       attributes: [
         ...(row.country ? [{ trait_type: "Country", value: row.country }] : []),
