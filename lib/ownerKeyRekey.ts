@@ -1,5 +1,13 @@
 import { and, count, eq, gt, isNotNull, sql } from "drizzle-orm";
-import { createPublicClient, http, type Hex } from "viem";
+import {
+  BlockNotFoundError,
+  createPublicClient,
+  http,
+  TransactionNotFoundError,
+  TransactionReceiptNotFoundError,
+  type Hex,
+  type PublicClient,
+} from "viem";
 import { db } from "@/lib/db";
 import { ownerKeyChallenges, users } from "@/lib/db/schema";
 import { createLogger } from "@/lib/logger";
@@ -120,16 +128,57 @@ export type ChainReader = (
   blockTimeMs: number;
 } | null>;
 
+/** The RPC calls readChainTxFrom makes. Injected in tests. */
+export type TxClient = Pick<PublicClient, "getTransactionReceipt" | "getTransaction" | "getBlock">;
+
+/** The RPC's "no such tx, receipt or block (yet)", as viem reports it. */
+function isNotFound(err: unknown): boolean {
+  return (
+    err instanceof TransactionReceiptNotFoundError ||
+    err instanceof TransactionNotFoundError ||
+    err instanceof BlockNotFoundError
+  );
+}
+
+function notFoundAsNull(err: unknown): null {
+  if (isNotFound(err)) return null;
+  throw err;
+}
+
 /** Reads the tx, its receipt and its block from the server's own RPC. */
 export const readChainTx: ChainReader = async (chainKey, txHash) => {
   const chain = getChain(chainKey);
   const client = createPublicClient({ chain: chain.chain, transport: http() });
+  return readChainTxFrom(client, txHash);
+};
+
+/**
+ * null when the chain cannot show the whole picture yet: no receipt, no tx,
+ * or (B086) a receipt whose block the RPC node does not serve yet. A load
+ * balanced RPC can hand out the receipt from one node and miss the block on
+ * the next; that used to throw BlockNotFoundError and answer 500. null makes
+ * the route answer tx-pending, and the phone asks again. Any other RPC error
+ * throws: a dead node is an error, not "pending".
+ */
+export async function readChainTxFrom(client: TxClient, txHash: Hex) {
+  // Only "not there yet" is null. Any other RPC failure throws, so it is
+  // seen as an error instead of making the phone retry forever.
   const [receipt, tx] = await Promise.all([
-    client.getTransactionReceipt({ hash: txHash }).catch(() => null),
-    client.getTransaction({ hash: txHash }).catch(() => null),
+    client.getTransactionReceipt({ hash: txHash }).catch(notFoundAsNull),
+    client.getTransaction({ hash: txHash }).catch(notFoundAsNull),
   ]);
   if (!receipt || !tx) return null;
-  const block = await client.getBlock({ blockNumber: receipt.blockNumber });
+  let block: { timestamp: bigint };
+  try {
+    block = await client.getBlock({ blockNumber: receipt.blockNumber });
+  } catch (err) {
+    if (!isNotFound(err)) throw err;
+    log.warn("rekey block not served yet", {
+      txHash,
+      blockNumber: receipt.blockNumber.toString(),
+    });
+    return null;
+  }
   return {
     receiptStatus: receipt.status,
     tx: {
