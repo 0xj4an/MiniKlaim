@@ -370,7 +370,14 @@ type EventMap = {
   challenge_opened: { challenge: string; pending_result: boolean };
   // Support form (in-app form posted to /api/support).
   support_form_opened: { source?: "direct_link" };
-  support_sent: { topic: string; chars: number; screenshot: boolean };
+  support_sent: {
+    topic: string;
+    chars: number;
+    screenshot: boolean;
+    has_wallet: boolean;
+    /** The id in the ticket's subject, so the mail leads to the player's events. */
+    ticket: string;
+  };
   support_failed: { status: number };
   // "Mint your blocks as NFTs" (Hexes v2).
   nft_mint_started: { count: number };
@@ -901,6 +908,11 @@ export function setPersonUsername(username: string | null | undefined): void {
 export function trackOnLeave<E extends EventName>(event: E, properties: EventMap[E]): void {
   if (!initialized) return;
   posthog.capture(event, properties, { transport: "sendBeacon", send_instantly: true });
+}
+
+/** The id PostHog knows this phone by: the wallet once identified. */
+export function analyticsId(): string | null {
+  return initialized ? posthog.get_distinct_id() || null : null;
 }
 
 /** The PostHog session, so a Sentry error can be matched to its replay. */
