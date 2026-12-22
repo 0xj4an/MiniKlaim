@@ -31,7 +31,7 @@ import {
 } from "@/lib/map/claimedView";
 import { claimedHexesToFeatureCollection } from "@/lib/map/hex";
 import { foldAttributionLater } from "@/lib/map/attribution";
-import { HEX_COLORS } from "@/lib/map/hexColors";
+import { BLOCK_EDGE, HEX_COLORS, OTHERS_FILL } from "@/lib/map/hexColors";
 import {
   thinWorldRows,
   WORLD_FILL_ZOOM,
@@ -321,7 +321,7 @@ export function WorldMap({
           type: "fill",
           source: "others",
           minzoom: WORLD_FILL_ZOOM,
-          paint: { "fill-color": HEX_COLORS.others, "fill-opacity": 0.45 },
+          paint: { "fill-color": HEX_COLORS.others, "fill-opacity": OTHERS_FILL },
         });
         map.addLayer({
           id: "others-line",
@@ -435,7 +435,7 @@ export function WorldMap({
           source: "mine",
           minzoom: WORLD_FILL_ZOOM,
           paint: {
-            "line-color": HEX_COLORS.mine,
+            "line-color": BLOCK_EDGE,
             "line-width": 1.5,
             "line-opacity": 0.95,
           },
