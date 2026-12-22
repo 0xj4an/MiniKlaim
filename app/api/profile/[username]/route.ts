@@ -1,9 +1,11 @@
+import { bestCheckedRunsOf } from "@/lib/onchain/checkedRuns";
 import { cellToParent } from "h3-js";
 import { and, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hexes, runs, users } from "@/lib/db/schema";
 import { bestWeekBigRunDaysOf } from "@/lib/onchain/badgeEligibility";
+import { companionCaptures, fairConquestsFrom } from "@/lib/fairConquests";
 import { addressesForPlayer } from "@/lib/players";
 import { conquestsOf } from "@/lib/playerConquests";
 import { getPlayerStreaks } from "@/lib/runs/streak";
@@ -45,6 +47,10 @@ export async function GET(
   const linked = await addressesForPlayer(user.address.toLowerCase());
   // Regular (66) needs it, or the profile shows locked what the claim offers.
   const bestWeekP = bestWeekBigRunDaysOf(linked).catch(() => 0);
+  // Vehicle-range badges (74-77, 89, 90, 92, 93) read checked runs only.
+  const checkedP = bestCheckedRunsOf(linked).catch(() => ({ hexes: 0, distance: 0 }));
+  // The gated conquest badges (B055) read it, for the same reason.
+  const captureLogP = companionCaptures(linked).catch(() => null);
 
   const [
     runResult,
@@ -106,7 +112,10 @@ export async function GET(
     lifetimeDistanceMeters: Number(lifetimeRow[0]?.total ?? 0),
     cityCount,
     conquests,
+    fairConquests: fairConquestsFrom(conquests, await captureLogP),
     countryCount: countryRows.length,
     bestWeekBigRunDays: await bestWeekP,
+    bestCheckedRunHexes: (await checkedP).hexes,
+    bestCheckedRunDistanceMeters: (await checkedP).distance,
   });
 }

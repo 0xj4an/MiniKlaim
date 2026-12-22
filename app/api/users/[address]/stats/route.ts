@@ -1,3 +1,4 @@
+import { bestCheckedRunsOf } from "@/lib/onchain/checkedRuns";
 import { cellToParent } from "h3-js";
 import { and, count, desc, inArray, isNotNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -5,6 +6,7 @@ import { db } from "@/lib/db";
 import { hexes, runs } from "@/lib/db/schema";
 import { getRanking, rankForCount } from "@/lib/leaderboardRanking";
 import { bestWeekBigRunDaysOf } from "@/lib/onchain/badgeEligibility";
+import { companionCaptures, fairConquestsFrom } from "@/lib/fairConquests";
 import { addressesForPlayer } from "@/lib/players";
 import { territoryMini } from "@/lib/map/territoryMini";
 import { conquestsOf } from "@/lib/playerConquests";
@@ -28,6 +30,10 @@ export async function GET(
   const linked = await addressesForPlayer(lower);
   // Regular (66) needs it, or the profile shows locked what the claim offers.
   const bestWeekP = bestWeekBigRunDaysOf(linked).catch(() => 0);
+  // Vehicle-range badges (74-77, 89, 90, 92, 93) read checked runs only.
+  const checkedP = bestCheckedRunsOf(linked).catch(() => ({ hexes: 0, distance: 0 }));
+  // The gated conquest badges (B055) read it, for the same reason.
+  const captureLogP = companionCaptures(linked).catch(() => null);
 
   const [
     hexResult,
@@ -121,8 +127,11 @@ export async function GET(
     lifetimeDistanceMeters: Number(lifetimeRow[0]?.total ?? 0),
     cityCount,
     conquests,
+    fairConquests: fairConquestsFrom(conquests, await captureLogP),
     countryCount: countryRows.length,
     bestWeekBigRunDays: await bestWeekP,
+    bestCheckedRunHexes: (await checkedP).hexes,
+    bestCheckedRunDistanceMeters: (await checkedP).distance,
     // The home screen's thumbnail of the player's land (lib/map/territoryMini).
     // Built from the block list this route already reads, so it adds no query.
     mini: territoryMini(ownedHexes.map((h) => h.h3Id)),
