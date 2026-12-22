@@ -4,6 +4,7 @@ import type { Address } from "viem";
 import { db } from "@/lib/db";
 import { hexes, runs, users } from "@/lib/db/schema";
 import { addressesForPlayer } from "@/lib/players";
+import { bestCheckedRunsOf } from "@/lib/onchain/checkedRuns";
 import { conquestsOf } from "@/lib/playerConquests";
 import {
   type BadgeStats,
@@ -105,6 +106,7 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
     countryRows,
     streaks,
     bestWeek,
+    checked,
   ] = await Promise.all([
     db
       .select({ h3Id: hexes.h3Id })
@@ -139,6 +141,7 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
       ),
     getPlayerStreaks(lower),
     bestWeekBigRunDaysOf(linked),
+    bestCheckedRunsOf(linked),
   ]);
 
   const stats: BadgeStats = {
@@ -157,6 +160,8 @@ export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
     // was alive still gets the badge on their next claim.
     streak: streaks.best,
     bestWeekBigRunDays: bestWeek,
+    bestCheckedRunHexes: checked.hexes,
+    bestCheckedRunDistance: checked.distance,
   };
   return stats;
 }

@@ -25,6 +25,9 @@ export type BadgeStats = {
    * here even for a player who qualifies (the claim reads it server-side).
    */
   bestWeekBigRunDays?: number;
+  /** Best checked run (B024), blocks and metres: badges 74-77, 89, 90, 92, 93. */
+  bestCheckedRunHexes?: number;
+  bestCheckedRunDistanceMeters?: number;
 };
 
 export type EvaluatedBadge = {
@@ -47,7 +50,7 @@ export const BADGE_GROUPS: { en: string; es: string; ids: number[] }[] = [
   {
     en: "Single run",
     es: "Una ruta",
-    ids: [16, 81, 82, 91, 83, 94, 87, 17, 18, 19],
+    ids: [16, 81, 82, 91, 83, 89, 90, 92, 93, 94, 87, 17, 18, 19, 74, 75, 76, 77],
   },
   { en: "Distance", es: "Distancia", ids: [88, 20, 21, 78, 22, 23, 24, 25] },
   { en: "Streaks", es: "Rachas", ids: [26, 66, 27, 28, 29, 30, 31, 32, 33] },
@@ -87,6 +90,8 @@ export function evaluateBadges(
     countryCount: s.countryCount,
     streak: s.bestStreak ?? s.streak,
     bestWeekBigRunDays: s.bestWeekBigRunDays ?? 0,
+    bestCheckedRunHexes: s.bestCheckedRunHexes ?? 0,
+    bestCheckedRunDistance: s.bestCheckedRunDistanceMeters ?? 0,
   };
   return BADGE_GROUPS.flatMap((g) => g.ids).map((onchainId) => {
     const rule = RULE_BY_ID.get(onchainId);
