@@ -67,9 +67,9 @@ describe.skipIf(!db)("saveReferral (database)", () => {
   });
 
   it("saves the sharer for a new player, and the first one wins", async () => {
-    expect(await saveReferral(db!, { address: NEWBIE, ref: "Test_Sharer" })).toEqual({ saved: true, reason: "saved" });
+    expect(await saveReferral(db!, { address: NEWBIE, ref: "Test_Sharer", clickedAt: new Date() })).toEqual({ saved: true, reason: "saved" });
     expect((await referredBy(ids.newbie)).by).toBe(ids.sharer);
-    expect(await saveReferral(db!, { address: NEWBIE, ref: "test_other" })).toEqual({ saved: false, reason: "already-set" });
+    expect(await saveReferral(db!, { address: NEWBIE, ref: "test_other", clickedAt: new Date() })).toEqual({ saved: false, reason: "already-set" });
     expect((await referredBy(ids.newbie)).by).toBe(ids.sharer);
   });
 
@@ -101,23 +101,42 @@ describe.skipIf(!db)("saveReferral (database)", () => {
   });
 
   it("refuses the sharer's own name, also from a linked wallet", async () => {
-    expect(await saveReferral(db!, { address: SHARER_2ND, ref: "test_sharer" })).toEqual({ saved: false, reason: "self" });
+    expect(await saveReferral(db!, { address: SHARER_2ND, ref: "test_sharer", clickedAt: new Date() })).toEqual({ saved: false, reason: "self" });
   });
 
   it("refuses an unknown name and a wallet without a player", async () => {
-    expect(await saveReferral(db!, { address: NEWBIE, ref: "nobody_here" })).toEqual({ saved: false, reason: "unknown-ref" });
+    expect(await saveReferral(db!, { address: NEWBIE, ref: "nobody_here", clickedAt: new Date() })).toEqual({ saved: false, reason: "unknown-ref" });
     expect(
-      await saveReferral(db!, { address: "0x00000000000000000000000000000000000ef0ff", ref: "test_sharer" }),
+      await saveReferral(db!, { address: "0x00000000000000000000000000000000000ef0ff", ref: "test_sharer", clickedAt: new Date() }),
     ).toEqual({ saved: false, reason: "no-player" });
   });
 
-  it("refuses a player who has already run", async () => {
-    expect(await saveReferral(db!, { address: VETERAN, ref: "test_sharer" })).toEqual({ saved: false, reason: "has-runs" });
+  it("refuses a referral without a click time", async () => {
+    expect(await saveReferral(db!, { address: NEWBIE, ref: "test_sharer" })).toEqual({ saved: false, reason: "no-click" });
+    expect((await referredBy(ids.newbie)).by).toBeNull();
+  });
+
+  it("lets a lapsed player (no run in 30 days) join, made long before the click", async () => {
+    const old = new Date(Date.now() - 60 * 86_400_000);
+    await db!.update(players).set({ createdAt: old }).where(inArray(players.id, [ids.veteran]));
+    await db!
+      .update(runs)
+      .set({ startedAt: new Date(Date.now() - 31 * 86_400_000) })
+      .where(inArray(runs.userAddress, [VETERAN]));
+    expect(await saveReferral(db!, { address: VETERAN, ref: "test_sharer", clickedAt: new Date() })).toEqual({
+      saved: true,
+      reason: "saved",
+    });
+    expect((await referredBy(ids.veteran)).by).toBe(ids.sharer);
+  });
+
+  it("refuses a player who ran in the last 30 days", async () => {
+    expect(await saveReferral(db!, { address: VETERAN, ref: "test_sharer", clickedAt: new Date() })).toEqual({ saved: false, reason: "has-runs" });
     expect((await referredBy(ids.veteran)).by).toBeNull();
   });
 
   it("deleting the sharer's player clears the link instead of failing", async () => {
-    await saveReferral(db!, { address: NEWBIE, ref: "test_sharer" });
+    await saveReferral(db!, { address: NEWBIE, ref: "test_sharer", clickedAt: new Date() });
     await db!.delete(playerWallets).where(inArray(playerWallets.address, [SHARER, SHARER_2ND]));
     await db!.delete(players).where(inArray(players.id, [ids.sharer]));
     expect((await referredBy(ids.newbie)).by).toBeNull();

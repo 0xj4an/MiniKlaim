@@ -153,7 +153,16 @@ export const BADGE_IDS = {
   planetary: BigInt(53),
   hemispheric: BigInt(54),
   worldwide: BigInt(55),
-  // 56-63 are reserved for the crew badges (B019).
+  // Crew badges (B019). Closed until crew v1.1 and the T&S sign-off
+  // (lib/onchain/crewBadgeGate.ts).
+  recruiter: BigInt(56),
+  captain: BigInt(57),
+  commander: BigInt(58),
+  general: BigInt(59),
+  squad: BigInt(60),
+  company: BigInt(61),
+  legion: BigInt(62),
+  recruit: BigInt(63),
   // From 64 on, ids are no longer grouped by category: the display groups in
   // badgeCatalog.ts order them.
   tenRuns: BigInt(64),
@@ -187,6 +196,16 @@ export const BADGE_IDS = {
   typhoon: BigInt(92),
   cataclysm: BigInt(93),
   stroll: BigInt(94),
+  // B060 free weekly track: reviewed weeks completed (1/4/12/26/52).
+  challenger: BigInt(95),
+  contender: BigInt(96),
+  champion: BigInt(97),
+  hallOfFame: BigInt(98),
+  immortal: BigInt(99),
+  // Weekly leagues (B066): top-3 finishes in reviewed league weeks.
+  leaguePodium: BigInt(100),
+  leaguePodium5: BigInt(101),
+  leaguePodium20: BigInt(102),
 } as const;
 
 export type MintBadgesResult =

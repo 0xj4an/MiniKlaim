@@ -25,6 +25,11 @@ type PublicProfile = {
   bestWeekBigRunDays?: number;
   bestCheckedRunHexes?: number;
   bestCheckedRunDistanceMeters?: number;
+  leaguePodiums?: number;
+  freeWeeksCompleted?: number;
+  countedRecruits?: number;
+  crewBlocks?: number;
+  crewMember?: number;
 };
 
 async function fetchProfile(username: string): Promise<PublicProfile | null> {

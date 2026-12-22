@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Icon } from "@/app/Icon";
 import { badgeSvg } from "@/lib/onchain/badgeArt";
-import { BADGE_GROUPS, type EvaluatedBadge } from "@/lib/onchain/badgeCatalog";
+import { badgeGroups, type EvaluatedBadge } from "@/lib/onchain/badgeCatalog";
 
 const COPY = {
   en: { level: "Level", of: "of", next: "Next:", done: "All earned" },
@@ -72,7 +72,7 @@ export function BadgeGroups({
 
   return (
     <div className="flex flex-col divide-y divide-mk-line">
-      {BADGE_GROUPS.map((group) => {
+      {badgeGroups().map((group) => {
         const items = group.ids
           .map((id) => byId.get(id))
           .filter((b): b is EvaluatedBadge => !!b);
@@ -187,19 +187,22 @@ export function CompactBadgeGroups({
 }) {
   const earned = new Set(earnedIds);
   return (
-    <div className="grid grid-cols-3 gap-x-1 gap-y-2">
-      {BADGE_GROUPS.map((group) => {
+    // Three per row; a short last row sits centered, whatever the group count
+    // (Design 2026-12-22). px-0.5 on each tile gives the old gap-x-1, which a
+    // wrapping row of w-1/3 tiles cannot take as a gap without overflowing.
+    <div className="flex flex-wrap justify-center gap-y-2">
+      {badgeGroups().map((group) => {
         const got = group.ids.filter((id) => earned.has(id));
         const top = got[got.length - 1];
         const name = locale === "es" ? group.es : group.en;
         return (
           <div
             key={group.en}
-            className="flex flex-col items-center gap-0.5 text-center"
+            className="flex w-1/3 flex-col items-center gap-0.5 px-0.5 text-center"
             title={name}
           >
             <BadgeArt id={top ?? group.ids[0]} unlocked={top !== undefined} />
-            <span className="w-full break-words text-[12px] leading-tight text-mk-sub">
+            <span className="min-h-[2lh] w-full break-words text-[12px] leading-tight text-mk-sub">
               {name}
             </span>
             <span className="font-mono text-[12px] leading-none text-mk-sub">

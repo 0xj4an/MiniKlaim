@@ -4,6 +4,10 @@ import {
   BADGE_RULES,
   type BadgeStats as RuleStats,
 } from "@/lib/onchain/badgeRules";
+import { LEAGUE_PUBLIC_FROM } from "@/lib/league/publicGate";
+import { FREE_TRACK_FROM } from "@/lib/freeTrack/rules";
+import { CREW_PUBLIC_FROM } from "@/lib/crew/publicGate";
+import { crewBadgesLive } from "@/lib/onchain/crewBadgeGate";
 
 // Stats needed to evaluate which badges a player has unlocked. Both the owner
 // view (/me, UserStats) and the public profile (/p, PublicProfile) satisfy it.
@@ -33,6 +37,14 @@ export type BadgeStats = {
   /** Best checked run (B024), blocks and metres: badges 74-77, 89, 90, 92, 93. */
   bestCheckedRunHexes?: number;
   bestCheckedRunDistanceMeters?: number;
+  /** Top-3 league finishes in reviewed weeks (B066): badges 100-102. */
+  leaguePodiums?: number;
+  /** Free weekly track weeks completed and reviewed (B060): badges 95-99. */
+  freeWeeksCompleted?: number;
+  /** Crew (B019): badges 56-63. Absent or 0 while they are closed. */
+  countedRecruits?: number;
+  crewBlocks?: number;
+  crewMember?: number;
 };
 
 export type EvaluatedBadge = {
@@ -45,7 +57,14 @@ export type EvaluatedBadge = {
 // Display groups, each a ladder from easiest to hardest. Ids up to 55 are
 // contiguous per group (see lib/onchain/badges.ts); later ids slot into the
 // ladder they belong to.
-export const BADGE_GROUPS: { en: string; es: string; ids: number[] }[] = [
+const LEAGUE_BADGE_IDS = [100, 101, 102];
+const FREE_WEEK_BADGE_IDS = [95, 96, 97, 98, 99];
+const RECRUITER_BADGE_IDS = [56, 57, 58, 59];
+const CREW_BADGE_IDS = [63, 60, 61, 62];
+
+export type BadgeGroup = { en: string; es: string; ids: number[] };
+
+export const BADGE_GROUPS: BadgeGroup[] = [
   {
     en: "Territory",
     es: "Territorio",
@@ -73,7 +92,32 @@ export const BADGE_GROUPS: { en: string; es: string; ids: number[] }[] = [
   },
   { en: "Conquest", es: "Conquista", ids: [43, 85, 44, 45, 46, 47, 68, 79, 80] },
   { en: "Countries", es: "Países", ids: [48, 49, 50, 51, 52, 53, 54, 55] },
+  // Finishing the week's missions, its own ladder: not mixed with the league
+  // podiums, which reward placing (Design 2026-12-22).
+  { en: "Weekly challenges", es: "Retos semanales", ids: FREE_WEEK_BADGE_IDS },
+  { en: "Leagues", es: "Ligas", ids: LEAGUE_BADGE_IDS },
+  // Crew: friends counted, and the crew's blocks (member first). Two metrics,
+  // two ladders.
+  { en: "Recruiter", es: "Reclutador", ids: RECRUITER_BADGE_IDS },
+  { en: "Crew", es: "Crew", ids: CREW_BADGE_IDS },
 ];
+
+/**
+ * The groups to show now. Leagues stays hidden until the leagues open to
+ * everyone (LEAGUE_PUBLIC_FROM, 2027-01-04), like the league card, and the
+ * weekly challenges ladder until the first free week (FREE_TRACK_FROM,
+ * 2027-01-11).
+ */
+export function badgeGroups(now: Date = new Date()): BadgeGroup[] {
+  const t = now.getTime();
+  return BADGE_GROUPS.filter(
+    (g) =>
+      (g.ids !== LEAGUE_BADGE_IDS || t >= LEAGUE_PUBLIC_FROM.getTime()) &&
+      (g.ids !== FREE_WEEK_BADGE_IDS || t >= FREE_TRACK_FROM.getTime()) &&
+      ((g.ids !== RECRUITER_BADGE_IDS && g.ids !== CREW_BADGE_IDS) ||
+        (crewBadgesLive(now) && t >= CREW_PUBLIC_FROM.getTime())),
+  );
+}
 
 const RULE_BY_ID = new Map(
   BADGE_RULES.map(([key, metric, need]) => [
@@ -90,6 +134,7 @@ const RULE_BY_ID = new Map(
 export function evaluateBadges(
   s: BadgeStats,
   locale: "en" | "es",
+  now: Date = new Date(),
 ): EvaluatedBadge[] {
   const stats: RuleStats = {
     totalRuns: s.totalRuns,
@@ -105,8 +150,13 @@ export function evaluateBadges(
     bestWeekBigRunDays: s.bestWeekBigRunDays ?? 0,
     bestCheckedRunHexes: s.bestCheckedRunHexes ?? 0,
     bestCheckedRunDistance: s.bestCheckedRunDistanceMeters ?? 0,
+    leaguePodiums: s.leaguePodiums ?? 0,
+    freeWeeksCompleted: s.freeWeeksCompleted ?? 0,
+    countedRecruits: s.countedRecruits ?? 0,
+    crewBlocks: s.crewBlocks ?? 0,
+    crewMember: s.crewMember ?? 0,
   };
-  return BADGE_GROUPS.flatMap((g) => g.ids).map((onchainId) => {
+  return badgeGroups(now).flatMap((g) => g.ids).map((onchainId) => {
     const rule = RULE_BY_ID.get(onchainId);
     const unlocked = rule ? stats[rule.metric] >= rule.need : false;
     const c = badgeCopy(onchainId, locale);

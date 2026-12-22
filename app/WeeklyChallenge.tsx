@@ -10,6 +10,7 @@ import { useClaimTreasures } from "@/lib/drops/useClaimTreasures";
 import { formatPrize } from "@/lib/drops/format";
 import { ChallengeComeback } from "@/app/ChallengeComeback";
 import { PrizeClaim, type PrizeStatus } from "@/app/ChallengePrize";
+import { WinnerCrewOffer } from "@/app/CrewPieces";
 import { type FreeTrack, FreeTrackLine } from "@/app/FreeTrackLine";
 import { ChallengeReminder } from "@/app/ChallengeReminder";
 import { HexAlert, HexRing, Pips } from "@/app/Hex";
@@ -479,6 +480,7 @@ export function WeeklyChallenge() {
                     amount={prevPerWinner}
                     prize={prize}
                     onClaimed={load}
+                    after={<WinnerCrewOffer address={address} />}
                   />
                 </>
               ) : (
@@ -604,6 +606,7 @@ export function WeeklyChallenge() {
                 amount={perWinner}
                 prize={prize}
                 onClaimed={load}
+                after={<WinnerCrewOffer address={address} />}
               />
             </div>
           ) : closed ? (

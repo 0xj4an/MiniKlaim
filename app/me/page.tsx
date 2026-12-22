@@ -26,6 +26,7 @@ import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
 import { LinkWallet } from "@/app/LinkWallet";
 import { NftSection } from "@/app/me/NftSection";
 import { RewardsSection } from "@/app/me/RewardsSection";
+import { CrewSection } from "@/app/me/CrewSection";
 import { TreasuresSection } from "@/app/me/TreasuresSection";
 import {
   evaluateBadges,
@@ -229,6 +230,10 @@ export default function MePage() {
                   />
                   <TreasuresSection address={address ?? null} />
                   <RewardsSection address={address ?? null} />
+                  <CrewSection
+                    address={address ?? null}
+                    username={userInfo.user?.username ?? null}
+                  />
                 </>
               )}
 
@@ -783,7 +788,9 @@ function RunsList({
       </p>
       {visible.map((run) => {
         const start = new Date(run.startedAt);
-        const dateLabel = start.toLocaleString(undefined, {
+        // The app's language, not the phone's: ES chosen on an English
+        // phone read "Dec 22, 04:04 AM" (QA, PR 595).
+        const dateLabel = start.toLocaleString(locale, {
           month: "short",
           day: "numeric",
           hour: "2-digit",

@@ -267,6 +267,27 @@
       "when": 1797919758885,
       "tag": "0037_weekly_leagues",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797921721502,
+      "tag": "0038_free_track",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797921881470,
+      "tag": "0039_crew_weeks",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797923445339,
+      "tag": "0040_players_install_hash",
+      "breakpoints": true
     }
   ]
 }
