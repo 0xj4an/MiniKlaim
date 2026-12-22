@@ -1,4 +1,4 @@
--- B060 free weekly track (lib/freeTrack). New tables only. 0039: crew (B016) takes 0038.
+-- B060 free weekly track (lib/freeTrack). New tables only. Ships before crew (B016, 0039), Engineering Lead 2026-12-22.
 -- Reverse: DROP TABLE "free_track_completions"; DROP TABLE "free_track_weeks";
 CREATE TABLE "free_track_completions" (
 	"challenge_id" text NOT NULL,
