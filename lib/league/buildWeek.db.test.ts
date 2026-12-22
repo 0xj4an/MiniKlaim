@@ -216,8 +216,8 @@ describe.skipIf(!url)("weekly league build", () => {
 
   it("builds nothing before the first league week", async () => {
     const { ensureWeek } = await import("./buildWeek");
-    expect(await ensureWeek("2026-12-21")).toBe(false);
-    const rows = await client!`select 1 from league_weeks where week_start = '2026-12-21'`;
+    expect(await ensureWeek("2026-12-14")).toBe(false);
+    const rows = await client!`select 1 from league_weeks where week_start = '2026-12-14'`;
     expect(rows).toHaveLength(0);
   });
 });

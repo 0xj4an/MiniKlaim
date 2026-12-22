@@ -149,12 +149,12 @@ export function parseCrewBoard(body: unknown): CrewBoard {
 
 /**
  * When crews open to everyone: Backend's CREW_PUBLIC_FROM (B016 contract,
- * proposed 2027-01-04 00:00Z), kept equal here. Before it the API answers
+ * opened 2026-12-21 00:00Z by the owner), kept equal here. Before it the API answers
  * 404 to anyone but preview wallets, and the public invite page sends its
  * visitors to the player's profile instead (same ?ref=, so the referral
  * still counts). The page cannot know a preview wallet, so it uses the date.
  */
-export const CREW_PUBLIC_FROM = Date.parse("2027-01-04T00:00:00Z");
+export const CREW_PUBLIC_FROM = Date.parse("2026-12-21T00:00:00Z");
 
 export function crewsPublic(now: number): boolean {
   return now >= CREW_PUBLIC_FROM;

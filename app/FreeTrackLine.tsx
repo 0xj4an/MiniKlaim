@@ -8,7 +8,7 @@ import { useLocale } from "@/lib/i18n";
 /**
  * The free weekly track for this challenge week (B060), as GET
  * /api/challenges/current returns it under `player.free` (Onchain, #599).
- * Null for a week that does not count (before w54, or no missions).
+ * Null for a week that does not count (before w51, or no missions).
  */
 export type FreeTrack = {
   /** This week finished so far. Null: the runs or badges could not be read. */

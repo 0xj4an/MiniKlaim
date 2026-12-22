@@ -65,7 +65,7 @@ async function status() {
 
 async function build(id: string) {
   const c = await load(id);
-  if (!countsForFreeTrack(c)) throw new Error(`${id} is not a free week (before w54 or no missions)`);
+  if (!countsForFreeTrack(c)) throw new Error(`${id} is not a free week (before w51 or no missions)`);
   if (!readyToBuild(c, new Date())) {
     // Runs that ended before the close can still be uploading (QA, #599).
     throw new Error(`${id} builds ${FREE_TRACK_BUILD_GRACE_MS / 60_000} minutes after its close, not before`);

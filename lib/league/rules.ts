@@ -22,10 +22,15 @@ export const SINGLE_LEAGUE_BELOW = 40;
 export const VOLUME_WEEKS = 4;
 /** Places that win the badge and the guaranteed move up. */
 export const PODIUM = 3;
-/** The first week shown to players; earlier weeks are the team's dry run. */
-export const FIRST_REAL_WEEK = "2027-01-04";
-/** The first week built at all: the team's dry run. No league exists before it. */
-export const FIRST_LEAGUE_WEEK = "2026-12-28";
+/**
+ * The first week shown to players; earlier weeks are the team's dry run.
+ * Opened early by the owner on 2026-12-22 (was 2027-01-04, with a dry run
+ * from 2026-12-28): the week of 2026-12-21 is the first, built on its first
+ * read mid-week, and there is no dry run.
+ */
+export const FIRST_REAL_WEEK = "2026-12-21";
+/** The first week built at all. No league exists before it. */
+export const FIRST_LEAGUE_WEEK = "2026-12-21";
 
 const DAY_MS = 86_400_000;
 
