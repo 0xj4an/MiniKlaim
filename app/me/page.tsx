@@ -26,6 +26,7 @@ import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
 import { LinkWallet } from "@/app/LinkWallet";
 import { NftSection } from "@/app/me/NftSection";
 import { RewardsSection } from "@/app/me/RewardsSection";
+import { CrewSection } from "@/app/me/CrewSection";
 import { TreasuresSection } from "@/app/me/TreasuresSection";
 import {
   evaluateBadges,
@@ -229,6 +230,10 @@ export default function MePage() {
                   />
                   <TreasuresSection address={address ?? null} />
                   <RewardsSection address={address ?? null} />
+                  <CrewSection
+                    address={address ?? null}
+                    username={userInfo.user?.username ?? null}
+                  />
                 </>
               )}
 

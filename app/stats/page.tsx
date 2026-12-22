@@ -12,6 +12,7 @@ import { useLocale } from "@/lib/i18n";
 import { fixedNumber, groupNumber } from "@/lib/formatNumber";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { HistoryChart } from "@/app/stats/HistoryChart";
+import { TopCrews } from "@/app/stats/TopCrews";
 import type { MoveMode } from "@/lib/runs/moveMode";
 import { createLogger } from "@/lib/logger";
 
@@ -240,6 +241,8 @@ export default function StatsPage() {
               citiesByCountry={data.citiesByCountry}
             />
           )}
+
+          <TopCrews />
 
           <section className="flex flex-col gap-2 mk-flat p-3">
             <h3 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">

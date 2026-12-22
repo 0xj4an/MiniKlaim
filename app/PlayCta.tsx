@@ -17,10 +17,13 @@ export function PlayCta({
   className,
   playLabel,
   minipayLabel,
+  href = "/",
 }: {
   /** Which public page it sits on, for the tap event. */
-  page: "run" | "profile";
+  page: "run" | "profile" | "crew";
   className: string;
+  /** Where the button goes inside MiniPay. Home unless said. */
+  href?: string;
   playLabel: string;
   minipayLabel: string;
 }) {
@@ -42,7 +45,7 @@ export function PlayCta({
 
   if (inMiniPay || !here) {
     return (
-      <Link href="/" className={className} onClick={() => tapped("home")}>
+      <Link href={href} className={className} onClick={() => tapped("home")}>
         {playLabel}
       </Link>
     );

@@ -88,10 +88,24 @@ type EventMap = {
    * the page was opened from a link that carries a sharer.
    */
   share_cta_tapped: {
-    page: "run" | "profile";
+    page: "run" | "profile" | "crew";
     target: "minipay" | "home";
     ref: boolean;
   };
+  /** Crew v1 (B016): what the /me crew card showed. */
+  crew_card_shown: {
+    kind: "empty" | "crew" | "member";
+    under_review?: boolean;
+    invited?: number;
+  };
+  /** Invite (copy link) or Post on X, and where it was tapped. */
+  crew_invite_tapped: {
+    surface: "me" | "run_summary" | "challenge_win";
+    action: "copy" | "x";
+    method: "copied" | "intent" | "sheet" | "none";
+  };
+  /** The public Top crews board on /stats was drawn. */
+  crew_board_shown: { crews: number };
   /** The 29 Oct 2026 outage notice: how the player closed it. */
   recovery_notice_dismissed: { via: "cta" | "later" | "backdrop" };
   // Home-screen campaign banner. Both events carry the campaign so the next
