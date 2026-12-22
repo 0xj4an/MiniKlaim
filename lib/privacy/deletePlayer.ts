@@ -41,6 +41,7 @@ export type DeletionPlan = {
 
 export type DeletedTable =
   | "flight_snapshots"
+  | "free_track_completions"
   | "hex_losses"
   | "hex_actions"
   | "hexes"
@@ -97,6 +98,10 @@ async function plan(sql: Sql, address: string): Promise<DeletionPlan> {
   const remove: Record<DeletedTable, number> = {
     flight_snapshots: await count(sql`SELECT count(*) AS n FROM flight_snapshots
           WHERE run_id IN (SELECT id FROM runs WHERE lower(user_address) = ANY(${a}))`,
+    ),
+    free_track_completions: await count(
+      sql`SELECT count(*) AS n FROM free_track_completions
+          WHERE player_key = ANY(${playerId ? [...a, playerId] : a})`,
     ),
     hex_losses: await count(sql`SELECT count(*) AS n FROM hex_losses WHERE lower(victim) = ANY(${a}) OR lower(actor) = ANY(${a})`,
     ),
@@ -167,6 +172,9 @@ export async function deletePlayer(
     deleted.flight_snapshots = (
       await t`DELETE FROM flight_snapshots
               WHERE run_id IN (SELECT id FROM runs WHERE lower(user_address) = ANY(${a}))`
+    ).count;
+    deleted.free_track_completions = (
+      await t`DELETE FROM free_track_completions WHERE player_key = ANY(${p.playerId ? [...a, p.playerId] : a})`
     ).count;
     deleted.hex_losses = (
       await t`DELETE FROM hex_losses WHERE lower(victim) = ANY(${a}) OR lower(actor) = ANY(${a})`

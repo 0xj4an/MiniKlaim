@@ -187,6 +187,12 @@ export const BADGE_IDS = {
   typhoon: BigInt(92),
   cataclysm: BigInt(93),
   stroll: BigInt(94),
+  // B060 free weekly track: reviewed weeks completed (1/4/12/26/52).
+  challenger: BigInt(95),
+  contender: BigInt(96),
+  champion: BigInt(97),
+  hallOfFame: BigInt(98),
+  immortal: BigInt(99),
   // Weekly leagues (B066): top-3 finishes in reviewed league weeks.
   leaguePodium: BigInt(100),
   leaguePodium5: BigInt(101),

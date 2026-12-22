@@ -267,6 +267,13 @@
       "when": 1797919758885,
       "tag": "0037_weekly_leagues",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797921721502,
+      "tag": "0039_free_track",
+      "breakpoints": true
     }
   ]
 }

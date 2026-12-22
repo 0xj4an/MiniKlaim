@@ -20,7 +20,9 @@ import {
   dropTokenByAddress,
 } from "@/lib/drops/config";
 import { missionRunsOf } from "@/lib/challenges/missionRuns";
-import { missionProgress, missionsReachable, parseMissions } from "@/lib/challenges/missions";
+import { missionProgress, missionsDone, missionsReachable, parseMissions } from "@/lib/challenges/missions";
+import { completedWeek, countsForFreeTrack, nextFreeTier } from "@/lib/freeTrack/rules";
+import { freeWeeksOf } from "@/lib/freeTrack/store";
 import { playerTimeZone } from "@/lib/challenges/timeZone";
 import { createLogger } from "@/lib/logger";
 import {
@@ -177,6 +179,22 @@ export async function GET(request: Request) {
         // Where the prize of this challenge stands, so the card can claim it
         // without a trip to the profile. Null: still open, or not a winner.
         prize: wonHere ? await prizeState(c.dropId, [address]) : null,
+        // B060 free weekly track, null for a week that does not count for it
+        // (before w54, or no missions). weekDone: this week finished so far
+        // (null when the runs or, for a week with badges, the chain could not
+        // be read). weeksCompleted: reviewed weeks, what badges 95-99 read;
+        // awaitingReview: built weeks T&S has not signed off yet.
+        free: countsForFreeTrack(c)
+          ? {
+              weekDone:
+                missionRuns && (heldRead !== null || c.badgeIds.length === 0)
+                  ? completedWeek(missionsDone(missions, missionRuns), c.badgeIds, new Set(held))
+                  : null,
+              weeksCompleted: stats ? stats.freeWeeksCompleted : null,
+              awaitingReview: await freeWeeksOf(db, linked, false).catch(() => null),
+              next: stats ? nextFreeTier(stats.freeWeeksCompleted) : null,
+            }
+          : null,
         held: heldHere,
         heldKnown: heldRead !== null,
         claimable,

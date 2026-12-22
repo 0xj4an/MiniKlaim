@@ -532,6 +532,42 @@ export const challengeEntries = pgTable(
 export type Challenge = typeof challenges.$inferSelect;
 export type ChallengeEntry = typeof challengeEntries.$inferSelect;
 
+/**
+ * B060 free weekly track: one row per challenge week built after its close
+ * (lib/freeTrack/store.ts). Completions count for badges 95-99 only once
+ * `reviewed_at` is set by scripts/free-track.ts review, after Trust and
+ * Safety signed the week off.
+ */
+export const freeTrackWeeks = pgTable("free_track_weeks", {
+  challengeId: text("challenge_id")
+    .primaryKey()
+    .references(() => challenges.id),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
+  completers: integer("completers").notNull(),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+});
+
+/**
+ * Who finished a free week: the player id when linked, else the wallet.
+ * `excluded` is set at review for a player Trust and Safety left out.
+ */
+export const freeTrackCompletions = pgTable(
+  "free_track_completions",
+  {
+    challengeId: text("challenge_id")
+      .notNull()
+      .references(() => freeTrackWeeks.challengeId),
+    playerKey: text("player_key").notNull(),
+    wallets: text("wallets").array().notNull(),
+    excluded: boolean("excluded").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.challengeId, t.playerKey] }),
+    index("free_track_completions_player_idx").on(t.playerKey),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Run = typeof runs.$inferSelect;

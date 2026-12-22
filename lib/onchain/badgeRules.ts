@@ -32,6 +32,11 @@ export type BadgeStats = {
    * (leaguePodiums in lib/league/read.ts): badges 100-102.
    */
   leaguePodiums: number;
+  /**
+   * Free weekly track weeks completed and reviewed by Trust and Safety, once
+   * per week across linked wallets (lib/freeTrack/store.ts): badges 95-99.
+   */
+  freeWeeksCompleted: number;
 };
 
 type Metric = keyof BadgeStats;
@@ -163,6 +168,12 @@ export const BADGE_RULES: ReadonlyArray<
   ["leaguePodium", "leaguePodiums", 1],
   ["leaguePodium5", "leaguePodiums", 5],
   ["leaguePodium20", "leaguePodiums", 20],
+  // B060 free weekly track: weeks completed.
+  ["challenger", "freeWeeksCompleted", 1],
+  ["contender", "freeWeeksCompleted", 4],
+  ["champion", "freeWeeksCompleted", 12],
+  ["hallOfFame", "freeWeeksCompleted", 26],
+  ["immortal", "freeWeeksCompleted", 52],
 ];
 
 /** Badge IDs these stats qualify for. */
