@@ -20,6 +20,8 @@ import {
   mapRenderStarted,
 } from "@/lib/map/mapTelemetry";
 import { useMapStyle } from "@/lib/map/useMapStyle";
+import { applyBasemapTheme } from "@/lib/map/basemapTheme";
+import { useTheme } from "@/lib/theme";
 import { useMapTier } from "@/lib/map/useMapTier";
 import { useMaplibre } from "@/lib/map/useMaplibre";
 import { zoomForSpan, type LngLat } from "@/lib/map/mercator";
@@ -182,6 +184,13 @@ export function WorldMap({
   const gl = useMaplibre(mapTier);
   // Only the MapLibre branch waits on this; the grid draws no basemap.
   const mapStyle = useMapStyle();
+  // Tu > Ajustes theme: repaint the basemap on change, without a rebuild.
+  const { resolved: theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  useEffect(() => {
+    if (mapRef.current) applyBasemapTheme(mapRef.current, theme);
+  }, [theme]);
   const glRef = useRef<ReturnType<typeof useMaplibre>>(null);
   glRef.current = gl;
 
@@ -620,6 +629,7 @@ export function WorldMap({
       if (rowsRef.current.length > 0) paintRef.current(map);
     });
     map.on("load", () => {
+      applyBasemapTheme(map, themeRef.current);
       if (cancelled) return;
       foldAttributionLater(map);
       const now =

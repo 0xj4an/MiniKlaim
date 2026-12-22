@@ -1,6 +1,7 @@
 "use client";
 
 import { withRef, withSrc } from "@/lib/client/ref";
+import { ThemeSettings } from "./ThemeSettings";
 import Link from "next/link";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { BadgeGroups } from "@/app/BadgeGroups";
@@ -277,6 +278,8 @@ export default function MePage() {
               )}
             </>
           )}
+
+          {(naming || statsReady) && <ThemeSettings />}
 
           {!isMiniPay && (naming || statsReady) && (
             <button

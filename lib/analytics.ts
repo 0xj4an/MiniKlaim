@@ -620,6 +620,11 @@ type EventMap = {
 
   // Misc.
   locale_toggled: { from: "en" | "es"; to: "en" | "es" };
+  /** Tu > Ajustes > Apariencia. */
+  theme_changed: {
+    from: "auto" | "light" | "dark";
+    to: "auto" | "light" | "dark";
+  };
   share_button_pressed: {
     surface: "run_summary" | "profile";
     channel?: "x" | "facebook" | "instagram";
@@ -769,7 +774,17 @@ export function syncClientContext(): void {
   posthog.register({
     wallet_host: clientWalletHost(),
     pathname: window.location.pathname,
+    ...(themeResolved ? { theme_resolved: themeResolved } : {}),
   });
+}
+
+// The theme the player sees (light or dark), as a super property so every
+// event says who plays dark. Kept here until analytics initializes.
+let themeResolved: "light" | "dark" | null = null;
+
+export function setThemeSuperProperty(theme: "light" | "dark"): void {
+  themeResolved = theme;
+  if (initialized) posthog.register({ theme_resolved: theme });
 }
 
 /**

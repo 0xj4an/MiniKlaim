@@ -1,6 +1,7 @@
 import type { ClaimedHexFeatureCollection } from "@/lib/map/hex";
 import {
   BLOCK_EDGE,
+  BLOCK_EDGE_DARK,
   HEX_COLORS,
   LEVEL_DARK,
   OTHERS_FILL,
@@ -187,7 +188,9 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
     // so it does not rest on telling green from orange.
     ctx.strokeStyle =
       (props.isMine || props.isRun) && !props.isReinforced
-        ? BLOCK_EDGE
+        ? theme === "dark"
+          ? BLOCK_EDGE_DARK
+          : BLOCK_EDGE
         : fillFor(props);
     ctx.lineWidth = props.isReinforced
       ? 3

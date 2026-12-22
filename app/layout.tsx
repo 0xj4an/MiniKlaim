@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import localFont from "next/font/local";
 import { cookieToInitialState } from "wagmi";
 import "./globals.css";
@@ -11,6 +11,7 @@ import { RefCapture } from "./RefCapture";
 import { LogoMark } from "./Logo";
 import { serverT } from "@/lib/i18nServer";
 import { MAINTENANCE } from "@/lib/maintenance";
+import { THEME_COLOR, THEME_COOKIE, themeHeadScript } from "@/lib/themeShared";
 
 // The game's type: Barlow, drawn from road signs and licence plates, for a
 // game played on streets. Three files, latin only, served from the app
@@ -82,8 +83,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#F2541B",
-  colorScheme: "light",
+  // Brand orange in light, the dark background in dark. A forced pick in
+  // Tu > Ajustes repaints both tags (lib/theme).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
+  ],
   viewportFit: "cover",
 };
 
@@ -96,11 +101,28 @@ export default async function RootLayout({
     wagmiConfig,
     (await headers()).get("cookie"),
   );
+  // A forced theme is known on the server, so the page arrives in it. In
+  // auto the head script resolves the phone setting before paint, and the
+  // tokens' prefers-color-scheme rules cover a page without script.
+  const themePick = (await cookies()).get(THEME_COOKIE)?.value;
+  const serverTheme =
+    themePick === "light" || themePick === "dark" ? themePick : undefined;
+  const head = (
+    <head>
+      <script dangerouslySetInnerHTML={{ __html: themeHeadScript }} />
+    </head>
+  );
 
   if (MAINTENANCE) {
     const { t } = await serverT();
     return (
-      <html lang="en" className={FONTS} style={{ colorScheme: "light" }}>
+      <html
+        lang="en"
+        className={`${FONTS} bg-mk-bg`}
+        data-theme={serverTheme}
+        suppressHydrationWarning
+      >
+        {head}
         <body className="bg-mk-bg text-mk-text">
           <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
             <LogoMark size={72} />
@@ -117,7 +139,13 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang="en" className={FONTS} style={{ colorScheme: "light" }}>
+    <html
+        lang="en"
+        className={`${FONTS} bg-mk-bg`}
+        data-theme={serverTheme}
+        suppressHydrationWarning
+      >
+        {head}
       <body className="bg-mk-bg text-mk-text">
         <Providers initialState={initialState}>
           <FarcasterReady />
