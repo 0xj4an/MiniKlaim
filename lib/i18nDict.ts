@@ -63,11 +63,14 @@ export const dictionaries = {
     "home.env.telegram.h": "Open in your browser",
     "home.env.telegram.body":
       "MiniKlaim needs a wallet. Telegram's built-in browser can't run wallets.",
-    "home.env.telegram.copy": "📋 Copy link",
-    "home.env.telegram.copied": "✅ Copied",
+    "home.env.telegram.copy": "Copy link",
+    "home.env.telegram.copied": "Copied",
+    "home.env.desktop.h": "Play on your phone",
+    "home.env.desktop.body":
+      "MiniKlaim captures the blocks you walk, ride or drive through, so it runs on a phone: inside MiniPay or a mobile wallet's browser.",
     "home.env.noWallet.h": "Open in your wallet",
     "home.env.noWallet.body":
-      "Mobile browsers don't expose your wallet. Tap below to open MiniKlaim inside MetaMask. Other wallets: paste this URL in their built-in browser.",
+      "This browser has no wallet. Open MiniKlaim inside MetaMask, or paste this link in your wallet's browser.",
     "home.env.noWallet.openMm": "Open in MetaMask",
     "home.env.noWallet.installMm": "Don't have one? Install MetaMask",
     "home.env.noWallet.minipay":
@@ -711,6 +714,9 @@ export const dictionaries = {
     "pendingClaim.cta": "Claim now",
     "pendingClaim.pending": "Confirming...",
     "pendingClaim.later": "Dismiss",
+    "claim.deferred": "Minting tomorrow, your blocks are safe.",
+    "claim.deferred.body": "The free claims for today are used up. These blocks are already yours; nothing to do.",
+    "claim.deferred.ok": "OK",
     "pendingClaim.error": "Could not claim. Please try again.",
     "pendingClaim.errorRetry": "Failed 3 times. Auto-cleared.",
     "pendingClaim.total": "{runs} routes · {blocks} blocks waiting",
@@ -830,6 +836,8 @@ export const dictionaries = {
     "stats.history.max": "max",
     "stats.history.failed": "Could not load the history.",
     "stats.history.retry": "Try again",
+    "stats.failed.title": "Stats did not load",
+    "stats.failed.body": "Your game is fine; only this page failed. Try again in a minute.",
     "stats.history.empty": "Not enough days yet to draw a line.",
     "stats.history.today": "today, still counting",
     "stats.history.day": "Day",
@@ -1044,11 +1052,14 @@ export const dictionaries = {
     "home.env.telegram.h": "Abre desde tu navegador",
     "home.env.telegram.body":
       "MiniKlaim necesita una wallet. El navegador de Telegram no las soporta.",
-    "home.env.telegram.copy": "📋 Copiar enlace",
-    "home.env.telegram.copied": "✅ Copiado",
+    "home.env.telegram.copy": "Copiar enlace",
+    "home.env.telegram.copied": "Copiado",
+    "home.env.desktop.h": "Juega desde tu celular",
+    "home.env.desktop.body":
+      "MiniKlaim captura las cuadras por donde caminas, pedaleas o manejas, así que funciona en el celular: dentro de MiniPay o del navegador de una wallet móvil.",
     "home.env.noWallet.h": "Abre desde tu wallet",
     "home.env.noWallet.body":
-      "Los navegadores móviles no exponen tu wallet. Toca abajo para abrir MiniKlaim dentro de MetaMask. Otras wallets: pega el URL en su navegador integrado.",
+      "Este navegador no tiene wallet. Abre MiniKlaim dentro de MetaMask o pega este enlace en el navegador de tu wallet.",
     "home.env.noWallet.openMm": "Abrir en MetaMask",
     "home.env.noWallet.installMm": "¿No tienes una? Instala MetaMask",
     "home.env.noWallet.minipay":
@@ -1696,6 +1707,9 @@ export const dictionaries = {
     "pendingClaim.cta": "Reclamar",
     "pendingClaim.pending": "Confirmando...",
     "pendingClaim.later": "Después",
+    "claim.deferred": "Se mintea mañana, tus cuadras están a salvo.",
+    "claim.deferred.body": "Los reclamos gratis de hoy ya se usaron. Estas cuadras ya son tuyas; no tienes que hacer nada.",
+    "claim.deferred.ok": "Listo",
     "pendingClaim.error": "No se pudo reclamar. Intenta de nuevo.",
     "pendingClaim.total": "{runs} rutas, {blocks} cuadras pendientes",
     "support.subject": "Soporte MiniKlaim",
@@ -1815,6 +1829,8 @@ export const dictionaries = {
     "stats.history.max": "máx",
     "stats.history.failed": "No se pudo cargar el historial.",
     "stats.history.retry": "Reintentar",
+    "stats.failed.title": "Las estadísticas no cargaron",
+    "stats.failed.body": "Tu juego está bien; solo falló esta página. Intenta de nuevo en un minuto.",
     "stats.history.empty": "Todavía no hay suficientes días para la gráfica.",
     "stats.history.today": "hoy, aún contando",
     "stats.history.day": "Día",
