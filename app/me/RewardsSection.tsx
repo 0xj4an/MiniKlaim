@@ -115,18 +115,18 @@ export function RewardsSection({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-orange-200 bg-orange-50 px-4 py-3 text-sm">
-      <p className="text-center text-xs font-semibold text-orange-800">
+    <div className="flex flex-col gap-2 rounded-md border border-mk-line bg-mk-me-tint px-4 py-3 text-sm">
+      <p className="text-center text-xs font-semibold text-mk-orange-text">
         {t("me.rewards.header")}
       </p>
 
       {reason === "loading" && (
-        <p className="text-center text-xs text-zinc-500">...</p>
+        <p className="text-center text-xs text-mk-sub">...</p>
       )}
 
       {reason === "ready" && pending && pending.count > 0 && (
         <>
-          <p className="text-center text-sm text-zinc-800">
+          <p className="text-center text-sm text-mk-text">
             {t("me.rewards.pending")
               .replace("{amount}", formatUsdm(pending.amountWei))
               .replace("{count}", String(pending.count))}{" "}
@@ -147,25 +147,25 @@ export function RewardsSection({
       )}
 
       {reason === "none" && (
-        <p className="text-center text-xs text-zinc-500">
+        <p className="text-center text-xs text-mk-sub">
           {t("me.rewards.noPending")}
         </p>
       )}
 
       {reason === "pool-too-low" && (
-        <p className="text-center text-xs text-zinc-500">
+        <p className="text-center text-xs text-mk-sub">
           {t("me.rewards.poolLow")}
         </p>
       )}
 
       {state === "linked" && lastClaim && (
-        <p className="text-center text-xs text-green-700">
+        <p className="text-center text-xs text-mk-guard-text">
           {t("me.rewards.claimed").replace("{amount}", formatUsdm(lastClaim))}
         </p>
       )}
 
       {state === "error" && (
-        <p className="text-center text-xs text-red-600">
+        <p className="text-center text-xs text-mk-danger">
           {t("me.rewards.error")}
         </p>
       )}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CloseButton } from "@/app/CloseButton";
+import { Icon } from "@/app/Icon";
 import { track } from "@/lib/analytics";
 import { useLocale } from "@/lib/i18n";
 import { HEX_COLORS, LEVEL_DARK } from "@/lib/map/hexColors";
@@ -19,7 +20,14 @@ const SEEN_KEY = "run_legend_seen";
  *
  * Lives behind the "?" button, which shows a dot until first opened.
  */
-export function MapLegend({ strength }: { strength: boolean }) {
+export function MapLegend({
+  strength,
+  aboveCompass,
+}: {
+  strength: boolean;
+  /** The compass sits under it (MapLibre tiers); on the grid it does not. */
+  aboveCompass: boolean;
+}) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
 
@@ -48,7 +56,7 @@ export function MapLegend({ strength }: { strength: boolean }) {
   const swatch = (color: string, extra = "") => (
     <span
       aria-hidden
-      className={`inline-block h-5 w-5 shrink-0 rounded-md border border-black/10 ${extra}`}
+      className={`inline-block h-5 w-5 shrink-0 rounded-md border border-mk-line ${extra}`}
       style={{ backgroundColor: color }}
     />
   );
@@ -62,13 +70,18 @@ export function MapLegend({ strength }: { strength: boolean }) {
           track("run_legend_opened", { auto: false });
         }}
         aria-label={t("run.legend.open")}
-        className="mk-tile absolute top-1/3 right-3 z-10 flex h-11 w-11 items-center justify-center text-lg font-bold text-zinc-800"
+        className="mk-tile absolute right-3 z-10 flex h-11 w-11 items-center justify-center text-mk-text"
+        // The right column before a run: center at 18.5 rem, compass one
+        // button (2.75 rem) and a 0.5 rem gap above it, then this.
+        style={{
+          bottom: `calc(env(safe-area-inset-bottom) + ${aboveCompass ? 25 : 21.75}rem)`,
+        }}
       >
-        ?
+        <Icon name="help" className="h-6 w-6" />
         {unseen && (
           <span
             aria-hidden
-            className="absolute top-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-orange-600"
+            className="absolute top-0 right-0 h-3 w-3 rounded-full border-2 border-mk-surface bg-mk-orange"
           />
         )}
       </button>
@@ -81,20 +94,20 @@ export function MapLegend({ strength }: { strength: boolean }) {
           onClick={close}
         >
           <div
-            className="max-h-[85%] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white px-4 pt-5 pb-6 shadow-xl"
+            className="max-h-[85%] w-full max-w-md overflow-y-auto rounded-t-3xl bg-mk-surface px-4 pt-5 pb-6 shadow-xl"
             style={{
               paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
-              <h2 className="mk-title text-2xl text-zinc-900">
+              <h2 className="mk-title text-2xl text-mk-text">
                 {t("run.legend.title")}
               </h2>
               <CloseButton onClick={close} className="h-7 w-7 shrink-0" />
             </div>
 
-            <ul className="mt-4 space-y-3 text-[13px] leading-snug text-zinc-700">
+            <ul className="mt-4 space-y-3 text-[13px] leading-snug text-mk-sub">
               <li className="flex items-center gap-3">
                 {swatch(HEX_COLORS.run)}
                 <span>{t("run.legend.run")}</span>
@@ -119,7 +132,7 @@ export function MapLegend({ strength }: { strength: boolean }) {
                     <span
                       key={color}
                       className="flex h-6 w-6 items-center justify-center rounded-md text-[12px] font-bold text-white"
-                      style={{ backgroundColor: color }}
+                      style={{ backgroundColor: `var(--mk-top-${i + 1})` }}
                     >
                       {i + 1}
                     </span>
@@ -139,7 +152,7 @@ export function MapLegend({ strength }: { strength: boolean }) {
                   <li className="flex items-center gap-3">
                     <span
                       aria-hidden
-                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-zinc-500 text-[12px] font-bold text-white"
+                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-mk-line text-[12px] font-bold text-mk-sub"
                     >
                       ×3
                     </span>
@@ -148,14 +161,14 @@ export function MapLegend({ strength }: { strength: boolean }) {
                   <li className="flex items-center gap-3">
                     <span
                       aria-hidden
-                      className="inline-block h-5 w-5 shrink-0 rounded-md border-2 border-zinc-900 bg-zinc-300"
+                      className="inline-block h-5 w-5 shrink-0 rounded-md border-2 border-mk-edge bg-mk-line"
                     />
                     <span>{t("run.legend.hit")}</span>
                   </li>
                   <li className="flex items-center gap-3">
                     <span
                       aria-hidden
-                      className="inline-block h-5 w-5 shrink-0 rounded-md border-2 border-dashed border-zinc-500 bg-zinc-200"
+                      className="inline-block h-5 w-5 shrink-0 rounded-md border-2 border-dashed border-mk-edge bg-mk-well"
                     />
                     <span>{t("run.legend.used")}</span>
                   </li>
@@ -163,10 +176,10 @@ export function MapLegend({ strength }: { strength: boolean }) {
               )}
             </ul>
 
-            <h3 className="mt-5 text-sm font-semibold text-zinc-900">
+            <h3 className="mt-5 text-sm font-semibold text-mk-text">
               {t("run.legend.rules")}
             </h3>
-            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-[13px] leading-snug text-zinc-700">
+            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-[13px] leading-snug text-mk-sub">
               <li>{t("run.legend.rule.move")}</li>
               {strength && (
                 <>

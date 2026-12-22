@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { withRef } from "@/lib/client/ref";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -11,10 +12,9 @@ import { formatSpeed } from "@/lib/map/geo";
 import {
   type MoveMode,
   moveMode,
-  moveModeIcon,
   moveModeLabelKey,
 } from "@/lib/runs/moveMode";
-import { HexDot } from "@/app/Hex";
+import { BadgeArt } from "@/app/BadgeGroups";
 import { groupNumber } from "@/lib/formatNumber";
 import { shareTo } from "@/lib/client/share";
 import { badgeCopy } from "@/lib/onchain/badgeArt";
@@ -266,13 +266,13 @@ export function RunSummaryModal({
           browser has it: vh counts the space behind MiniPay's own bars. */}
       <div
         data-claim-sheet="finish"
-        className="sheet-up relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white text-left shadow-2xl sm:rounded-3xl"
+        className="sheet-up relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-mk-surface text-left shadow-2xl sm:rounded-3xl"
         style={{ maxHeight: "90dvh" }}
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={onClose}
-          className="absolute top-1 right-1 z-10 flex h-11 w-11 items-center justify-center rounded-full text-zinc-500"
+          className="absolute top-1 right-1 z-10 flex h-11 w-11 items-center justify-center rounded-full text-mk-sub"
           aria-label="Close"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -281,26 +281,32 @@ export function RunSummaryModal({
           </svg>
         </button>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-1.5">
-        {/* The count is the sheet's title. A run with no new blocks has
-            none, so it gets the plain one. */}
-        {summary.hexesClaimed === 0 && (
-          <p className="mk-title pr-9 text-2xl text-zinc-900">
+        {/* Title row, the run's mode at its right (left of the close). */}
+        <div className="flex items-center justify-between gap-2 pr-10">
+          <p className="mk-title text-[1.75rem] leading-none text-mk-text">
             {t("run.summary.header")}
           </p>
-        )}
+          {mode && (
+            <Icon
+              name={mode}
+              title={t(moveModeLabelKey(mode))}
+              className="h-6 w-6 text-mk-sub"
+            />
+          )}
+        </div>
         {summary.hexesClaimed > 0 && (
-          <div className="relative flex flex-wrap items-baseline gap-x-2 pr-8 text-mine">
+          <div className="relative mt-2 flex flex-col">
             {phase === "done" && (
               <ClaimBurst count={summary.hexesClaimed} />
             )}
             <span
-              className={`mk-num text-[3.5rem] leading-[0.9] ${
+              className={`mk-num text-[4rem] leading-[0.9] text-mk-orange-text ${
                 phase === "done" ? "claim-count" : ""
               }`}
             >
               {groupNumber(summary.hexesClaimed, locale)}
             </span>
-            <span className="mk-title text-2xl">
+            <span className="mt-1 text-[15px] leading-tight text-mk-sub">
               {t(
                 summary.hexesClaimed === 1
                   ? "run.summary.yours.one"
@@ -318,33 +324,39 @@ export function RunSummaryModal({
           reinforcedLevels={summary.reinforcedLevels}
           attackedLevels={summary.attackedLevels}
         />
-        {/* The run's own facts sit with its result, on one line: as three
-            boxes they cost the sheet a fifth of a small phone. */}
-        <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[13px] leading-tight text-zinc-500">
-          <span className="mk-num text-[1.0625rem] text-zinc-900">
-            {timeLabel}
-          </span>
-          <span className="mk-num text-[1.0625rem] text-zinc-900">
-            {distLabel}
-          </span>
-          <span>{speedLabel}</span>
-          {mode && (
-            <span>
-              {moveModeIcon(mode)} {t(moveModeLabelKey(mode))}
-            </span>
-          )}
-        </p>
+        {/* The run's own facts: three equal wells, 64 tall. */}
+        <div className="mt-2.5 grid grid-cols-3 gap-2">
+          {(
+            [
+              [timeLabel, t("run.summary.time")],
+              [distLabel, t("stats.runs.distance")],
+              [speedLabel.replace(" km/h", ""), "km/h"],
+            ] as const
+          ).map(([value, label]) => (
+            <div
+              key={label}
+              className="mk-well flex h-16 flex-col items-center justify-center px-1"
+            >
+              <span className="mk-num text-xl leading-none text-mk-text">
+                {value}
+              </span>
+              <span className="mt-1 text-[12px] leading-none text-mk-sub">
+                {label}
+              </span>
+            </div>
+          ))}
+        </div>
         {summary.hexesClaimed === 0 && previewReady && !hasBadges && (
           // A run that only reinforced, or only passed blocks already used
           // today, ends with no claim step, and players wrote in asking how
           // to claim (support, 12 Nov 2026). Say there is nothing to claim.
-          <p className="mt-2 text-[15px] leading-snug text-zinc-700">
+          <p className="mt-2 text-[15px] leading-snug text-mk-sub">
             {emptyReason === null || reinforced > 0 || damaged > 0
               ? t("run.summary.nothingNew")
               : t(`run.summary.empty.${emptyReason}`)}
           </p>
         )}
-        <div className="mt-2.5 border-t border-zinc-200">
+        <div className="mt-2.5 border-t border-mk-line">
         <StreakNote
           address={address}
           countedThisRun={
@@ -359,7 +371,7 @@ export function RunSummaryModal({
         </div>
         {hasBadges && (
           // A bare "Ultra - Run 500 km total" row did not say what it was.
-          <p className="mt-3 text-sm font-semibold text-orange-700">
+          <p className="mt-3 text-sm font-semibold text-mk-orange-text">
             {t(
               badgeIds?.length === 1
                 ? "run.summary.badgeEarned"
@@ -368,11 +380,12 @@ export function RunSummaryModal({
           </p>
         )}
         {hasBadges && (
-          <ul className="mt-1.5 border-t border-zinc-200">
-            {badgeIds?.map((id, index) => (
+          // The art at 56 with its name, three at most, then "+N".
+          <ul className="mt-1.5 flex items-start gap-3">
+            {badgeIds?.slice(0, 3).map((id, index) => (
               <li
                 key={id}
-                className={`flex items-center gap-2.5 border-b border-zinc-200 py-2.5 ${
+                className={`flex w-[4.5rem] flex-col items-center gap-1 text-center ${
                   phase === "done" ? "claim-badge" : ""
                 }`}
                 style={
@@ -381,32 +394,30 @@ export function RunSummaryModal({
                     : undefined
                 }
               >
-                <HexDot className="h-5 w-[18px] shrink-0 text-mine" />
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-[15px] leading-tight font-semibold text-zinc-900">
-                    {badgeCopy(id, locale).name}
-                  </span>
-                  {badgeCopy(id, locale).description && (
-                    <span className="text-[13px] leading-tight text-zinc-500">
-                      {badgeCopy(id, locale).description}
-                    </span>
-                  )}
+                <BadgeArt id={id} unlocked size={56} />
+                <span className="text-[12px] leading-tight font-semibold text-mk-text">
+                  {badgeCopy(id, locale).name}
                 </span>
               </li>
             ))}
+            {(badgeIds?.length ?? 0) > 3 && (
+              <li className="flex h-14 items-center text-[15px] font-semibold text-mk-sub">
+                +{(badgeIds?.length ?? 0) - 3}
+              </li>
+            )}
           </ul>
         )}
         {(summary.hexesClaimed > 0 || hasBadges) && (
           <p
             className={`mt-2.5 flex items-center gap-1.5 text-[13px] leading-tight ${
-              phase === "error" ? "text-red-600" : "text-zinc-500"
+              phase === "error" ? "text-mk-danger" : "text-mk-sub"
             }`}
           >
             {phase === "done" && (
               <svg
                 aria-hidden
                 viewBox="0 0 24 24"
-                className="h-4 w-4 shrink-0 text-emerald-600"
+                className="h-4 w-4 shrink-0 text-mk-guard-text"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2.6"
@@ -427,8 +438,8 @@ export function RunSummaryModal({
             // answers. As a paragraph over two buttons it was the tallest
             // thing on the sheet.
             <div className="mk-well mt-2.5 flex items-center gap-2 py-2 pr-1 pl-3">
-              <p className="min-w-0 flex-1 text-[13px] leading-tight text-zinc-600">
-                <span className="block text-sm font-semibold text-zinc-900">
+              <p className="min-w-0 flex-1 text-[13px] leading-tight text-mk-sub">
+                <span className="block text-sm font-semibold text-mk-text">
                   {t("run.summary.nftTitle").replace(
                     "{count}",
                     groupNumber(tokenStatus.recorded, locale),
@@ -495,7 +506,7 @@ export function RunSummaryModal({
               <button
                 type="button"
                 aria-label={t("run.summary.nftLater")}
-                className="flex h-11 w-9 shrink-0 items-center justify-center text-zinc-500"
+                className="flex h-11 w-9 shrink-0 items-center justify-center text-mk-sub"
                 onClick={() => {
                   track("run_summary_nft_skipped", {
                     pending: tokenStatus.recorded,
@@ -524,7 +535,7 @@ export function RunSummaryModal({
         {phase === "done" && !nftDismissed && tokenStatus?.enabled && (
           <>
             {mintState === "done" && lastMinted > 0 && (
-              <p role="status" className="mt-1.5 text-[13px] leading-tight text-green-700">
+              <p role="status" className="mt-1.5 text-[13px] leading-tight text-mk-guard-text">
                 {t("me.nfts.done").replace(
                   "{count}",
                   groupNumber(lastMinted, locale),
@@ -532,7 +543,7 @@ export function RunSummaryModal({
               </p>
             )}
             {mintState === "no_fee" && (
-              <div role="status" className="mt-1.5 text-[13px] leading-tight text-red-600">
+              <div role="status" className="mt-1.5 text-[13px] leading-tight text-mk-danger">
                 <p>{t("me.nfts.noFee")}</p>
                 {mintAffordable !== null && (
                   <button
@@ -556,19 +567,19 @@ export function RunSummaryModal({
               </div>
             )}
             {mintState === "refused" && (
-              <p role="status" className="mt-1.5 text-[13px] leading-tight text-amber-700">
+              <p role="status" className="mt-1.5 text-[13px] leading-tight text-mk-warn-text">
                 {t("me.nfts.refused")}
               </p>
             )}
             {mintState === "error" && (
-              <p role="status" className="mt-1.5 text-[13px] leading-tight text-red-600">
+              <p role="status" className="mt-1.5 text-[13px] leading-tight text-mk-danger">
                 {t("me.nfts.error")}
               </p>
             )}
           </>
         )}
         {phase === "done" && nftDismissed && (
-          <p className="mt-2.5 text-[13px] leading-tight text-zinc-500">
+          <p className="mt-2.5 text-[13px] leading-tight text-mk-sub">
             {t("run.summary.nftSkipped")}
           </p>
         )}
@@ -577,7 +588,7 @@ export function RunSummaryModal({
             sheet mid-claim would strand it. */}
         {!username && (phase === "done" || (previewReady && !canClaim)) && (
           <div className="mk-well mt-2.5 flex items-center justify-between gap-3 px-3 py-2">
-            <p className="min-w-0 text-[13px] leading-snug text-zinc-700">
+            <p className="min-w-0 text-[13px] leading-snug text-mk-sub">
               {t("run.summary.nameless")}
             </p>
             <Link
@@ -589,7 +600,7 @@ export function RunSummaryModal({
           </div>
         )}
         {phase === "done" && shareNote && (
-          <p className="mt-2.5 text-[13px] leading-tight text-zinc-500">
+          <p className="mt-2.5 text-[13px] leading-tight text-mk-sub">
             {shareNote}
           </p>
         )}
@@ -597,7 +608,7 @@ export function RunSummaryModal({
           // The word and the three places on one line. The narrowest phones
           // drop the word: the names say what the buttons are.
           <div className="mt-2.5 flex items-center gap-2">
-            <span className="hidden shrink-0 text-sm font-medium text-zinc-500 min-[350px]:block">
+            <span className="hidden shrink-0 text-sm font-medium text-mk-sub min-[350px]:block">
               {t("run.summary.share")}
             </span>
             <button
@@ -674,14 +685,14 @@ const BURST = [
 function ClaimBurst({ count }: { count: number }) {
   return (
     <>
-      <span className="claim-plus pointer-events-none absolute top-0 left-1/2 font-mono text-2xl font-bold text-orange-600">
+      <span className="claim-plus pointer-events-none absolute top-0 left-1/2 font-mono text-2xl font-bold text-mk-orange-text">
         +{count}
       </span>
       {BURST.map((spot, i) => (
         <span
           key={i}
           aria-hidden
-          className="claim-hex pointer-events-none absolute top-4 left-1/2 h-3 w-3 bg-orange-600"
+          className="claim-hex pointer-events-none absolute top-4 left-1/2 h-3 w-3 bg-mk-orange"
           style={{
             clipPath:
               "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",

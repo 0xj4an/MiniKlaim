@@ -190,22 +190,6 @@ export function finalMoveMode(params: {
   return { mode: computed, mismatch: false };
 }
 
-const ICON: Record<MoveMode, string> = {
-  foot: "🚶",
-  bike: "🚲",
-  moto: "🏍️",
-  car: "🚗",
-  bus: "🚌",
-  train: "🚆",
-  plane: "✈️",
-  // Shown as a unicorn on purpose.
-  horse: "🦄",
-  boat: "⛵",
-};
-
-export function moveModeIcon(mode: MoveMode): string {
-  return ICON[mode];
-}
 
 /** Stored mode when the run has one, else computed from its totals. */
 export function runMoveMode(run: {

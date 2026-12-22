@@ -37,7 +37,7 @@ export function PrizeClaim({
     return (
       <>
         <p className="text-sm font-medium [text-wrap:balance]">
-          <HexCheck className="mr-1.5 inline-block h-[18px] w-5 align-middle text-guard" />
+          <HexCheck className="mr-1.5 inline-block h-[18px] w-5 align-middle text-mk-guard-text" />
           {t(
             status === "claimed"
               ? "challenge.prev.claimed"
@@ -64,7 +64,7 @@ export function PrizeClaim({
   if (status === "pending") {
     return (
       <p className="text-sm font-medium [text-wrap:balance]">
-        <HexRing className="mr-1.5 inline-block h-[18px] w-5 align-middle text-zinc-400" />
+        <HexRing className="mr-1.5 inline-block h-[18px] w-5 align-middle text-mk-sub" />
         {t("challenge.prev.sent")}
       </p>
     );
@@ -82,7 +82,7 @@ export function PrizeClaim({
             : t("challenge.prev.claim").replace("{amount}", amount)}
         </button>
         {prize.state === "error" && (
-          <p className="text-xs text-red-700">{t("challenge.prev.failed")}</p>
+          <p className="text-xs text-mk-danger">{t("challenge.prev.failed")}</p>
         )}
       </>
     );

@@ -38,7 +38,7 @@ export function LinkExisting() {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="text-sm text-zinc-500 underline hover:text-zinc-800"
+        className="text-sm text-mk-sub underline hover:text-mk-text"
       >
         {t("link.haveAccount")}
       </button>
@@ -46,14 +46,14 @@ export function LinkExisting() {
   }
 
   return (
-    <div className="flex w-full max-w-xs flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-4">
-      <p className="text-xs leading-snug text-zinc-600">{t("link.steps")}</p>
+    <div className="flex w-full max-w-xs flex-col gap-2 rounded-xl border border-mk-line bg-mk-surface p-4">
+      <p className="text-xs leading-snug text-mk-sub">{t("link.steps")}</p>
       <div className="flex gap-2">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("me.link.placeholder")}
-          className="min-w-0 flex-1 rounded-md border border-zinc-300 px-3 py-2 text-center font-mono text-sm uppercase"
+          className="min-w-0 flex-1 rounded-md border border-mk-line px-3 py-2 text-center font-mono text-sm uppercase"
         />
         <button
           onClick={() => void redeem(input)}
@@ -68,13 +68,13 @@ export function LinkExisting() {
         </button>
       </div>
       {state === "idle" && (
-        <p className="text-[12px] text-zinc-400">{t("link.txNote")}</p>
+        <p className="text-[12px] text-mk-sub">{t("link.txNote")}</p>
       )}
       {state === "linked" && (
-        <p className="text-xs text-green-700">{t("me.link.linked")}</p>
+        <p className="text-xs text-mk-guard-text">{t("me.link.linked")}</p>
       )}
       {state === "error" && (
-        <p className="text-xs text-red-600">
+        <p className="text-xs text-mk-danger">
           {t(
             error === "same"
               ? "me.link.errorSame"

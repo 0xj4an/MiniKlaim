@@ -29,10 +29,14 @@ import {
   mapRenderStarted,
 } from "@/lib/map/mapTelemetry";
 import { useMapStyle } from "@/lib/map/useMapStyle";
+import { applyBlockTheme, bindBlockTheme } from "@/lib/map/blockTheme";
+import { applyBasemapTheme } from "@/lib/map/basemapTheme";
+import { useTheme } from "@/lib/theme";
 import { useMapTier } from "@/lib/map/useMapTier";
 import { useMaplibre } from "@/lib/map/useMaplibre";
 import type { LngLat } from "@/lib/map/mercator";
 import {
+  blockEdge,
   HEX_COLORS,
   LEVEL_DARK,
   levelColor,
@@ -69,6 +73,16 @@ export function TerritoryMap({ address }: { address: string | null }) {
   const gl = useMaplibre(mapTier);
   // Only the MapLibre branch waits on this; the grid draws no basemap.
   const mapStyle = useMapStyle();
+  // Tu > Ajustes theme: repaint the basemap on change, without a rebuild.
+  const { resolved: theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  useEffect(() => {
+    if (mapRef.current) {
+      applyBasemapTheme(mapRef.current, theme);
+      applyBlockTheme(mapRef.current, theme);
+    }
+  }, [theme]);
 
   // Measured on mount, not where the map is built: on /me the map only
   // exists once the player owns blocks, and on /run only once a container
@@ -176,6 +190,8 @@ export function TerritoryMap({ address }: { address: string | null }) {
         });
 
         map.on("load", () => {
+          applyBasemapTheme(map, themeRef.current);
+          bindBlockTheme(map, () => themeRef.current);
           if (cancelled) return;
           foldAttributionLater(map);
           const now =
@@ -204,7 +220,7 @@ export function TerritoryMap({ address }: { address: string | null }) {
             source: "mine",
             minzoom: 11,
             paint: {
-              "line-color": levelColor(HEX_COLORS.mine, LEVEL_DARK.mine),
+              "line-color": blockEdge(themeRef.current),
               "line-width": levelLineWidth(1.5, 3),
               "line-opacity": 0.95,
             },
@@ -274,21 +290,21 @@ export function TerritoryMap({ address }: { address: string | null }) {
 
   return (
     <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
-      <p className="text-center text-xs text-zinc-500">
+      <p className="text-center text-xs text-mk-sub">
         {t("me.territory.header")}
         {count !== null ? ` (${count})` : ""}
       </p>
       {maxed > 0 && (
-        <p className="text-center text-xs font-semibold text-orange-700">
+        <p className="text-center text-xs font-semibold text-mk-orange-text">
           {t("me.territory.maxed").replace("{n}", String(maxed))}
         </p>
       )}
       {count === 0 ? (
-        <p className="py-8 text-center text-xs text-zinc-500">
+        <p className="py-8 text-center text-xs text-mk-sub">
           {t("me.territory.empty")}
         </p>
       ) : mapFailed ? (
-        <p className="py-8 text-center text-xs text-zinc-500">
+        <p className="py-8 text-center text-xs text-mk-sub">
           {t("map.unavailable")}
         </p>
       ) : (
@@ -299,7 +315,7 @@ export function TerritoryMap({ address }: { address: string | null }) {
             height: 240,
             borderRadius: 16,
             overflow: "hidden",
-            backgroundColor: "#f4f4f5",
+            backgroundColor: "var(--mk-map)",
           }}
         >
           {isGrid && grid && (
@@ -314,7 +330,7 @@ export function TerritoryMap({ address }: { address: string | null }) {
         </div>
       )}
       {isGrid && grid && (
-        <p className="text-center text-[12px] text-zinc-400">
+        <p className="text-center text-[12px] text-mk-sub">
           {t("map.gridShort")}
         </p>
       )}

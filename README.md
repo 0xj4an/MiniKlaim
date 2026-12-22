@@ -1,6 +1,6 @@
 # MiniKlaim
 
-> Run it. Klaim it.
+> Cross it. It's yours.
 
 A territory-capture game. Every block of your city you cross - on foot, by bike, in a car, on a plane - becomes yours on a shared map. Built with Next.js, deployed on Celo (and Soneium).
 
