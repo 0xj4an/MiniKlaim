@@ -28,6 +28,7 @@
     "league:build": "tsx scripts/league-build.ts",
     "league:review": "tsx scripts/league-review.ts",
     "challenges:settle": "tsx scripts/challenges.ts settle --execute",
+    "free-track": "tsx scripts/free-track.ts",
     "db:backfill-cities": "tsx scripts/backfill-cities.ts"
   },
   "dependencies": {

@@ -105,6 +105,11 @@ export const BADGE_META: Record<number, BadgeMeta> = {
   100: { name: "League podium", description: "Finish top 3 in your league" },
   101: { name: "5 league podiums", description: "Finish top 3 in your league 5 times" },
   102: { name: "20 league podiums", description: "Finish top 3 in your league 20 times" },
+  95: { name: "Challenger", description: "Finish 1 weekly challenge" },
+  96: { name: "Contender", description: "Finish 4 weekly challenges" },
+  97: { name: "Champion", description: "Finish 12 weekly challenges" },
+  98: { name: "Hall of fame", description: "Finish 26 weekly challenges" },
+  99: { name: "Immortal", description: "Finish 52 weekly challenges" },
   94: { name: "Stroll", description: "Cover 2 km in a single run" },
 };
 
@@ -198,6 +203,11 @@ export const BADGE_META_ES: Record<number, BadgeMeta> = {
   100: { name: "Podio de liga", description: "Termina entre los 3 primeros de tu liga" },
   101: { name: "5 podios de liga", description: "Termina entre los 3 primeros de tu liga 5 veces" },
   102: { name: "20 podios de liga", description: "Termina entre los 3 primeros de tu liga 20 veces" },
+  95: { name: "Retador", description: "Completa 1 reto semanal" },
+  96: { name: "Contendiente", description: "Completa 4 retos semanales" },
+  97: { name: "Campeón", description: "Completa 12 retos semanales" },
+  98: { name: "Salón de la fama", description: "Completa 26 retos semanales" },
+  99: { name: "Inmortal", description: "Completa 52 retos semanales" },
   94: { name: "Paseo", description: "Recorre 2 km en una ruta" },
 };
 
