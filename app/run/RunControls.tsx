@@ -1,10 +1,10 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { useLocale } from "@/lib/i18n";
 import {
   MOVE_MODES,
   type MoveMode,
-  moveModeIcon,
   moveModeLabelKey,
 } from "@/lib/runs/moveMode";
 import type { CaptureStatus } from "@/lib/runs/captureStatus";
@@ -138,18 +138,16 @@ export function RunControls({
                       role="radio"
                       aria-checked={on}
                       onClick={() => onModeChange(m)}
-                      className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl border-[1.5px] px-0.5 py-1 ${
+                      className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 ${
                         on
-                          ? "border-mk-orange bg-mk-me-tint"
-                          : "border-mk-line bg-mk-surface"
+                          ? "border-2 border-mk-orange bg-mk-me-tint text-mk-text"
+                          : "border-[1.5px] border-mk-line bg-mk-surface text-mk-sub"
                       }`}
                     >
-                      <span aria-hidden className="text-xl leading-none">
-                        {moveModeIcon(m)}
-                      </span>
+                      <Icon name={m} className="h-6 w-6" />
                       <span
                         className={`max-w-full truncate text-[12px] leading-tight ${
-                          on ? "font-semibold text-mk-orange-text" : "text-mk-sub"
+                          on ? "font-semibold text-mk-text" : "text-mk-sub"
                         }`}
                       >
                         {label}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { Address } from "viem";
@@ -458,7 +459,7 @@ export function WeeklyChallenge() {
                 <>
                   {burst && <Confetti />}
                   <p className="prize-pop text-2xl font-black">
-                    🎉{" "}
+                    <Icon name="cup" className="mr-1.5 inline h-6 w-6 align-[-3px] text-mk-sun-deep" />
                     {t("challenge.prev.won").replace("{amount}", prevPerWinner)}
                   </p>
                   <PrizeClaim
@@ -574,7 +575,7 @@ export function WeeklyChallenge() {
           {closed && won && perWinner ? (
             <div className="flex flex-col items-center gap-2 rounded-2xl border border-mk-guard bg-mk-guard-tint px-4 py-3 text-center text-mk-guard-text">
               <p className="text-2xl font-black">
-                🎉{" "}
+                <Icon name="cup" className="mr-1.5 inline h-6 w-6 align-[-3px] text-mk-sun-deep" />
                 {t("challenge.prev.won").replace("{amount}", perWinner)}
               </p>
               <PrizeClaim

@@ -3,7 +3,6 @@ import {
   FOOT_MAX_SUSTAINED_KMH,
   finalMoveMode,
   moveMode,
-  moveModeIcon,
   runMoveMode,
   tooFastOnFoot,
   tooFastForMode,
@@ -59,11 +58,6 @@ describe("runMoveMode", () => {
         endedAt: null,
       }),
     ).toBeNull();
-  });
-  it("has an icon per mode", () => {
-    expect(moveModeIcon("foot")).toBe("🚶");
-    expect(moveModeIcon("car")).toBe("🚗");
-    expect(moveModeIcon("train")).toBe("🚆");
   });
 });
 

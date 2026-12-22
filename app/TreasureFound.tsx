@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { useLocale } from "@/lib/i18n";
 import { formatPrize } from "@/lib/drops/format";
 import { useClaimTreasures } from "@/lib/drops/useClaimTreasures";
@@ -38,7 +39,8 @@ export function TreasureFound({
       role="status"
       className="absolute top-16 right-4 left-4 z-30 flex flex-col gap-2 rounded-md border border-mk-warn-edge bg-mk-warn p-4 text-center shadow-lg"
     >
-      <p className="text-base font-bold text-mk-warn-text">🎁 {t("treasure.found.h")}</p>
+      <p className="text-base font-bold text-mk-warn-text"><Icon name="gift" className="mr-1 inline h-5 w-5 align-[-4px]" />
+        {t("treasure.found.h")}</p>
       <p className="text-sm text-mk-warn-text">{body}</p>
       {state === "sent" ? (
         <>

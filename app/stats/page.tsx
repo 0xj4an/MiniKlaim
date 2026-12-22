@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import countries from "i18n-iso-countries";
@@ -145,7 +146,7 @@ export default function StatsPage() {
         <>
           <section className="flex flex-col gap-2">
             <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
-              <span className="text-base">🏆</span>
+              <Icon name="cup" className="h-4 w-4" />
               {t("stats.section.lifetime")}
             </h2>
             <div className="grid w-full grid-cols-3 gap-2">
@@ -179,7 +180,7 @@ export default function StatsPage() {
 
           <section className="flex flex-col gap-2">
             <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
-              <span className="text-base">👥</span>
+              <Icon name="community" className="h-4 w-4" />
               {t("stats.section.active")}
             </h2>
             <div className="grid w-full grid-cols-3 gap-2">
@@ -202,7 +203,7 @@ export default function StatsPage() {
 
           <section className="flex flex-col gap-2">
             <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
-              <span className="text-base">⛓️</span>
+              <Icon name="link" className="h-4 w-4" />
               {t("stats.section.onchain")}
             </h2>
             <div className="grid w-full grid-cols-2 gap-2">
@@ -246,7 +247,7 @@ export default function StatsPage() {
 
           <section className="flex flex-col gap-2 mk-flat p-3">
             <h3 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
-              <span className="text-base">📄</span>
+              <Icon name="doc" className="h-4 w-4" />
               {t("stats.section.contracts")}
             </h3>
             <div className="flex flex-col gap-2 text-[12px]">
@@ -306,7 +307,7 @@ function RetentionSection({ data }: { data: Analytics }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
-        <span className="text-base">📈</span>
+        <Icon name="stats" className="h-4 w-4" />
         {t("stats.section.retention")}
       </h2>
       <div className={`grid w-full gap-2 ${cards.length === 1 ? "grid-cols-1" : cards.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
@@ -345,7 +346,7 @@ function RunsSection({ data }: { data: Analytics }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
-        <span className="text-base">🏃</span>
+        <Icon name="foot" className="h-4 w-4" />
         {t("stats.section.runs")}
       </h2>
 
@@ -530,7 +531,7 @@ function TopCountriesSection({
   return (
     <section className="flex flex-col gap-2">
       <h2 className="flex items-center justify-center gap-1.5 text-xs text-mk-sub">
-        <span className="text-base">🌍</span>
+        <Icon name="globe" className="h-4 w-4" />
         {t("stats.section.countries")}
       </h2>
       <div className="flex flex-col gap-2 mk-flat p-3">
@@ -621,7 +622,7 @@ function getFlag(code: string): string {
       return String.fromCodePoint(...codePoints);
     }
   }
-  return "🌍";
+  return "";
 }
 
 function getCountryName(code: string, locale: "en" | "es" = "en"): string {

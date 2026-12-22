@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { withRef } from "@/lib/client/ref";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -11,7 +12,6 @@ import { formatSpeed } from "@/lib/map/geo";
 import {
   type MoveMode,
   moveMode,
-  moveModeIcon,
   moveModeLabelKey,
 } from "@/lib/runs/moveMode";
 import { HexDot } from "@/app/Hex";
@@ -322,8 +322,9 @@ export function RunSummaryModal({
           </span>
           <span>{speedLabel}</span>
           {mode && (
-            <span>
-              {moveModeIcon(mode)} {t(moveModeLabelKey(mode))}
+            <span className="inline-flex items-center gap-1">
+              <Icon name={mode} className="h-4 w-4" />
+              {t(moveModeLabelKey(mode))}
             </span>
           )}
         </p>

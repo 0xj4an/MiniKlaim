@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { useEffect } from "react";
 import { track } from "@/lib/analytics";
 import { useLocale } from "@/lib/i18n";
@@ -76,7 +77,7 @@ export function StreakCard({
   return (
     <div className="mk-flat w-full px-4 py-3 text-left">
       <p className="text-[15px] leading-tight font-semibold text-mk-text">
-        🔥{" "}
+        <Icon name="fire" className="mr-1 inline h-4 w-4 align-[-3px] text-mk-orange-text" />
         {streak === 1
           ? t("home.streak.days.one")
           : t("home.streak.days").replace("{n}", String(streak))}

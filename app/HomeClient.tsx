@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -486,14 +487,14 @@ function MovementModes() {
   const { t } = useLocale();
   return (
     <p
-      className="flex items-center justify-center gap-3 text-2xl leading-none"
+      className="flex items-center justify-center gap-3 text-mk-sub"
       aria-label={t("home.modes.label")}
     >
-      <span aria-hidden>🏃</span>
-      <span aria-hidden>🚲</span>
-      <span aria-hidden>🏍️</span>
-      <span aria-hidden>🚗</span>
-      <span aria-hidden>✈️</span>
+      <Icon name="foot" className="h-6 w-6" />
+      <Icon name="bike" className="h-6 w-6" />
+      <Icon name="moto" className="h-6 w-6" />
+      <Icon name="car" className="h-6 w-6" />
+      <Icon name="plane" className="h-6 w-6" />
     </p>
   );
 }
@@ -506,17 +507,17 @@ function WelcomePlaceholder() {
 
 const ONBOARDING_STEPS = [
   {
-    icon: "🗺️",
+    icon: "pin",
     title: "onboarding.step1.title",
     body: "onboarding.step1.body",
   },
   {
-    icon: "👤",
+    icon: "me",
     title: "onboarding.step2.title",
     body: "onboarding.step2.body",
   },
   {
-    icon: "🏆",
+    icon: "crown",
     title: "onboarding.step3.title",
     body: "onboarding.step3.body",
   },
@@ -548,9 +549,9 @@ function OnboardingModal({ onClose }: { onClose: () => void }) {
             <li key={step.title} className="flex items-start gap-3">
               <span
                 aria-hidden
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mk-me-tint text-xl leading-none"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mk-me-tint text-mk-orange-text"
               >
-                {step.icon}
+                <Icon name={step.icon} className="h-6 w-6" />
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-mk-text">

@@ -26,6 +26,13 @@ export const BASEMAP_THEME = {
   },
 } as const;
 
+/**
+ * The one switch for the dark basemap. When false, dark mode keeps the light
+ * map under the dark app (the release fallback if the dark map is not seen
+ * working on a real phone). Everything else in dark mode is unaffected.
+ */
+export const DARK_BASEMAP_ON = true;
+
 type PaintProp = Parameters<maplibregl.Map["setPaintProperty"]>[1];
 type Paint = { prop: PaintProp; value: string };
 
@@ -97,7 +104,9 @@ export function applyBasemapTheme(map: maplibregl.Map, theme: ResolvedTheme): vo
       layer.type === "background" || srcType === "vector" || srcType === "raster";
     if (!basemap || layer.type === "raster") continue;
     const wanted =
-      theme === "dark" ? darkPaintFor(layer.type, layer.id) : lightPaintFor(layer.type, layer.id);
+      theme === "dark" && DARK_BASEMAP_ON
+        ? darkPaintFor(layer.type, layer.id)
+        : lightPaintFor(layer.type, layer.id);
     // Every prop either theme touches on this layer, so light can restore.
     const touched = new Set<PaintProp>([
       ...(darkPaintFor(layer.type, layer.id) ?? []).map((p) => p.prop),
