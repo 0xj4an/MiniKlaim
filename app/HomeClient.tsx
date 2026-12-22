@@ -1,9 +1,12 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
+import { pendingRef } from "@/lib/client/ref";
+import { submitReferral } from "@/lib/client/referral";
 import { groupNumber } from "@/lib/formatNumber";
 import { useFirstVisit } from "@/lib/useFirstVisit";
 import { useGlobalStats } from "@/lib/useGlobalStats";
@@ -18,17 +21,19 @@ import {
 import { LinkExisting } from "@/app/LinkExisting";
 import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
 import { WeeklyChallenge } from "@/app/WeeklyChallenge";
+import { LeagueCard } from "@/app/LeagueCard";
 import { PendingClaimPrompt } from "@/app/PendingClaimPrompt";
 import { NeedCeloNote } from "@/app/NeedCeloNote";
 import { ReturnNote } from "@/app/ReturnNote";
 import { type Losses, useLosses } from "@/app/LossNotice";
-import { HexDot, HexMinus } from "@/app/Hex";
+import { HexAlert, HexCheck, HexDot, HexMinus } from "@/app/Hex";
 import { LogoWordmark } from "@/app/Logo";
 import { TerritoryMini } from "@/app/TerritoryMini";
 import { StreakCard } from "@/app/StreakCard";
 import { NoticeStack } from "@/app/NoticeStack";
+import { needsFirstName } from "@/lib/wallet/fetchUser";
 import { useUser } from "@/lib/wallet/useUser";
-import { type UserStats, useUserStats } from "@/lib/wallet/useUserStats";
+import { type UserStats, useUserStatsState } from "@/lib/wallet/useUserStats";
 import { NAMED_COOKIE } from "@/lib/namedCookie";
 import { useWallet } from "@/lib/wallet/useWallet";
 
@@ -44,7 +49,7 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
     switchToCelo,
   } = useWallet();
 
-  const { user } = useUser(isConnected ? address : null);
+  const { user, status: userStatus } = useUser(isConnected ? address : null);
   const { active: activeRun } = useActiveRun(
     isConnected && !isWrongChain ? address : null,
   );
@@ -72,6 +77,15 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
     if (!had) router.refresh();
   }, [named, router]);
 
+  // A player who came from a shared link: tell the server who sent them,
+  // once, after the welcome and once there is a named wallet to tie it to.
+  const referralSentRef = useRef(false);
+  useEffect(() => {
+    if (!named || showOnboarding || !address || referralSentRef.current) return;
+    referralSentRef.current = true;
+    void submitReferral(address);
+  }, [named, showOnboarding, address]);
+
   // Auto-navigate to /run once the wallet is ready after the user tapped the
   // sign-in CTA. Skips the intermediate "Run" button-tap so the whole flow
   // is a single "Sign in to run" action. Only fires when the user explicitly
@@ -93,7 +107,9 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
   // The band shows the player as soon as the server knows this browser has
   // one (the cookie), so nothing jumps when the wallet connects.
   const showPlayer = named || (namedHint && !mounted);
-  const stats = useUserStats(named ? address : null);
+  const { stats, settled: statsSettled } = useUserStatsState(
+    named ? address : null,
+  );
   const { losses, clear: clearLosses } = useLosses(
     named ? (address ?? null) : null,
   );
@@ -117,7 +133,7 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
             {named && user?.username && (
               <Link
                 href="/me"
-                className="min-w-0 truncate py-1 text-sm font-semibold text-white"
+                className="inline-flex min-h-11 min-w-0 items-center truncate text-sm font-semibold text-white"
               >
                 @{user.username}
               </Link>
@@ -184,7 +200,7 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
               isMiniPay={isMiniPay}
               isWrongChain={isWrongChain}
               isSwitchingChain={isSwitchingChain}
-              username={user?.username ?? null}
+              askName={needsFirstName(userStatus, user)}
               lastRunAt={user?.lastRunAt ?? null}
               hasActiveRun={activeRun !== null}
               env={env}
@@ -215,9 +231,24 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
           </NoticeStack>
         )}
 
+        {mounted && (
+          <LeagueCard
+            address={isConnected && !isWrongChain ? (address ?? null) : null}
+            showResult={!showOnboarding}
+          />
+        )}
+
         {mounted && <WeeklyChallenge />}
 
-        {named && stats && stats.totalRuns > 0 && <PlayerPair stats={stats} />}
+        {named && stats && stats.totalRuns > 0 ? (
+          <PlayerPair stats={stats} />
+        ) : named && !statsSettled ? (
+          // Same height as the pair, so Home does not jump when it lands.
+          <div aria-hidden className="grid w-full grid-cols-2 gap-3">
+            <div className="h-16 animate-pulse rounded-2xl bg-mk-well" />
+            <div className="h-16 animate-pulse rounded-2xl bg-mk-well" />
+          </div>
+        ) : null}
 
         {mounted && (
           <PendingClaimPrompt
@@ -331,7 +362,7 @@ function LandCard({
         />
         {/* Blocks gone from the land, on the land they went from. */}
         {losses && losses.captured > 0 && (
-          <span className="mk-num absolute -top-1.5 -left-1.5 flex min-h-7 min-w-7 items-center justify-center rounded-full border-2 border-white bg-rival px-1.5 text-[15px] leading-none text-white">
+          <span className="mk-num absolute -top-1.5 -left-1.5 flex min-h-7 min-w-7 items-center justify-center rounded-full border-2 border-mk-surface bg-mk-rival px-1.5 text-[15px] leading-none text-white">
             -{losses.captured > 999 ? "999+" : losses.captured}
           </span>
         )}
@@ -341,10 +372,10 @@ function LandCard({
           <LossLines losses={losses} />
         ) : (
           <>
-            <p className="text-[15px] leading-tight font-semibold text-zinc-900">
+            <p className="text-[15px] leading-tight font-semibold text-mk-text">
               {title}
             </p>
-            <p className="mt-0.5 line-clamp-2 min-h-4 text-[13px] leading-tight text-zinc-500">
+            <p className="mt-0.5 line-clamp-2 min-h-4 text-[13px] leading-tight text-mk-sub">
               {line}
             </p>
           </>
@@ -402,19 +433,19 @@ function LossLines({ losses }: { losses: Losses }) {
       n: losses.captured,
       title: plural("home.losses.captured", losses.captured),
       by: who("captured"),
-      icon: <HexDot className="mt-[3px] h-3.5 w-3.5 shrink-0 text-rival" />,
+      icon: <HexDot className="mt-[3px] h-3.5 w-3.5 shrink-0 text-mk-rival-text" />,
     },
     {
       key: "attacked",
       n: losses.attacked,
       title: plural("home.losses.levels", losses.attacked),
       by: who("attacked"),
-      icon: <HexMinus className="mt-[3px] h-3.5 w-3.5 shrink-0 text-zinc-700" />,
+      icon: <HexMinus className="mt-[3px] h-3.5 w-3.5 shrink-0 text-mk-sub" />,
     },
   ].filter((row) => row.n > 0);
   return (
     <>
-      <p className="text-[13px] leading-tight font-semibold text-orange-700">
+      <p className="text-[13px] leading-tight font-semibold text-mk-orange-text">
         {t("home.losses.title")}
       </p>
       <ul className="mt-1 flex flex-col gap-1.5">
@@ -422,11 +453,11 @@ function LossLines({ losses }: { losses: Losses }) {
           <li key={row.key} className="flex items-start gap-1.5">
             {row.icon}
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] leading-tight font-semibold text-zinc-900">
+              <span className="block text-[15px] leading-tight font-semibold text-mk-text">
                 {row.title}
               </span>
               {row.by && (
-                <span className="mt-0.5 block text-[13px] leading-tight text-zinc-600">
+                <span className="mt-0.5 block text-[13px] leading-tight text-mk-sub">
                   {row.by}
                 </span>
               )}
@@ -449,10 +480,10 @@ function PlayerPair({ stats }: { stats: UserStats }) {
     <div className="grid w-full grid-cols-2 gap-3 text-left">
       {cells.map(([value, label]) => (
         <div key={label} className="mk-flat px-3 py-2.5">
-          <span className="mk-num block text-2xl leading-none text-zinc-900">
+          <span className="mk-num block text-2xl leading-none text-mk-text">
             {value}
           </span>
-          <span className="mt-1 block text-[13px] leading-tight text-zinc-500">
+          <span className="mt-1 block text-[13px] leading-tight text-mk-sub">
             {label}
           </span>
         </div>
@@ -465,37 +496,37 @@ function MovementModes() {
   const { t } = useLocale();
   return (
     <p
-      className="flex items-center justify-center gap-3 text-2xl leading-none"
+      className="flex items-center justify-center gap-3 text-mk-sub"
       aria-label={t("home.modes.label")}
     >
-      <span aria-hidden>🏃</span>
-      <span aria-hidden>🚲</span>
-      <span aria-hidden>🏍️</span>
-      <span aria-hidden>🚗</span>
-      <span aria-hidden>✈️</span>
+      <Icon name="foot" className="h-6 w-6" />
+      <Icon name="bike" className="h-6 w-6" />
+      <Icon name="moto" className="h-6 w-6" />
+      <Icon name="car" className="h-6 w-6" />
+      <Icon name="plane" className="h-6 w-6" />
     </p>
   );
 }
 
 function WelcomePlaceholder() {
   return (
-    <div className="h-14 w-full rounded-[0.875rem] bg-zinc-200" aria-hidden="true" />
+    <div className="h-14 w-full rounded-[0.875rem] bg-mk-well" aria-hidden="true" />
   );
 }
 
 const ONBOARDING_STEPS = [
   {
-    icon: "🗺️",
+    icon: "pin",
     title: "onboarding.step1.title",
     body: "onboarding.step1.body",
   },
   {
-    icon: "👤",
+    icon: "me",
     title: "onboarding.step2.title",
     body: "onboarding.step2.body",
   },
   {
-    icon: "🏆",
+    icon: "crown",
     title: "onboarding.step3.title",
     body: "onboarding.step3.body",
   },
@@ -504,7 +535,7 @@ const ONBOARDING_STEPS = [
 function OnboardingModal({ onClose }: { onClose: () => void }) {
   const { t } = useLocale();
   const closeWith = (via: "cta" | "backdrop") => {
-    track("onboarding_completed", { via });
+    track("onboarding_completed", { via, ref: pendingRef() !== null });
     onClose();
   };
   return (
@@ -513,12 +544,15 @@ function OnboardingModal({ onClose }: { onClose: () => void }) {
       onClick={() => closeWith("backdrop")}
     >
       <div
-        className="mx-6 flex w-full max-w-sm flex-col gap-5 rounded-2xl bg-white p-6 text-left shadow-2xl"
+        className="mx-6 flex w-full max-w-sm flex-col gap-5 rounded-2xl bg-mk-surface p-6 text-left shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="mk-title text-center text-2xl text-zinc-900">
-          {t("onboarding.title")}
-        </h2>
+        <div className="text-center">
+          <h2 className="mk-title text-2xl text-mk-text">
+            {t("onboarding.title")}
+          </h2>
+          <p className="mt-1 text-[15px] text-mk-sub">{t("home.tagline")}</p>
+        </div>
         {/* One row per idea: a tile and two short lines, read top to bottom.
             The old list was centered text beside numbers in another
             typeface, which read as three paragraphs rather than three steps. */}
@@ -527,15 +561,15 @@ function OnboardingModal({ onClose }: { onClose: () => void }) {
             <li key={step.title} className="flex items-start gap-3">
               <span
                 aria-hidden
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-xl leading-none"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mk-me-tint text-mk-orange-text"
               >
-                {step.icon}
+                <Icon name={step.icon} className="h-6 w-6" />
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-semibold text-zinc-900">
+                <span className="block text-sm font-semibold text-mk-text">
                   {t(step.title)}
                 </span>
-                <span className="block text-[13px] leading-snug text-zinc-600">
+                <span className="block text-[13px] leading-snug text-mk-sub">
                   {t(step.body)}
                 </span>
               </span>
@@ -559,7 +593,7 @@ function PrimaryCTA({
   isMiniPay,
   isWrongChain,
   isSwitchingChain,
-  username,
+  askName,
   lastRunAt,
   hasActiveRun,
   env,
@@ -571,7 +605,11 @@ function PrimaryCTA({
   isMiniPay: boolean;
   isWrongChain: boolean;
   isSwitchingChain: boolean;
-  username: string | null;
+  /**
+   * The server said this wallet has no name yet. False while loading or
+   * when it never answered: a named player must not be offered a first name.
+   */
+  askName: boolean;
   lastRunAt: string | null;
   hasActiveRun: boolean;
   env: WalletEnvironment;
@@ -583,13 +621,13 @@ function PrimaryCTA({
   const showAutoSpinner =
     isConnecting && (env === "minipay" || env === "farcaster" || isMiniPay);
   if (showAutoSpinner) {
-    return <p className="text-sm text-zinc-500">{t("home.cta.signingIn")}</p>;
+    return <p className="text-sm text-mk-sub">{t("home.cta.signingIn")}</p>;
   }
 
   if (!isConnected) {
     if (isMiniPay || env === "minipay") {
       return (
-        <p className="text-sm text-zinc-700">
+        <p className="text-sm text-mk-sub">
           {t("home.env.minipay.connecting")}
         </p>
       );
@@ -615,8 +653,9 @@ function PrimaryCTA({
 
   if (isWrongChain) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-5 py-4">
-        <p className="text-sm text-amber-900">
+      <div className="flex w-full flex-col gap-2 rounded-2xl border border-mk-warn-edge bg-mk-warn px-5 py-4 text-left">
+        <p className="flex items-start gap-2 text-sm text-mk-warn-text">
+          <HexAlert className="mt-0.5 h-[18px] w-5 shrink-0 text-mk-warn-text" />
           {isSwitchingChain
             ? t("home.cta.switching")
             : t("home.cta.wrongNetwork")}
@@ -624,7 +663,7 @@ function PrimaryCTA({
         <button
           onClick={switchToCelo}
           disabled={isSwitchingChain}
-          className="rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+          className="mk-btn mk-btn-sm w-full px-6 disabled:opacity-60"
         >
           {t("home.cta.switchChain")}
         </button>
@@ -632,7 +671,7 @@ function PrimaryCTA({
     );
   }
 
-  if (!username) {
+  if (askName) {
     // Capture first, name after. The name used to be a gate on another
     // screen: of 1,576 players who picked one in 14 days, 720 never opened
     // the map (PostHog, to 23 Nov 2026). The first block is the reason to
@@ -647,7 +686,7 @@ function PrimaryCTA({
         </Link>
         <Link
           href="/me"
-          className="py-1 text-sm font-semibold text-orange-700 underline"
+          className="py-1 text-sm font-semibold text-mk-orange-text underline"
         >
           {t("home.cta.nameLater")}
         </Link>
@@ -666,7 +705,8 @@ function PrimaryCTA({
   );
 }
 
-function TelegramBrowserBlock() {
+/** Copies this page's link; shows a tick for 2 s. Primary: it is the one action. */
+function CopyLinkButton() {
   const { t } = useLocale();
   const [copied, setCopied] = useState(false);
 
@@ -682,17 +722,28 @@ function TelegramBrowserBlock() {
   }
 
   return (
-    <div className="flex flex-col items-center gap-3 rounded-md border border-amber-300 bg-amber-50 px-5 py-4 text-center">
-      <p className="text-base font-semibold text-amber-900">
+    <button
+      type="button"
+      onClick={copy}
+      className="mk-btn mk-btn-sm mt-1 w-full gap-2 px-6"
+    >
+      {copied && <HexCheck className="h-[18px] w-5 text-white" />}
+      {copied ? t("home.env.telegram.copied") : t("home.env.telegram.copy")}
+    </button>
+  );
+}
+
+function TelegramBrowserBlock() {
+  const { t } = useLocale();
+
+  return (
+    <div className="flex w-full flex-col gap-2 rounded-2xl border border-mk-warn-edge bg-mk-warn px-5 py-4 text-left">
+      <p className="flex items-start gap-2 text-base font-semibold text-mk-warn-text">
+        <HexAlert className="mt-1 h-[18px] w-5 shrink-0 text-mk-warn-text" />
         {t("home.env.telegram.h")}
       </p>
-      <p className="text-xs text-amber-900">{t("home.env.telegram.body")}</p>
-      <button
-        onClick={copy}
-        className="rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
-      >
-        {copied ? t("home.env.telegram.copied") : t("home.env.telegram.copy")}
-      </button>
+      <p className="text-sm text-mk-warn-text">{t("home.env.telegram.body")}</p>
+      <CopyLinkButton />
     </div>
   );
 }
@@ -706,10 +757,13 @@ function NoWalletBlock({ isMobile }: { isMobile: boolean }) {
   const mmDeepLink = `https://metamask.app.link/dapp/${host}`;
   return (
     <div className="flex w-full flex-col items-center gap-3 text-center">
-      <p className="text-base font-semibold text-zinc-900">
-        {t("home.env.noWallet.h")}
+      <p className="text-base font-semibold text-mk-text">
+        {t(isMobile ? "home.env.noWallet.h" : "home.env.desktop.h")}
       </p>
-      <p className="text-xs text-zinc-700">{t("home.env.noWallet.body")}</p>
+      <p className="text-sm text-mk-sub">
+        {t(isMobile ? "home.env.noWallet.body" : "home.env.desktop.body")}
+      </p>
+      {!isMobile && <CopyLinkButton />}
       {isMobile && (
         <a
           href={mmDeepLink}
@@ -722,12 +776,12 @@ function NoWalletBlock({ isMobile }: { isMobile: boolean }) {
         href="https://metamask.io/download/"
         target="_blank"
         rel="noopener noreferrer"
-        className="text-xs text-zinc-500 underline hover:text-zinc-700"
+        className="inline-flex min-h-11 items-center text-sm text-mk-sub underline hover:text-mk-text"
       >
         {t("home.env.noWallet.installMm")}
       </a>
       {isMobile && (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-mk-sub">
           {t("home.env.noWallet.minipay")}
         </p>
       )}

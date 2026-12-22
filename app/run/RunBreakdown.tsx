@@ -5,7 +5,7 @@ import { HEX_COLORS, LEVEL_DARK } from "@/lib/map/hexColors";
 import { type LevelRange, levelRangeLabel } from "@/lib/runs/levelRange";
 
 /** The burst's color for a block taken from someone (CaptureBursts). */
-const STOLEN = "#be185d";
+const STOLEN = "var(--mk-rival-text)";
 
 type Row = {
   key: string;
@@ -134,7 +134,7 @@ export function RunBreakdown({
       {captured.length > 0 && <Rows rows={captured} className="mt-1" />}
       {levels.length > 0 && (
         <div className="mt-2">
-          <p className="flex items-baseline gap-1.5 text-zinc-900">
+          <p className="flex items-baseline gap-1.5 text-mk-text">
             <span className="mk-num text-[1.625rem] leading-none">
               {reinforced + attacked}
             </span>
@@ -164,7 +164,7 @@ function Rows({ rows, className }: { rows: Row[]; className: string }) {
               fill={row.color}
             />
           </svg>
-          <span className="min-w-0 flex-1 text-[15px] leading-snug text-zinc-900">
+          <span className="min-w-0 flex-1 text-[15px] leading-snug text-mk-text">
             <span className="mk-num mr-1.5 text-[1.1875rem] leading-none">
               {row.n}
             </span>
@@ -172,7 +172,7 @@ function Rows({ rows, className }: { rows: Row[]; className: string }) {
             {/* Lighter and smaller, so it reads on as one phrase: "2
                 reforzadas tuyas, suben a nivel 3". */}
             {row.note && (
-              <span className="text-[13px] text-zinc-600"> {row.note}</span>
+              <span className="text-[13px] text-mk-sub"> {row.note}</span>
             )}
           </span>
         </li>

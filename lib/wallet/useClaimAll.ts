@@ -48,7 +48,10 @@ import { TOKENS } from "@/lib/tokens";
 import { useBalances } from "@/lib/wallet/useBalances";
 import { useClaimRun } from "@/lib/wallet/useClaimRun";
 import { reportDeclined, runTokenHeaders } from "@/lib/wallet/runTokens";
+import { waitForClaimSettled } from "@/lib/wallet/claimSettled";
+import { fetchVoucherPatiently } from "@/lib/wallet/voucherWait";
 import {
+  sponsorDeferred,
   sponsorRefusalFor,
   sponsorWantsPlayerToPay,
 } from "@/lib/wallet/sponsorOutcome";
@@ -59,7 +62,19 @@ function reasonOf(e: unknown): string {
   return errorText(e).slice(0, 200);
 }
 
-export type ClaimAllOutcome = "claimed" | "sponsored" | "nothing" | "failed";
+/**
+ * `deferred`: over today's sponsor ceiling the server keeps the claim and
+ * mints it later (B071). The blocks are the player's; nothing to retry.
+ * `confirming`: the relayer's tx is sent but was not mined within the wait
+ * (B084). The server records it when the receipt lands; not an error.
+ */
+export type ClaimAllOutcome =
+  | "claimed"
+  | "sponsored"
+  | "deferred"
+  | "confirming"
+  | "nothing"
+  | "failed";
 
 type Voucher = {
   h3Ids: string[];
@@ -105,29 +120,75 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
       hadBadges: boolean,
       trigger: string,
     ): Promise<ClaimAllOutcome | "badges_failed" | "refused" | "player-pays"> => {
+      // Before an error is shown, ask the server whether the relayer's tx
+      // landed anyway (B081): it can be mined while this request dies.
+      const settle = async (why: string) => {
+        const w = await waitForClaimSettled(runId, chainKey, runTokenHeaders(runId));
+        log.info("sponsor answer lost; claim status read", { runId, why, ...w });
+        track("run_claim_settle_checked", {
+          why,
+          result: w.result,
+          waited_ms: w.waitedMs,
+        });
+        return w.result;
+      };
       try {
-        const res = await fetchWithRetry(
-          `/api/runs/${runId}/sponsor-mint?chain=${chainKey}`,
-          {
-            method: "POST",
-            headers: {
-              ...runTokenHeaders(runId),
-              ...shortfallHeaders(
-                trigger === "no_balance" ||
-                  trigger === "fee_shortfall" ||
-                  trigger === "tx_error",
-              ),
-              ...nativeOnlyHeaders(!walletPaysGasInToken()),
+        let res: Response;
+        let settled: "landed" | "deferred" | null = null;
+        try {
+          res = await fetchWithRetry(
+            `/api/runs/${runId}/sponsor-mint?chain=${chainKey}`,
+            {
+              method: "POST",
+              headers: {
+                ...runTokenHeaders(runId),
+                ...shortfallHeaders(
+                  trigger === "no_balance" ||
+                    trigger === "fee_shortfall" ||
+                    trigger === "tx_error",
+                ),
+                ...nativeOnlyHeaders(!walletPaysGasInToken()),
+              },
             },
-          },
-        );
-        if (await isSponsorInProgress(res)) {
+          );
+        } catch (e) {
+          if (!isNetworkError(e)) throw e;
+          const got = await settle("offline");
+          if (got === "unknown") throw e;
+          settled = got;
+          res = new Response(null, { status: 200 });
+        }
+        // 202: the relayer's tx is out but not mined yet. 502/504 after the
+        // retries: the proxy gave up while the server may still be minting.
+        if (!settled && (res.status === 202 || res.status === 502 || res.status === 504)) {
+          const got = await settle(`http_${res.status}`);
+          if (got === "unknown" && res.status === 202) {
+            // The tx is out and the server keeps watching it: the player is
+            // told it is still confirming, not that the claim failed (B084).
+            log.warn("sponsored claim still confirming", { runId });
+            track("run_claim_confirming", { had_badges: hadBadges, trigger });
+            return "confirming";
+          }
+          if (got === "unknown") {
+            log.error("sponsored claim did not settle", { runId, status: res.status });
+            track("run_claim_failed", { trigger: `sponsor_unsettled_${res.status}` });
+            reportIssue("run sponsor mint did not settle", {
+              level: "warning",
+              tags: { claim: "sponsor" },
+              fingerprint: ["run-sponsor-unsettled"],
+              extra: { runId, status: res.status },
+            });
+            return "failed";
+          }
+          settled = got;
+        }
+        if (!settled && (await isSponsorInProgress(res))) {
           // A retry reached the server while the first call is still minting.
           log.info("sponsor already in progress", { runId });
           track("run_claim_sponsored", { had_badges: hadBadges, trigger });
           return "sponsored";
         }
-        if (sponsorWantsPlayerToPay(res.status)) {
+        if (!settled && sponsorWantsPlayerToPay(res.status)) {
           // The claim is asked of the relayer first, so this is a hand-over,
           // not a fault: the relayer is below its claim floor and the player
           // can pay, or this wallet is past today's allowance, or the relayer
@@ -145,7 +206,7 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
           });
           return "player-pays";
         }
-        const refusal = sponsorRefusalFor(res.status);
+        const refusal = settled ? null : sponsorRefusalFor(res.status);
         if (refusal) {
           // The server decided: the player can pay their own fee, this wallet
           // used today's allowance, or this client does not hold the run
@@ -190,6 +251,19 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
           });
           return "failed";
         }
+        const deferred =
+          settled === "deferred" ||
+          (!settled &&
+            sponsorDeferred(
+              await res
+                .clone()
+                .json()
+                .catch(() => null),
+            ));
+        if (deferred) {
+          log.info("sponsor claim deferred to the backlog", { runId });
+          track("claim_deferred", { path: "router", trigger });
+        }
         if (hadBadges) {
           const bRes = await fetchWithRetry(
             `/api/users/${addr.toLowerCase()}/badges/sponsor-mint?chain=${chainKey}&runId=${runId}`,
@@ -221,10 +295,26 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
                 extra: { runId, status: bRes.status },
               });
             }
+            // The day's shared badge budget is spent: counted apart from the
+            // player's own cap. The badges stay claimable (free tomorrow, or
+            // paid now from the badge prompt). The count is not known here.
+            if (bRes.status === 429) {
+              const refusal = (await bRes.json().catch(() => null)) as {
+                reason?: string;
+              } | null;
+              if (refusal?.reason === "budget_cap")
+                track("badge_claim_failed", {
+                  count: 0,
+                  reason: "budget_cap",
+                  surface: "run_claim",
+                });
+            }
+            if (deferred) return "deferred";
             track("run_claim_sponsored", { had_badges: true, trigger });
             return "badges_failed";
           }
         }
+        if (deferred) return "deferred";
         log.info("sponsored combined claim done", { runId });
         track("run_claim_sponsored", { had_badges: hadBadges, trigger });
         return "sponsored";
@@ -266,6 +356,8 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
         const outcome = await legacyClaim(runId);
         if (outcome === "user-claimed") return "claimed";
         if (outcome === "sponsored") return "sponsored";
+        if (outcome === "deferred") return "deferred";
+        if (outcome === "confirming") return "confirming";
         if (outcome === "no-hexes") return "nothing";
         return "failed";
       }
@@ -286,17 +378,31 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
         let voucher: Voucher;
         let voucherStatus = 0;
         try {
-          const res = await fetchWithRetry(
+          // The route answers 202 pending when it runs long (B084): ask
+          // again for up to 45 s instead of giving up on a slow server.
+          const wait = await fetchVoucherPatiently(
             `/api/runs/${runId}/claim-all/voucher?chain=${chainKey}`,
             { method: "POST" },
+            fetchWithRetry,
+            isNetworkError,
           );
+          const res = wait.res;
+          if (wait.tries > 1) {
+            track("run_claim_voucher_waited", {
+              tries: wait.tries,
+              waited_ms: wait.waitedMs,
+              status: res.status,
+            });
+          }
           if (res.status === 409) {
             log.info("nothing to settle for run", { runId });
             track("run_claim_nothing", {});
             return "nothing";
           }
           voucherStatus = res.status;
-          if (!res.ok) throw new Error(`voucher status ${res.status}`);
+          // A 202 here is still pending after the whole wait: no voucher.
+          if (!res.ok || res.status === 202)
+            throw new Error(`voucher status ${res.status}`);
           voucher = (await res.json()) as Voucher;
           phases.voucher_ms = Date.now() - claimStart;
         } catch (e) {
@@ -342,6 +448,9 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
           if (
             (outcome === "failed" ||
               outcome === "badges_failed" ||
+              // Still confirming: the badge sponsor call was never made, so
+              // the badge prompt must keep offering them.
+              outcome === "confirming" ||
               outcome === "refused" ||
               // A hand-over means nothing was claimed here: the player's own
               // tx is about to carry these badges, so leaving them marked as

@@ -1,0 +1,26 @@
+# What the build context leaves out. The GitHub Actions image is meant to be
+# public (ghcr.io/0xj4an/miniklaim), and the local fallback build runs from the VPS
+# clone, which also holds private folders kept out of git through
+# .git/info/exclude. Nothing below is needed to build.
+.git
+# The image workflow's second checkout (its scan script).
+.ci-tools
+node_modules
+.next
+coverage
+*.log
+
+# Env files: secrets, and runtime env comes from compose anyway.
+.env
+.env.*
+!.env.example
+
+# Private, never in the public repo or an image.
+ideas
+growth
+audit
+
+# Contract build output and caches.
+contracts/out
+contracts/cache
+contracts/lib

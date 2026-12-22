@@ -9,13 +9,21 @@ import { db } from "@/lib/db";
 import { hexes, runs } from "@/lib/db/schema";
 import { createLogger } from "@/lib/logger";
 import { parseChainKey } from "@/lib/onchain/chains";
+import { BACKLOG_MIN_AGE_HOURS } from "@/lib/onchain/settleBacklog";
 import {
+  hexAllowanceFreesAt,
   playerCanPay,
   relayerFundsClaims,
   setMintStatus,
+  sponsorClaimState,
   sponsorRunHexes,
 } from "@/lib/onchain/sponsor";
-import { RUN_TOKEN_HEADER, runTokenMatches } from "@/lib/onchain/sponsorRules";
+import {
+  RUN_TOKEN_HEADER,
+  runTokenMatches,
+  sponsorSentWaitMs,
+} from "@/lib/onchain/sponsorRules";
+import { addressesForPlayer } from "@/lib/players";
 
 const log = createLogger("api:runs:sponsor-mint");
 
@@ -36,7 +44,18 @@ const inFlight = new Set<string>();
  *   - the relayer mints at most the wallet's daily allowance.
  * A failure on our side marks the run `sponsor_failed`, which the retry cron
  * picks up. Nothing else is retried.
+ *
+ * Once the first tx is sent, the route waits at most sponsorSentWaitMs() for
+ * the mint to finish. Past that it answers 202 { pending, txHash } and the
+ * mint finishes in the background (B081): a long wait for the receipt is
+ * where clients dropped the connection and showed an error for a claim that
+ * was mined (#7008C187). The client then polls GET for the outcome.
  */
+/** Start of the next UTC day, when the daily sponsor ceiling frees. */
+function nextUtcMidnight(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -72,6 +91,7 @@ export async function POST(
   }
 
   inFlight.add(id);
+  let backgrounded = false;
   try {
     const player = run.userAddress as Address;
     const [{ pending }] = await db
@@ -115,7 +135,54 @@ export async function POST(
       );
     }
 
-    const result = await sponsorRunHexes(db, { runId: id, player, chainKey });
+    let markSent: (txHash: string) => void = () => {};
+    const sent = new Promise<string>((resolve) => (markSent = resolve));
+    const work = sponsorRunHexes(db, {
+      runId: id,
+      player,
+      chainKey,
+      onSent: (txHash) => markSent(txHash),
+    });
+    const first = await Promise.race([
+      work.then((result) => ({ result })),
+      sent.then(
+        (txHash) =>
+          new Promise<{ txHash: string }>((resolve) =>
+            setTimeout(() => resolve({ txHash }), sponsorSentWaitMs()),
+          ),
+      ),
+    ]);
+    if (!("result" in first)) {
+      backgrounded = true;
+      log.info("sponsor tx sent, finishing in the background", {
+        runId: id,
+        txHash: first.txHash,
+      });
+      void work
+        .then((result) => log.info("sponsor mint done after 202", { runId: id, ...result }))
+        .catch(async (e: unknown) => {
+          log.error("sponsor mint threw after 202", {
+            runId: id,
+            error: e instanceof Error ? e.message : String(e),
+          });
+          await setMintStatus(db, id, "sponsor_failed").catch(() => {});
+        })
+        .finally(() => inFlight.delete(id));
+      return NextResponse.json(
+        { ok: true, pending: true, txHash: first.txHash, minted: 0 },
+        { status: 202 },
+      );
+    }
+    const { result } = first;
+    if (result.inFlight) {
+      // Every block left is in a relayer tx already sent (an earlier claim
+      // whose answer was lost): same answer as a slow mint, and the client
+      // polls GET until it settles. Nothing is sent twice (B082).
+      return NextResponse.json(
+        { ok: true, pending: true, txHash: result.txHash, minted: 0 },
+        { status: 202 },
+      );
+    }
     if (result.status === "sponsor_failed") {
       return NextResponse.json(
         {
@@ -126,9 +193,41 @@ export async function POST(
         { status: 503 },
       );
     }
+    if (result.status === "sponsor_deferred") {
+      // Over today's sponsor ceiling (B021). Not a 429: the client reads that
+      // as "the player pays", and a deferred claim is never the player's
+      // bill. The blocks stay theirs and the backlog mints them tomorrow.
+      log.info("sponsor mint deferred", { runId: id, ...result });
+      return NextResponse.json({
+        ok: true,
+        minted: result.minted,
+        left: result.left,
+        capped: false,
+        deferred: true,
+        txHash: result.txHash,
+        // Deferred runs are minted by the backlog pass whatever their age,
+        // as soon as the day's ceiling frees: from the next UTC midnight at
+        // the earliest (oldest runs first, so it can take longer on a busy
+        // day). The claim screen shows it instead of a bare "later".
+        autoMintAt: nextUtcMidnight(new Date()).toISOString(),
+      });
+    }
+    // Over the daily allowance: tell the client why, when the allowance
+    // frees, and that the backlog pass puts these blocks on-chain by itself
+    // a day after the run ended, so the claim screen can say so instead of
+    // inviting taps that keep getting 429.
+    const cap =
+      result.status === "sponsor_capped"
+        ? {
+            freesAt: (
+              await hexAllowanceFreesAt(db, await addressesForPlayer(player))
+            )?.toISOString() ?? null,
+            autoMintAt: new Date(run.endedAt.getTime() + BACKLOG_MIN_AGE_HOURS * 3_600_000).toISOString(),
+          }
+        : null;
     if (result.status === "sponsor_capped" && result.minted === 0) {
       return NextResponse.json(
-        { error: "daily limit", reason: "daily_cap", left: result.left },
+        { error: "daily limit", reason: "daily_cap", left: result.left, ...cap },
         { status: 429 },
       );
     }
@@ -138,9 +237,35 @@ export async function POST(
       minted: result.minted,
       left: result.left,
       capped: result.status === "sponsor_capped",
+      ...(cap ?? {}),
       txHash: result.txHash,
     });
   } finally {
-    inFlight.delete(id);
+    if (!backgrounded) inFlight.delete(id);
   }
+}
+
+/**
+ * Where this run's sponsored claim stands (B081): { unminted, mintStatus,
+ * txHash }. unminted 0 means the claim is done. For a client whose POST
+ * answered 202, 409 "already in progress", or never came back.
+ */
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  const [run] = await db
+    .select({ claimTokenHash: runs.claimTokenHash })
+    .from(runs)
+    .where(eq(runs.id, id))
+    .limit(1);
+  if (!run) {
+    return NextResponse.json({ error: "run not found" }, { status: 404 });
+  }
+  if (!runTokenMatches(run.claimTokenHash, request.headers.get(RUN_TOKEN_HEADER))) {
+    return NextResponse.json({ error: "not your run" }, { status: 403 });
+  }
+  const state = await sponsorClaimState(db, id);
+  return NextResponse.json({ ...state, inProgress: inFlight.has(id) || state.pendingTx !== null });
 }

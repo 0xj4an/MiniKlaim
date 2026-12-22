@@ -21,7 +21,7 @@ export function ReturnNote({
   if (!Number.isFinite(at) || Date.now() - at < GAP_MS) return null;
 
   return (
-    <p className="max-w-xs text-center text-xs leading-snug text-zinc-500">
+    <p className="max-w-xs text-center text-xs leading-snug text-mk-sub">
       {t("home.return.body")}
     </p>
   );

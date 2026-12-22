@@ -133,7 +133,7 @@ export async function POST(request: Request) {
   const autoReply = parsed.data.email
     ? allowAutoReply(parsed.data.email, ip)
     : null;
-  if (autoReply && !autoReply.ok) {
+  if (autoReply && autoReply.ok === false) {
     log.warn("support auto-reply skipped by limit", { why: autoReply.why });
   }
   if (parsed.data.email && autoReply?.ok) {

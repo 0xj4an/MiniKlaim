@@ -1,5 +1,6 @@
 import countries from "i18n-iso-countries";
 import { fetchOwnApi } from "@/lib/server/ownApi";
+import { fixedNumber, groupNumber } from "@/lib/formatNumber";
 
 /** What /api/runs/[id]/summary returns. */
 export type RunCard = {
@@ -21,11 +22,14 @@ export async function fetchRunCard(id: string): Promise<RunCard | null> {
   return (await res.json()) as RunCard;
 }
 
-/** "187 m", "1.31 km", or "256.7 km" once the hundredths stop mattering. */
-export function distanceLabel(meters: number): string {
+/**
+ * "187 m", "1.31 km", or "256.7 km" once the hundredths stop mattering, in
+ * the reader's language ("1,31 km" in Spanish).
+ */
+export function distanceLabel(meters: number, locale = "en"): string {
   if (meters < 1000) return `${Math.round(meters)} m`;
   const km = meters / 1000;
-  return `${km.toFixed(km >= 100 ? 1 : 2)} km`;
+  return `${fixedNumber(km, locale, km >= 100 ? 1 : 2)} km`;
 }
 
 /** "25:25", or "1:05:09" past the hour. */
@@ -41,10 +45,13 @@ export function durationLabel(totalSec: number): string {
  * Average speed, "59.7 km/h", or "" for a run too short for the figure to
  * mean anything (6 m in 5 s is "4.3 km/h").
  */
-export function speedLabel(card: Pick<RunCard, "durationSec" | "distanceMeters">): string {
+export function speedLabel(
+  card: Pick<RunCard, "durationSec" | "distanceMeters">,
+  locale = "en",
+): string {
   if (card.distanceMeters < 100 || card.durationSec < 30) return "";
   const kmh = (card.distanceMeters / card.durationSec) * 3.6;
-  return `${kmh >= 100 ? Math.round(kmh) : kmh.toFixed(1)} km/h`;
+  return `${kmh >= 100 ? groupNumber(kmh, locale) : fixedNumber(kmh, locale, 1)} km/h`;
 }
 
 /** "25:25 - 1.31 km", or just the time for a block captured standing still. */

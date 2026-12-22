@@ -1,8 +1,10 @@
 "use client";
 
+import { HexCheck, HexRing } from "@/app/Hex";
 import { track } from "@/lib/analytics";
 import { shareTo } from "@/lib/client/share";
 import type { ClaimTreasuresState } from "@/lib/drops/useClaimTreasures";
+import type { ReactNode } from "react";
 import { useLocale } from "@/lib/i18n";
 
 /** Where a winner's prize stands: not paid out yet, ready, sent, or in the wallet. */
@@ -19,6 +21,7 @@ export function PrizeClaim({
   amount,
   prize,
   onClaimed,
+  after,
 }: {
   challengeId: string;
   /** Null or absent: the server did not say. Shown as not ready yet. */
@@ -30,13 +33,15 @@ export function PrizeClaim({
     state: ClaimTreasuresState;
   };
   onClaimed: () => void;
+  /** Shown under the share once the prize is claimed (the crew ask). */
+  after?: ReactNode;
 }) {
   const { t } = useLocale();
   if (status === "claimed" || prize.state === "sent") {
     return (
       <>
-        <p className="text-sm font-medium">
-          ✅{" "}
+        <p className="text-sm font-medium [text-wrap:balance]">
+          <HexCheck className="mr-1.5 inline-block h-[18px] w-5 align-middle text-mk-guard-text" />
           {t(
             status === "claimed"
               ? "challenge.prev.claimed"
@@ -57,11 +62,17 @@ export function PrizeClaim({
         >
           {t("challenge.share")}
         </button>
+        {after}
       </>
     );
   }
   if (status === "pending") {
-    return <p className="text-sm font-medium">⏳ {t("challenge.prev.sent")}</p>;
+    return (
+      <p className="text-sm font-medium [text-wrap:balance]">
+        <HexRing className="mr-1.5 inline-block h-[18px] w-5 align-middle text-mk-sub" />
+        {t("challenge.prev.sent")}
+      </p>
+    );
   }
   if (status === "claimable") {
     return (
@@ -76,7 +87,7 @@ export function PrizeClaim({
             : t("challenge.prev.claim").replace("{amount}", amount)}
         </button>
         {prize.state === "error" && (
-          <p className="text-xs text-red-700">{t("challenge.prev.failed")}</p>
+          <p className="text-xs text-mk-danger">{t("challenge.prev.failed")}</p>
         )}
       </>
     );

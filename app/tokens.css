@@ -1,0 +1,42 @@
+/* MiniKlaim brand tokens (Tablero), copied from the brand kit (marca/files/tokens/tokens.css,
+   generated from tokens.json). Only the font lines differ: they point at next/font. Light is the default.
+   Dark follows the phone unless the player picked a theme. The app sets data-theme="light" | "dark" on <html>
+   from Tu > Apariencia (Automatico resolves the phone setting and sets it too). */
+:root {
+  --mk-bg: #f5f7f9; --mk-surface: #ffffff; --mk-text: #1b2140; --mk-sub: #566074; --mk-line: #dde2e8;
+  --mk-edge: #1b2140; --mk-drop: #1b2140; --mk-orange: #f2541b; --mk-deep: #b83c0c; --mk-sun: #ffc233; --mk-sun-deep: #a87a0c;
+  --mk-rival: #d83a78; --mk-rival-text: #b8285f; --mk-guard: #0f9a72; --mk-guard-chip: #0a7a5a;
+  --mk-warn: #fff4d6; --mk-warn-text: #7a4b00; --mk-warn-edge: #1b2140; --mk-reto: #6a3fd3;
+  --mk-map: #eef1f4; --mk-grid: #d5dce4; --mk-road: #ffffff; --mk-block-edge: #1b2140; --mk-block-drop: #1b2140;
+  --mk-ink: #1b2140; --mk-on-ink: #ffffff; --mk-ink-drop: #000000; --mk-me-tint: #fde4d9; --mk-rival-fill: 0.22;
+  --mk-radius-card: 16px; --mk-radius-control: 14px; --mk-edge-width: 2px; --mk-shadow: 0 4px 0 var(--mk-drop);
+  /* Barlow from local files (app/layout.tsx, next/font). */
+  --mk-font-display: var(--font-barlow-condensed), "Roboto Condensed", system-ui, sans-serif;
+  --mk-font-body: var(--font-barlow), system-ui, Roboto, sans-serif;
+  /* App states (added 2026-12-22 for the rollout; same look, named so dark works) */
+  --mk-well: #e9edf1; --mk-orange-text: #b83c0c; --mk-danger: #b42318; --mk-stop: #dc2626; --mk-stop-deep: #991b1b; --mk-reto-tint: #efe9fb; --mk-reto-text: #4a2a9c; --mk-guard-tint: #e3f5ee; --mk-guard-text: #0a5c44; --mk-rival-tint: #fbe5ee; --mk-silver: #c9d1da; --mk-silver-deep: #1b2140; --mk-bronze: #e8b48f; --mk-bronze-deep: #1b2140; --mk-diamond: #a9dcf5; --mk-diamond-deep: #1b2140; --mk-novice: #e9edf1; --mk-top-1: #2d6be0; --mk-top-2: #7a45e0; --mk-top-3: #0e8fa6; --mk-top-4: #b07a0a; --mk-top-5: #4b8b1f; --mk-top-6: #8a5a3c; --mk-top-7: #1f86c9; --mk-top-8: #5b4fa8; --mk-top-9: #a23e48; --mk-top-10: #4e6a85;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --mk-bg: #0f1424; --mk-surface: #1a2138; --mk-text: #eef1f7; --mk-sub: #9aa4bd; --mk-line: #2a3350;
+    --mk-edge: #3a4670; --mk-drop: #05070e; --mk-rival: #ff5c98; --mk-rival-text: #ff5c98; --mk-guard: #1fb487;
+    --mk-warn: #33290f; --mk-warn-text: #ffd27a; --mk-warn-edge: #6b5420;
+    --mk-map: #121829; --mk-grid: #263049; --mk-road: #1c2338; --mk-block-edge: #0f1424; --mk-block-drop: #7a2506;
+    --mk-ink: #eef1f7; --mk-on-ink: #1b2140; --mk-ink-drop: #8790ab; --mk-me-tint: #3a2320; --mk-rival-fill: 0.28;
+    --mk-well: #141a2e; --mk-orange-text: #ff7a45; --mk-danger: #ff8a80; --mk-stop: #dc2626; --mk-stop-deep: #7f1414; --mk-reto-tint: #2a2147; --mk-reto-text: #c9b6ff; --mk-guard-tint: #12302a; --mk-guard-text: #6fe0b9; --mk-rival-tint: #3a1a2a; --mk-silver: #c9d1da; --mk-silver-deep: #8790ab; --mk-bronze: #e8b48f; --mk-bronze-deep: #9a5a2e; --mk-diamond: #a9dcf5; --mk-diamond-deep: #5a8fad; --mk-novice: #3a4670; --mk-top-1: #5b8ef0; --mk-top-2: #a07cf0; --mk-top-3: #3bc0d6; --mk-top-4: #d9a53a; --mk-top-5: #7dbf4a; --mk-top-6: #c08a68; --mk-top-7: #5ab4ee; --mk-top-8: #8c82d6; --mk-top-9: #d27079; --mk-top-10: #8aa3bc;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --mk-bg: #0f1424; --mk-surface: #1a2138; --mk-text: #eef1f7; --mk-sub: #9aa4bd; --mk-line: #2a3350;
+  --mk-edge: #3a4670; --mk-drop: #05070e; --mk-rival: #ff5c98; --mk-rival-text: #ff5c98; --mk-guard: #1fb487;
+  --mk-warn: #33290f; --mk-warn-text: #ffd27a; --mk-warn-edge: #6b5420;
+  --mk-map: #121829; --mk-grid: #263049; --mk-road: #1c2338; --mk-block-edge: #0f1424; --mk-block-drop: #7a2506;
+  --mk-ink: #eef1f7; --mk-on-ink: #1b2140; --mk-ink-drop: #8790ab; --mk-me-tint: #3a2320; --mk-rival-fill: 0.28;
+  --mk-well: #141a2e; --mk-orange-text: #ff7a45; --mk-danger: #ff8a80; --mk-stop: #dc2626; --mk-stop-deep: #7f1414; --mk-reto-tint: #2a2147; --mk-reto-text: #c9b6ff; --mk-guard-tint: #12302a; --mk-guard-text: #6fe0b9; --mk-rival-tint: #3a1a2a; --mk-silver: #c9d1da; --mk-silver-deep: #8790ab; --mk-bronze: #e8b48f; --mk-bronze-deep: #9a5a2e; --mk-diamond: #a9dcf5; --mk-diamond-deep: #5a8fad; --mk-novice: #3a4670; --mk-top-1: #5b8ef0; --mk-top-2: #a07cf0; --mk-top-3: #3bc0d6; --mk-top-4: #d9a53a; --mk-top-5: #7dbf4a; --mk-top-6: #c08a68; --mk-top-7: #5ab4ee; --mk-top-8: #8c82d6; --mk-top-9: #d27079; --mk-top-10: #8aa3bc;
+  color-scheme: dark;
+}
+/* Edge rule. Light: ink edge + ink drop on cards, buttons, sun pieces and own blocks.
+   Dark: cards use --mk-edge (lighter rim) + --mk-drop (near black); colored pieces use their own deep shade as drop:
+   orange -> --mk-deep, sun -> --mk-sun-deep, guard chip -> #064a37. */

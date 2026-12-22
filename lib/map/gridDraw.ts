@@ -1,5 +1,18 @@
-import type { ClaimedHexFeatureCollection } from "@/lib/map/hex";
-import { HEX_COLORS, LEVEL_DARK } from "@/lib/map/hexColors";
+import type {
+  ClaimedHexFeatureCollection,
+  ClaimedHexProperties,
+} from "@/lib/map/hex";
+import { topColorDark } from "@/lib/map/topColors";
+import {
+  BLOCK_EDGE,
+  BLOCK_EDGE_DARK,
+  blockDrop,
+  HEX_COLORS,
+  LEVEL_DARK,
+  othersFill,
+  RIVAL_DARK,
+} from "@/lib/map/hexColors";
+import { drawFlag } from "@/lib/map/flagImage";
 import { project, type LngLat, type Size } from "@/lib/map/mercator";
 
 /**
@@ -39,6 +52,8 @@ export type DrawContext = {
   fill(): void;
   stroke(): void;
   arc(x: number, y: number, r: number, from: number, to: number): void;
+  lineJoin?: CanvasLineJoin;
+  lineCap?: CanvasLineCap;
 };
 
 export type GridScene = {
@@ -52,8 +67,8 @@ export type GridScene = {
   theme?: "light" | "dark";
 };
 
-const BACKGROUND = { light: "#F4F4F5", dark: "#18181B" } as const;
-const GRIDLINE = { light: "#E4E4E7", dark: "#27272A" } as const;
+const BACKGROUND = { light: "#EEF1F4", dark: "#121829" } as const;
+const GRIDLINE = { light: "#D5DCE4", dark: "#263049" } as const;
 
 /** A block's level, 1 to 10, the same floor the WebGL style applies. */
 export function levelOf(strength: unknown): number {
@@ -100,13 +115,14 @@ export function fillFor(props: {
   isReinforced?: boolean;
   strength?: number;
   topColor?: string;
-}): string {
+}, theme: "light" | "dark" = "light"): string {
   if (props.isRun) return HEX_COLORS.run;
   if (props.isReinforced) return HEX_COLORS.reinforced;
   const t = (levelOf(props.strength) - 1) / 9;
   if (props.isMine) return mixHex(HEX_COLORS.mine, LEVEL_DARK.mine, t);
-  if (props.topColor) return props.topColor;
-  return mixHex(HEX_COLORS.others, LEVEL_DARK.others, t);
+  if (props.topColor)
+    return theme === "dark" ? topColorDark(props.topColor) || props.topColor : props.topColor;
+  return mixHex(theme === "dark" ? RIVAL_DARK : HEX_COLORS.others, LEVEL_DARK.others, t);
 }
 
 /**
@@ -130,19 +146,38 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
   drawReference(ctx, scene, GRIDLINE[theme]);
 
   let drawn = 0;
+  let flagAt: { x: number; y: number } | null = null;
   for (const feature of scene.hexes.features) {
     const ring = feature.geometry?.coordinates?.[0];
     if (!ring || ring.length < 3) continue;
 
+    const points = ring.map((p) =>
+      project(p as LngLat, scene.center, scene.zoom, scene.size),
+    );
+    const own: Partial<ClaimedHexProperties> = feature.properties ?? {};
+    // Own blocks sit on a drop: the edge again, 2 px lower, under the fill.
+    if ((own.isMine || own.isRun) && !own.isPending) {
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      points.forEach((p, i) =>
+        i === 0 ? ctx.moveTo(p.x, p.y + 2) : ctx.lineTo(p.x, p.y + 2),
+      );
+      ctx.strokeStyle = blockDrop(theme);
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    if (own.isNewest) {
+      const n = points.length - 1;
+      flagAt = {
+        x: points.slice(0, n).reduce((a, p) => a + p.x, 0) / n,
+        y: points.slice(0, n).reduce((a, p) => a + p.y, 0) / n,
+      };
+    }
+
     ctx.beginPath();
     let visible = false;
-    for (let i = 0; i < ring.length; i++) {
-      const point = project(
-        ring[i] as LngLat,
-        scene.center,
-        scene.zoom,
-        scene.size,
-      );
+    for (let i = 0; i < points.length; i++) {
+      const point = points[i];
       if (i === 0) ctx.moveTo(point.x, point.y);
       else ctx.lineTo(point.x, point.y);
       if (
@@ -167,19 +202,25 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
       strength: number;
       topColor: string;
     }> = feature.properties ?? {};
-    // A capture still on its way to the server is the same red, fainter, as
+    // A capture still on its way to the server is the same orange, fainter, as
     // on the WebGL tiers: it firms up when the server agrees.
     ctx.globalAlpha = props.isPending
       ? 0.28
       : props.isMine || props.isRun
         ? 0.55
-        : 0.35;
-    ctx.fillStyle = fillFor(props);
+        : othersFill(theme);
+    ctx.fillStyle = fillFor(props, theme);
     ctx.fill();
     ctx.globalAlpha = 1;
-    // Reinforced in this run: green like its fill, with a rim thicker than
-    // any other outline, so it does not rest on telling green from red.
-    ctx.strokeStyle = fillFor(props);
+    // Yours (this run or before) sits on the ink edge. Reinforced in this
+    // run: green like its fill, with a rim thicker than any other outline,
+    // so it does not rest on telling green from orange.
+    ctx.strokeStyle =
+      (props.isMine || props.isRun) && !props.isReinforced
+        ? theme === "dark"
+          ? BLOCK_EDGE_DARK
+          : BLOCK_EDGE
+        : fillFor(props, theme);
     ctx.lineWidth = props.isReinforced
       ? 3
       : levelOf(props.strength) >= 10
@@ -187,6 +228,14 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
         : 1;
     ctx.stroke();
     drawn++;
+  }
+
+  // The sun flag on the run's newest capture, at least 20 px tall, its pole
+  // on the block's center and its foot on the top edge of the position dot
+  // (radius 9) plus 4 px, so the dot drawn after does not cover it.
+  if (flagAt) {
+    ctx.globalAlpha = 1;
+    drawFlag(ctx, flagAt.x, flagAt.y - 13, 1.25, theme);
   }
 
   if (scene.position) {
@@ -200,7 +249,7 @@ export function drawGrid(ctx: DrawContext, scene: GridScene): number {
     ctx.fill();
     ctx.beginPath();
     ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
-    ctx.fillStyle = "#2563EB";
+    ctx.fillStyle = HEX_COLORS.mine;
     ctx.fill();
   }
 

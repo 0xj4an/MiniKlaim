@@ -1,13 +1,14 @@
 "use client";
 
+import { Icon } from "@/app/Icon";
 import { useLocale } from "@/lib/i18n";
 import {
   MOVE_MODES,
   type MoveMode,
-  moveModeIcon,
   moveModeLabelKey,
 } from "@/lib/runs/moveMode";
 import type { CaptureStatus } from "@/lib/runs/captureStatus";
+import { screenTipShowing } from "@/lib/runs/longRun";
 import { useEffect, useState } from "react";
 import { ElapsedBanner } from "./ElapsedBanner";
 import type { GeoStatus } from "./GeoStatusBanner";
@@ -89,7 +90,7 @@ export function RunControls({
         className="absolute inset-x-0 bottom-0 z-20"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="mx-auto w-full max-w-md rounded-t-3xl border-t-[1.5px] border-zinc-200 bg-white px-4 pt-4 pb-4">
+        <div className="mx-auto w-full max-w-md rounded-t-3xl border-t-[1.5px] border-mk-line bg-mk-surface px-4 pt-4 pb-4">
           {canStart ? (
             <>
               {/* One line, not a title and a paragraph: on a 664 px tall
@@ -97,7 +98,7 @@ export function RunControls({
                   blocks are is said in the welcome and under Help. */}
               <div className="relative">
                 <h2
-                  className={`mk-title text-[1.375rem] text-zinc-900 ${showCredit ? "invisible" : ""}`}
+                  className={`mk-title text-[1.375rem] text-mk-text ${showCredit ? "invisible" : ""}`}
                 >
                   {t("run.mode.ask")}
                 </h2>
@@ -114,8 +115,8 @@ export function RunControls({
                     onClick={() => setCreditOpen((v) => !v)}
                     className={`absolute top-1/2 right-0 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border-[1.5px] text-[13px] leading-none font-bold ${
                       showCredit
-                        ? "border-orange-600 bg-orange-50 text-orange-800"
-                        : "border-zinc-300 bg-white text-zinc-500"
+                        ? "border-mk-orange bg-mk-me-tint text-mk-orange-text"
+                        : "border-mk-line bg-mk-surface text-mk-sub"
                     }`}
                   >
                     i
@@ -137,18 +138,16 @@ export function RunControls({
                       role="radio"
                       aria-checked={on}
                       onClick={() => onModeChange(m)}
-                      className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl border-[1.5px] px-0.5 py-1 ${
+                      className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 ${
                         on
-                          ? "border-orange-600 bg-orange-50"
-                          : "border-zinc-200 bg-white"
+                          ? "border-2 border-mk-orange bg-mk-me-tint text-mk-text"
+                          : "border-[1.5px] border-mk-line bg-mk-surface text-mk-sub"
                       }`}
                     >
-                      <span aria-hidden className="text-xl leading-none">
-                        {moveModeIcon(m)}
-                      </span>
+                      <Icon name={m} className="h-6 w-6" />
                       <span
                         className={`max-w-full truncate text-[12px] leading-tight ${
-                          on ? "font-semibold text-orange-800" : "text-zinc-600"
+                          on ? "font-semibold text-mk-text" : "text-mk-sub"
                         }`}
                       >
                         {label}
@@ -159,14 +158,14 @@ export function RunControls({
               </div>
             </>
           ) : (
-            <p className="mx-auto max-w-[17rem] text-center text-[13px] leading-snug text-zinc-500">
+            <p className="mx-auto max-w-[17rem] text-center text-[13px] leading-snug text-mk-sub">
               {t("run.start.hint")}
             </p>
           )}
           {canStart && startSpot && (
             <p
               role="status"
-              className="mx-auto mt-2 max-w-[18rem] rounded-md bg-amber-50 px-3 py-1.5 text-center text-xs font-medium text-amber-900"
+              className="mx-auto mt-2 max-w-[18rem] rounded-md bg-mk-warn px-3 py-1.5 text-center text-xs font-medium text-mk-warn-text"
             >
               {t(
                 startSpot === "used"
@@ -213,7 +212,7 @@ export function RunControls({
       className="absolute right-3 left-3 z-20 mx-auto flex max-w-md flex-col items-center gap-2.5"
       style={{ bottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
     >
-      <CaptureLine capture={capture} />
+      <CaptureLine capture={capture} startTime={runStartTime} />
       <ElapsedBanner
         startTime={runStartTime}
         hexCount={hexCount}
@@ -281,10 +280,10 @@ function SignalRow({
       aria-live="polite"
       className={`mt-3 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-[13px] leading-tight font-semibold ${
         ready
-          ? "bg-emerald-50 text-emerald-800"
+          ? "bg-mk-guard-tint text-mk-guard-text"
           : blocked
-            ? "bg-amber-100 text-amber-950"
-            : "bg-zinc-100 text-zinc-700"
+            ? "bg-mk-warn text-mk-warn-text"
+            : "bg-mk-well text-mk-sub"
       }`}
     >
       <span className="flex shrink-0 items-end gap-0.5" aria-hidden>
@@ -294,9 +293,9 @@ function SignalRow({
             className={`w-1 rounded-sm ${n === 1 ? "h-2" : n === 2 ? "h-3" : "h-4"} ${
               n <= bars
                 ? ready
-                  ? "bg-emerald-600"
-                  : "bg-orange-600"
-                : `bg-zinc-300 ${granted && !ready && n === bars + 1 ? "signal-pulse" : ""}`
+                  ? "bg-mk-guard-chip"
+                  : "bg-mk-orange"
+                : `bg-mk-line ${granted && !ready && n === bars + 1 ? "signal-pulse" : ""}`
             }`}
           />
         ))}
@@ -312,8 +311,23 @@ function SignalRow({
  * One line that says whether blocks are being captured, and why not when
  * they are not. Announced politely so a screen reader hears each change.
  */
-function CaptureLine({ capture }: { capture: CaptureStatus }) {
+function CaptureLine({
+  capture,
+  startTime,
+}: {
+  capture: CaptureStatus;
+  startTime: number | null;
+}) {
   const { t } = useLocale();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (startTime === null) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [startTime]);
+  // After 30 minutes the pill takes turns with a reminder to keep the screen
+  // on: on one line in the same pill, so the panel never grows over the map.
+  const screenTip = screenTipShowing(startTime, now);
   const good = capture.kind === "saved" || capture.kind === "acted";
   const waiting =
     capture.kind === "queued" ||
@@ -343,14 +357,19 @@ function CaptureLine({ capture }: { capture: CaptureStatus }) {
       role="status"
       aria-live="polite"
       className={`max-w-[19rem] rounded-full px-3.5 py-1.5 text-center text-[13px] leading-tight font-semibold ${
-        good
-          ? "bg-emerald-700 text-white"
-          : waiting
-            ? "border-[1.5px] border-amber-300 bg-amber-100 text-amber-950"
-            : "border-[1.5px] border-zinc-200 bg-white text-zinc-800"
+        screenTip
+          ? "truncate border-[1.5px] border-mk-line bg-mk-surface text-mk-text"
+          : good
+            ? "bg-mk-guard-chip text-white"
+            : waiting
+              ? "border-[1.5px] border-mk-warn-edge bg-mk-warn text-mk-warn-text"
+              : "border-[1.5px] border-mk-line bg-mk-surface text-mk-text"
       }`}
     >
-      {text}
+      {/* Screen readers keep hearing the capture status only: the reminder
+          coming back every 20 s would be read out each time. */}
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>{screenTip ? t("run.longRun.screenOn") : text}</span>
     </div>
   );
 }
@@ -368,7 +387,7 @@ function PlaneCredit() {
   const text = t("run.mode.planeCredit");
   const parts = text.split(/(adsb\.lol|ODbL 1\.0)/);
   return (
-    <p className="min-w-0 truncate text-[12px] text-zinc-600">
+    <p className="min-w-0 truncate text-[12px] text-mk-sub">
       {parts.map((part, i) =>
         part === ADSB_LOL ? (
           <a

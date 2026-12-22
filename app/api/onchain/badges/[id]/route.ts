@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { BADGE_META } from "@/lib/onchain/badgeArt";
+import { BADGE_ART_VERSION, BADGE_META } from "@/lib/onchain/badgeArt";
 
 /**
  * ERC-1155 metadata for a badge id. The contract's `uri(id)` resolves here, so
@@ -20,7 +20,7 @@ export async function GET(
     {
       name: meta.name,
       description: meta.description,
-      image: `${base}/api/onchain/badges/${Number(id)}/image`,
+      image: `${base}/api/onchain/badges/${Number(id)}/image?v=${BADGE_ART_VERSION}`,
       attributes: [{ trait_type: "Achievement", value: meta.name }],
     },
     { headers: { "Cache-Control": "public, max-age=86400" } },

@@ -52,6 +52,23 @@ export function HexCheck({ className }: Props) {
   );
 }
 
+/** A ring with a "!" inside: something the player can still fix. */
+export function HexAlert({ className }: Props) {
+  return (
+    <svg viewBox="0 0 22 24" className={className} aria-hidden focusable="false">
+      <path d={RING} fill="none" stroke="currentColor" strokeWidth="2" />
+      <path
+        d="M11 7.6v5.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <circle cx="11" cy="16.3" r="1.3" fill="currentColor" />
+    </svg>
+  );
+}
+
 /** A ring with a minus: something lost. */
 export function HexMinus({ className }: Props) {
   return (

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { playerWallets, players, runs, users } from "@/lib/db/schema";
 
@@ -6,18 +6,31 @@ type Db = PgDatabase<PgQueryResultHKT, Record<string, never>>;
 
 export type ReferralResult = {
   saved: boolean;
-  reason: "saved" | "no-player" | "unknown-ref" | "self" | "created-before-click" | "has-runs" | "already-set";
+  reason:
+    | "saved"
+    | "no-player"
+    | "unknown-ref"
+    | "self"
+    | "no-click"
+    | "created-before-click"
+    | "has-runs"
+    | "already-set";
 };
 
 /** A player made this long before the click still counts (clock drift, slow first load). */
 export const CREATED_BEFORE_CLICK_SLACK_MS = 5 * 60_000;
 
+/** A player with a run this recent is active and cannot join a crew (B016 v3). */
+export const ACTIVE_WITHIN_MS = 30 * 86_400_000;
+
 /**
- * Remember which player's shared link brought a new player (attribution only,
- * no reward). `ref` is the sharer's username. Saved once: the first one wins,
- * never for the sharer themself, and only while the new player has no run.
- * With a click time, a player that existed well before the click was not
- * brought by it.
+ * Remember which player's shared link brought a player into the sharer's
+ * crew. `ref` is the sharer's username. Saved once: the first one wins (no
+ * switching), never for the sharer themself. Crew v1 (B016) rules:
+ * - a click time is required (the client sends it, at most 7 days old);
+ * - a player who ran in the last 30 days cannot join;
+ * - a lapsed player (runs, but none in 30 days) can, and counts from the join;
+ * - a player who never ran must have been made after the click.
  */
 export async function saveReferral(
   database: Db,
@@ -46,23 +59,28 @@ export async function saveReferral(
     .limit(1);
   if (!sharer) return { saved: false, reason: "unknown-ref" };
   if (sharer.playerId === mine.playerId) return { saved: false, reason: "self" };
-  if (
-    params.clickedAt &&
-    mine.createdAt.getTime() < params.clickedAt.getTime() - CREATED_BEFORE_CLICK_SLACK_MS
-  ) {
-    return { saved: false, reason: "created-before-click" };
-  }
+  if (!params.clickedAt) return { saved: false, reason: "no-click" };
 
   const wallets = await database
     .select({ address: playerWallets.address })
     .from(playerWallets)
     .where(eq(playerWallets.playerId, mine.playerId));
-  const [played] = await database
-    .select({ id: runs.id })
+  const [last] = await database
+    .select({ startedAt: runs.startedAt })
     .from(runs)
     .where(inArray(runs.userAddress, [address, ...wallets.map((w) => w.address.toLowerCase())]))
+    .orderBy(desc(runs.startedAt))
     .limit(1);
-  if (played) return { saved: false, reason: "has-runs" };
+  const now = params.now ?? new Date();
+  if (last && last.startedAt.getTime() > now.getTime() - ACTIVE_WITHIN_MS) {
+    return { saved: false, reason: "has-runs" };
+  }
+  if (
+    !last &&
+    mine.createdAt.getTime() < params.clickedAt.getTime() - CREATED_BEFORE_CLICK_SLACK_MS
+  ) {
+    return { saved: false, reason: "created-before-click" };
+  }
 
   const updated = await database
     .update(players)

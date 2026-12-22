@@ -1,0 +1,154 @@
+name: Image
+
+# Builds the production image once, here, and pushes it to GHCR, so the VPS
+# only pulls it (B083). Each on-host build used to take about 20 minutes of a
+# shared, loaded machine, and the site served slowly for the whole of it: a
+# claim voucher took 48 s during the 22 Dec 2026 07:37Z deploy.
+#
+# ops/deploy.sh pulls ghcr.io/0xj4an/miniklaim:<main sha>, never :main, and
+# builds locally only when that image is not there within its wait.
+#
+# Runs on main pushes only, so it never runs on pull requests and is not one
+# of main's required checks; it shows as a check run on the main commit.
+#
+# GitHub creates the package private. 0xj4an makes it public once, after the
+# first build on main and its scan below have passed; from then on the VPS
+# pulls without a login, and until then every deploy falls back to the local
+# build. Nothing secret may go into the image: only NEXT_PUBLIC_* values,
+# which are in the public bundle anyway, are build args. The Sentry token is
+# a BuildKit secret, readable only while `npm run build` runs and never in a
+# layer (see the Dockerfile). The image is built locally first and pushed
+# only after .github/scripts/scan-image.sh finds no token, env file or
+# private folder in it.
+#
+# Images are kept: nothing here prunes GHCR. A rollback is a pull of an
+# earlier sha (ops/README.md).
+
+on:
+  push:
+    branches: [main]
+  # Build an image for a given main commit, e.g. one from before this workflow
+  # existed, to roll back to it without building on the VPS.
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit sha on main to build
+        required: true
+
+# One build per commit. A newer push does not cancel an older one: each main
+# commit may be deployed, and the deploy waits for its exact sha.
+concurrency:
+  group: image-${{ inputs.sha || github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: Build and push image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SHA: ${{ inputs.sha || github.sha }}
+    steps:
+      # A manual run only builds commits that are on main: an image tagged
+      # with a sha is trusted by the deploy as "that main commit". The sha
+      # comes in through env, never into the script text.
+      - name: Manual run is for a main commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          case "$SHA" in
+            *[!0-9a-f]*|"") echo "::error::not a full sha: $SHA"; exit 1 ;;
+          esac
+          [ "${#SHA}" = 40 ] || { echo "::error::not a full sha: $SHA"; exit 1; }
+          # identical: it is main's head; ahead: main has it plus later commits.
+          status="$(gh api "repos/$REPO/compare/$SHA...main" -q .status)"
+          case "$status" in
+            identical|ahead) echo "$SHA is on main ($status)" ;;
+            *) echo "::error::$SHA is not on main (compare: $status)"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.SHA }}
+
+      # A blank attribution code builds fine and then sends every write tx
+      # untagged, so the activity is not credited to MiniKlaim. Fail instead.
+      - name: Check build values
+        env:
+          ATTRIBUTION: ${{ vars.NEXT_PUBLIC_CELO_ATTRIBUTION_CODE }}
+          HAS_SENTRY: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
+        run: |
+          set -eu
+          if [ -z "$ATTRIBUTION" ]; then
+            echo "::error::repository variable NEXT_PUBLIC_CELO_ATTRIBUTION_CODE is not set"
+            exit 1
+          fi
+          case "$SHA" in
+            *[!0-9a-f]*|"") echo "::error::not a full sha: $SHA"; exit 1 ;;
+          esac
+          [ "${#SHA}" = 40 ] || { echo "::error::not a full sha: $SHA"; exit 1; }
+          [ "$HAS_SENTRY" = true ] || echo "::warning::SENTRY_AUTH_TOKEN secret missing: no source maps upload"
+
+      # The scan script from this workflow's own commit, not from the commit
+      # being built: a manual run for an older commit still gets scanned.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          path: .ci-tools
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Built into the runner's Docker first, pushed only after the scan.
+      - name: Build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          load: true
+          push: false
+          # :main is for people looking around; deploys use the sha tag.
+          tags: |
+            ghcr.io/0xj4an/miniklaim:${{ env.SHA }}
+            ${{ github.event_name == 'push' && 'ghcr.io/0xj4an/miniklaim:main' || '' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ env.SHA }}
+          build-args: |
+            BUILD_COMMIT_SHA=${{ env.SHA }}
+            NEXT_PUBLIC_CELO_ATTRIBUTION_CODE=${{ vars.NEXT_PUBLIC_CELO_ATTRIBUTION_CODE }}
+            NEXT_BUILD_CPUS=4
+          secrets: |
+            sentry=${{ secrets.SENTRY_AUTH_TOKEN }}
+          # Provenance and SBOM attestations would publish the build args
+          # and the build's context: keep the image to what it needs.
+          provenance: false
+          sbom: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Check the image holds nothing private
+        env:
+          SCAN_SECRET: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: .ci-tools/.github/scripts/scan-image.sh "ghcr.io/0xj4an/miniklaim:$SHA"
+
+      - name: Push
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -eu
+          docker push "ghcr.io/0xj4an/miniklaim:$SHA"
+          if [ "$EVENT" = push ]; then docker push ghcr.io/0xj4an/miniklaim:main; fi

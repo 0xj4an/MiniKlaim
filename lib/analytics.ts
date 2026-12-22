@@ -75,13 +75,52 @@ type EventMap = {
   // Onboarding is a single static 3-step card, so there is nothing to page
   // through. Only fire on dismiss with the exit path so we can tell engaged
   // users (tapped the CTA) from disengaged (clicked the backdrop).
-  onboarding_completed: { via: "cta" | "backdrop" };
+  onboarding_completed: {
+    via: "cta" | "backdrop";
+    /** The player arrived through a shared link carrying ?ref=. */
+    ref?: boolean;
+  };
+  /** The server recorded who referred this new player. */
+  referral_saved: { src: "x" | "wa" | "fb" | "other" };
+  /**
+   * The play button on a public shared page (/r run, /p profile). `target`
+   * says where it went: into MiniPay from outside, or home inside it. `ref`:
+   * the page was opened from a link that carries a sharer.
+   */
+  share_cta_tapped: {
+    page: "run" | "profile" | "crew";
+    target: "minipay" | "home";
+    ref: boolean;
+  };
+  /** Crew v1 (B016): what the /me crew card showed. */
+  crew_card_shown: {
+    kind: "empty" | "crew" | "member";
+    under_review?: boolean;
+    invited?: number;
+  };
+  /** Invite (copy link) or Post on X, and where it was tapped. */
+  crew_invite_tapped: {
+    surface: "me" | "run_summary" | "challenge_win";
+    action: "copy" | "x";
+    method: "copied" | "intent" | "sheet" | "none";
+  };
+  /** The public Top crews board on /stats was drawn. */
+  crew_board_shown: { crews: number };
   /** The 29 Oct 2026 outage notice: how the player closed it. */
   recovery_notice_dismissed: { via: "cta" | "later" | "backdrop" };
   // Home-screen campaign banner. Both events carry the campaign so the next
   // one is measurable on its own instead of being pooled with this one.
   /** Day streak shown on the home screen, before they choose to play. */
   home_streak_shown: { streak: number; rest_days?: number; rest_covering?: number };
+  // Weekly leagues (B066).
+  /** The league card on the home screen, once per page view. */
+  league_card_viewed: { level: string; rank: number | null; of: number; dry_run: boolean };
+  /** The league screen opened, from the home card or a link. */
+  league_board_opened: { level: string; rank: number | null; of: number; from: "card" | "direct" };
+  /** The Sunday result sheet shown on Monday. */
+  league_result_viewed: { level: string; rank: number | null; of: number; podium: boolean };
+  /** "See my badge" tapped on the result sheet. */
+  league_badge_tapped: { level: string; rank: number | null };
   campaign_banner_clicked: { campaign: string };
   campaign_banner_dismissed: { campaign: string };
 
@@ -181,6 +220,11 @@ type EventMap = {
   };
   run_claim_sponsored: { had_badges: boolean; trigger: string };
   /**
+   * Over today's sponsor ceiling the claim is kept and minted later by the
+   * backlog (B071). Shown as "Minting tomorrow", never as a failure.
+   */
+  claim_deferred: { path: "router" | "two_tx"; trigger?: string };
+  /**
    * The relayer was asked first and handed the claim back, so the player paid
    * after all. `reason` is the server's: `player_can_pay` (the relayer is
    * below its claim floor), `daily_cap` (this wallet's allowance), or an HTTP
@@ -188,6 +232,21 @@ type EventMap = {
    */
   run_claim_player_pays: { reason: string };
   run_claim_failed: { trigger: string };
+  /** The relayer's tx was sent but not mined within the 45 s wait (B084). */
+  run_claim_confirming: { had_badges: boolean; trigger: string };
+  /** claim-all/voucher needed more than one ask (202 pending, 5xx, lost). */
+  run_claim_voucher_waited: { tries: number; waited_ms: number; status: number };
+  /**
+   * The sponsor's answer was lost (offline, 502/504) or came back as 202
+   * (tx out, not mined yet), so the client read the claim status for up to
+   * 45 s before showing an error (B081). `result` landed means the error a
+   * player used to see was false.
+   */
+  run_claim_settle_checked: {
+    why: string;
+    result: "landed" | "deferred" | "unknown";
+    waited_ms: number;
+  };
   /**
    * One router claim, timed by step: the voucher, the relayer's answer, the
    * wallet sheet. `reached` is the last step it got to, so a claim that the
@@ -252,12 +311,35 @@ type EventMap = {
     capped?: boolean;
   };
   batch_claim_error: { status: number; count: number };
+  /**
+   * Queued blocks thrown away for good: the server said too late (410), this
+   * phone cannot prove it played the run (403, or no token stored), or the
+   * run ended and late blocks are not taken (409). runAgeMin is null when
+   * the start time is unknown (the sweep).
+   */
+  run_queue_dropped: {
+    reason: "late_window_closed" | "forbidden" | "ended" | "no_token";
+    count: number;
+    runAgeMin: number | null;
+  };
+  /** A claim got 409 mid-run: the run page stops and leaves the queue to the sweep. */
+  run_queue_handed_over: { count: number; runAgeMin: number | null };
+  /** The sweep sent blocks of a run no longer on screen and the server took them. */
+  run_queue_late_accepted: { count: number };
   /** The server refused this run's uploads for good; the player was told. */
   run_claim_refused: { has_token: boolean };
   /** A tab older than the live build reloaded itself after a refusal. */
   stale_client_reload: { from: string; to: string };
-  /** The server would not hand this phone the wallet's owner key. */
-  owner_key_refused: { run_tokens: number };
+  /**
+   * The server would not hand this phone the wallet's owner key. `trigger`
+   * is "load" for a wallet with nothing yet (asked on load) and "action"
+   * for a rename or link code; before 22 Dec 2026 every load asked.
+   */
+  owner_key_refused: { run_tokens: number; trigger: "load" | "action" };
+  /** "Prove this phone" (B063c). Trust and Safety watches these. */
+  owner_key_rekey_started: { chain: string };
+  owner_key_rekeyed: { had_key: boolean; chain: string };
+  owner_key_rekey_failed: { reason: string; status?: number };
   batch_claim_network_error: {
     count: number;
     error: string;
@@ -327,6 +409,16 @@ type EventMap = {
   drop_claim_rejected: { count: number };
   /** Tapped the MiniPay add-cash link after "not enough funds". */
   challenge_add_cash_tapped: { challenge: string };
+  /** B060 free weekly track line seen on the challenge card. */
+  free_track_progress_viewed: {
+    challenge: string;
+    week_done: boolean | null;
+    weeks: number | null;
+  };
+  /** First time this device saw this week finished for the free track. */
+  free_track_completed: { challenge: string };
+  /** First time this device saw the reviewed count reach a tier (95-99). */
+  free_track_tier_unlocked: { id: number };
   /** Opened the chest holding last week's challenge result. */
   challenge_result_revealed: { challenge: string; won: boolean };
   /** Shared a challenge win from the card. */
@@ -585,6 +677,11 @@ type EventMap = {
 
   // Misc.
   locale_toggled: { from: "en" | "es"; to: "en" | "es" };
+  /** Tu > Ajustes > Apariencia. */
+  theme_changed: {
+    from: "auto" | "light" | "dark";
+    to: "auto" | "light" | "dark";
+  };
   share_button_pressed: {
     surface: "run_summary" | "profile";
     channel?: "x" | "facebook" | "instagram";
@@ -734,7 +831,17 @@ export function syncClientContext(): void {
   posthog.register({
     wallet_host: clientWalletHost(),
     pathname: window.location.pathname,
+    ...(themeResolved ? { theme_resolved: themeResolved } : {}),
   });
+}
+
+// The theme the player sees (light or dark), as a super property so every
+// event says who plays dark. Kept here until analytics initializes.
+let themeResolved: "light" | "dark" | null = null;
+
+export function setThemeSuperProperty(theme: "light" | "dark"): void {
+  themeResolved = theme;
+  if (initialized) posthog.register({ theme_resolved: theme });
 }
 
 /**

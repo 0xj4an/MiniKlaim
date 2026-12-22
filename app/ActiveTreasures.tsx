@@ -45,16 +45,16 @@ export function ActiveTreasures() {
       <div className="flex items-center gap-3">
         <span
           aria-hidden
-          className="hex-cell h-[34px] w-[38px] shrink-0 bg-amber-500"
+          className="hex-cell h-[34px] w-[38px] shrink-0 bg-mk-sun"
         />
         <div className="flex min-w-0 flex-col">
-          <h2 className="text-xs font-semibold text-amber-700">
+          <h2 className="text-xs font-semibold text-mk-warn-text">
             {t("treasures.active.h")}
           </h2>
-          <p className="text-xs text-zinc-600">{t("treasures.active.body")}</p>
+          <p className="text-xs text-mk-sub">{t("treasures.active.body")}</p>
         </div>
       </div>
-      <ul className="flex flex-col gap-1 text-sm text-zinc-800">
+      <ul className="flex flex-col gap-1 text-sm text-mk-text">
         {hints.map((h) => (
           <li key={h.id} className="flex flex-col">
             <span className="flex items-center justify-between gap-2">
@@ -62,13 +62,13 @@ export function ActiveTreasures() {
               <span className="shrink-0 font-medium">
                 {formatPrize(h.token, h.amount, locale)}
                 {h.maxWinners > 1 && (
-                  <span className="ml-1 text-xs font-normal text-zinc-600">
+                  <span className="ml-1 text-xs font-normal text-mk-sub">
                     {t("treasures.left").replace("{n}", String(h.winnersLeft))}
                   </span>
                 )}
               </span>
             </span>
-            {h.clue && <span className="text-xs text-zinc-600">{h.clue}</span>}
+            {h.clue && <span className="text-xs text-mk-sub">{h.clue}</span>}
           </li>
         ))}
       </ul>

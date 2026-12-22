@@ -7,7 +7,7 @@ import { latLngToCell } from "h3-js";
 // for gl1), so this import must never pull a bundle at module scope.
 import type * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import Link from "next/link";
+import { HomeLink } from "@/app/HomeLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { track, trackLimited } from "@/lib/analytics";
 import { isMoveMode, type MoveMode, moveMode } from "@/lib/runs/moveMode";
@@ -64,6 +64,10 @@ import { claimedHexesToFeatureCollection, hexesAround } from "@/lib/map/hex";
 import { getGridData, resetGridData, setGridData } from "@/lib/map/gridStore";
 import { viewportFromCenter } from "@/lib/map/viewport";
 import { useMapStyle } from "@/lib/map/useMapStyle";
+import { applyBlockTheme, bindBlockTheme } from "@/lib/map/blockTheme";
+import { applyBasemapTheme } from "@/lib/map/basemapTheme";
+import { FLAG_IMAGE, setFlagImage } from "@/lib/map/flagImage";
+import { useTheme } from "@/lib/theme";
 import { useMapTier } from "@/lib/map/useMapTier";
 import { useMaplibre } from "@/lib/map/useMaplibre";
 import {
@@ -78,6 +82,9 @@ import GridMap from "@/app/GridMap";
 import {
   HEX_COLORS,
   LEVEL_DARK,
+  blockDrop,
+  blockEdge,
+  othersFill,
   levelColor,
   levelLineWidth,
   levelValue,
@@ -114,8 +121,14 @@ import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
 import { PendingClaimPrompt } from "@/app/PendingClaimPrompt";
 import { useClaimAll } from "@/lib/wallet/useClaimAll";
 import { rememberRunToken, runToken, runTokenHeaders } from "@/lib/wallet/runTokens";
+import {
+  ownQueue,
+  releaseQueue,
+} from "@/lib/runs/queueSweep";
+import { scheduleQueueSweep } from "@/lib/client/queueSweepRunner";
 import { buildDiffers, claimReload, liveBuild } from "@/lib/runs/staleClient";
 import { useLinkedAddresses } from "@/lib/wallet/useLinkedAddresses";
+import { needsFirstName } from "@/lib/wallet/fetchUser";
 import { useUser } from "@/lib/wallet/useUser";
 import { useWallet } from "@/lib/wallet/useWallet";
 import { GeoStatusBanner, type GeoStatus } from "./GeoStatusBanner";
@@ -226,7 +239,7 @@ function writeClaimQueue(runId: string, items: QueuedHex[]) {
 
 export default function RunPage() {
   const { address, isConnected, isWrongChain } = useWallet();
-  const { user } = useUser(isConnected ? address : null);
+  const { user, status: userStatus } = useUser(isConnected ? address : null);
   const { t } = useLocale();
 
   // Measured on mount, not where the map is built: on /me the map only
@@ -246,6 +259,17 @@ export default function RunPage() {
   const gl = useMaplibre(mapTier);
   // Only the MapLibre branch waits on this; the grid draws no basemap.
   const mapStyle = useMapStyle();
+  // Tu > Ajustes theme: repaint the basemap on change, without a rebuild.
+  const { resolved: theme } = useTheme();
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  useEffect(() => {
+    if (mapRef.current) {
+      applyBasemapTheme(mapRef.current, theme);
+      applyBlockTheme(mapRef.current, theme);
+      setFlagImage(mapRef.current, theme);
+    }
+  }, [theme]);
   // Read inside callbacks that must not be rebuilt when the tier arrives.
   const isGridRef = useRef(false);
   isGridRef.current = isGrid;
@@ -342,6 +366,10 @@ export default function RunPage() {
   const claimDrainingRef = useRef(false);
   const claimFlushTimer = useRef<number | null>(null);
   const claimFlushing = useRef(false);
+  // The server answered 409 for this run: it was closed there (auto-close of
+  // a long run). The page stops sending; the queue stays stored and the
+  // sweep (lib/runs/queueSweep.ts) sends it once the run is off screen.
+  const claimEndedRef = useRef(false);
   const lastClaimFlushAt = useRef(0);
   const hexRefreshPauseUntil = useRef(0);
   const flushClaimQueueRef = useRef<() => Promise<void>>(async () => {});
@@ -517,6 +545,11 @@ export default function RunPage() {
   const footWarnedRef = useRef(false);
   const [distanceMeters, setDistanceMeters] = useState(0);
   const [runStartTime, setRunStartTime] = useState<number | null>(null);
+  // Read by the claim upload, which is not rebuilt when the run starts.
+  const runStartRef = useRef<number | null>(null);
+  useEffect(() => {
+    runStartRef.current = runStartTime;
+  }, [runStartTime]);
   const [isBusy, setIsBusy] = useState(false);
   const [lastFinishedRun, setLastFinishedRun] = useState<{
     id: string;
@@ -582,6 +615,11 @@ export default function RunPage() {
 
   useEffect(() => {
     runIdRef.current = runId;
+    claimEndedRef.current = false;
+    if (!runId) return;
+    // This page sends this run's queue itself; the sweep leaves it alone.
+    ownQueue(runId);
+    return () => releaseQueue(runId);
   }, [runId]);
 
   useEffect(() => {
@@ -748,6 +786,17 @@ export default function RunPage() {
       reinforcedH3Ref.current,
       attackedLeftRef.current,
     );
+    // The run's newest capture carries the sun flag (a Set keeps the order
+    // captures were added in).
+    let newest: string | null = null;
+    for (const h3 of runH3Ref.current) newest = h3;
+    if (newest) {
+      for (const f of collection.features)
+        if (f.properties.hex === newest && f.properties.isMine) {
+          f.properties.isNewest = true;
+          break;
+        }
+    }
     if (map) {
       paintedDotsRef.current = dots;
       liveGeoSource(map, "claimed-hexes")?.setData(
@@ -1082,7 +1131,7 @@ export default function RunPage() {
    * connection leaves the hexes queued.
    */
   const flushClaimQueue = useCallback(async () => {
-    if (claimFlushing.current) return;
+    if (claimFlushing.current || claimEndedRef.current) return;
     const id = runIdRef.current;
     if (!id || claimQueueRef.current.length === 0) return;
     claimFlushing.current = true;
@@ -1115,8 +1164,22 @@ export default function RunPage() {
         window.clearTimeout(abortTimer);
       }
       answeredStatus = res.status;
-      if (res.status === 409) outcome = { kind: "ended" };
-      else if (res.status === 403) {
+      if (res.status === 409) {
+        // The server closed this run (an auto-close of a long run, or a
+        // finish on another device). Nothing is dropped here: the queue
+        // stays stored, and the sweep sends it after the run is finished.
+        claimEndedRef.current = true;
+        claimFlushing.current = false;
+        const startedAt = runStartRef.current;
+        track("run_queue_handed_over", {
+          count: claimQueueRef.current.length,
+          runAgeMin:
+            startedAt === null
+              ? null
+              : Math.round((Date.now() - startedAt) / 60_000),
+        });
+        return;
+      } else if (res.status === 403) {
         // This phone does not hold the run's token (it was started on
         // another device, or the app's storage was cleared). Retrying can
         // never succeed, so the batch is dropped like an ended run's.
@@ -1145,6 +1208,15 @@ export default function RunPage() {
           // keeps moving for blocks that are thrown away.
           setClaimRefused(true);
           track("run_claim_refused", { has_token: runToken(id) !== null });
+          const startedAt = runStartRef.current;
+          track("run_queue_dropped", {
+            reason: "forbidden",
+            count: claimQueueRef.current.length,
+            runAgeMin:
+              startedAt === null
+                ? null
+                : Math.round((Date.now() - startedAt) / 60_000),
+          });
         }
       } else if (res.status === 429) {
         const body = (await res.json().catch(() => ({}))) as {
@@ -1490,6 +1562,8 @@ export default function RunPage() {
     const deadline = Date.now() + 20000;
     try {
       while (Date.now() < deadline) {
+        // A closed run is not sent from here: no point waiting 20 s.
+        if (claimEndedRef.current) break;
         if (!claimFlushing.current) await flushClaimQueue();
         if (claimQueueRef.current.length === 0 && !claimFlushing.current)
           return;
@@ -1620,10 +1694,13 @@ export default function RunPage() {
     try {
       await drainClaimQueue();
       const extra = Math.round(pendingDistanceRef.current);
+      // Blocks still queued after the drain. They stay stored and the sweep
+      // sends them later; the server takes this as the cap for late claims.
+      const pending = claimQueueRef.current.length;
       const res = await fetch(`/api/runs/${id}/finish`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", ...runTokenHeaders(id) },
-        body: JSON.stringify({ distanceMeters: extra > 0 ? extra : 0 }),
+        body: JSON.stringify({ distanceMeters: extra > 0 ? extra : 0, pending }),
       });
       if (!res.ok) {
         log.error("finish run failed", { status: res.status });
@@ -1706,6 +1783,12 @@ export default function RunPage() {
       attackedLeftRef.current = new Map();
       reinforcedLevelsRef.current = null;
       setUploadFailing(false);
+      // A leftover queue belongs to the finished run: it stays in storage
+      // for the sweep and must not ride along into the next run.
+      claimQueueRef.current = [];
+      claimFailuresRef.current = 0;
+      setPendingCount(0);
+      if (pending > 0) scheduleQueueSweep();
       passedH3Ref.current = new Set();
       mapStatsRef.current = newMapRunStats();
       if (mapRef.current) noteZoom(mapStatsRef.current, mapRef.current.getZoom());
@@ -2215,6 +2298,8 @@ export default function RunPage() {
     }, 10_000);
 
     map.on("load", () => {
+      applyBasemapTheme(map, themeRef.current);
+      bindBlockTheme(map, () => themeRef.current);
       log.info("map loaded");
       foldAttributionLater(map);
       const now =
@@ -2226,9 +2311,9 @@ export default function RunPage() {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
       });
-      // Red: captured or stolen in this run. Orange: already yours.
-      // A top-10 player's own color, else gray: someone else's, yours to
-      // take. Higher levels (hex strength) are darker and more solid; rows
+      // Orange on an ink edge: yours, captured in this run or before.
+      // A top-10 player's own color, else rival pink: someone else's, yours
+      // to take. Higher levels (hex strength) are darker and more solid; rows
       // without a level look like level 1, which is the old look.
       const hasTopColor: maplibregl.ExpressionSpecification = [
         "!=",
@@ -2247,6 +2332,25 @@ export default function RunPage() {
         ["get", "topColor"],
         levelColor(HEX_COLORS.others, LEVEL_DARK.others),
       ];
+      // The drop under your own blocks (--mk-block-drop: ink in light,
+      // #7A2506 in dark), drawn first so the fill and
+      // edge sit on it. Theme swaps go through applyBlockTheme ("-drop").
+      map.addLayer({
+        id: "claimed-hex-drop",
+        type: "line",
+        source: "claimed-hexes",
+        filter: [
+          "all",
+          ["any", ["get", "isMine"], ["get", "isRun"]],
+          ["!", ["get", "isPending"]],
+        ],
+        paint: {
+          "line-color": blockDrop(themeRef.current),
+          "line-width": 2.5,
+          "line-translate": [0, 2],
+          "line-translate-anchor": "viewport",
+        },
+      });
       map.addLayer({
         id: "claimed-hex-fill",
         type: "fill",
@@ -2267,7 +2371,7 @@ export default function RunPage() {
             levelValue(0.4, 0.85),
             hasTopColor,
             levelValue(0.35, 0.8),
-            levelValue(0.25, 0.6),
+            levelValue(othersFill(themeRef.current), 0.6),
           ],
         },
       });
@@ -2276,7 +2380,12 @@ export default function RunPage() {
         type: "line",
         source: "claimed-hexes",
         paint: {
-          "line-color": ownerColor,
+          "line-color": [
+            "case",
+            ["any", ["get", "isMine"], ["get", "isRun"]],
+            blockEdge(themeRef.current),
+            ownerColor,
+          ],
           "line-width": levelLineWidth(1.4, 3),
           "line-opacity": [
             "case",
@@ -2369,6 +2478,25 @@ export default function RunPage() {
           "line-opacity": 0.95,
         },
       });
+      // The sun flag on the run's newest capture.
+      setFlagImage(map, themeRef.current);
+      map.addLayer({
+        id: "claimed-hex-flag",
+        type: "symbol",
+        source: "claimed-hexes",
+        filter: ["==", ["get", "isNewest"], true],
+        layout: {
+          "icon-image": FLAG_IMAGE,
+          "icon-anchor": "bottom-left",
+          // Mid-run the newest block is under the player: the pole (4 px into
+          // the image) stands on the block's center, raised to the top edge
+          // of the position dot (8 + 3 white) plus 4 px. Moved above the dot
+          // once that layer exists.
+          "icon-offset": [-4, -15],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+        },
+      });
       // Spent for today: a dashed white rim, so the player can tell before
       // walking there that a pass over this block will do nothing.
       map.addLayer({
@@ -2431,11 +2559,14 @@ export default function RunPage() {
         source: "position",
         paint: {
           "circle-radius": 8,
-          "circle-color": "#FF6B35",
+          "circle-color": "#F2541B",
           "circle-stroke-color": "#FFFFFF",
           "circle-stroke-width": 3,
         },
       });
+
+      // The run's flag draws above the position dot (Design, #575).
+      if (map.getLayer("claimed-hex-flag")) map.moveLayer("claimed-hex-flag");
 
       // If the eager primer already got a fix before the map finished loading
       // (common when the user has cached permission), paint the dot now that
@@ -2519,7 +2650,7 @@ export default function RunPage() {
           const link = document.createElement("a");
           link.href = `/p/${props.ownerUsername}`;
           link.textContent = `@${props.ownerUsername}`;
-          link.style.color = "#FF6B35";
+          link.style.color = "var(--mk-orange-text)";
           link.style.textDecoration = "underline";
           el.appendChild(link);
         } else {
@@ -2642,7 +2773,7 @@ export default function RunPage() {
           canvas sizes itself from it. */}
       <div
         ref={containerRef}
-        className="z-0 bg-zinc-100"
+        className="z-0 bg-mk-well"
         style={{
           position: "absolute",
           top: 0,
@@ -2657,7 +2788,7 @@ export default function RunPage() {
           failure notice: the streets are missing on purpose and the player
           should not be left wondering whether the app is broken. */}
       {isGrid && !mapNoticeClosed && (
-        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-white/95 p-3 text-sm text-zinc-800 shadow-md">
+        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-mk-surface/95 p-3 text-sm text-mk-text shadow-md">
           <p className="flex-1">{t("map.gridNote")}</p>
           <CloseButton
             onClick={() => {
@@ -2668,7 +2799,7 @@ export default function RunPage() {
         </div>
       )}
       {mapUnavailable && !isGrid && !mapNoticeClosed && (
-        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-white/95 p-3 text-sm text-zinc-800 shadow-md">
+        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-mk-surface/95 p-3 text-sm text-mk-text shadow-md">
           <p className="flex-1">{t("map.webglFailed")}</p>
           <CloseButton
             onClick={() => {
@@ -2678,16 +2809,13 @@ export default function RunPage() {
           />
         </div>
       )}
-      <Link
-        href="/"
-        className="mk-tile absolute top-3 left-3 z-10 px-3 py-1.5 text-sm font-semibold text-zinc-900"
-      >
-        ← {t("common.back")}
-      </Link>
+      <div className="absolute top-3 left-3 z-10">
+        <HomeLink />
+      </div>
       {mounted && address && user?.username && (
-        <div className="mk-flat absolute top-3 right-3 z-10 px-3 py-1.5 text-sm text-zinc-700">
+        <div className="mk-flat absolute top-3 right-3 z-10 px-3 py-1.5 text-sm text-mk-sub">
           <span>
-            <span className="text-zinc-500">@</span>
+            <span className="text-mk-sub">@</span>
             <span className="font-medium">{user.username}</span>
           </span>
         </div>
@@ -2715,7 +2843,7 @@ export default function RunPage() {
               : "run.map.orientation.heading",
           )}
           aria-pressed={orientation === "heading"}
-          className="mk-tile absolute right-3 z-20 flex h-11 w-11 items-center justify-center text-zinc-800"
+          className="mk-tile absolute right-3 z-20 flex h-11 w-11 items-center justify-center text-mk-text"
           style={
             isActive
               ? {
@@ -2729,15 +2857,15 @@ export default function RunPage() {
           {orientation === "north" ? (
             // A compass needle, north half in the app's orange, with an N.
             <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
-              <polygon points="12,5 15.5,13 8.5,13" fill="#FF6B35" />
-              <polygon points="12,21 15.5,13 8.5,13" fill="#a1a1aa" />
+              <polygon points="12,5 15.5,13 8.5,13" fill="#F2541B" />
+              <polygon points="12,21 15.5,13 8.5,13" style={{ fill: "var(--mk-sub)" }} />
               <text
                 x="12"
                 y="4.2"
                 textAnchor="middle"
                 fontSize="5.5"
                 fontWeight="700"
-                fill="#18181b"
+                style={{ fill: "var(--mk-text)" }}
               >
                 N
               </text>
@@ -2747,8 +2875,8 @@ export default function RunPage() {
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
               <polygon
                 points="12,2.5 19.5,20.5 12,16.5 4.5,20.5"
-                fill="#FF6B35"
-                stroke="#FF6B35"
+                fill="#F2541B"
+                stroke="#F2541B"
                 strokeWidth="1.5"
                 strokeLinejoin="round"
               />
@@ -2780,7 +2908,7 @@ export default function RunPage() {
         // Orange while the camera is not following: the player moved the
         // map away, and this is the way back.
         className={`mk-tile absolute right-3 z-20 flex h-11 w-11 items-center justify-center ${
-          following ? "text-zinc-800" : "text-orange-700"
+          following ? "text-mk-text" : "text-mk-orange-text"
         }`}
         style={
           isActive
@@ -2836,7 +2964,7 @@ export default function RunPage() {
       {runId && tooFast && (
         <div
           role="status"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-red-300 bg-red-50 p-3 text-center text-xs font-medium text-red-900 shadow-md"
+          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-danger shadow-md"
         >
           {t(tooFast)}
         </div>
@@ -2844,7 +2972,7 @@ export default function RunPage() {
       {runId && gpsStuck && !tooFast && !claimRefused && (
         <div
           role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-amber-300 bg-amber-50 p-3 text-center text-xs font-medium text-amber-900 shadow-md"
+          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-mk-warn-edge bg-mk-warn p-3 text-center text-xs font-medium text-mk-warn-text shadow-md"
         >
           {t("run.gps.stuck")}
         </div>
@@ -2852,7 +2980,7 @@ export default function RunPage() {
       {runId && claimRefused && (
         <div
           role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-red-300 bg-red-50 p-3 text-center text-xs font-medium text-red-900 shadow-md"
+          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-danger shadow-md"
         >
           {t("run.claimRefused")}
         </div>
@@ -2880,13 +3008,17 @@ export default function RunPage() {
       />
       {isActive && <CaptureBursts bursts={bursts} />}
       {!isActive && !gpsExplain && !lastFinishedRun && (
-        <MapLegend strength={HEX_STRENGTH} />
+        <MapLegend
+          strength={HEX_STRENGTH}
+          aboveCompass={mapTier !== null && mapTier !== "grid" && !mapUnavailable}
+        />
       )}
       {gpsExplain && <GpsExplainer onAllow={allowLocation} />}
       {lastFinishedRun && (
         <RunSummaryModal
           summary={lastFinishedRun}
           username={user?.username ?? null}
+          askName={needsFirstName(userStatus, user)}
           address={address ?? null}
           onClose={() => setLastFinishedRun(null)}
           onClaim={async () => {

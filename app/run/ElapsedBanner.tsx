@@ -72,10 +72,10 @@ export function ElapsedBanner({
       {/* Three lines, as before: time and pace, the numbers, and the note
           about stolen blocks when there is one. */}
       <div className="flex items-baseline justify-center gap-2">
-        <span className="mk-num text-[1.75rem] leading-none text-zinc-900">
+        <span className="mk-num text-[1.75rem] leading-none text-mk-text">
           {time}
         </span>
-        <span className="text-[13px] text-zinc-500">
+        <span className="text-[13px] text-mk-sub">
           {distLabel} · {speedLabel}
         </span>
       </div>
@@ -85,7 +85,7 @@ export function ElapsedBanner({
         attacked={attackedCount}
       />
       {split && (
-        <div className="text-[13px] font-semibold text-orange-700">{split}</div>
+        <div className="text-[13px] font-semibold text-mk-orange-text">{split}</div>
       )}
     </div>
   );
