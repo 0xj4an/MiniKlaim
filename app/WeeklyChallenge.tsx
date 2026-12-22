@@ -147,7 +147,11 @@ export function WeeklyChallenge() {
           });
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        // Settle as "no challenge" so the placeholder below collapses once
+        // instead of pulsing for ever.
+        if (!cancelled) setData((d) => d ?? { challenge: null });
+      });
     return () => {
       cancelled = true;
     };
@@ -177,6 +181,16 @@ export function WeeklyChallenge() {
   const [open, setOpen] = useState(false);
   const closeSheet = useCallback(() => setOpen(false), []);
 
+  // Hold the tile's place until the first answer, so Home does not jump
+  // when it lands (B042 H2). No challenge: it collapses once, after that.
+  if (!data) {
+    return (
+      <div
+        aria-hidden
+        className="h-[66px] w-full animate-pulse rounded-2xl bg-zinc-100"
+      />
+    );
+  }
   if (!c) return null;
   // Paused: the whole card goes, not just its button. Entering is the only
   // thing it is for, and a challenge you cannot enter is an advert for a

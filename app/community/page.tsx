@@ -22,9 +22,28 @@ import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { runMoveMode } from "@/lib/runs/moveMode";
 import { topColorForRank, topColorMap } from "@/lib/map/topColors";
 
+// The card's own shape while the chunk loads (B043 K1).
 const WorldMap = dynamic(() => import("./WorldMap").then((m) => m.WorldMap), {
   ssr: false,
+  loading: () => (
+    <div aria-hidden className="flex flex-col gap-1 mk-flat px-4 py-3">
+      <div className="mx-auto h-4 w-40 rounded bg-zinc-100" />
+      <div className="h-80 w-full animate-pulse rounded-2xl bg-zinc-100" />
+    </div>
+  ),
 });
+
+/** Five rows in the list's own card while it loads (B043 K1). */
+function ListSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col gap-1 mk-flat px-4 py-3">
+      <div className="mx-auto mb-1 h-4 w-32 rounded bg-zinc-100" />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="h-11 w-full animate-pulse rounded-xl bg-zinc-100" />
+      ))}
+    </div>
+  );
+}
 
 export default function CommunityPage() {
   const { address, isConnected } = useWallet();
@@ -54,6 +73,11 @@ export default function CommunityPage() {
         <span className="w-16" />
       </header>
 
+      <WeeklyChallenge />
+
+      {!globalStats && (
+        <div aria-hidden className="h-14 w-full animate-pulse rounded-2xl bg-zinc-100" />
+      )}
       {globalStats && (
         <div className="flex justify-center gap-8 text-center">
           <BigStat
@@ -73,7 +97,6 @@ export default function CommunityPage() {
 
       <WorldMap myAddress={isConnected ? address : null} topColors={topColors} />
 
-      <WeeklyChallenge />
       <ActiveTreasures />
 
       <Leaderboard
@@ -147,7 +170,8 @@ function Leaderboard({
   const badgeLocale = locale === "es" ? "es" : "en";
   const [expandedPlayer, setExpandedPlayer] = useState<string | null>(null);
 
-  if (!entries || entries.length === 0) return null;
+  if (entries === null) return <ListSkeleton />;
+  if (!Array.isArray(entries) || entries.length === 0) return null;
   // A linked player shows under their primary wallet, which may not be the
   // one connected right now.
   const meKeys = new Set(
@@ -314,7 +338,8 @@ function ActivityFeed({
   onShowMore: () => void;
 }) {
   const { t } = useLocale();
-  if (!entries || entries.length === 0) return null;
+  if (entries === null) return <ListSkeleton />;
+  if (!Array.isArray(entries) || entries.length === 0) return null;
   const me = myAddress?.toLowerCase() ?? null;
   return (
     <div className="flex flex-col gap-1 mk-flat px-4 py-3 text-sm">
