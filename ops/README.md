@@ -289,13 +289,15 @@ The package is private and must stay so. A package first pushed from this
 public repository comes out public (the source label links it to the repo), so
 it was set private once in its package settings; the workflow
 fails if it can ever be read without a login. The VPS pulls it with a
-`docker login ghcr.io` done
-once as 0xj4an, stored in `/home/0xj4an/.docker/config.json`; the token needs
-the `read:packages` scope. To redo it (new token, new host), from the VPS
-workspace, without printing the token:
+`docker login ghcr.io` done once as 0xj4an with a classic token that has only
+the `read:packages` scope ("0xj4an-VPS (Read packages)", since 22 Dec 2026);
+docker keeps it in the `pass` credential store, not in
+`/home/0xj4an/.docker/config.json`. Do not log in with a token that can write
+to the repos. To redo it (new token, new host), the VPS admin runs, as 0xj4an,
+and pastes the token at the prompt, never on the command line:
 
 ```sh
-printenv GH_TOKEN | docker login ghcr.io -u 0xj4an --password-stdin
+docker login ghcr.io -u 0xj4an --password-stdin
 docker manifest inspect ghcr.io/0xj4an/miniklaim:<sha> >/dev/null && echo ok
 ```
 
