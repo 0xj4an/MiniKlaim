@@ -72,10 +72,11 @@ export const MOTOR_SUSTAINED_KMH = 45;
  *
  * - foot 25: elite marathon pace is ~21; see FOOT_MAX_SUSTAINED_KMH.
  * - bike 60: a long descent; nobody pedals 60 on the flat for 30 s.
- * - horse: no ceiling. It is the unicorn, a mode picked for fun and not a
- *   claim about a vehicle (0xj4an, 14 Nov 2026). At 70 km/h it cost one
- *   player 1,420 blocks in 12 runs, declared from a car. Blocks crossed in
- *   the air still do not count, for any mode (CAPTURE_MAX_KMH).
+ * - horse 300: the unicorn, a mode picked for fun and not a claim about a
+ *   vehicle (0xj4an, 14 Nov 2026: no ceiling; 21 Dec 2026: 300). Of 46
+ *   measured horse runs to 21 Dec the fastest was 267. Without a ceiling a
+ *   zigzag path (straight line under CAPTURE_MAX_KMH, path far over it)
+ *   captured at any speed.
  * - bus 150: an intercity coach flat out on a toll road.
  * - car 220: a fast car on an empty expressway, well past any legal limit
  *   (80-120 where MiniKlaim is played). Of 265 motor runs to 25 Oct the
@@ -84,7 +85,11 @@ export const MOTOR_SUSTAINED_KMH = 45;
  * - moto 250: a sport bike; the same as a fast train, so the airborne check
  *   (CAPTURE_MAX_KMH) is what stops it in practice.
  * - boat 120: a speedboat.
- * - train 250: a fast train; above that is a plane (CAPTURE_MAX_KMH).
+ * - train 250: a fast train; above that is a plane (CAPTURE_MAX_KMH). The
+ *   fastest honest train runs to 21 Dec sustained 237.
+ * - plane: no ceiling as a label (a flight is fast). While capturing on the
+ *   ground (not airborne) it gets GROUND_PLANE_MAX_KMH: taxi, takeoff and
+ *   landing rolls. In the air only the flight proof decides (claim route).
  *
  * Above its ceiling a run keeps moving but its blocks are not captured
  * (claim route, tooFastForMode), and at finish it is relabelled by speed
@@ -92,7 +97,7 @@ export const MOTOR_SUSTAINED_KMH = 45;
  */
 export const DECLARED_MAX_KMH: Record<MoveMode, number> = {
   foot: 25,
-  horse: Number.POSITIVE_INFINITY,
+  horse: 300,
   bike: 60,
   moto: 250,
   car: 220,
@@ -101,6 +106,13 @@ export const DECLARED_MAX_KMH: Record<MoveMode, number> = {
   train: 250,
   plane: Number.POSITIVE_INFINITY,
 };
+
+/**
+ * A run declared plane but not airborne captures up to this sustained speed:
+ * the owner's real takeoff and landing rolls reached 221 and 228 km/h. Same
+ * as CAPTURE_MAX_KMH in lib/runs/movementGuard.ts.
+ */
+export const GROUND_PLANE_MAX_KMH = 250;
 
 /** Ceiling applied while capturing when the player picked nothing. */
 export const UNDECLARED_MAX_KMH = DECLARED_MAX_KMH.car;
@@ -118,16 +130,24 @@ export const FOOT_MAX_SUSTAINED_KMH = DECLARED_MAX_KMH.foot;
 
 /**
  * True when a run moves faster over the measured window than its declared
- * mode can (DECLARED_MAX_KMH; UNDECLARED_MAX_KMH with no pick). Trains and
- * planes are left to the airborne check. Null speed means no measurement yet.
+ * mode can (DECLARED_MAX_KMH; UNDECLARED_MAX_KMH with no pick;
+ * GROUND_PLANE_MAX_KMH for a plane, since the caller only asks while the run
+ * is not airborne). Every mode has a ceiling: until 21 Dec 2026 train and
+ * plane skipped this and horse had none, and a zigzag path kept under the
+ * straight-line air check captured at 300-570 km/h (B024). Null speed means
+ * no measurement yet.
  */
 export function tooFastForMode(
   declared: string | null | undefined,
   sustainedKmh: number | null | undefined,
 ): boolean {
   if (typeof sustainedKmh !== "number" || !Number.isFinite(sustainedKmh)) return false;
-  if (declared === "train" || declared === "plane") return false;
-  const ceiling = isMoveMode(declared) ? DECLARED_MAX_KMH[declared] : UNDECLARED_MAX_KMH;
+  const ceiling =
+    declared === "plane"
+      ? GROUND_PLANE_MAX_KMH
+      : isMoveMode(declared)
+        ? DECLARED_MAX_KMH[declared]
+        : UNDECLARED_MAX_KMH;
   return sustainedKmh > ceiling;
 }
 
