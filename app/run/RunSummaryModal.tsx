@@ -1,5 +1,6 @@
 "use client";
 
+import { withRef } from "@/lib/client/ref";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -765,7 +766,7 @@ async function shareClaim(
     : username
       ? `${origin}/p/${username}`
       : origin;
-  const method = await shareTo(channel, caption.text, url);
+  const method = await shareTo(channel, caption.text, withRef(url, username));
   track("share_result", { surface: "run_summary", channel, method });
   if (method === "copied" || (method === "intent" && channel === "instagram")) {
     setNote(t("me.share.copiedPaste"));

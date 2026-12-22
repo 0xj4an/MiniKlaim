@@ -3,7 +3,11 @@
 import { useEffect } from "react";
 import { track } from "@/lib/analytics";
 import { useLocale } from "@/lib/i18n";
-import { daysToNextRestDay, nextStreakBadge } from "@/lib/runs/streakMath";
+import {
+  REST_DAYS_MAX,
+  daysToNextRestDay,
+  nextStreakBadge,
+} from "@/lib/runs/streakMath";
 import { useUserStats } from "@/lib/wallet/useUserStats";
 
 /**
@@ -56,15 +60,18 @@ export function StreakCard({
   const restLine =
     restCovering > 0
       ? t("home.streak.restCovered")
-      : restDays > 0
-        ? (restDays === 1 ? t("home.streak.rest.one") : t("home.streak.rest")).replace(
-            "{n}",
-            String(restDays),
-          )
-        : (toRest === 1 ? t("home.streak.restEarn.one") : t("home.streak.restEarn")).replace(
-            "{d}",
-            String(toRest),
-          );
+      : restDays >= REST_DAYS_MAX
+        ? // Full: the next week earns nothing, so no countdown.
+          t("home.streak.restFull")
+        : restDays > 0
+          ? (restDays === 1
+              ? t("home.streak.rest.one")
+              : t("home.streak.rest")
+            ).replace("{n}", String(restDays))
+          : (toRest === 1
+              ? t("home.streak.restEarn.one")
+              : t("home.streak.restEarn")
+            ).replace("{d}", String(toRest));
 
   return (
     <div className="mk-flat w-full px-4 py-3 text-left">

@@ -6,6 +6,8 @@ import "./globals.css";
 import { wagmiConfig } from "@/lib/wallet/config";
 import dynamic from "next/dynamic";
 import { Providers } from "./providers";
+import { QueueSweep } from "./QueueSweep";
+import { RefCapture } from "./RefCapture";
 import { LogoMark } from "./Logo";
 import { serverT } from "@/lib/i18nServer";
 import { MAINTENANCE } from "@/lib/maintenance";
@@ -119,6 +121,8 @@ export default async function RootLayout({
       <body className="bg-zinc-100 text-zinc-900">
         <Providers initialState={initialState}>
           <FarcasterReady />
+          <QueueSweep />
+          <RefCapture />
           {children}
           <BottomNav />
         </Providers>

@@ -169,17 +169,32 @@ export function airborneStep(params: {
   now: Date;
   /** The run's server hex path after this batch, metres. */
   pathMeters?: number;
+  /**
+   * Where the window opens when the run has no anchor yet (its first
+   * batch): the batch's first block, at the server's run start time, with
+   * the path before the batch. Until 21 Dec 2026 the first batch only set
+   * the anchor and was never measured, so a run's first upload captured at
+   * any speed (B024: 107 blocks at 280 km/h on a moto). The start time is
+   * the server's, so client ages can only lengthen the window and lower the
+   * speed, never raise it.
+   */
+  start?: { h3: string | undefined; at: Date; meters: number };
 }): AirState & {
   kmh: number | null;
   pathKmh: number | null;
   early?: boolean;
   earlyKmh?: number;
 } {
-  const { state, endH3, now } = params;
+  const { endH3, now } = params;
+  let { state } = params;
   const path = params.pathMeters ?? null;
   if (!endH3 || !isValidCell(endH3)) return { ...state, kmh: null, pathKmh: null };
   if (!state.anchorH3 || !state.anchorAt || !isValidCell(state.anchorH3)) {
-    return { anchorH3: endH3, anchorAt: now, airborne: false, anchorMeters: path, kmh: null, pathKmh: null };
+    const start = params.start;
+    if (!start?.h3 || !isValidCell(start.h3) || start.at.getTime() > now.getTime()) {
+      return { anchorH3: endH3, anchorAt: now, airborne: false, anchorMeters: path, kmh: null, pathKmh: null };
+    }
+    state = { anchorH3: start.h3, anchorAt: start.at, airborne: false, anchorMeters: start.meters };
   }
   const windowSec = (now.getTime() - state.anchorAt.getTime()) / 1000;
   if (windowSec < AIR_WINDOW_MIN_SEC) {

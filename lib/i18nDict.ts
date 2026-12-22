@@ -39,8 +39,10 @@ export const dictionaries = {
     "home.streak.rest.one": "1 rest day saved. It covers a day you miss.",
     "home.streak.restCovered":
       "A rest day covered the day you missed. Play today to keep going.",
-    "home.streak.restEarn": "{d} more days in a row earn a rest day.",
-    "home.streak.restEarn.one": "1 more day in a row earns a rest day.",
+    "home.streak.restEarn": "{d} more days played earn a rest day.",
+    "home.streak.restEarn.one": "1 more day played earns a rest day.",
+    "home.streak.restFull":
+      "5 rest days saved, the most you can hold. Each covers a day you miss.",
     "home.losses.title": "While you were away",
     "home.losses.captured": "{n} blocks taken from you",
     "home.losses.captured.one": "1 block taken from you",
@@ -236,6 +238,15 @@ export const dictionaries = {
     "me.username.saving": "Saving...",
     "me.username.cancel": "cancel",
     "me.username.edit": "change name",
+    "me.username.rule": "3 to 20 characters: lowercase letters, numbers and _",
+    "me.username.err.space": "No spaces. Use _ instead, like ana_maria.",
+    "me.username.err.symbol": "Only letters, numbers and _. Remove {chars}.",
+    "me.username.err.caps": "Use lowercase letters only.",
+    "me.username.err.short": "Too short: at least 3 characters.",
+    "me.username.err.long": "Too long: 20 characters max ({n} now).",
+    "me.username.err.server": "Could not save your name right now. Try again in a minute.",
+    "me.username.invalid": "That name can't be used. Use 3 to 20 lowercase letters, numbers or _.",
+    "me.username.try": "Try {name}",
     "me.share.copied": "copied",
     "me.share.copiedPaste": "Caption copied. Paste it in your post.",
     "me.share.button": "share profile",
@@ -285,6 +296,7 @@ export const dictionaries = {
     "time.unit.minutes": "m",
     "time.unit.hours": "h",
     "time.unit.days": "d",
+    "run.longRun.screenOn": "Keep the screen on so GPS keeps working",
     "run.capture.searching":
       "Finding accurate GPS. Blocks are not being captured yet.",
     "run.capture.ready": "GPS ready. Move to capture blocks.",
@@ -539,11 +551,15 @@ export const dictionaries = {
     "challenge.teaser.missions": "Weekly challenge · {n} of {m} missions",
     "challenge.teaser.closed": "Closed: see the result",
     "challenge.teaser.in": "You are in. Tap to see your ticket",
-    "challenge.jar": "{n} players in the pot · {w} win",
+    "challenge.jar": "{n} players in the pot · up to {w} win",
+    "challenge.jar.all":
+      "{n} players in the pot · everyone who completes the missions wins",
+    "challenge.jar.all.one": "1 player in the pot · win by completing the missions",
     "challenge.hold": "Hold to enter for {amount}",
     "challenge.holdApprove": "Hold to approve and enter",
     "challenge.holding": "Keep holding...",
     "challenge.mission.claim": "Claim",
+    "challenge.m.badgeChip": "Badge",
     "challenge.hint.held": "{name}: done. It counts for the draw.",
     "challenge.hint.claim": "{name}: earned, claim it so it counts.",
     "challenge.hint.progress":
@@ -579,6 +595,8 @@ export const dictionaries = {
     "challenge.inDraw": "You are in the draw: you hold every badge.",
     "challenge.notInYet":
       "You paid the entry, but you are not in the draw yet: {n} badges to go.",
+    "challenge.notInYet.one":
+      "You paid the entry, but you are not in the draw yet: 1 badge to go.",
     "challenge.reminder.title": "You are not in the draw yet",
     "challenge.reminder.body":
       "You paid the entry for the weekly challenge, but {n} of its {m} badges are still missing. Only players holding all of them enter the draw.",
@@ -597,7 +615,7 @@ export const dictionaries = {
     "challenge.m.runs": "{n} runs of {b}+ blocks",
     "challenge.m.bestRun": "One run of {b}+ blocks",
     "challenge.m.days": "Play on {n} different days",
-    "challenge.m.daysMin": "Play on {n} different days, with a run of {b}+ blocks each day",
+    "challenge.m.daysMin": "{n} days with a {b}+ block run",
     "challenge.outOfTime":
       "You can no longer finish this week's missions in time. Days of play still needed: {need}. Days left before the close: {left}. We will not charge you for an entry with no chance. See you in next week's challenge!",
     "challenge.outOfTimeShort":
@@ -607,8 +625,12 @@ export const dictionaries = {
       "Complete every mission before the week ends to enter the draw. Runs count from the moment the challenge opens; blocks captured or reinforced both count.",
     "challenge.qualifiedMissions":
       "{n} of {m} entrants have completed every mission so far.",
+    "challenge.qualifiedMissions.one":
+      "{n} of 1 entrant has completed every mission so far.",
     "challenge.notInYetMissions":
       "You paid the entry, but you are not in the draw yet: {n} missions to go.",
+    "challenge.notInYetMissions.one":
+      "You paid the entry, but you are not in the draw yet: 1 mission to go.",
     "challenge.inDrawMissions": "You are in the draw: every mission is done.",
     "challenge.enteredMissions":
       "You are in the draw if every mission is done at the close.",
@@ -748,6 +770,9 @@ export const dictionaries = {
     "about.faq.q4": "Is this safe?",
     "about.faq.a4":
       "Don't run while staring at your phone. Don't run in dangerous places just to grab a block. The street is more important than the map.",
+    "about.faq.q6": "What is a rest day?",
+    "about.faq.a6":
+      "Every 7 days you play, you earn a rest day, up to 5 saved. If you miss a day, a rest day covers it and your streak keeps going. If you miss more days than the rest days you hold, the streak ends and your saved rest days go back to 0.",
     "about.contact.header": "💬 Get in touch",
     "about.contact.body": "Bugs, ideas, anything else:",
     "about.contact.handle": "support@miniklaim.fun",
@@ -898,6 +923,7 @@ export const dictionaries = {
     "p.stat.dayStreak": "day streak",
     "p.stat.daysStreak": "days streak",
     "p.cta.play": "Play MiniKlaim",
+    "share.playInMiniPay": "Play MiniKlaim in MiniPay",
     "p.notFound": "Player not found",
     "r.title": "Run",
     "r.notFound": "Run not found",
@@ -991,8 +1017,10 @@ export const dictionaries = {
       "Tienes 1 día de descanso. Cubre un día que faltes.",
     "home.streak.restCovered":
       "Un día de descanso cubrió el día que faltaste. Juega hoy para seguir.",
-    "home.streak.restEarn": "{d} días seguidos más y ganas un día de descanso.",
-    "home.streak.restEarn.one": "1 día seguido más y ganas un día de descanso.",
+    "home.streak.restEarn": "{d} días más jugando y ganas un día de descanso.",
+    "home.streak.restEarn.one": "1 día más jugando y ganas un día de descanso.",
+    "home.streak.restFull":
+      "Tienes 5 días de descanso, el máximo. Cada uno cubre un día que faltes.",
     "home.losses.title": "Mientras no estabas",
     "home.losses.captured": "Te quitaron {n} cuadras",
     "home.losses.captured.one": "Te quitaron 1 cuadra",
@@ -1190,6 +1218,15 @@ export const dictionaries = {
     "me.username.saving": "Guardando...",
     "me.username.cancel": "cancelar",
     "me.username.edit": "cambiar nombre",
+    "me.username.rule": "De 3 a 20 caracteres: minúsculas, números y _",
+    "me.username.err.space": "Sin espacios. Usa _ en su lugar, como ana_maria.",
+    "me.username.err.symbol": "Solo letras, números y _. Quita {chars}.",
+    "me.username.err.caps": "Usa solo minúsculas.",
+    "me.username.err.short": "Muy corto: mínimo 3 caracteres.",
+    "me.username.err.long": "Muy largo: máximo 20 caracteres (llevas {n}).",
+    "me.username.err.server": "No pudimos guardar tu nombre ahora. Intenta de nuevo en un minuto.",
+    "me.username.invalid": "Ese nombre no se puede usar. Usa de 3 a 20 minúsculas, números o _.",
+    "me.username.try": "Prueba {name}",
     "me.share.copied": "copiado",
     "me.share.copiedPaste": "Texto copiado. Pégalo en tu publicación.",
     "me.share.button": "compartir perfil",
@@ -1202,7 +1239,7 @@ export const dictionaries = {
     "badge.fiveBlocks.name": "Cinco cuadras",
     "badge.fiveBlocks.desc": "Posee 5 cuadras",
     "badge.mayor.name": "Alcalde",
-    "badge.mayor.desc": "Posee 20 cuadras",
+    "badge.mayor.desc": "Ten 20 cuadras",
     "badge.hundred.name": "Centenario",
     "badge.hundred.desc": "Posee 100 cuadras",
     "badge.threeDays.name": "Tres días",
@@ -1239,6 +1276,7 @@ export const dictionaries = {
     "time.unit.minutes": "m",
     "time.unit.hours": "h",
     "time.unit.days": "d",
+    "run.longRun.screenOn": "No apagues la pantalla: el GPS se pausa",
     "run.capture.searching":
       "Buscando GPS preciso. Todavía no se capturan cuadras.",
     "run.capture.ready": "GPS listo. Muévete para capturar cuadras.",
@@ -1492,11 +1530,15 @@ export const dictionaries = {
     "challenge.teaser.missions": "Reto semanal · {n} de {m} misiones",
     "challenge.teaser.closed": "Cerró: mira el resultado",
     "challenge.teaser.in": "Ya estás dentro. Toca para ver tu boleto",
-    "challenge.jar": "{n} jugadores en el bote · {w} ganan",
+    "challenge.jar": "{n} jugadores en el pozo · ganan hasta {w}",
+    "challenge.jar.all":
+      "{n} jugadores en el pozo · ganan todos los que completen las misiones",
+    "challenge.jar.all.one": "1 jugador en el pozo · ganas si completas las misiones",
     "challenge.hold": "Mantén para entrar por {amount}",
     "challenge.holdApprove": "Mantén para aprobar y entrar",
     "challenge.holding": "Sigue presionando...",
     "challenge.mission.claim": "Reclamar",
+    "challenge.m.badgeChip": "Insignia",
     "challenge.hint.held": "{name}: lista. Ya cuenta para el sorteo.",
     "challenge.hint.claim": "{name}: ganada, reclámala para que cuente.",
     "challenge.hint.progress":
@@ -1533,6 +1575,8 @@ export const dictionaries = {
     "challenge.inDraw": "Ya estás en el sorteo: tienes todas las insignias.",
     "challenge.notInYet":
       "Pagaste la entrada, pero aún no estás en el sorteo: te faltan {n} insignias.",
+    "challenge.notInYet.one":
+      "Pagaste la entrada, pero aún no estás en el sorteo: te falta 1 insignia.",
     "challenge.reminder.title": "Aún no estás en el sorteo",
     "challenge.reminder.body":
       "Pagaste la entrada del reto semanal, pero te faltan {n} de sus {m} insignias. Solo entra al sorteo quien las tiene todas.",
@@ -1551,7 +1595,7 @@ export const dictionaries = {
     "challenge.m.runs": "{n} rutas de {b}+ cuadras",
     "challenge.m.bestRun": "Una ruta de {b}+ cuadras",
     "challenge.m.days": "Juega {n} días distintos",
-    "challenge.m.daysMin": "Juega {n} días distintos, con una ruta de {b}+ cuadras cada día",
+    "challenge.m.daysMin": "{n} días con una ruta de {b}+ cuadras",
     "challenge.outOfTime":
       "Ya no alcanzas a cumplir las misiones de esta semana. Días de juego que te faltan: {need}. Días que quedan antes del cierre: {left}. No te cobramos una entrada sin opción. ¡Te esperamos en el reto de la próxima semana!",
     "challenge.outOfTimeShort":
@@ -1561,8 +1605,12 @@ export const dictionaries = {
       "Completa todas las misiones antes del cierre de la semana para entrar al sorteo. Las rutas cuentan desde que abre el reto; valen las cuadras capturadas y las reforzadas.",
     "challenge.qualifiedMissions":
       "{n} de {m} inscritos ya completaron todas las misiones.",
+    "challenge.qualifiedMissions.one":
+      "{n} de 1 inscrito ya completó todas las misiones.",
     "challenge.notInYetMissions":
       "Pagaste la entrada, pero aún no estás en el sorteo: te faltan {n} misiones.",
+    "challenge.notInYetMissions.one":
+      "Pagaste la entrada, pero aún no estás en el sorteo: te falta 1 misión.",
     "challenge.inDrawMissions": "Ya estás en el sorteo: completaste todas las misiones.",
     "challenge.enteredMissions":
       "Estás en el sorteo si completas todas las misiones antes del cierre.",
@@ -1704,6 +1752,9 @@ export const dictionaries = {
     "about.faq.q4": "¿Es seguro?",
     "about.faq.a4":
       "No corras mirando el celular. No corras a sitios peligrosos solo por agarrar una cuadra. La calle vale más que el mapa.",
+    "about.faq.q6": "¿Qué es un día de descanso?",
+    "about.faq.a6":
+      "Cada 7 días que juegas ganas un día de descanso, hasta 5 guardados. Si faltas un día, un día de descanso lo cubre y tu racha sigue. Si faltas más días de los que tienes guardados, la racha se corta y tus días de descanso vuelven a 0.",
     "about.contact.header": "💬 Contacto",
     "about.contact.body": "Errores, ideas, lo que sea:",
     "about.contact.handle": "support@miniklaim.fun",
@@ -1854,6 +1905,7 @@ export const dictionaries = {
     "p.stat.dayStreak": "día de racha",
     "p.stat.daysStreak": "días de racha",
     "p.cta.play": "Juega MiniKlaim",
+    "share.playInMiniPay": "Juega MiniKlaim en MiniPay",
     "p.notFound": "Jugador no encontrado",
     "r.title": "Ruta",
     "r.notFound": "Ruta no encontrada",

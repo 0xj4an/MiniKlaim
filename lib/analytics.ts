@@ -75,7 +75,23 @@ type EventMap = {
   // Onboarding is a single static 3-step card, so there is nothing to page
   // through. Only fire on dismiss with the exit path so we can tell engaged
   // users (tapped the CTA) from disengaged (clicked the backdrop).
-  onboarding_completed: { via: "cta" | "backdrop" };
+  onboarding_completed: {
+    via: "cta" | "backdrop";
+    /** The player arrived through a shared link carrying ?ref=. */
+    ref?: boolean;
+  };
+  /** The server recorded who referred this new player. */
+  referral_saved: { src: "x" | "wa" | "fb" | "other" };
+  /**
+   * The play button on a public shared page (/r run, /p profile). `target`
+   * says where it went: into MiniPay from outside, or home inside it. `ref`:
+   * the page was opened from a link that carries a sharer.
+   */
+  share_cta_tapped: {
+    page: "run" | "profile";
+    target: "minipay" | "home";
+    ref: boolean;
+  };
   /** The 29 Oct 2026 outage notice: how the player closed it. */
   recovery_notice_dismissed: { via: "cta" | "later" | "backdrop" };
   // Home-screen campaign banner. Both events carry the campaign so the next
@@ -252,6 +268,21 @@ type EventMap = {
     capped?: boolean;
   };
   batch_claim_error: { status: number; count: number };
+  /**
+   * Queued blocks thrown away for good: the server said too late (410), this
+   * phone cannot prove it played the run (403, or no token stored), or the
+   * run ended and late blocks are not taken (409). runAgeMin is null when
+   * the start time is unknown (the sweep).
+   */
+  run_queue_dropped: {
+    reason: "late_window_closed" | "forbidden" | "ended" | "no_token";
+    count: number;
+    runAgeMin: number | null;
+  };
+  /** A claim got 409 mid-run: the run page stops and leaves the queue to the sweep. */
+  run_queue_handed_over: { count: number; runAgeMin: number | null };
+  /** The sweep sent blocks of a run no longer on screen and the server took them. */
+  run_queue_late_accepted: { count: number };
   /** The server refused this run's uploads for good; the player was told. */
   run_claim_refused: { has_token: boolean };
   /** A tab older than the live build reloaded itself after a refusal. */
