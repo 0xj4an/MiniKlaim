@@ -3005,7 +3005,9 @@ export default function RunPage() {
         mode={declaredMode}
         onModeChange={pickMode}
         startSpot={spot}
-        firstRun={!user?.lastRunAt}
+        // Only a profile that loaded counts: one that failed to load is not
+        // a first run.
+        firstRun={userStatus === "known" && !user?.lastRunAt}
       />
       {isActive && <CaptureBursts bursts={bursts} />}
       {!isActive && !gpsExplain && !lastFinishedRun && (
