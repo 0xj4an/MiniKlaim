@@ -20,6 +20,14 @@ const log = createLogger("ui:pendingClaim");
  * The server is the source of truth via `hexes.mint_tx_hash`, and the
  * voucher endpoint is idempotent per run, so retries here are safe.
  */
+const DEFERRED_UNTIL_KEY = "claim_deferred_until";
+
+/** The next 00:00 UTC after `now`, in ms. */
+function nextUtcMidnight(now: number): number {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+}
+
 export function PendingClaimPrompt({
   address,
   enabled,
@@ -36,6 +44,17 @@ export function PendingClaimPrompt({
   const [closed, setClosed] = useState(false);
   // "Minting tomorrow" after a deferred claim, until the player closes it.
   const [deferredNote, setDeferredNote] = useState(false);
+  // After a deferred claim today's sponsor ceiling is spent, so any other
+  // pending run would be deferred too: stop offering until the next UTC day
+  // (the ceiling's day) instead of asking once per run.
+  const [deferredToday, setDeferredToday] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return Date.now() < Number(localStorage.getItem(DEFERRED_UNTIL_KEY) ?? 0);
+    } catch {
+      return false;
+    }
+  });
   const [dismissed, setDismissed] = useState<Set<string>>(() => {
     // Load dismissed runs from localStorage
     if (typeof window === "undefined") return new Set();
@@ -97,7 +116,7 @@ export function PendingClaimPrompt({
     );
   }
 
-  if (!next || !enabled || !address || closed) return null;
+  if (!next || !enabled || !address || closed || deferredToday) return null;
 
   const close = () => {
     if (state !== "pending") setClosed(true);
@@ -123,6 +142,12 @@ export function PendingClaimPrompt({
         // Kept by the server and minted later: not this prompt's job any
         // more, and offering it again would only ask for it again.
         setDeferredNote(true);
+        setDeferredToday(true);
+        try {
+          localStorage.setItem(DEFERRED_UNTIL_KEY, String(nextUtcMidnight(Date.now())));
+        } catch {
+          // Private mode: this visit still stops asking.
+        }
         setDismissed((s) => {
           const updated = new Set(s).add(next.id);
           localStorage.setItem("dismissed_pending_claims", JSON.stringify([...updated]));
