@@ -112,10 +112,15 @@ function OwnCrewBody({ crew }: { crew: OwnCrew }) {
 
       <div className="flex flex-col gap-0.5 text-center">
         <p className="text-[13px] font-medium text-mk-text">
-          {t("crew.counts")
-            .replace("{invited}", groupNumber(crew.invited, locale))
-            .replace("{counted}", groupNumber(crew.counted, locale))
-            .replace("{pending}", groupNumber(crew.pending, locale))}
+          {(["invited", "counted", "pending"] as const)
+            .map((k) =>
+              t(
+                crew[k] === 1
+                  ? (`crew.counts.${k}.one` as const)
+                  : (`crew.counts.${k}` as const),
+              ).replace("{n}", groupNumber(crew[k], locale)),
+            )
+            .join(", ")}
         </p>
         <p className="text-[12px] text-mk-sub">{withCountRule(t("crew.counts.hint"))}</p>
       </div>
@@ -173,7 +178,10 @@ function MemberOfLine({
       className={`flex flex-col gap-0.5 text-center ${divided ? "border-t border-mk-line pt-3" : ""}`}
     >
       <p className="text-sm font-semibold text-mk-text">
-        {t("crew.memberOf").replace("{name}", `@${memberOf.recruiter}`)}
+        {t("crew.memberOf").replace(
+          "{name}",
+          memberOf.recruiter ? `@${memberOf.recruiter}` : t("crew.runner"),
+        )}
       </p>
       {!memberOf.counted && (
         <p className="text-[12px] text-mk-sub">{withCountRule(t("crew.memberOf.pending"))}</p>

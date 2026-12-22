@@ -38,8 +38,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * the Invite and Post on X buttons point. The layout's RefCapture keeps the
  * ref; the one button goes home inside MiniPay (or opens this page in
  * MiniPay from anywhere else). Home, not /run: the referral is sent from home
- * once the player has a name, and the server only takes it from a player
- * with no runs yet, so a first run started here first would lose the crew. Before crews open it forwards to the
+ * once the player has a name, and the server refuses it from a player who
+ * ran in the last 30 days, so a run started here first would lose the crew. Before crews open it forwards to the
  * player's profile with the same query, so a link shared early still works.
  */
 export default async function CrewInvitePage({ params, searchParams }: Props) {

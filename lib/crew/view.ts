@@ -33,7 +33,8 @@ export type OwnCrew = {
 };
 
 export type MemberOf = {
-  recruiter: string;
+  /** The recruiter's username, or null when they have none yet. */
+  recruiter: string | null;
   counted: boolean;
   memberDays: number;
 };
@@ -121,7 +122,8 @@ export function parseCrewResponse(body: unknown): CrewResponse | null {
   const memberOf = b.memberOf;
   if (
     memberOf !== null &&
-    (typeof memberOf !== "object" || typeof memberOf.recruiter !== "string")
+    (typeof memberOf !== "object" ||
+      (memberOf.recruiter !== null && typeof memberOf.recruiter !== "string"))
   ) {
     return null;
   }

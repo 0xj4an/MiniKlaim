@@ -82,6 +82,10 @@ describe("parseCrewResponse", () => {
   it("accepts the contract shape", () => {
     expect(parseCrewResponse({ crew, memberOf: null })).toEqual({ crew, memberOf: null });
   });
+  it("keeps a recruiter with no name (QA, #601)", () => {
+    const memberOf = { recruiter: null, counted: false, memberDays: 0 };
+    expect(parseCrewResponse({ crew, memberOf })).toEqual({ crew, memberOf });
+  });
   it("refuses odd bodies", () => {
     expect(parseCrewResponse(null)).toBeNull();
     expect(parseCrewResponse({ error: "not-found" })).toBeNull();
