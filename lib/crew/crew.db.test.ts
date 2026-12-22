@@ -57,7 +57,15 @@ describe.skipIf(!url)("crew v1 (database)", () => {
     ids.m3 = await player(M3, null);
     ids.ar = await player(ALT_R, "altboss");
     ids.am = await player(ALT_M, null);
-    await client!`update users set owner_key_hash = 'same-phone' where address in (${ALT_R}, ${ALT_M})`;
+    // Two wallets on one phone: each has its own owner key, the install id is the same.
+    await client!`update users set owner_key_hash = 'key-' || address where address in (${ALT_R}, ${ALT_M})`;
+    const { installHash } = await import("@/lib/installId");
+    const { recordInstall } = await import("@/lib/installRecord");
+    const phone = installHash("3f2a9c1e-7b4d-4e8a-9c1f-0a1b2c3d4e5f");
+    await recordInstall(ids.ar, phone);
+    await recordInstall(ids.am, phone);
+    await recordInstall(ids.r, installHash("0a0a0a0a-1111-2222-3333-444444444444"));
+    await recordInstall(ids.m1, installHash("0b0b0b0b-1111-2222-3333-444444444444"));
     await join(ids.am, ids.ar, "2031-01-06T09:00:00Z", "2031-01-06T08:59:00Z");
     await join(ids.m1, ids.r, "2031-01-06T08:00:00Z", "2031-01-06T07:58:00Z");
     await join(ids.m2, ids.r, "2031-01-06T09:00:00Z", "2031-01-06T08:59:00Z");
