@@ -14,11 +14,17 @@ import {
 } from "@/lib/onchain/hexes";
 import { getFallbackSignerKey, getSignerKey } from "@/lib/onchain/signer";
 import {
+  dailyCapWei,
+  hexesFitToday,
+  sponsorSpendToday,
+} from "@/lib/onchain/sponsorBudget";
+import {
   estimateClaimGas,
   feeInToken,
   feeWithBuffer,
   type MintStatus,
   playerTxMaxHexes,
+  receiptFeeWei,
   relayerLowBalanceCelo,
   remainingHexAllowance,
   sponsorClaimsFloorCelo,
@@ -171,6 +177,8 @@ export async function recordSponsored(
     kind: "hexes" | "badges" | "tokens";
     count: number;
     txHash: string;
+    /** What the tx cost, from its receipt. Counts toward the daily ceiling. */
+    feeWei?: bigint;
   },
 ) {
   await db.insert(sponsoredMints).values({
@@ -179,13 +187,14 @@ export async function recordSponsored(
     kind: entry.kind,
     count: entry.count,
     txHash: entry.txHash,
+    feeWei: entry.feeWei === undefined ? null : entry.feeWei.toString(),
   });
 }
 
 export type SponsorRunResult = {
   status: Extract<
     MintStatus,
-    "sponsored" | "sponsor_capped" | "sponsor_failed"
+    "sponsored" | "sponsor_capped" | "sponsor_failed" | "sponsor_deferred"
   >;
   minted: number;
   left: number;
@@ -198,6 +207,12 @@ export type SponsorRunResult = {
  * daily allowance. Records each tx and sets the run's mint status:
  * `sponsor_failed` when the chain or relayer let us down (the cron retries
  * those), `sponsor_capped` when the allowance ran out, `sponsored` otherwise.
+ *
+ * With SPONSOR_DAILY_CELO_CAP set, each chunk must also fit in what is left
+ * of today's ceiling and of the player's share of it. When it does not, the
+ * run is `sponsor_deferred`: what fit is minted, the rest stays unminted for
+ * the backlog to mint once a new day has room, and the player is not asked
+ * to pay. Unset, this path is exactly the old one.
  */
 export async function sponsorRunHexes(
   db: Db,
@@ -219,14 +234,13 @@ export async function sponsorRunHexes(
     return { status: "sponsored", minted: 0, left: 0 };
   }
 
+  // Imported here, not at the top: lib/players opens the app's database at
+  // load, and this module is also loaded by tests that have none.
+  const wallets = await (await import("@/lib/players")).addressesForPlayer(
+    player,
+  );
   const allowance = remainingHexAllowance(
-    // Imported here, not at the top: lib/players opens the app's database at
-    // load, and this module is also loaded by tests that have none.
-    await sponsoredLast24h(
-      db,
-      await (await import("@/lib/players")).addressesForPlayer(player),
-      "hexes",
-    ),
+    await sponsoredLast24h(db, wallets, "hexes"),
   );
   const ids = all.slice(0, allowance);
   if (ids.length === 0) {
@@ -236,12 +250,35 @@ export async function sponsorRunHexes(
   }
 
   const client = hexesPublicClient(chainKey);
+  const recorded = Boolean(getChain(chainKey).hexesRecords);
+  const capWei = dailyCapWei();
   let minted = 0;
   let txHash: string | undefined;
+  let deferred = false;
   const chunkSize =
-    opts.chunkSize ??
-    (getChain(chainKey).hexesRecords ? CAPTURE_CHUNK_RECORDED : CAPTURE_CHUNK);
-  for (const chunk of chunkIds(ids, chunkSize)) {
+    opts.chunkSize ?? (recorded ? CAPTURE_CHUNK_RECORDED : CAPTURE_CHUNK);
+  for (const planned of chunkIds(ids, chunkSize)) {
+    let chunk = planned;
+    if (capWei !== null) {
+      const fit = await hexesFitToday({
+        capWei,
+        recorded,
+        spend: () => sponsorSpendToday(db, wallets),
+        gasPrice: () => client.getGasPrice(),
+      });
+      if (fit.hexes < chunk.length) {
+        deferred = true;
+        log.warn("sponsor_deferred", {
+          event: "sponsor_deferred",
+          runId,
+          player,
+          by: fit.by,
+          fits: fit.hexes,
+        });
+        if (fit.hexes <= 0) break;
+        chunk = chunk.slice(0, fit.hexes);
+      }
+    }
     const result = await captureBatch(player, chunk, chainKey);
     let error: string | undefined;
     if (result.ok === true) {
@@ -266,9 +303,12 @@ export async function sponsorRunHexes(
           kind: "hexes",
           count: chunk.length,
           txHash: result.txHash,
+          feeWei: receiptFeeWei(receipt),
         });
         minted += chunk.length;
         txHash = result.txHash;
+        // A trimmed chunk used up today's room: the rest waits.
+        if (deferred) break;
         continue;
       }
       error ??= `tx ${result.txHash} reverted`;
@@ -292,6 +332,18 @@ export async function sponsorRunHexes(
   }
 
   const left = all.length - minted;
+  if (deferred && left > 0) {
+    await setMintStatus(db, runId, "sponsor_deferred");
+    log.warn("sponsor deferred: daily budget", {
+      event: "sponsor_deferred",
+      runId,
+      player,
+      hexes: left,
+      minted,
+    });
+    void checkRelayerBalance(chainKey);
+    return { status: "sponsor_deferred", minted, left, txHash };
+  }
   const status = left > 0 ? "sponsor_capped" : "sponsored";
   await setMintStatus(db, runId, status);
   void checkRelayerBalance(chainKey);

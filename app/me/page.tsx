@@ -1,5 +1,6 @@
 "use client";
 
+import { withRef, withSrc } from "@/lib/client/ref";
 import Link from "next/link";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { BadgeGroups } from "@/app/BadgeGroups";
@@ -262,20 +263,20 @@ function CopyProfileLink({ username }: { username: string }) {
   async function onShare() {
     if (typeof window === "undefined") return;
     track("share_button_pressed", { surface: "profile" });
-    const url = `${window.location.origin}/p/${username}`;
+    const url = withRef(`${window.location.origin}/p/${username}`, username);
     // No "@username" in the text: on X that would mention whoever holds
     // that handle there. The link carries the name.
     const text = t("me.share.text");
     if (typeof navigator !== "undefined" && "share" in navigator) {
       try {
-        await navigator.share({ title: "MiniKlaim", text, url });
+        await navigator.share({ title: "MiniKlaim", text, url: withSrc(url, "wa") });
         return;
       } catch {
         // user cancelled or share unsupported, fall through to copy
       }
     }
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(withSrc(url, "other"));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {

@@ -5,7 +5,7 @@ import {
   LATE_WINDOW_MS,
   declaredPending,
   idleGapCap,
-  lateCrossingsOk,
+  lateCrossingMiss,
   lateVerdict,
   type LateRun,
 } from "@/lib/runs/lateClaims";
@@ -73,22 +73,25 @@ describe("lateVerdict", () => {
   });
 });
 
-describe("lateCrossingsOk", () => {
+describe("lateCrossingMiss", () => {
   const base = { now: NOW, lastAt: minAgo(100), limitAt: minAgo(60) };
+  const miss = (ageMs: unknown) => lateCrossingMiss({ ...base, ageMs });
   const ago = (m: number) => m * 60_000;
 
   it("takes blocks crossed after the last block and up to the limit", () => {
-    expect(lateCrossingsOk({ ...base, ages: [ago(99), ago(80), ago(60)] })).toBe(true);
+    expect([ago(99), ago(80), ago(60)].map(miss)).toEqual([null, null, null]);
   });
 
-  it("refuses any block crossed at or before the last block", () => {
-    expect(lateCrossingsOk({ ...base, ages: [ago(100), ago(80)] })).toBe(false);
-    expect(lateCrossingsOk({ ...base, ages: [ago(200)] })).toBe(false);
+  it("names a block crossed at or before the last block", () => {
+    expect(miss(ago(100))).toBe("before-last");
+    expect(miss(ago(200))).toBe("before-last");
   });
 
-  it("refuses any block crossed after the limit, or with no age", () => {
-    expect(lateCrossingsOk({ ...base, ages: [ago(80), ago(59)] })).toBe(false);
-    expect(lateCrossingsOk({ ...base, ages: [ago(80), undefined] })).toBe(false);
+  it("names a block crossed after the limit, or with no age", () => {
+    expect(miss(ago(59))).toBe("after-limit");
+    expect(miss(undefined)).toBe("no-time");
+    expect(miss(-5)).toBe("no-time");
+    expect(miss(Number.NaN)).toBe("no-time");
   });
 });
 

@@ -1,10 +1,9 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { useAccount, useChainId } from "wagmi";
 import {
-  capturePageview,
   identify,
   identityAction,
   initAnalytics,
@@ -12,16 +11,16 @@ import {
   syncClientContext,
   syncSessionRecording,
 } from "@/lib/analytics";
+import { enterScreen } from "@/lib/client/uiTelemetry";
 import { isMiniPay } from "@/lib/minipay";
 
 /**
- * Mounts the analytics client and keeps identity + pageviews in sync with the
- * router and wallet state. Placed inside <Providers> so wagmi hooks are
- * available. Renders nothing.
+ * Mounts the analytics client and keeps identity, replay and the per-screen
+ * measures in sync with the router and wallet state. Placed inside
+ * <Providers> so wagmi hooks are available. Renders nothing.
  *
- * Pageviews are captured manually because App Router client-side navigations
- * don't emit popstate, so posthog-js's built-in history-change hook misses
- * them.
+ * Pageviews are not sent from here: posthog-js captures them on its own
+ * (`capture_pageview` in lib/analytics).
  */
 export function PostHogProvider() {
   useEffect(() => {
@@ -43,25 +42,14 @@ export function PostHogProvider() {
     }
   }, [address, status, chainId]);
 
-  return (
-    <Suspense fallback={null}>
-      <PageviewTracker />
-    </Suspense>
-  );
-}
-
-// Split out so useSearchParams is inside a Suspense boundary, per Next.js
-// App Router rules (otherwise the whole tree becomes dynamic).
-function PageviewTracker() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   useEffect(() => {
     if (!pathname) return;
-    const qs = searchParams?.toString();
-    capturePageview(qs ? `${pathname}?${qs}` : pathname);
     syncClientContext();
     syncSessionRecording(pathname);
-  }, [pathname, searchParams]);
+    enterScreen(pathname);
+  }, [pathname]);
+
   return null;
 }
 
