@@ -246,6 +246,13 @@
       "when": 1797906445899,
       "tag": "0034_late_refused",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797915137132,
+      "tag": "0035_owner_key_challenges",
+      "breakpoints": true
     }
   ]
 }

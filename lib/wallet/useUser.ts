@@ -23,6 +23,8 @@ export type SetUsernameResult = {
   takenBy?: string;
   /** This phone cannot prove it owns the wallet, so the name cannot change. */
   proofNeeded?: boolean;
+  /** The phone's key was replaced on another phone (first answer only). */
+  replaced?: boolean;
   /** HTTP status of a refused save; missing when the request never got an answer. */
   status?: number;
 };
@@ -90,7 +92,13 @@ export function useUser(address: string | null): UseUser {
         // drop it and try once more. Only when a key was sent: with none to
         // drop the second try is the same request, and it doubled every
         // refused rename (16 per wallet on 15 Nov 2026).
+        let replaced = false;
         if (res.status === 403 && sentKey) {
+          const first = (await res
+            .clone()
+            .json()
+            .catch(() => null)) as { replaced?: boolean } | null;
+          replaced = first?.replaced === true;
           forgetOwnerKey(address);
           res = await send();
         }
@@ -108,7 +116,7 @@ export function useUser(address: string | null): UseUser {
               ? { takenBy: data.owner ?? "" }
               : {}),
             ...("error" in data && data.code === "proof-needed"
-              ? { proofNeeded: true }
+              ? { proofNeeded: true, replaced }
               : {}),
           };
         }

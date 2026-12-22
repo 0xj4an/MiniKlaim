@@ -19,19 +19,31 @@ const MAX_PROOFS = 50;
 
 export type RunProof = { runId: string; token: string };
 
-/** Whether the request carries this wallet's owner key. */
-export async function requestHasOwnerKey(
+/**
+ * The request's owner key for this wallet: "ok" when it matches, "missing"
+ * when none was sent, "replaced" when one was sent and the server no longer
+ * accepts it (another phone got a new key, for example by re-keying).
+ */
+export async function requestOwnerKeyState(
   request: Request,
   address: string,
-): Promise<boolean> {
+): Promise<"ok" | "missing" | "replaced"> {
   const presented = request.headers.get(OWNER_KEY_HEADER);
-  if (!presented) return false;
+  if (!presented) return "missing";
   const [row] = await db
     .select({ ownerKeyHash: users.ownerKeyHash })
     .from(users)
     .where(eq(users.address, address.toLowerCase()))
     .limit(1);
-  return ownerKeyMatches(row?.ownerKeyHash, presented);
+  return ownerKeyMatches(row?.ownerKeyHash, presented) ? "ok" : "replaced";
+}
+
+/** Whether the request carries this wallet's owner key. */
+export async function requestHasOwnerKey(
+  request: Request,
+  address: string,
+): Promise<boolean> {
+  return (await requestOwnerKeyState(request, address)) === "ok";
 }
 
 /**
