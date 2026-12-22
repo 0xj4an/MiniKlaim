@@ -32,7 +32,7 @@ export async function trimFlightData(
       and(
         sql`${runs.flightProof} is not null`,
         sql`(${runs.flightProof}->>'trimmed') is null`,
-        lt(sql`coalesce(${runs.lastClaimAt}, ${runs.endedAt}, ${runs.startedAt})`, cutoff),
+        sql`coalesce(${runs.lastClaimAt}, ${runs.endedAt}, ${runs.startedAt}) < ${cutoff.toISOString()}::timestamptz`,
       ),
     )
     .returning({ id: runs.id });

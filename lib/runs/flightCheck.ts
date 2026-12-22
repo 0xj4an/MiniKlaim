@@ -338,7 +338,7 @@ export async function otherTripInFlight(
         inArray(runs.userAddress, addresses),
         ne(runs.id, runId),
         isNotNull(runs.flightProof),
-        gte(sql`coalesce(${runs.lastClaimAt}, ${runs.startedAt})`, since),
+        sql`coalesce(${runs.lastClaimAt}, ${runs.startedAt}) >= ${since.toISOString()}::timestamptz`,
       ),
     );
   const previous = rows
