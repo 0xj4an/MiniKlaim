@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseClaimStatus, waitForClaimSettled } from "./claimSettled";
+import { parseClaimStatus, postSponsorAndSettle, waitForClaimSettled } from "./claimSettled";
 
 function clock() {
   let t = 0;
@@ -99,5 +99,61 @@ describe("waitForClaimSettled", () => {
     });
     expect(out.result).toBe("unknown");
     expect(n).toBe(1);
+  });
+});
+
+describe("postSponsorAndSettle", () => {
+  const url = "/api/runs/r1/sponsor-mint?chain=celo";
+  const init = { method: "POST" };
+  const offline = (e: unknown) => e instanceof TypeError;
+
+  it("passes a final answer straight through without waiting", async () => {
+    let asked = 0;
+    const out = await postSponsorAndSettle(url, init, async () => json(200, { ok: true }), async () => {
+      asked += 1;
+      return "landed";
+    }, offline);
+    expect(out.kind).toBe("answer");
+    expect(asked).toBe(0);
+  });
+
+  it("turns a lost answer into success when the claim landed (ticket #7008C187)", async () => {
+    const out = await postSponsorAndSettle(url, init, async () => {
+      throw new TypeError("Load failed");
+    }, async (why) => {
+      expect(why).toBe("offline");
+      return "landed";
+    }, offline);
+    expect(out).toEqual({ kind: "settled", result: "landed", why: "offline" });
+  });
+
+  it("throws the network error again when nothing landed", async () => {
+    await expect(
+      postSponsorAndSettle(url, init, async () => {
+        throw new TypeError("Load failed");
+      }, async () => "unknown", offline),
+    ).rejects.toThrow("Load failed");
+  });
+
+  it("does not wait on errors that are not the network", async () => {
+    let asked = 0;
+    await expect(
+      postSponsorAndSettle(url, init, async () => {
+        throw new Error("boom");
+      }, async () => {
+        asked += 1;
+        return "landed";
+      }, offline),
+    ).rejects.toThrow("boom");
+    expect(asked).toBe(0);
+  });
+
+  it("waits after 202, 502 and 504", async () => {
+    for (const status of [202, 502, 504]) {
+      const ok = await postSponsorAndSettle(url, init, async () => json(status, {}), async () => "deferred", offline);
+      expect(ok).toEqual({ kind: "settled", result: "deferred", why: `http_${status}` });
+      const no = await postSponsorAndSettle(url, init, async () => json(status, {}), async () => "unknown", offline);
+      expect(no).toEqual({ kind: "unsettled", status });
+    }
   });
 });

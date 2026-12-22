@@ -99,3 +99,43 @@ export async function waitForClaimSettled(
     await sleep(intervalMs);
   }
 }
+
+/** POST answers that leave the claim open: tx out (202) or proxy gave up. */
+export function sponsorAnswerNeedsSettle(status: number): boolean {
+  return status === 202 || status === 502 || status === 504;
+}
+
+export type SponsorPost =
+  | { kind: "answer"; res: Response }
+  | { kind: "settled"; result: "landed" | "deferred"; why: string }
+  | { kind: "unsettled"; status: number };
+
+/**
+ * POST the sponsor route and, when its answer is lost or leaves the claim
+ * open, wait on the claim status before the caller decides. A network error
+ * that does not settle is thrown again, so the caller reports it as before.
+ */
+export async function postSponsorAndSettle(
+  url: string,
+  init: RequestInit,
+  post: (url: string, init: RequestInit) => Promise<Response>,
+  settle: (why: string) => Promise<"landed" | "deferred" | "unknown">,
+  isOffline: (e: unknown) => boolean,
+): Promise<SponsorPost> {
+  let res: Response;
+  try {
+    res = await post(url, init);
+  } catch (e) {
+    if (!isOffline(e)) throw e;
+    const got = await settle("offline");
+    if (got === "unknown") throw e;
+    return { kind: "settled", result: got, why: "offline" };
+  }
+  if (sponsorAnswerNeedsSettle(res.status)) {
+    const why = `http_${res.status}`;
+    const got = await settle(why);
+    if (got === "unknown") return { kind: "unsettled", status: res.status };
+    return { kind: "settled", result: got, why };
+  }
+  return { kind: "answer", res };
+}
