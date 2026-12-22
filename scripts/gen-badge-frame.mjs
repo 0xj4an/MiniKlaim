@@ -1,12 +1,16 @@
 // Generates lib/onchain/badgeFrame.ts and its fixture from the brand folder (marca: source/ and files/badges/).
-// Usage: node scripts/gen-badge-frame.cjs <marcaDir> <repoDir>
-const fs = require("fs");
-const path = require("path");
-const crypto = require("crypto");
+// Usage: node scripts/gen-badge-frame.mjs <marcaDir> <repoDir>
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { createRequire } from "node:module";
+
 const [marca, repo] = process.argv.slice(2);
 const src = path.join(marca, "source");
-const { GLYPHS, TOP } = require(path.join(src, "badges.js"));
-const { TH } = require(path.join(src, "lib.js"));
+// The brand source is CommonJS.
+const load = createRequire(import.meta.url);
+const { GLYPHS, TOP } = load(path.join(src, "badges.js"));
+const { TH } = load(path.join(src, "lib.js"));
 const D = JSON.parse(fs.readFileSync(path.join(src, "digits.json")));
 
 // Characters any glyph's <text> uses: only those go in the digit table.
@@ -24,7 +28,7 @@ const pick = (t) => ({ orange: t.orange, deep: t.deep, sun: t.sun, ink: t.ink, b
 
 const lines = [];
 lines.push(`// GENERATED from the brand source (marca/source/badges.js, lib.js, digits.json)`);
-lines.push(`// by scripts/gen-badge-frame.cjs. Do not edit by hand: change the brand`);
+lines.push(`// by scripts/gen-badge-frame.mjs. Do not edit by hand: change the brand`);
 lines.push(`// source and regenerate. badgeFrame.test.ts checks every id against the brand files.`);
 lines.push(``);
 lines.push(`/** Badge art theme. The on-chain image uses light. */`);

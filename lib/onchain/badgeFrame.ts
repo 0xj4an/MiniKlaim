@@ -1,5 +1,5 @@
 // GENERATED from the brand source (marca/source/badges.js, lib.js, digits.json)
-// by scripts/gen-badge-frame.cjs. Do not edit by hand: change the brand
+// by scripts/gen-badge-frame.mjs. Do not edit by hand: change the brand
 // source and regenerate. badgeFrame.test.ts checks every id against the brand files.
 
 /** Badge art theme. The on-chain image uses light. */
