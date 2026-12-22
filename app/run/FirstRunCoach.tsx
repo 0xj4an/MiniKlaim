@@ -41,11 +41,11 @@ export function FirstRunCoach({
         </span>
         <h2
           id="first-run-coach-title"
-          className="mk-title text-mk-text mt-3 text-[1.5rem] leading-tight"
+          className="mk-title text-mk-text mt-3 text-[1.5rem] leading-tight text-balance"
         >
           {t("run.coach.title")}
         </h2>
-        <p className="text-mk-sub mt-2 max-w-[19rem] text-[15px] leading-snug">
+        <p className="text-mk-sub mt-2 max-w-[19rem] text-[15px] leading-snug text-pretty">
           {t("run.coach.body")}
         </p>
         {accuracyM !== null && (

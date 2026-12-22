@@ -578,7 +578,7 @@ function OnboardingModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="text-center">
-          <h2 className="mk-title text-2xl text-mk-text">
+          <h2 className="mk-title text-2xl text-balance text-mk-text">
             {t("onboarding.title")}
           </h2>
           <p className="mt-1 text-[15px] text-mk-sub">{t("home.tagline")}</p>
