@@ -31,14 +31,21 @@ const badgeBudgetMs = () => msFromEnv("VOUCHER_BADGE_BUDGET_MS", 6_000);
 const RETRY_AFTER_S = 3;
 /** How long a finished voucher waits for the client's next ask. */
 const KEEP_RESULT_MS = 30_000;
+/**
+ * A job older than this is dropped and the next ask starts afresh, so work
+ * that never finishes (a hung RPC or query) cannot answer 202 forever.
+ */
+const jobMaxAgeMs = () => msFromEnv("VOUCHER_JOB_MAX_AGE_MS", 60_000);
 
-type Answer = { status: number; body: unknown };
+/** h3Ids: the blocks a 200 voucher settles, to check it is still current. */
+type Answer = { status: number; body: unknown; h3Ids?: string[] };
+type Job = { work: Promise<Answer>; startedAt: number };
 
 /**
  * Voucher work per run and chain, shared by the first ask and its retries, so
  * a retry picks up the same work instead of starting it again.
  */
-const jobs = new Map<string, Promise<Answer>>();
+const jobs = new Map<string, Job>();
 
 /**
  * Issue the single EIP-712 voucher that settles a whole run through
@@ -65,22 +72,25 @@ export async function POST(
 
   const key = `${id}:${chainKey}`;
   let job = jobs.get(key);
-  if (!job) {
-    const started = Date.now();
-    job = buildVoucher(id, chainKey);
-    jobs.set(key, job);
-    const forget = () => setTimeout(() => jobs.get(key) === job && jobs.delete(key), KEEP_RESULT_MS);
-    job.then(
-      (answer) => {
-        const ms = Date.now() - started;
-        if (ms > routeBudgetMs()) log.warn("claimAll voucher over budget", { runId: id, ms, status: answer.status });
-        forget();
-      },
-      () => jobs.delete(key),
-    );
+  if (job && Date.now() - job.startedAt > jobMaxAgeMs()) {
+    log.warn("claimAll voucher job dropped: too old", { runId: id, ageMs: Date.now() - job.startedAt });
+    jobs.delete(key);
+    job = undefined;
   }
+  // A job this ask did not start may have finished while the sponsor (or the
+  // player's own tx) settled some of its blocks: checked below before use.
+  const inherited = !!job;
+  if (!job) job = startJob(key, id, chainKey);
 
-  const answer = await withDeadline(job, routeBudgetMs());
+  let answer = await withDeadline(job.work, routeBudgetMs());
+  if (answer !== TIMED_OUT && inherited && answer.status === 200 && !(await stillUnminted(id, answer.h3Ids ?? []))) {
+    // Handing it out would send blocks already on chain: they would count
+    // twice and the player would pay for them. Build it again.
+    log.info("claimAll voucher stale, rebuilding", { runId: id });
+    if (jobs.get(key) === job) jobs.delete(key);
+    job = startJob(key, id, chainKey);
+    answer = await withDeadline(job.work, routeBudgetMs());
+  }
   if (answer === TIMED_OUT) {
     log.warn("claimAll voucher pending", { runId: id, chainKey });
     return NextResponse.json(
@@ -91,6 +101,34 @@ export async function POST(
   // Handed out: the next ask builds afresh (a new badge may have been earned).
   if (jobs.get(key) === job) jobs.delete(key);
   return NextResponse.json(answer.body, { status: answer.status });
+}
+
+function startJob(key: string, id: string, chainKey: ChainKey): Job {
+  const job: Job = { work: buildVoucher(id, chainKey), startedAt: Date.now() };
+  jobs.set(key, job);
+  const forget = () => setTimeout(() => jobs.get(key) === job && jobs.delete(key), KEEP_RESULT_MS);
+  job.work.then(
+    (answer) => {
+      const ms = Date.now() - job.startedAt;
+      if (ms > routeBudgetMs()) log.warn("claimAll voucher over budget", { runId: id, ms, status: answer.status });
+      forget();
+    },
+    () => {
+      if (jobs.get(key) === job) jobs.delete(key);
+    },
+  );
+  return job;
+}
+
+/** Whether the run's unminted blocks are still exactly these. */
+async function stillUnminted(id: string, h3Ids: string[]): Promise<boolean> {
+  const rows = await db
+    .select({ h3Id: hexes.h3Id })
+    .from(hexes)
+    .where(and(eq(hexes.runId, id), isNull(hexes.mintedAt)));
+  if (rows.length !== h3Ids.length) return false;
+  const now = new Set(rows.map((r) => r.h3Id));
+  return h3Ids.every((h) => now.has(h));
 }
 
 async function buildVoucher(id: string, chainKey: ChainKey): Promise<Answer> {
@@ -147,7 +185,7 @@ async function buildVoucher(id: string, chainKey: ChainKey): Promise<Answer> {
     return { status: 503, body: { error: "voucher unavailable", reason: result.reason } };
   }
 
-  return { status: 200, body: result.voucher };
+  return { status: 200, body: result.voucher, h3Ids };
 }
 
 /**

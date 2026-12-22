@@ -47,6 +47,7 @@ describe.skipIf(!db)("POST /api/runs/:id/claim-all/voucher, deadlines (database)
     process.env.DATABASE_URL = url;
     process.env.VOUCHER_ROUTE_BUDGET_MS = "300";
     process.env.VOUCHER_BADGE_BUDGET_MS = "60";
+    process.env.VOUCHER_JOB_MAX_AGE_MS = "1500";
     ({ POST } = await import("./route"));
   });
   const clean = async () => {
@@ -73,6 +74,7 @@ describe.skipIf(!db)("POST /api/runs/:id/claim-all/voucher, deadlines (database)
     await db!.delete(users).where(eq(users.address, A));
     delete process.env.VOUCHER_ROUTE_BUDGET_MS;
     delete process.env.VOUCHER_BADGE_BUDGET_MS;
+    delete process.env.VOUCHER_JOB_MAX_AGE_MS;
     await client!.end();
   });
 
@@ -107,6 +109,32 @@ describe.skipIf(!db)("POST /api/runs/:id/claim-all/voucher, deadlines (database)
     // Handed out: the next ask builds afresh.
     slow.sign = 0;
     expect((await ask()).status).toBe(200);
+    expect(sign).toHaveBeenCalledTimes(2);
+  });
+
+  it("rebuilds a late voucher when some of its blocks were minted meanwhile", async () => {
+    slow.sign = 500;
+    expect((await ask()).status).toBe(202);
+    // The phone gave up and the sponsor minted one block.
+    await db!.update(hexes).set({ mintedAt: new Date() }).where(eq(hexes.h3Id, cells[0]));
+    await sleep(300);
+    slow.sign = 0;
+    const retry = await ask();
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual({ hexCount: 1, badgeIds: ["1"], nonce: "1" });
+    expect(sign).toHaveBeenCalledTimes(2);
+    expect(sign.mock.calls[1][1]).toEqual([cells[1]]);
+  });
+
+  it("drops a job that never finishes once it is too old", async () => {
+    slow.sign = 60_000;
+    expect((await ask()).status).toBe(202);
+    expect((await ask()).status).toBe(202);
+    expect(sign).toHaveBeenCalledTimes(1);
+    await sleep(1_300);
+    slow.sign = 0;
+    const fresh = await ask();
+    expect(fresh.status).toBe(200);
     expect(sign).toHaveBeenCalledTimes(2);
   });
 
