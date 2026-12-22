@@ -20,6 +20,8 @@ export function retryWaitMs(retryAfter: string | null): number {
 export async function fetchRetrying503(
   url: string,
   deps: {
+    /** Passed to every ask, e.g. `{ cache: "no-store" }`. */
+    init?: RequestInit;
     fetchImpl?: typeof fetch;
     sleep?: (ms: number) => Promise<void>;
     cancelled?: () => boolean;
@@ -29,11 +31,11 @@ export async function fetchRetrying503(
   const doFetch = deps.fetchImpl ?? ((input, init) => fetch(input, init));
   const sleep = deps.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const tries = deps.tries ?? RETRY_503_TRIES;
-  let res = await doFetch(url);
+  let res = await doFetch(url, deps.init);
   for (let i = 1; res.status === 503 && i < tries && !deps.cancelled?.(); i++) {
     await sleep(retryWaitMs(res.headers.get("retry-after")));
     if (deps.cancelled?.()) break;
-    res = await doFetch(url);
+    res = await doFetch(url, deps.init);
   }
   return res;
 }

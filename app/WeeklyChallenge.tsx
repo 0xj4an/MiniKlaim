@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@/app/Icon";
+import { fetchRetrying503 } from "@/lib/http/fetchRetry";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { Address } from "viem";
@@ -144,7 +145,11 @@ export function WeeklyChallenge({
     const q = address
       ? `?address=${address}${tz ? `&tz=${encodeURIComponent(tz)}` : ""}`
       : "";
-    void fetch(`/api/challenges/current${q}`, { cache: "no-store" })
+    // A deploy's switchover answers 503 for a moment: ask again (MINIKLAIM-3F).
+    void fetchRetrying503(`/api/challenges/current${q}`, {
+      init: { cache: "no-store" },
+      cancelled: () => cancelled,
+    })
       .then((r) => (r.ok ? r.json() : { challenge: null }))
       .then((body: Payload) => {
         if (cancelled) return;
