@@ -5,6 +5,7 @@ import { setPersonUsername } from "@/lib/analytics";
 import { createLogger } from "@/lib/logger";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import { ensureOwnerKey, forgetOwnerKey, ownerKeyHeaders } from "@/lib/wallet/ownerKey";
+import { shouldAskOwnerKeyOnLoad } from "@/lib/wallet/ownerKeyRefusal";
 
 const log = createLogger("wallet:user");
 
@@ -53,8 +54,10 @@ export function useUser(address: string | null): UseUser {
         if (!cancelled) setUser(data.user);
         setPersonUsername(data.user?.username);
         // Get the owner key while the wallet is new: a wallet with nothing
-        // yet gets one for free, and naming it later needs it.
-        void ensureOwnerKey(address);
+        // yet gets one for free, and naming it later needs it. Any other
+        // wallet is asked only when it renames or links, since the answer
+        // on load was a refusal nobody acted on (B063).
+        if (shouldAskOwnerKeyOnLoad(data.user)) void ensureOwnerKey(address, "load");
       } catch (e) {
         log.error("fetch user failed", {
           message: e instanceof Error ? e.message : String(e),
