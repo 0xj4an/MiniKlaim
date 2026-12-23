@@ -113,7 +113,15 @@ type EventMap = {
   /** Move mode chosen on /run, and whether this wallet has run before. */
   run_mode_picked: { mode: string; first_run: boolean };
   /** First run, Start tapped without an accurate fix: the coach sheet. */
-  first_run_coach: { action: "shown" | "wait" | "start_anyway" };
+  /**
+   * B092 guided GPS wait, opened by Start without an accurate fix (it
+   * replaced first_run_coach and the 12 s disabled Start). `acc` is metres
+   * in 5 m steps, null before any fix; `ms` is time since it opened.
+   */
+  gps_wait_shown: { acc: number | null; first_run: boolean };
+  gps_wait_ready: { ms: number; acc: number | null };
+  gps_wait_anyway: { ms: number; acc: number | null };
+  gps_wait_cancel: { ms: number };
   /**
    * Once per /run visit: the first unmet Start condition when the player
    * tapped the disabled button (`tap`) or left without starting (`leave`).
