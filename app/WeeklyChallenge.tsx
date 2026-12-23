@@ -67,7 +67,7 @@ type MissionDef =
   | { kind: "blocks"; total: number };
 
 /** Shown for a count the server could not give (B101). */
-const UNKNOWN_COUNT = "–";
+const UNKNOWN_COUNT = "-";
 /** Re-reads for a missing player half: 5 s, 10 s, 15 s. */
 const PLAYER_RETRY_MS = 5_000;
 const PLAYER_RETRY_MAX = 3;
@@ -151,8 +151,12 @@ export function WeeklyChallenge({
     n: number;
   } | null>(null);
 
+  // Set by the B101 re-read: that read is not a new view of the card.
+  const rereadRef = useRef(false);
   useEffect(() => {
     let cancelled = false;
+    const reread = rereadRef.current;
+    rereadRef.current = false;
     const tz = deviceTimeZone();
     const q = address
       ? `?address=${address}${tz ? `&tz=${encodeURIComponent(tz)}` : ""}`
@@ -162,10 +166,18 @@ export function WeeklyChallenge({
       init: { cache: "no-store" },
       cancelled: () => cancelled,
     })
-      .then((r) => (r.ok ? r.json() : { challenge: null }))
-      .then((body: Payload) => {
+      .then((r) => (r.ok ? (r.json() as Promise<Payload>) : null))
+      .then((body: Payload | null) => {
         if (cancelled) return;
+        // A failed re-read keeps the card already shown: a 503 under load
+        // must not make it vanish mid-session (Reviewer on #692). Any other
+        // failed read settles as "no challenge", as before.
+        if (!body) {
+          setData((d) => (reread && d ? d : { challenge: null }));
+          return;
+        }
         setData(body);
+        if (reread) return;
         // Only count a view the player can actually see. This fires from the
         // fetch, which knows a challenge exists but not that the render below
         // hides the card while entries are paused, so from 07:13 UTC on 8 Nov
@@ -324,10 +336,13 @@ export function WeeklyChallenge({
     const id = window.setTimeout(() => {
       playerRetries.current += 1;
       if (playerRetries.current >= PLAYER_RETRY_MAX) setPlayerGaveUp(true);
+      rereadRef.current = true;
       load();
     }, wait);
     return () => window.clearTimeout(id);
-  }, [needsPlayer, data, load]);
+    // `refresh`, not `data`: a read that throws leaves data as it was, and
+    // the next attempt must still be scheduled (Reviewer on #692).
+  }, [needsPlayer, refresh, load]);
   const blockedSeen = useRef<string | null>(null);
   useEffect(() => {
     if (!open || !blockedReason || !challengeId) return;
