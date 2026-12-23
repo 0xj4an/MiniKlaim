@@ -1,3 +1,5 @@
+import { pruneExpired, sweepEvery } from "@/lib/net/slidingWindow";
+
 /**
  * Limits on the support auto-reply. The address comes from the form, so
  * without them anyone could make support@miniklaim.fun mail any inbox:
@@ -90,10 +92,19 @@ export function allowAutoReply(
   return { ok: true };
 }
 
-function prune(map: Map<string, number[]>, now: number, window: number) {
-  for (const [k, times] of map) {
-    if (times.every((t) => now - t >= window)) map.delete(k);
-  }
+const prune = pruneExpired;
+
+// Timed sweep, so an IP is gone an hour after its last auto-reply even when
+// the maps stay small (Privacy text, Reviewer on #717).
+sweepEvery(() => {
+  const now = Date.now();
+  prune(byRecipient, now, DAY);
+  prune(byIp, now, HOUR);
+});
+
+/** Keys held in memory per map (for tests). */
+export function autoReplyLimitKeys(): { recipients: number; ips: number } {
+  return { recipients: byRecipient.size, ips: byIp.size };
 }
 
 export function resetAutoReplyLimit(): void {

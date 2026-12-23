@@ -10,14 +10,14 @@ describe("redeemErrorFor", () => {
     expect(redeemErrorFor(409)).toBe("same");
     expect(redeemErrorFor(404)).toBe("code");
     expect(redeemErrorFor(400)).toBe("code");
-    expect(redeemErrorFor(500)).toBe("wallet");
-    expect(redeemErrorFor(503)).toBe("wallet");
+    expect(redeemErrorFor(500)).toBe("server");
+    expect(redeemErrorFor(503)).toBe("server");
   });
 });
 
 describe("linkErrorKey", () => {
   it("maps every error to a key both languages have", () => {
-    for (const e of ["code", "expired", "cancelled", "wallet", "same", "busy"] as const) {
+    for (const e of ["code", "expired", "cancelled", "wallet", "same", "busy", "server"] as const) {
       const key = linkErrorKey(e);
       for (const lang of Object.keys(dict) as (keyof typeof dict)[]) {
         expect((dict[lang] as Record<string, string>)[key], `${lang} ${key}`).toBeTruthy();

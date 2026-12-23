@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   emptyRunReason,
+  noteTooFast,
   shareKind,
   shownDistanceMeters,
   startSpot,
+  tooFastLine,
 } from "./runSummaryCopy";
 
 describe("shownDistanceMeters", () => {
@@ -48,6 +50,59 @@ describe("emptyRunReason", () => {
     expect(emptyRunReason("acted")).toBeNull();
     expect(emptyRunReason("saved")).toBeNull();
     expect(emptyRunReason(undefined)).toBeNull();
+  });
+});
+
+describe("noteTooFast", () => {
+  const no = (h3: string, reason: string) => ({ h3, rejected: { reason } });
+
+  it("counts a block once, however many times it is refused or resent", () => {
+    const dropped = new Set<string>();
+    const batch = [no("a", "too-fast-on-foot"), no("b", "too-fast-for-mode")];
+    noteTooFast(dropped, batch);
+    noteTooFast(dropped, batch);
+    expect([...dropped]).toEqual(["a", "b"]);
+  });
+  it("leaves out refusals that are not about the mode", () => {
+    const dropped = new Set<string>();
+    noteTooFast(dropped, [
+      no("a", "too-fast"),
+      no("b", "path-mismatch"),
+      no("c", "in-flight"),
+      no("d", "late-crossing"),
+      no("", "too-fast-on-foot"),
+    ]);
+    expect(dropped.size).toBe(0);
+  });
+  it("forgets a block that counts on a later pass, not one refused again", () => {
+    const dropped = new Set(["a", "b"]);
+    noteTooFast(dropped, [{ h3: "a", action: "new" }, no("b", "in-flight")]);
+    expect([...dropped]).toEqual(["b"]);
+  });
+});
+
+describe("tooFastLine", () => {
+  it("names the mode the player picked", () => {
+    expect(tooFastLine({ hexesTooFast: 12, declaredMode: "moto" })).toEqual({
+      key: "run.summary.tooFast",
+      count: 12,
+      modeKey: "run.move.moto",
+    });
+  });
+  it("has its own words for one block and for walking", () => {
+    expect(tooFastLine({ hexesTooFast: 1, declaredMode: "foot" })).toEqual({
+      key: "run.summary.tooFast.one",
+      count: 1,
+      modeKey: "run.summary.tooFast.foot",
+    });
+  });
+  it("says nothing when no block was dropped", () => {
+    expect(tooFastLine({ hexesTooFast: 0, declaredMode: "foot" })).toBeNull();
+    expect(tooFastLine({ declaredMode: "foot" })).toBeNull();
+  });
+  it("says nothing without a mode to name", () => {
+    expect(tooFastLine({ hexesTooFast: 3, declaredMode: null })).toBeNull();
+    expect(tooFastLine({ hexesTooFast: 3, declaredMode: "rocket" })).toBeNull();
   });
 });
 

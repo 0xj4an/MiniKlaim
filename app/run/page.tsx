@@ -13,6 +13,7 @@ import { track, trackLimited } from "@/lib/analytics";
 import { isMoveMode, type MoveMode, moveMode } from "@/lib/runs/moveMode";
 import { captureStatus } from "@/lib/runs/captureStatus";
 import {
+  noteTooFast,
   GPS_STUCK_AFTER_MS,
   shownDistanceMeters,
   startSpot,
@@ -489,6 +490,8 @@ export default function RunPage() {
   const [attackedCount, setAttackedCount] = useState(0);
   const [stolenCount, setStolenCount] = useState(0);
   const stolenRef = useRef(0);
+  // Blocks this run lost for going faster than its mode. See noteTooFast.
+  const tooFastH3Ref = useRef<Set<string>>(new Set());
   const capture = captureStatus({
     pending: pendingCount,
     saved: hexCount,
@@ -572,6 +575,8 @@ export default function RunPage() {
     hexesClaimed: number;
     hexesReinforced: number;
     hexesDamaged: number;
+    hexesTooFast: number;
+    declaredMode: string | null;
     hexesStolen: number;
     reinforcedLevels: LevelRange | null;
     attackedLevels: LevelRange | null;
@@ -596,6 +601,21 @@ export default function RunPage() {
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
   }, []);
+  // The wallet counts as still answering until it connected, or until a
+  // short while after mount passed without one. On the first render wagmi
+  // reports neither connected nor connecting, so "no wallet" read there is
+  // only "not yet" (QA on #715: a leave report fired on the dev double mount).
+  const [walletSettled, setWalletSettled] = useState(false);
+  useEffect(() => {
+    if (walletSettled) return;
+    if (isConnected) {
+      queueMicrotask(() => setWalletSettled(true));
+      return;
+    }
+    if (isConnecting) return;
+    const timer = window.setTimeout(() => setWalletSettled(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, [walletSettled, isConnected, isConnecting]);
   // Only a profile that loaded counts: one that failed to load is not a
   // first run.
   const firstRun = userStatus === "known" && !user?.lastRunAt;
@@ -1324,6 +1344,7 @@ export default function RunPage() {
             ...won.filter((d) => !prev.some((p) => p.dropId === d.dropId)),
           ]);
         }
+        noteTooFast(tooFastH3Ref.current, outcome.results);
         let footRejected = 0;
         let modeRejected = 0;
         // What this answer changed, written into the rows the phone holds
@@ -1714,6 +1735,7 @@ export default function RunPage() {
       setAttackedCount(0);
       setStolenCount(0);
       stolenRef.current = 0;
+      tooFastH3Ref.current = new Set();
       setRepeatedCount(0);
       setDistanceMeters(0);
       setRunStartTime(Date.now());
@@ -1796,6 +1818,7 @@ export default function RunPage() {
         hexesClaimed: number;
         hexesReinforced?: number;
         hexesDamaged?: number;
+        declaredMode?: string | null;
         distanceMeters: number;
         serverDistanceMeters?: number;
         startedAt: string;
@@ -1852,6 +1875,8 @@ export default function RunPage() {
         hexesClaimed: data.hexesClaimed,
         hexesReinforced: data.hexesReinforced ?? 0,
         hexesDamaged: data.hexesDamaged ?? 0,
+        hexesTooFast: tooFastH3Ref.current.size,
+        declaredMode: data.declaredMode ?? null,
         hexesStolen: stolenRef.current,
         reinforcedLevels: reinforcedLevelsRef.current,
         attackedLevels: levelRange([...attackedLeftRef.current.values()]),
@@ -1897,6 +1922,7 @@ export default function RunPage() {
       setAttackedCount(0);
       setStolenCount(0);
       stolenRef.current = 0;
+      tooFastH3Ref.current = new Set();
       setDistanceMeters(0);
       setRunStartTime(null);
       lastPosRef.current = null;
@@ -3076,12 +3102,15 @@ export default function RunPage() {
         found={foundTreasures}
         onClose={() => setFoundTreasures([])}
       />
-      {runId && tooFast && (
+      {runId && tooFast && declaredMode && (
         <div
           role="status"
           className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-danger shadow-md"
         >
-          {t(tooFast)}
+          {t(tooFast).replace(
+            "{mode}",
+            t(`run.move.${declaredMode}`).toLowerCase(),
+          )}
         </div>
       )}
       {runId && gpsStuck && !tooFast && !claimRefused && !claimLateClosed && (
@@ -3129,7 +3158,9 @@ export default function RunPage() {
         onModeChange={pickMode}
         startSpot={spot}
         firstRun={firstRun}
-        walletPending={isConnecting || (isConnected && isActiveLoading)}
+        walletPending={
+          !walletSettled || isConnecting || (isConnected && isActiveLoading)
+        }
       />
       {isActive && <CaptureBursts bursts={bursts} />}
       {!isActive && !gpsExplain && !lastFinishedRun && (

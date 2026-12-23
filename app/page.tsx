@@ -3,7 +3,6 @@ import Link from "next/link";
 import { HomeClient } from "./HomeClient";
 import { NAMED_COOKIE } from "@/lib/namedCookie";
 import { leagueBuildingHint } from "@/lib/league/homeHint";
-import { CampaignBanner } from "./CampaignBanner";
 import { serverT } from "@/lib/i18nServer";
 import { XLink } from "./XLink";
 
@@ -25,10 +24,6 @@ export default async function HomePage() {
           this browser already has a named player. */}
       <HomeClient namedHint={named} leagueBuilding={leagueBuilding} />
       <div className="mx-auto mt-3 flex w-full max-w-md flex-col items-center gap-3 px-4 text-center">
-        {/* A real campaign in place of the "Coming Soon" placeholder: it
-            links out, it can be closed, and it removes itself when the
-            contest ends. Below the game, so it never pushes Start down. */}
-        <CampaignBanner />
         {/* Legal links surface here because MiniPay listing requires
             Privacy and Terms to be linkable from the home surface, and
             PostHog data showed 0 discovery via the /about footer. */}

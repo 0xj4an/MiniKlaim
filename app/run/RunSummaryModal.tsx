@@ -15,7 +15,7 @@ import {
   moveModeLabelKey,
 } from "@/lib/runs/moveMode";
 import { BadgeArt } from "@/app/BadgeGroups";
-import { groupNumber } from "@/lib/formatNumber";
+import { fixedNumber, groupNumber } from "@/lib/formatNumber";
 import { shareSheetOrCopy, shareTo } from "@/lib/client/share";
 import { CrewInviteOffer } from "@/app/CrewPieces";
 import { badgeCopy } from "@/lib/onchain/badgeArt";
@@ -29,7 +29,7 @@ import { RunBreakdown } from "./RunBreakdown";
 import type { LevelRange } from "@/lib/runs/levelRange";
 import { StreakNote } from "./StreakNote";
 import { STREAK_MIN_SERVER_METERS } from "@/lib/runs/streakMath";
-import { emptyRunReason, shareKind } from "@/lib/runs/runSummaryCopy";
+import { emptyRunReason, shareKind, tooFastLine } from "@/lib/runs/runSummaryCopy";
 
 const Confetti = dynamic(() => import("react-confetti"), { ssr: false });
 
@@ -43,6 +43,9 @@ export type RunSummary = {
   /** Hex strength: own blocks raised a level, others' blocks lowered. */
   hexesReinforced?: number;
   hexesDamaged?: number;
+  /** Blocks the speed checks dropped, and the mode picked before Start. */
+  hexesTooFast?: number;
+  declaredMode?: string | null;
   /** Of `hexesClaimed`, the blocks taken from another player. */
   hexesStolen?: number;
   /** The levels the reinforced blocks reached, when the phone saw them. */
@@ -127,9 +130,9 @@ export function RunSummaryModal({
   const timeLabel = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   const distLabel =
     summary.distanceMeters >= 1000
-      ? `${(summary.distanceMeters / 1000).toFixed(2)} km`
+      ? `${fixedNumber(summary.distanceMeters / 1000, locale, 2)} km`
       : `${summary.distanceMeters} m`;
-  const speedLabel = formatSpeed(summary.durationMs, summary.distanceMeters);
+  const speedLabel = formatSpeed(summary.durationMs, summary.distanceMeters, locale);
   const mode = summary.moveMode ?? moveMode(summary.distanceMeters, totalSec);
   const hasBadges = (badgeIds?.length ?? 0) > 0;
   const reinforced = summary.hexesReinforced ?? 0;
@@ -144,6 +147,7 @@ export function RunSummaryModal({
     : (badgeIds ?? []);
   // Why the run captured nothing, and what there is to share (if anything).
   const emptyReason = emptyRunReason(summary.captureState);
+  const tooFast = tooFastLine(summary);
   const sharing = shareKind({
     hexesClaimed: summary.hexesClaimed,
     badgeCount: badgeIds?.length ?? 0,
@@ -353,7 +357,15 @@ export function RunSummaryModal({
           )}
           </div>
         )}
-        {firstRun && (
+        {tooFast && (
+          <p className="mt-2 text-[15px] leading-snug text-pretty text-mk-sub">
+            {t(tooFast.key)
+              .replace("{n}", groupNumber(tooFast.count, locale))
+              .replace("{mode}", t(tooFast.modeKey).toLowerCase())}
+          </p>
+        )}
+        {/* "Wait until your location is ready" is not why this one is empty. */}
+        {firstRun && !(tooFast && !firstWithBlocks) && (
           <p className="mt-2.5 rounded-xl bg-mk-me-tint px-3 py-2.5 text-[15px] leading-snug text-mk-text">
             {t(
               firstWithBlocks
@@ -376,8 +388,8 @@ export function RunSummaryModal({
           {(
             [
               [timeLabel, t("run.summary.time")],
-              [distLabel, t("stats.runs.distance")],
-              [speedLabel.replace(" km/h", ""), "km/h"],
+              [distLabel, t("run.summary.dist")],
+              [speedLabel.replace(" km/h", ""), t("run.summary.speed")],
             ] as const
           ).map(([value, label]) => (
             <div
@@ -393,7 +405,10 @@ export function RunSummaryModal({
             </div>
           ))}
         </div>
-        {!firstRun && summary.hexesClaimed === 0 && previewReady && !hasBadges && (
+        {!firstRun && summary.hexesClaimed === 0 && previewReady && !hasBadges &&
+          // The line above already says why, and "you did not move far
+          // enough" would contradict it.
+          !(tooFast && reinforced === 0 && damaged === 0) && (
           // A run that only reinforced, or only passed blocks already used
           // today, ends with no claim step, and players wrote in asking how
           // to claim (support, 12 Nov 2026). Say there is nothing to claim.
@@ -487,7 +502,11 @@ export function RunSummaryModal({
             <div className="mk-well mt-2.5 flex items-center gap-2 py-2 pr-1 pl-3">
               <p className="min-w-0 flex-1 text-[13px] leading-tight text-mk-sub">
                 <span className="block text-sm font-semibold text-mk-text">
-                  {t("run.summary.nftTitle").replace(
+                  {t(
+                    tokenStatus.recorded === 1
+                      ? "run.summary.nftTitle.one"
+                      : "run.summary.nftTitle",
+                  ).replace(
                     "{count}",
                     groupNumber(tokenStatus.recorded, locale),
                   )}
@@ -559,7 +578,11 @@ export function RunSummaryModal({
                   : mintState === "confirming"
                     ? t("me.nfts.confirming")
                     : freeToday > 0
-                      ? t("me.nfts.mintFree").replace(
+                      ? t(
+                          freeToday === 1
+                            ? "me.nfts.mintFree.one"
+                            : "me.nfts.mintFree",
+                        ).replace(
                           "{count}",
                           groupNumber(freeToday, locale),
                         )
@@ -568,7 +591,11 @@ export function RunSummaryModal({
                             "{count}",
                             groupNumber(nftFit, locale),
                           )
-                        : t("run.summary.nftGo")}
+                        : t(
+                            tokenStatus.recorded === 1
+                              ? "run.summary.nftGo.one"
+                              : "run.summary.nftGo",
+                          )}
               </button>
               <button
                 type="button"
@@ -596,14 +623,16 @@ export function RunSummaryModal({
               </button>
             </div>
           )}
-        {/* What the tap came to. The row above went back to "Mint" after a
+        {/* What the tap came to. The row above went back to its label after a
             failure and said nothing, so a wallet that asked twice and then
             refused read as an app that did nothing (26 Nov 2026). */}
         {phase === "done" && !nftDismissed && tokenStatus?.enabled && (
           <>
             {mintState === "done" && lastMinted > 0 && (
               <p role="status" className="mt-1.5 text-[13px] leading-tight text-mk-guard-text">
-                {t("me.nfts.done").replace(
+                {t(
+                  lastMinted === 1 ? "me.nfts.done.one" : "me.nfts.done",
+                ).replace(
                   "{count}",
                   groupNumber(lastMinted, locale),
                 )}
