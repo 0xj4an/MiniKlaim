@@ -4,6 +4,7 @@ import { HexCheck } from "@/app/Hex";
 import { useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
 import { CloseButton } from "@/app/CloseButton";
+import { fixedNumber } from "@/lib/formatNumber";
 import { useLocale } from "@/lib/i18n";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { runMoveMode } from "@/lib/runs/moveMode";
@@ -152,7 +153,7 @@ export function PendingClaimPrompt({
 
   const distLabel =
     next.distanceMeters >= 1000
-      ? `${(next.distanceMeters / 1000).toFixed(2)} km`
+      ? `${fixedNumber(next.distanceMeters / 1000, locale, 2)} km`
       : `${next.distanceMeters} m`;
 
   const runClaim = async () => {
