@@ -13,6 +13,13 @@ describe("readiness", () => {
     });
   });
 
+  it("keeps waiting past the old 90 s ceiling (the list took 84 s under load)", () => {
+    expect(readiness({ draining: false, warm: false, uptimeS: 120 })).toEqual({
+      ready: false,
+      reason: "warming",
+    });
+  });
+
   it("lets a container in after the ceiling even if the list never built", () => {
     expect(readiness({ draining: false, warm: false, uptimeS: COLD_MAX_S })).toEqual({
       ready: true,

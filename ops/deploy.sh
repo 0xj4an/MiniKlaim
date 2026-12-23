@@ -341,18 +341,22 @@ drain() {
   fi
 }
 
+# Longer than COLD_MAX_S in lib/drain.ts (150 s), after which a container
+# reports ready even if its world list never built. Never fails the deploy:
+# past this it carries on, as before.
+WAIT_READY_S="${WAIT_READY_S:-170}"
 wait_ready() {
   local name="$1" ip i
   ip="$(docker inspect -f '{{.NetworkSettings.Networks.shared.IPAddress}}' "$name" 2>/dev/null || true)"
   [ -n "$ip" ] || return 0
-  for i in $(seq 1 60); do
+  for i in $(seq 1 $(( WAIT_READY_S / 2 ))); do
     if [ "$(curl -s -o /dev/null -m 3 -w '%{http_code}' "http://$ip:3000/api/ready" || true)" = "200" ]; then
       echo "    $name ready after ~$((i * 2))s"
       return 0
     fi
     sleep 2
   done
-  echo "    $name not ready after 120s, carrying on (it lets itself in at 90s)"
+  echo "    $name not ready after ${WAIT_READY_S}s, carrying on (it lets itself in at 150s)"
 }
 
 echo "==> up (rolling: standby, then primary)"
