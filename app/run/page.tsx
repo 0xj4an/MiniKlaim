@@ -539,6 +539,8 @@ export default function RunPage() {
     null,
   );
   const [claimRefused, setClaimRefused] = useState(false);
+  // The server closed this run's late window (410): what was queued is gone.
+  const [claimLateClosed, setClaimLateClosed] = useState(false);
   // Treasures this run won, shown with a one-tap claim.
   const [foundTreasures, setFoundTreasures] = useState<FoundTreasure[]>([]);
   const footTooFastTimer = useRef<number | null>(null);
@@ -1219,6 +1221,27 @@ export default function RunPage() {
                 : Math.round((Date.now() - startedAt) / 60_000),
           });
         }
+      } else if (res.status === 410) {
+        // The run is closed and its late window too (lib/runs/lateClaims).
+        // No resend can get through: 0x53bc6fb52fd8d83fdeb786832c03e18febd11bcb
+        // sent the same 100 blocks 27 times in two hours (B095). Drop the
+        // queue, stop sending on this run, and tell the player.
+        outcome = { kind: "ended" };
+        claimEndedRef.current = true;
+        log.warn("batch claim refused: late window closed", {
+          count: batch.length,
+        });
+        track("batch_claim_error", { status: 410, count: batch.length });
+        setClaimLateClosed(true);
+        const startedAt = runStartRef.current;
+        track("run_queue_dropped", {
+          reason: "late_window_closed",
+          count: claimQueueRef.current.length,
+          runAgeMin:
+            startedAt === null
+              ? null
+              : Math.round((Date.now() - startedAt) / 60_000),
+        });
       } else if (res.status === 429) {
         const body = (await res.json().catch(() => ({}))) as {
           retryAfter?: number;
@@ -1652,6 +1675,7 @@ export default function RunPage() {
       setRunStartTime(Date.now());
       setTooFast(null);
       setClaimRefused(false);
+      setClaimLateClosed(false);
       footWarnedRef.current = false;
       modeWarnedRef.current = false;
       lastPosRef.current = null;
@@ -2987,7 +3011,7 @@ export default function RunPage() {
           {t(tooFast)}
         </div>
       )}
-      {runId && gpsStuck && !tooFast && !claimRefused && (
+      {runId && gpsStuck && !tooFast && !claimRefused && !claimLateClosed && (
         <div
           role="alert"
           className="absolute top-16 right-4 left-4 z-20 rounded-md border border-mk-warn-edge bg-mk-warn p-3 text-center text-xs font-medium text-mk-warn-text shadow-md"
@@ -3001,6 +3025,14 @@ export default function RunPage() {
           className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-danger shadow-md"
         >
           {t("run.claimRefused")}
+        </div>
+      )}
+      {runId && claimLateClosed && !claimRefused && (
+        <div
+          role="alert"
+          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-text shadow-md"
+        >
+          {t("run.lateClosed")}
         </div>
       )}
       <RunControls
