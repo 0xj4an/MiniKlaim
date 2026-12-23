@@ -340,6 +340,9 @@ export async function reconcileClaims(
   }
 }
 
+/** A sent claim older than this goes behind the fresh ones (reconcilePendingClaims). */
+export const STALE_CLAIM_DAYS = 7;
+
 /** The one call reconcileClaims makes on chain; injectable for tests. */
 export type ReceiptReader = {
   getTransactionReceipt(args: { hash: Hex }): Promise<{ status: "success" | "reverted" }>;
@@ -351,6 +354,11 @@ export type ReceiptReader = {
  * unpaid in our records (and their drop open) although the tx had landed.
  * Oldest claims first, at most `limit` players per pass. Returns how many
  * players were looked at.
+ *
+ * A tx the chain dropped never gets a receipt, so plain oldest-first kept it
+ * at the head of every pass forever (Reviewer, #644): past `limit` of those,
+ * a fresh claim would never be looked at. Claims sent in the last
+ * STALE_CLAIM_DAYS come first, oldest first; older ones fill what is left.
  */
 export async function reconcilePendingClaims(
   database: Db,
@@ -362,7 +370,10 @@ export async function reconcilePendingClaims(
     .from(dropFinds)
     .where(and(isNotNull(dropFinds.claimTx), isNull(dropFinds.claimedAt)))
     .groupBy(dropFinds.player)
-    .orderBy(sql`min(${dropFinds.claimRequestedAt}) asc nulls first`)
+    .orderBy(
+      sql`coalesce(max(${dropFinds.claimRequestedAt}) < now() - make_interval(days => ${STALE_CLAIM_DAYS}), true) asc`,
+      sql`min(${dropFinds.claimRequestedAt}) asc nulls first`,
+    )
     .limit(limit);
   for (const r of rows) await reconcileClaims(database, r.player, client);
   return rows.length;
