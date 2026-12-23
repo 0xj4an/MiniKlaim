@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { queueStorageKey, type QueuedHex } from "./claimOutbox";
+import { queueAgeMin, queueStorageKey, serverClosedKey, type QueuedHex } from "./claimOutbox";
 import { dropReasonFor, storedQueueRunIds, sweepQueues, type SweepDeps } from "./queueSweep";
 
 function memStorage(init: Record<string, string> = {}) {
@@ -20,6 +20,7 @@ const q = (...ids: string[]): QueuedHex[] => ids.map((h3) => ({ h3, distanceMete
 
 function deps(storage: ReturnType<typeof memStorage>, fetchImpl: SweepDeps["fetchImpl"], extra: Partial<SweepDeps> = {}) {
   const dropped: Array<[string, string, number]> = [];
+  const infos: Array<{ ageMin: number | null; serverClosed: boolean; lateReason: string | null }> = [];
   const accepted: Array<[string, number]> = [];
   const d: SweepDeps = {
     storage,
@@ -27,11 +28,14 @@ function deps(storage: ReturnType<typeof memStorage>, fetchImpl: SweepDeps["fetc
     skip: new Set(),
     fetchImpl,
     now: () => 5000,
-    onDropped: (r, reason, n) => dropped.push([r, reason, n]),
+    onDropped: (r, reason, n, info) => {
+      dropped.push([r, reason, n]);
+      infos.push(info);
+    },
     onAccepted: (r, n) => accepted.push([r, n]),
     ...extra,
   };
-  return { d, dropped, accepted };
+  return { d, dropped, accepted, infos };
 }
 
 const json = (status: number, body: unknown = {}) =>
@@ -146,5 +150,45 @@ describe("queue sweep with a browser-like fetch", () => {
     const r = await sweepQueues(d);
     expect(r.sent).toBe(1);
     expect(s.map.has(queueStorageKey("r1"))).toBe(false);
+  });
+});
+
+describe("drop context (B091)", () => {
+  const MIN = 60_000;
+  it("reports the queue age, the 410 reason and the server-closed mark, then clears the mark", async () => {
+    const items: QueuedHex[] = [
+      { h3: "h1", distanceMeters: 0, at: 10 * MIN },
+      { h3: "h2", distanceMeters: 0, at: 4 * MIN },
+    ];
+    const s = memStorage({
+      [queueStorageKey("r1")]: JSON.stringify(items),
+      [serverClosedKey("r1")]: "1",
+    });
+    const fetchImpl = vi.fn(async () => json(410, { error: "late window closed", reason: "window" }));
+    const { d, dropped, infos } = deps(s, fetchImpl, { now: () => 64 * MIN });
+    await sweepQueues(d);
+    expect(dropped).toEqual([["r1", "late_window_closed", 2]]);
+    expect(infos).toEqual([{ ageMin: 60, serverClosed: true, lateReason: "window" }]);
+    expect(s.map.has(serverClosedKey("r1"))).toBe(false);
+  });
+
+  it("has no age for unstamped queues and no server-closed flag without the mark", async () => {
+    const s = memStorage({ [queueStorageKey("r1")]: JSON.stringify([{ h3: "h1", distanceMeters: 0 }]) });
+    const { d, infos } = deps(s, vi.fn(), { token: () => null });
+    await sweepQueues(d);
+    expect(infos).toEqual([{ ageMin: null, serverClosed: false, lateReason: null }]);
+  });
+
+  it("ignores a 410 reason that is not a short word", async () => {
+    const s = memStorage({ [queueStorageKey("r1")]: JSON.stringify(q("h1")) });
+    const fetchImpl = vi.fn(async () => json(410, { reason: "0xdeadbeef and more" }));
+    const { d, infos } = deps(s, fetchImpl);
+    await sweepQueues(d);
+    expect(infos[0].lateReason).toBeNull();
+  });
+
+  it("queueAgeMin uses the oldest stamp", () => {
+    expect(queueAgeMin([{ h3: "a", distanceMeters: 0, at: 2 * MIN }, { h3: "b", distanceMeters: 0 }], 5 * MIN)).toBe(3);
+    expect(queueAgeMin([], 5 * MIN)).toBeNull();
   });
 });

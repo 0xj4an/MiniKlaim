@@ -109,6 +109,7 @@ import {
   hexesToQueue,
   parseQueue,
   queueStorageKey,
+  serverClosedKey,
   takeBatch,
   claimPayload,
   altitudeFields,
@@ -1173,6 +1174,13 @@ export default function RunPage() {
         // stays stored, and the sweep sends it after the run is finished.
         claimEndedRef.current = true;
         claimFlushing.current = false;
+        // Tell the sweep this run was closed by the server, so a later drop
+        // of its queue says so (B091).
+        try {
+          localStorage.setItem(serverClosedKey(id), String(Date.now()));
+        } catch {
+          // Only the report loses the flag.
+        }
         const startedAt = runStartRef.current;
         track("run_queue_handed_over", {
           count: claimQueueRef.current.length,
@@ -1215,6 +1223,8 @@ export default function RunPage() {
           track("run_queue_dropped", {
             reason: "forbidden",
             count: claimQueueRef.current.length,
+            runId: id,
+            source: "run",
             runAgeMin:
               startedAt === null
                 ? null
@@ -1237,6 +1247,8 @@ export default function RunPage() {
         track("run_queue_dropped", {
           reason: "late_window_closed",
           count: claimQueueRef.current.length,
+          runId: id,
+          source: "run",
           runAgeMin:
             startedAt === null
               ? null
