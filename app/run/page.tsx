@@ -1223,9 +1223,9 @@ export default function RunPage() {
         }
       } else if (res.status === 410) {
         // The run is closed and its late window too (lib/runs/lateClaims).
-        // No resend can get through: 0x53bc6fb52fd8d83fdeb786832c03e18febd11bcb
-        // sent the same 100 blocks 27 times in two hours (B095). Drop the
-        // queue, stop sending on this run, and tell the player.
+        // No resend can get through: one phone sent the same 100 blocks 27
+        // times in two hours (B095). Drop the queue, stop sending on this
+        // run, and tell the player.
         outcome = { kind: "ended" };
         claimEndedRef.current = true;
         log.warn("batch claim refused: late window closed", {
