@@ -425,7 +425,7 @@ type EventMap = {
   drop_claim_failed: { reason: string; by?: "player" | "relayer" };
   drop_claim_rejected: { count: number };
   /** Tapped the MiniPay add-cash link after "not enough funds". */
-  challenge_add_cash_tapped: { challenge: string };
+  challenge_add_cash_tapped: { challenge: string; where?: "before_enter" };
   /** B060 free weekly track line seen on the challenge card. */
   free_track_progress_viewed: {
     challenge: string;
