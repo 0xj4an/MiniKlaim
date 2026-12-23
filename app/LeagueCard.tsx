@@ -34,6 +34,7 @@ export function LeagueCard({
   address,
   showResult = true,
   reserve = false,
+  buildingHint = false,
 }: {
   address: string | null;
   /** False while the welcome is up: one sheet at a time. */
@@ -43,6 +44,12 @@ export function LeagueCard({
    * a returning player (B098): the card is the tallest thing that lands late.
    */
   reserve?: boolean;
+  /**
+   * The server saw this week's leagues still being built. Draw the building
+   * line until the league answers, so the slot has its real height from the
+   * first paint, for new and returning players alike.
+   */
+  buildingHint?: boolean;
 }) {
   const { t } = useLocale();
   const { card, board, hidden, building } = useLeague(address);
@@ -63,9 +70,9 @@ export function LeagueCard({
     });
   }, [show, data]);
 
-  if (reserve && !hidden && (!address || card.state === "loading")) {
-    return <LeagueCardSkeleton />;
-  }
+  const waiting = !address || card.state === "loading";
+  if (buildingHint && !hidden && waiting) return <LeagueBuildingLine />;
+  if (reserve && !hidden && waiting) return <LeagueCardSkeleton />;
 
   return (
     <>
@@ -73,12 +80,7 @@ export function LeagueCard({
       {address && showResult && card.state === "ok" && !hidden && (
         <LeagueResultSheet address={address} preview={preview} />
       )}
-      {building && !hidden && (
-        <p className="mk-tile flex min-h-11 items-center gap-2 px-4 py-2 text-sm font-semibold text-mk-sub">
-          <Icon name="cup" className="h-5 w-5" />
-          {t("league.building")}
-        </p>
-      )}
+      {building && !hidden && <LeagueBuildingLine />}
       {show && data && (
         <Link
           href="/league?from=card"
@@ -118,6 +120,17 @@ export function LeagueCard({
         </Link>
       )}
     </>
+  );
+}
+
+/** "We are building this week's leagues": the card while the groups are drawn. */
+export function LeagueBuildingLine() {
+  const { t } = useLocale();
+  return (
+    <p className="mk-tile flex min-h-11 items-center gap-2 px-4 py-2 text-sm font-semibold text-mk-sub">
+      <Icon name="cup" className="h-5 w-5" />
+      {t("league.building")}
+    </p>
   );
 }
 

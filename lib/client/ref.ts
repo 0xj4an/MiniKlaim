@@ -92,10 +92,15 @@ export function withRef(url: string, ref: string | null): string {
   return u.toString();
 }
 
-/** Tags a ref link with where it is being posted; a link with no ref is left alone. */
+/**
+ * Tags a shared link with where it is being posted. Links with no ref get it
+ * too: a player with no name shares /r/<id> with no ref (their first run
+ * included), and without src the referral_landing_viewed event could not say
+ * where those visitors came from (QA on #711). src alone names the channel,
+ * never the sharer, and is not stored as a ref (parseIncoming needs a ref).
+ */
 export function withSrc(url: string, src: RefSrc): string {
   const u = new URL(url);
-  if (!u.searchParams.has("ref")) return url;
   u.searchParams.set("src", src);
   return u.toString();
 }

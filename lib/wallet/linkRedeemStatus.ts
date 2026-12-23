@@ -12,7 +12,8 @@ export type LinkRedeemError =
   | "cancelled"
   | "wallet"
   | "same"
-  | "busy";
+  | "busy"
+  | "server";
 
 /**
  * The error for a definite (non-2xx, non-202, non-429) answer from
@@ -23,7 +24,8 @@ export type LinkRedeemError =
 export function redeemErrorFor(status: number): LinkRedeemError {
   if (status === 409) return "same";
   if (status === 410) return "expired";
-  if (status >= 500) return "wallet";
+  // Our server failed, not the player's wallet: the tx stays valid.
+  if (status >= 500) return "server";
   return "code";
 }
 
@@ -40,6 +42,8 @@ export function linkErrorKey(error: LinkRedeemError): TranslationKey {
       return "me.link.errorCancelled";
     case "wallet":
       return "me.link.errorWallet";
+    case "server":
+      return "me.link.errorServer";
     default:
       return "me.link.error";
   }

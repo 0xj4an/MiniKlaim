@@ -22,7 +22,12 @@ import { LinkExisting } from "@/app/LinkExisting";
 import { PendingLink, Spinner } from "@/app/PendingLink";
 import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
 import { ChallengeSkeleton, WeeklyChallenge } from "@/app/WeeklyChallenge";
-import { LeagueCard, LeagueCardSkeleton } from "@/app/LeagueCard";
+import { SettleHold } from "@/app/SettleHold";
+import {
+  LeagueBuildingLine,
+  LeagueCard,
+  LeagueCardSkeleton,
+} from "@/app/LeagueCard";
 import { PendingClaimPrompt } from "@/app/PendingClaimPrompt";
 import { NeedCeloNote } from "@/app/NeedCeloNote";
 import { ReturnNote } from "@/app/ReturnNote";
@@ -38,7 +43,14 @@ import { type UserStats, useUserStatsState } from "@/lib/wallet/useUserStats";
 import { NAMED_COOKIE } from "@/lib/namedCookie";
 import { useWallet } from "@/lib/wallet/useWallet";
 
-export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
+export function HomeClient({
+  namedHint = false,
+  leagueBuilding = false,
+}: {
+  namedHint?: boolean;
+  /** This week's leagues are being built (server, same for everyone). */
+  leagueBuilding?: boolean;
+}) {
   const {
     address,
     isConnected,
@@ -118,9 +130,14 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
         !isWrongChain &&
         (userStatus === "idle" || userStatus === "loading")));
   const showPlayer = named || holdingHint;
-  const { stats, settled: statsSettled } = useUserStatsState(
-    named ? address : null,
+  // Read for any signed-in wallet, so a player with no run yet is known as
+  // one (B103); everything else on Home still shows them only once named.
+  const { stats: walletStats, settled: walletStatsSettled } = useUserStatsState(
+    mounted && isConnected && !isWrongChain ? (address ?? null) : null,
   );
+  const stats = named ? walletStats : null;
+  const statsSettled = named ? walletStatsSettled : false;
+  const showChallenge = walletStats ? walletStats.totalRuns > 0 : showPlayer;
   const { losses, clear: clearLosses } = useLosses(
     named ? (address ?? null) : null,
   );
@@ -220,6 +237,7 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
               isWrongChain={isWrongChain}
               isSwitchingChain={isSwitchingChain}
               askName={needsFirstName(userStatus, user)}
+              offerLink={!!walletStats && walletStats.totalRuns > 0}
               reserveName={
                 !namedHint &&
                 !isWrongChain &&
@@ -244,55 +262,63 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
           )}
         </div>
 
-        {mounted && (
-          <NoticeStack>
-            <BadgeClaimPrompt
-              address={address ?? null}
-              enabled={isConnected && !isWrongChain && !!user?.username}
-              variant="card"
-              surface="home"
-            />
-            <NeedCeloNote
-              address={address ?? null}
-              enabled={isConnected && !isWrongChain}
-            />
-            <StreakCard
-              stats={stats}
-              enabled={isConnected && !isWrongChain && !!user?.username}
-            />
-          </NoticeStack>
-        )}
+        <SettleHold
+          hold={showPlayer}
+          ready={mounted && !holdingHint && (!named || statsSettled)}
+          placeholder={
+            <div aria-hidden className="flex w-full flex-col items-center gap-3">
+              {leagueBuilding ? <LeagueBuildingLine /> : <LeagueCardSkeleton />}
+              <ChallengeSkeleton />
+              <PairSkeleton />
+            </div>
+          }
+        >
+          {mounted && (
+            <NoticeStack>
+              <BadgeClaimPrompt
+                address={address ?? null}
+                enabled={isConnected && !isWrongChain && !!user?.username}
+                variant="card"
+                surface="home"
+              />
+              <NeedCeloNote
+                address={address ?? null}
+                enabled={isConnected && !isWrongChain}
+              />
+              <StreakCard
+                stats={stats}
+                enabled={isConnected && !isWrongChain && !!user?.username}
+              />
+            </NoticeStack>
+          )}
 
-        {mounted ? (
-          <LeagueCard
-            address={isConnected && !isWrongChain ? (address ?? null) : null}
-            showResult={!showOnboarding}
-            reserve={showPlayer}
-          />
-        ) : (
-          showPlayer && <LeagueCardSkeleton />
-        )}
+          {mounted ? (
+            <LeagueCard
+              address={isConnected && !isWrongChain ? (address ?? null) : null}
+              showResult={!showOnboarding}
+              reserve={showPlayer}
+              buildingHint={leagueBuilding}
+            />
+          ) : leagueBuilding ? (
+            <LeagueBuildingLine />
+          ) : (
+            showPlayer && <LeagueCardSkeleton />
+          )}
 
-        {/* A player with no run yet gets one row, not the full card: the
-            welcome and the CTA above send them to the map first. Unknown
-            stats count as no run, unless this browser had a named player. */}
-        {mounted ? (
-          <WeeklyChallenge
-            compact={stats ? stats.totalRuns === 0 : !showPlayer}
-          />
-        ) : (
-          <ChallengeSkeleton compact={!showPlayer} />
-        )}
+          {/* A player with no run yet sees no challenge at all (B103): the
+              welcome and the CTA send them to the map first, not to a paid
+              entry. Unknown stats count as no run, unless this browser had a
+              named player, whose card keeps its place. */}
+          {showChallenge &&
+            (mounted ? <WeeklyChallenge /> : <ChallengeSkeleton />)}
 
-        {named && stats && stats.totalRuns > 0 ? (
-          <PlayerPair stats={stats} />
-        ) : (named && !statsSettled) || holdingHint ? (
-          // Same height as the pair, so Home does not jump when it lands.
-          <div aria-hidden className="grid w-full grid-cols-2 gap-3">
-            <div className="bg-mk-well h-16 animate-pulse rounded-2xl" />
-            <div className="bg-mk-well h-16 animate-pulse rounded-2xl" />
-          </div>
-        ) : null}
+          {named && stats && stats.totalRuns > 0 ? (
+            <PlayerPair stats={stats} />
+          ) : (named && !statsSettled) || holdingHint ? (
+            // Same height as the pair, so Home does not jump when it lands.
+            <PairSkeleton />
+          ) : null}
+        </SettleHold>
 
         {mounted && (
           <PendingClaimPrompt
@@ -682,6 +708,7 @@ function PrimaryCTA({
   isWrongChain,
   isSwitchingChain,
   askName,
+  offerLink,
   reserveName,
   lastRunAt,
   hasActiveRun,
@@ -700,6 +727,8 @@ function PrimaryCTA({
    * when it never answered: a named player must not be offered a first name.
    */
   askName: boolean;
+  /** The "already play on another wallet" link, only once they have run. */
+  offerLink: boolean;
   /**
    * The wallet or its profile is still loading on a browser with no named
    * player: most such wallets turn out to have no name, so the waiting
@@ -793,7 +822,9 @@ function PrimaryCTA({
         >
           {t("home.cta.nameLater")}
         </Link>
-        <LinkExisting />
+        {/* Not before the first run (B103): that session is for the map.
+            The code path stays on the profile, under "More". */}
+        {offerLink && <LinkExisting />}
       </div>
     );
   }
@@ -913,6 +944,16 @@ function NoWalletBlock({ isMobile }: { isMobile: boolean }) {
       {isMobile && (
         <p className="text-mk-sub text-xs">{t("home.env.noWallet.minipay")}</p>
       )}
+    </div>
+  );
+}
+
+/** The pair's frame at its loaded height. */
+function PairSkeleton() {
+  return (
+    <div aria-hidden className="grid w-full grid-cols-2 gap-3">
+      <div className="bg-mk-well h-16 animate-pulse rounded-2xl" />
+      <div className="bg-mk-well h-16 animate-pulse rounded-2xl" />
     </div>
   );
 }

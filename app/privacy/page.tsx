@@ -14,7 +14,7 @@ export default function PrivacyPage() {
         <span className="w-16" />
       </header>
 
-      <p className="text-xs text-mk-sub">{t("common.lastUpdated")} 2026-12-22.</p>
+      <p className="text-xs text-mk-sub">{t("common.lastUpdated")} 2026-12-23.</p>
 
       <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
         <h2 className="text-lg font-semibold text-mk-text">
@@ -29,6 +29,7 @@ export default function PrivacyPage() {
           <li>{t("privacy.stored.l5")}</li>
           <li>{t("privacy.stored.l6")}</li>
           <li>{t("privacy.stored.l7")}</li>
+          <li>{t("privacy.stored.l8")}</li>
         </ul>
       </section>
 
