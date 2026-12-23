@@ -226,4 +226,27 @@ describe("sendErrorInfo", () => {
     ).toBe("NetworkError when attempting to fetch resource.");
     expect(sendErrorInfo(new Error("Load failed")).error_message).toBe("Load failed");
   });
+
+  it("strips bare IPs with a port and hex written without 0x", () => {
+    const hex = "aeb58c1d939ad09407e2f7937eb8b4f6757b24a0";
+    expect(
+      sendErrorInfo(new Error(`connect ECONNREFUSED 10.0.0.12:443 from ${hex} or 1.2.3.4`)).error_message,
+    ).toBe("connect ECONNREFUSED <ip> from <hex> or <ip>");
+  });
+
+  it("keeps the error name only when it is a plain word", () => {
+    expect(sendErrorInfo({ name: "AbortError", message: "" }).error_name).toBe("AbortError");
+    expect(sendErrorInfo({ name: "a@b.co", message: "" }).error_name).toBe("Error");
+    expect(sendErrorInfo({ name: "Error at 0xaeb58c1d", message: "" }).error_name).toBe("Error");
+    expect(sendErrorInfo({ name: "X".repeat(41), message: "" }).error_name).toBe("Error");
+  });
+
+  it("strips IPv6 addresses but keeps clock times", () => {
+    expect(
+      sendErrorInfo(
+        new Error("connect to [2001:db8::1]:443 or fe80::1%eth0 or 2001:0db8:85a3:0000:0000:8a2e:0370:7334 at 12:30:45"),
+      ).error_message,
+    ).toBe("connect to <ip> or <ip> or <ip> at 12:30:45");
+    expect(sendErrorInfo(new Error("from ::ffff:10.0.0.1 down")).error_message).toBe("from <ip> down");
+  });
 });

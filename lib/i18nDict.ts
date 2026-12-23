@@ -821,6 +821,7 @@ export const dictionaries = {
     "support.form.wallet": "Sent with your wallet {address}",
     "support.form.noWallet": "No wallet connected: tell us your address in the message if you have one.",
     "support.form.ticket": "Your ticket is #{id}. We also sent it to your email.",
+    "support.form.ticketOnly": "Your ticket is #{id}.",
     "support.form.describe": "What happened? What did you see on screen?",
     "support.form.placeholder": "e.g. I tapped Start and the map stayed white",
     "support.form.min": "Write at least a short sentence so we can help.",
@@ -1991,6 +1992,7 @@ export const dictionaries = {
     "support.form.wallet": "Se envía con tu wallet {address}",
     "support.form.noWallet": "No hay wallet conectada: si tienes una, escribe tu dirección en el mensaje.",
     "support.form.ticket": "Tu ticket es #{id}. También te lo enviamos al correo.",
+    "support.form.ticketOnly": "Tu ticket es #{id}.",
     "support.form.describe": "¿Qué pasó? ¿Qué viste en pantalla?",
     "support.form.placeholder":
       "Ej.: toqué Empezar y el mapa se quedó en blanco",
