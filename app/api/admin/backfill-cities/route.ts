@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminRequest } from "@/lib/adminAuth";
 import { db } from "@/lib/db";
 import { hexes } from "@/lib/db/schema";
 import { cityForHex } from "@/lib/geo/city";
@@ -7,15 +8,9 @@ import { sql } from "drizzle-orm";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // 5 minutes
 
-// No fallback: an unset secret used to mean the public default worked.
-const ADMIN_SECRET = process.env.ADMIN_SECRET;
-
 export async function POST(request: Request) {
   try {
-    const authHeader = request.headers.get("authorization");
-    const providedSecret = authHeader?.replace("Bearer ", "");
-
-    if (!ADMIN_SECRET || providedSecret !== ADMIN_SECRET) {
+    if (!isAdminRequest(request)) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
