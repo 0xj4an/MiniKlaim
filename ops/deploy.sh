@@ -284,6 +284,19 @@ warm() {
   curl -sS -m 30 -o /dev/null "http://$ip:3000/" 2>/dev/null || true
   t1="$(date +%s%3N)"
   echo "    $name warmed in $((t1 - t0)) ms"
+  # The challenge card read is the first API call of the home and /run
+  # screens, and its first call on a fresh container compiles the route and
+  # opens the DB and chain clients. That first call is where the 503s of
+  # MINIKLAIM-3F cluster after a deploy, so it is paid here too: once
+  # without a player (the shared half) and once with a placeholder address
+  # (the player half; an address with no runs, it only reads).
+  t0="$(date +%s%3N)"
+  curl -sS -m 30 -o /dev/null "http://$ip:3000/api/challenges/current" 2>/dev/null || true
+  curl -sS -m 30 -o /dev/null "http://$ip:3000/api/challenges/current?address=0x0000000000000000000000000000000000000001" 2>/dev/null || true
+  # The profile stats read (badge stats) is the other slow first call.
+  curl -sS -m 30 -o /dev/null "http://$ip:3000/api/users/0x0000000000000000000000000000000000000001/stats" 2>/dev/null || true
+  t1="$(date +%s%3N)"
+  echo "    $name challenge card and stats warmed in $((t1 - t0)) ms"
 }
 
 # Replace the two app containers one at a time, not both at once.

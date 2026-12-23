@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import type { Address } from "viem";
 import { db } from "@/lib/db";
-import { dropFinds } from "@/lib/db/schema";
+import { dropFinds, type Challenge } from "@/lib/db/schema";
 import { approveAmount, readEntryFunds } from "@/lib/challenges/allowance";
 import { challengeEntriesPaused } from "@/lib/challenges/paused";
 import { qualifiedCount } from "@/lib/challenges/qualifiedCount";
@@ -34,6 +34,7 @@ import { onchainBadgeIdsHeldOrThrow } from "@/lib/onchain/badges";
 import { ownerNameMap } from "@/lib/ownerNames";
 import { addressesForPlayer } from "@/lib/players";
 import { displayBadgeStats } from "@/lib/onchain/displayBadgeStats";
+import { createSharedCache } from "@/lib/sharedCache";
 
 type Result = { winners?: string[]; perWinner?: string } | null;
 
@@ -113,10 +114,43 @@ export async function GET(request: Request) {
   }
 }
 
-async function build(params: URLSearchParams, address: string | null): Promise<Record<string, unknown>> {
+/**
+ * The most the player half of the answer may take (MINIKLAIM-3F). Past it the
+ * card gets the challenge with `player: null`, which it already reads as
+ * "unknown" (no balance, no progress; Enter still checks on tap), instead of
+ * a 503 for the whole card. Below routeBudgetMs so the public half always
+ * has time to go out.
+ */
+const playerBudgetMs = () => msFromEnv("CHALLENGE_PLAYER_BUDGET_MS", 7_000);
+
+type PublicPart = {
+  c: Challenge;
+  prev: Challenge | null;
+  live: boolean;
+  prevWinners: string[];
+  spender: Address | null;
+  body: Record<string, unknown>;
+};
+
+/**
+ * The half of the answer that is the same for every player: the challenge,
+ * last week's result, the qualified count. Built once every 15 s and shared
+ * (single flight). Before, every card load ran these 5 to 7 reads one after
+ * another before the player half even started, and under host load that
+ * alone took 2 to 3 s (Caddy log 2026-12-23 13:58-14:00Z).
+ */
+const PUBLIC_TTL_MS = 15_000;
+const publicShared = createSharedCache<PublicPart | null>(PUBLIC_TTL_MS);
+
+/** Tests only. */
+export function clearPublicPart(): void {
+  publicShared.clear();
+}
+
+async function buildPublic(): Promise<PublicPart | null> {
   const now = new Date();
   const c = await currentChallenge(db, now);
-  if (!c) return { challenge: null };
+  if (!c) return null;
   // Only a live challenge has a "previous" to show beside it; a closed one
   // shows its own result.
   const live = c.closesAt.getTime() > now.getTime();
@@ -141,7 +175,6 @@ async function build(params: URLSearchParams, address: string | null): Promise<R
     deposit: challengeDepositAddress(c),
     spender,
     approveAmount: token ? approveAmount(token.decimals).toString() : null,
-    entriesPaused: challengeEntriesPaused(),
     // Last week's result, for everyone: who won and how much.
     previous: prevView
       ? {
@@ -150,101 +183,143 @@ async function build(params: URLSearchParams, address: string | null): Promise<R
         }
       : null,
   };
-  if (address) {
-    const linked = await addressesForPlayer(address);
+  return { c, prev, live, prevWinners, spender, body };
+}
+
+async function build(params: URLSearchParams, address: string | null): Promise<Record<string, unknown>> {
+  const started = Date.now();
+  const pub = await publicShared.get("current", buildPublic);
+  if (!pub) return { challenge: null };
+  // A fresh copy per request: the player half is added to it below.
+  // Paused is read per request, it is an env switch, not a DB read.
+  const body: Record<string, unknown> = { ...pub.body, entriesPaused: challengeEntriesPaused() };
+  if (!address) return body;
+  // What is left of the route budget, less a margin to send the answer, so a
+  // slow public half and a slow player half together still end in a 200.
+  const budgetMs = Math.max(
+    0,
+    Math.min(playerBudgetMs(), routeBudgetMs() - (Date.now() - started) - 250),
+  );
+  const player = await withDeadline(playerPart(pub, params, address), budgetMs);
+  if (player === TIMED_OUT) {
+    log.warn("current challenge player part over budget", { budgetMs });
+    body.player = null;
+  } else {
+    body.player = player;
+  }
+  return body;
+}
+
+async function playerPart(
+  pub: PublicPart,
+  params: URLSearchParams,
+  address: string,
+): Promise<Record<string, unknown>> {
+  const { c, prev, live, prevWinners, spender } = pub;
+  const now = new Date();
+  const linked = await addressesForPlayer(address);
+  const missions = parseMissions(c.missions) ?? [];
+  const wonPrev = !!prev && linked.some((w) => prevWinners.includes(w.toLowerCase()));
+  // A closed challenge shows its own result. The claim pays the wallet
+  // that asks, so only that wallet's own win counts here.
+  const wonHere =
+    !live &&
+    ((c.result as Result)?.winners ?? []).some((w) => w.toLowerCase() === address);
+  // Every read below depends only on `linked`, so they run together. They
+  // ran one after another before, each up to the part budget, and the sum
+  // passed the route budget under load (MINIKLAIM-3F, 2026-12-23).
+  const [
+    heldRead,
+    stats,
+    funds,
+    enteredPrev,
+    prevPrize,
+    missionRuns,
+    entered,
+    enteredBefore,
+    prize,
+    awaitingReview,
+    zone,
+  ] = await Promise.all([
     // `heldKnown` false: the chain could not be read. The card then says
     // nothing about being in or out of the draw, instead of telling a
     // player who holds every badge that they are missing all of them.
-    const [heldRead, stats] = await Promise.all([
-      orNull(
-        Promise.all(linked.map((w) => onchainBadgeIdsHeldOrThrow(w as Address))).then((lists) =>
-          Array.from(new Set(lists.flat())),
-        ),
-        "held",
+    orNull(
+      Promise.all(linked.map((w) => onchainBadgeIdsHeldOrThrow(w as Address))).then((lists) =>
+        Array.from(new Set(lists.flat())),
       ),
-      orNull(displayBadgeStats(address as Address, linked), "stats"),
-    ]);
-    const eligible = stats ? eligibleFromStats(stats) : [];
-    const held = heldRead ?? [];
-    const wanted = new Set(c.badgeIds);
-    const heldHere = held.filter((id) => wanted.has(id));
-    const claimable = eligible
-      .map(Number)
-      .filter((id) => wanted.has(id) && !heldHere.includes(id));
-    const funds = spender
-      ? await orNull(readEntryFunds(c.token as Address, address as Address, spender), "funds")
-      : null;
-    let previous: Record<string, unknown> | null = null;
-    if (prev) {
-      const enteredPrev = await hasEntered(db, prev.id, linked);
-      const wonPrev = linked.some((w) => prevWinners.includes(w.toLowerCase()));
-      previous = {
+      "held",
+    ),
+    orNull(displayBadgeStats(address as Address, linked), "stats"),
+    spender
+      ? orNull(readEntryFunds(c.token as Address, address as Address, spender), "funds")
+      : Promise.resolve(null),
+    prev ? hasEntered(db, prev.id, linked) : Promise.resolve(false),
+    prev && wonPrev ? prizeState(prev.dropId, linked) : Promise.resolve(null),
+    // Missions are counted from the runs of the week. Null when the read
+    // failed: the card then says nothing, instead of showing zero progress.
+    missions.length > 0 ? orNull(missionRunsOf(db, linked, c), "missionRuns") : Promise.resolve([]),
+    hasEntered(db, c.id, linked),
+    enteredAnyOther(db, c.id, linked),
+    wonHere ? prizeState(c.dropId, [address]) : Promise.resolve(null),
+    countsForFreeTrack(c) ? freeWeeksOf(db, linked, false).catch(() => null) : Promise.resolve(null),
+    playerTimeZone(params.get("tz"), linked),
+  ]);
+  const eligible = stats ? eligibleFromStats(stats) : [];
+  const held = heldRead ?? [];
+  const wanted = new Set(c.badgeIds);
+  const heldHere = held.filter((id) => wanted.has(id));
+  const claimable = eligible
+    .map(Number)
+    .filter((id) => wanted.has(id) && !heldHere.includes(id));
+  const previous: Record<string, unknown> | null = prev
+    ? {
         entered: enteredPrev,
         won: wonPrev,
-        prize: wonPrev ? await prizeState(prev.dropId, linked) : null,
+        prize: prevPrize,
         // False between the close and the draw: there is no result to
         // open yet, and "you did not win" would be a guess.
         drawn: prev.status !== "open",
-      };
-    }
-    // Missions are counted from the runs of the week. Null when the read
-    // failed: the card then says nothing, instead of showing zero progress.
-    const missions = parseMissions(c.missions) ?? [];
-    const missionRuns =
-      missions.length > 0
-        ? await orNull(missionRunsOf(db, linked, c), "missionRuns")
-        : [];
-    const [entered, enteredBefore] = await Promise.all([
-      hasEntered(db, c.id, linked),
-      enteredAnyOther(db, c.id, linked),
-    ]);
-    // A closed challenge shows its own result. The claim pays the wallet
-    // that asks, so only that wallet's own win counts here.
-    const wonHere =
-      !live &&
-      ((c.result as Result)?.winners ?? []).some(
-        (w) => w.toLowerCase() === address,
-      );
-    body.player = {
-      entered,
-      // Paid into any earlier challenge, from any linked wallet.
-      enteredBefore,
-      // Can this player still meet every mission before the close? Only
-      // asked before entering: the card then tells a player who cannot,
-      // instead of letting them pay for nothing. Null when unknown.
-      reach:
-        !entered && missionRuns
-          ? missionsReachable(missions, missionRuns, now, c.closesAt, await playerTimeZone(params.get("tz"), linked))
-          : null,
-      missions: missionRuns ? missionProgress(missions, missionRuns) : null,
-      // How far along each badge of this challenge the player is.
-      progress: stats ? badgeProgress(stats, c.badgeIds) : [],
-      previous,
-      // Where the prize of this challenge stands, so the card can claim it
-      // without a trip to the profile. Null: still open, or not a winner.
-      prize: wonHere ? await prizeState(c.dropId, [address]) : null,
-      // B060 free weekly track, null for a week that does not count for it
-      // (before w51, or no missions). weekDone: this week finished so far
-      // (null when the runs or, for a week with badges, the chain could not
-      // be read). weeksCompleted: reviewed weeks, what badges 95-99 read;
-      // awaitingReview: built weeks T&S has not signed off yet.
-      free: countsForFreeTrack(c)
-        ? {
-            weekDone:
-              missionRuns && (heldRead !== null || c.badgeIds.length === 0)
-                ? completedWeek(missionsDone(missions, missionRuns), c.badgeIds, new Set(held))
-                : null,
-            weeksCompleted: stats ? stats.freeWeeksCompleted : null,
-            awaitingReview: await freeWeeksOf(db, linked, false).catch(() => null),
-            next: stats ? nextFreeTier(stats.freeWeeksCompleted) : null,
-          }
+      }
+    : null;
+  return {
+    entered,
+    // Paid into any earlier challenge, from any linked wallet.
+    enteredBefore,
+    // Can this player still meet every mission before the close? Only
+    // asked before entering: the card then tells a player who cannot,
+    // instead of letting them pay for nothing. Null when unknown.
+    reach:
+      !entered && missionRuns
+        ? missionsReachable(missions, missionRuns, now, c.closesAt, zone)
         : null,
-      held: heldHere,
-      heldKnown: heldRead !== null,
-      claimable,
-      allowance: funds ? funds.allowance.toString() : null,
-      balance: funds ? funds.balance.toString() : null,
-    };
-  }
-  return body;
+    missions: missionRuns ? missionProgress(missions, missionRuns) : null,
+    // How far along each badge of this challenge the player is.
+    progress: stats ? badgeProgress(stats, c.badgeIds) : [],
+    previous,
+    // Where the prize of this challenge stands, so the card can claim it
+    // without a trip to the profile. Null: still open, or not a winner.
+    prize,
+    // B060 free weekly track, null for a week that does not count for it
+    // (before w51, or no missions). weekDone: this week finished so far
+    // (null when the runs or, for a week with badges, the chain could not
+    // be read). weeksCompleted: reviewed weeks, what badges 95-99 read;
+    // awaitingReview: built weeks T&S has not signed off yet.
+    free: countsForFreeTrack(c)
+      ? {
+          weekDone:
+            missionRuns && (heldRead !== null || c.badgeIds.length === 0)
+              ? completedWeek(missionsDone(missions, missionRuns), c.badgeIds, new Set(held))
+              : null,
+          weeksCompleted: stats ? stats.freeWeeksCompleted : null,
+          awaitingReview,
+          next: stats ? nextFreeTier(stats.freeWeeksCompleted) : null,
+        }
+      : null,
+    held: heldHere,
+    heldKnown: heldRead !== null,
+    claimable,
+    allowance: funds ? funds.allowance.toString() : null,
+    balance: funds ? funds.balance.toString() : null,
+  };
 }
