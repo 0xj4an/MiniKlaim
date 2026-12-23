@@ -247,7 +247,8 @@ summary.mk-tile:active {
   box-shadow: 0 4px 0 var(--mk-btn-drop);
   transition: transform 0.1s, box-shadow 0.1s;
 }
-.mk-btn:active:not(:disabled) {
+.mk-btn:active:not(:disabled),
+.mk-btn[aria-busy="true"] {
   transform: translateY(3px);
   box-shadow: 0 1px 0 var(--mk-btn-drop);
 }
@@ -496,7 +497,31 @@ summary.mk-tile:active {
   animation: ticket-shine 2.8s linear infinite;
 }
 
+/* Tap feedback (B097): a ring in the text colour, and a tab that is on its
+   way pulses until its screen arrives. */
+.mk-spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  border: 0.15em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: mk-spin 0.7s linear infinite;
+}
+@keyframes mk-spin {
+  to { transform: rotate(360deg); }
+}
+.mk-tab-pending svg {
+  animation: mk-tab-pulse 1s ease-in-out infinite;
+}
+@keyframes mk-tab-pulse {
+  50% { opacity: 0.6; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .mk-spinner { animation: none; border-right-color: currentColor; opacity: 0.6; }
+  .mk-tab-pending svg { animation: none; }
   .claim-count, .claim-badge { animation: none; }
   .claim-plus, .claim-hex { display: none; }
   /* Still shown, since it is the feedback itself: it just does not move. */
