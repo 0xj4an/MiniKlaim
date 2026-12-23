@@ -71,7 +71,7 @@ export function LeagueCard({
   }, [show, data]);
 
   const waiting = !address || card.state === "loading";
-  if (buildingHint && !hidden && waiting) return <LeagueBuildingLine />;
+  if (buildingHint && !hidden && waiting) return <LeagueBuildingLine settling />;
   if (reserve && !hidden && waiting) return <LeagueCardSkeleton />;
 
   return (
@@ -124,10 +124,18 @@ export function LeagueCard({
 }
 
 /** "We are building this week's leagues": the card while the groups are drawn. */
-export function LeagueBuildingLine() {
+export function LeagueBuildingLine({
+  settling = false,
+}: {
+  /** Drawn from the server's hint, before this player's league answered. */
+  settling?: boolean;
+}) {
   const { t } = useLocale();
   return (
-    <p className="mk-tile flex min-h-11 items-center gap-2 px-4 py-2 text-sm font-semibold text-mk-sub">
+    <p
+      data-settling={settling || undefined}
+      className="mk-tile flex min-h-11 items-center gap-2 px-4 py-2 text-sm font-semibold text-mk-sub"
+    >
       <Icon name="cup" className="h-5 w-5" />
       {t("league.building")}
     </p>

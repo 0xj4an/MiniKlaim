@@ -19,6 +19,12 @@ export const SETTLE_HOLD_MAX_MS = 3000;
  * slot in one paint. They start at the same point they were laid out at, so
  * they do not count as moving; only what is below the slot can move, and
  * the placeholder is tall enough to keep that out of the first screen.
+ * What sits below the slot carries `settle-after` and stays hidden while
+ * held, so it first shows where it will stay, even when the slot ends
+ * shorter than the placeholder.
+ *
+ * A card that shows something final-looking while its data is still on the
+ * way marks it `data-settling`, so the hold waits for it like a skeleton.
  *
  * The same elements stay mounted throughout (only classes change), so no
  * card refetches or loses its state on release.
@@ -51,7 +57,7 @@ export function SettleHold({
     const el = content.current;
     if (!el) return;
     const check = () => {
-      if (!el.querySelector(".animate-pulse")) setReleased(true);
+      if (!el.querySelector(".animate-pulse, [data-settling]")) setReleased(true);
     };
     check();
     const mo = new MutationObserver(check);
@@ -60,7 +66,13 @@ export function SettleHold({
   }, [held, ready]);
 
   return (
-    <div className={held ? "relative w-full" : "contents"}>
+    <div
+      className={held ? "relative w-full" : "contents"}
+      // Read by CSS (.settle-after): what sits below the slot stays hidden
+      // while held, so a slot that ends shorter than its placeholder (no
+      // league this week) does not pull it up in view on release.
+      data-settle-held={held || undefined}
+    >
       {held && placeholder}
       <div
         ref={content}

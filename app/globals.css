@@ -542,3 +542,9 @@ summary.mk-tile:active {
   .confetti-bit { display: none; }
   .sheet-up, .sheet-fade, .coin-drop, .ticket-shine { animation: none; }
 }
+
+/* Home (B098 follow-up): what sits below the held cards stays hidden until
+   they land, so it first shows where it stays (SettleHold). */
+main:has([data-settle-held]) .settle-after {
+  visibility: hidden;
+}
