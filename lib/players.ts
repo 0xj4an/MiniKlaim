@@ -151,6 +151,7 @@ export type RedeemResult = {
     | "tx-wrong-data"
     | "tx-failed"
     | "same-player"
+    | "expired"
     | "error";
 };
 
@@ -170,6 +171,18 @@ async function linkCodePlayer(code: string): Promise<string | null> {
     .where(and(eq(linkCodes.code, code), gt(linkCodes.expiresAt, new Date())))
     .limit(1);
   return row?.playerId ?? null;
+}
+
+/** The code's player and expiry, expired or not. */
+async function linkCodeRow(
+  code: string,
+): Promise<{ playerId: string; expiresAt: Date } | null> {
+  const [row] = await db
+    .select({ playerId: linkCodes.playerId, expiresAt: linkCodes.expiresAt })
+    .from(linkCodes)
+    .where(eq(linkCodes.code, code))
+    .limit(1);
+  return row ?? null;
 }
 
 async function walletPlayer(
@@ -217,8 +230,14 @@ export async function redeemLinkCode(
   chainKey: ChainKey,
   txHash: Hex,
 ): Promise<RedeemResult> {
-  const codePlayer = await linkCodePlayer(code);
-  if (!codePlayer) return { ok: false, reason: "bad-code" };
+  // An expired code still counts when the tx that proves it was mined in
+  // time: a player who waits out a rate limit, or a slow confirmation,
+  // already paid for that tx. So the expiry is checked against the tx's
+  // block time below, not against now. Only a code that does not exist at
+  // all is a bad code.
+  const row = await linkCodeRow(code);
+  if (!row) return { ok: false, reason: "bad-code" };
+  const codePlayer = row.playerId;
 
   const chain = getChain(chainKey);
   const expectedData = keccak256(toBytes(code));
@@ -246,6 +265,12 @@ export async function redeemLinkCode(
     // match without knowing the code (32-byte keccak256).
     if (!tx.input.toLowerCase().startsWith(expectedData.toLowerCase())) {
       return { ok: false, reason: "tx-wrong-data" };
+    }
+    if (row.expiresAt.getTime() <= Date.now()) {
+      const block = await client.getBlock({ blockNumber: receipt.blockNumber });
+      if (Number(block.timestamp) * 1000 > row.expiresAt.getTime()) {
+        return { ok: false, reason: "expired" };
+      }
     }
 
     const lower = tx.from.toLowerCase() as Address;

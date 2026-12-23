@@ -42,6 +42,8 @@ export async function POST(request: Request) {
         ? 202
         : reason === "same-player"
           ? 409
-          : 400;
+          : reason === "expired"
+            ? 410
+            : 400;
   return NextResponse.json({ error: reason }, { status });
 }
