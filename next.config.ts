@@ -24,7 +24,28 @@ const BUILD_SHA =
 // answer anywhere that is not a shared host.
 const BUILD_CPUS = Number(process.env.NEXT_BUILD_CPUS) || undefined;
 
+// Sent with every response. Framing is deliberately not restricted: Farcaster
+// and Startale open the app inside their own frame, and an X-Frame-Options or
+// frame-ancestors here would break it there. The CSP stays to the two
+// directives that cannot affect wallets, map tiles or analytics.
+const SECURITY_HEADERS = [
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Content-Security-Policy",
+    value: "object-src 'none'; base-uri 'self'",
+  },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  // Nothing uses next/image, so the /_next/image optimizer would only be an
+  // endpoint that decodes images for whoever calls it. This turns it off.
+  images: { unoptimized: true },
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
   // Short commit of this build, shown in support emails, so a player's
   // ticket can be tied to a build.
   env: {
