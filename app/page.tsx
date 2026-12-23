@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { HomeClient } from "./HomeClient";
 import { NAMED_COOKIE } from "@/lib/namedCookie";
-import { leagueBuildingNow } from "@/lib/league/read";
+import { leagueBuildingHint } from "@/lib/league/homeHint";
 import { CampaignBanner } from "./CampaignBanner";
 import { serverT } from "@/lib/i18nServer";
 import { XLink } from "./XLink";
@@ -16,8 +16,8 @@ export default async function HomePage() {
   const named = (await cookies()).get(NAMED_COOKIE)?.value === "1";
   // Global, not per player: while this week's leagues are being built, every
   // connected player gets the "building" line, so draw it from the first
-  // byte. A failed read draws what it drew before.
-  const leagueBuilding = await leagueBuildingNow().catch(() => false);
+  // byte. A slow or failed read draws what it drew before (homeHint).
+  const leagueBuilding = await leagueBuildingHint();
   return (
     <main className="flex min-h-screen flex-col pb-24">
       {/* The band, the player and the game are one client piece: what the
