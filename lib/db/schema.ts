@@ -374,6 +374,9 @@ export const firstCaptureGrants = pgTable(
   {
     runId: uuid("run_id").primaryKey(),
     userAddress: text("user_address").notNull(),
+    // Lowest address of the player at grant time (as in hex_actions): unique,
+    // so two runs of one player finishing at once get one grant, not two.
+    playerKey: text("player_key").notNull().unique(),
     h3Id: text("h3_id").notNull(),
     // start_hex or nearest_free.
     reason: text("reason").notNull(),
@@ -644,7 +647,7 @@ export const leagueWeeks = pgTable("league_weeks", {
   // Set when the week's final ranks were written (at the next Monday build).
   closedAt: timestamp("closed_at", { withTimezone: true }),
   // Set by scripts/league-review.ts once Trust and Safety signed the week's
-  // podiums off (Wednesday mark). Podiums count for badges only after it.
+  // podiums off (Monday mark). Podiums count for badges only after it.
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
 });
 

@@ -49,7 +49,7 @@ export type ReviewResult =
   | { ok: false; reason: "not-closed" | "already-reviewed" | "not-a-podium"; key?: string };
 
 /**
- * Mark a closed week reviewed after T&S signed it off (the Wednesday mark).
+ * Mark a closed week reviewed after T&S signed it off (the Monday mark).
  * `hold` lists member keys (player id or wallet) whose podium T&S held: they
  * keep their rank and move up, but do not count for a badge.
  */

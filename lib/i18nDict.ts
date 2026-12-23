@@ -19,6 +19,7 @@ export const dictionaries = {
     "home.cta.wrongNetwork": "Wrong network. Switch to Celo below.",
     "home.cta.pickName": "Pick your name",
     "home.cta.start": "Capture",
+    "home.cta.opening": "Opening the map...",
     "home.cta.continue": "Keep capturing",
     "home.modes.label": "Run, bicycle, motorcycle, car, or plane",
     "home.hey": "Hey",
@@ -231,6 +232,8 @@ export const dictionaries = {
     "me.link.errorWallet":
       "Your wallet could not send the verification. The code is still fine: try again in a moment, or redeem it from your other wallet.",
     "me.link.errorCancelled": "The verification was cancelled. Tap Link to try again.",
+    "me.link.errorBusy":
+      "Too many tries at once. Your verification was sent: wait a minute and tap Link again. You will not pay again.",
     "me.link.errorSame":
       "This code was made in this same wallet, so there is nothing to link here. Open MiniKlaim in your other wallet and enter the code there.",
     "link.haveAccount": "Already play on another wallet? Link it",
@@ -673,7 +676,7 @@ export const dictionaries = {
     "free.counted": "Week counted.",
     "free.toTier": "{n} of {weeks} to {name}.",
     "free.tierAfterReview": "{name} unlocks after review.",
-    "free.review": "The badge unlocks after review (Wednesday).",
+    "free.review": "The badge unlocks after review (Monday).",
     "free.both": "Your missions count for both. Entering adds a shot at the pool.",
     "free.tier.95": "Challenger",
     "free.tier.96": "Contender",
@@ -1046,6 +1049,8 @@ export const dictionaries = {
     "crew.post": "Post on X",
     "crew.post.text": "Join my crew on @MiniKlaim. Cross it. It's yours.",
     "crew.copied": "Link copied",
+    "crew.invite.text": "Join my crew on MiniKlaim, cross a street and it's yours",
+    "crew.copy.manual": "Copy this link and send it:",
     "crew.offer": "Bring someone to your crew",
     "crew.landing.title": "{name} invited you to their crew",
     "crew.landing.cta": "Start your first run",
@@ -1172,6 +1177,7 @@ export const dictionaries = {
     "home.cta.wrongNetwork": "Red incorrecta. Cambia a Celo abajo.",
     "home.cta.pickName": "Elige tu nombre",
     "home.cta.start": "Capturar",
+    "home.cta.opening": "Abriendo el mapa...",
     "home.cta.continue": "Seguir capturando",
     "home.modes.label": "Correr, bicicleta, moto, carro o avion",
     "home.hey": "Hola",
@@ -1389,6 +1395,8 @@ export const dictionaries = {
     "me.link.errorWallet":
       "Tu wallet no pudo enviar la verificación. El código sigue sirviendo: inténtalo de nuevo en un momento o canjéalo desde tu otra wallet.",
     "me.link.errorCancelled": "Cancelaste la verificación. Toca Vincular para intentarlo de nuevo.",
+    "me.link.errorBusy":
+      "Hay demasiados intentos en este momento. Tu verificación ya se envió: espera un minuto y toca Vincular otra vez. No vas a pagar de nuevo.",
     "me.link.errorSame":
       "Este código lo generaste en esta misma wallet, así que aquí no hay nada que vincular. Abre MiniKlaim en tu otra wallet y escribe el código allí.",
     "link.haveAccount": "¿Ya juegas en otra wallet? Vincula esta",
@@ -1831,7 +1839,7 @@ export const dictionaries = {
     "free.counted": "Semana contada.",
     "free.toTier": "{n} de {weeks} para {name}.",
     "free.tierAfterReview": "{name} se desbloquea tras la revisión.",
-    "free.review": "La insignia se desbloquea tras la revisión (miércoles).",
+    "free.review": "La insignia se desbloquea tras la revisión (lunes).",
     "free.both": "Tus misiones cuentan para ambos. Entrar suma una opción al pozo.",
     "free.tier.95": "Retador",
     "free.tier.96": "Contendiente",
@@ -2206,6 +2214,8 @@ export const dictionaries = {
     "crew.post": "Publicar en X",
     "crew.post.text": "Unete a mi crew en @MiniKlaim. Cruzala. Es tuya.",
     "crew.copied": "Enlace copiado",
+    "crew.invite.text": "Únete a mi crew en MiniKlaim, cruza una calle y es tuya",
+    "crew.copy.manual": "Copia este enlace y envíalo:",
     "crew.offer": "Trae a alguien a tu crew",
     "crew.landing.title": "{name} te invitó a su crew",
     "crew.landing.cta": "Empieza tu primera ruta",

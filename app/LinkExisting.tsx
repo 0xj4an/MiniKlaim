@@ -38,7 +38,7 @@ export function LinkExisting() {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="text-sm text-mk-sub underline hover:text-mk-text"
+        className="text-mk-sub hover:text-mk-text text-sm underline"
       >
         {t("link.haveAccount")}
       </button>
@@ -46,14 +46,14 @@ export function LinkExisting() {
   }
 
   return (
-    <div className="flex w-full max-w-xs flex-col gap-2 rounded-xl border border-mk-line bg-mk-surface p-4">
-      <p className="text-xs leading-snug text-mk-sub">{t("link.steps")}</p>
+    <div className="border-mk-line bg-mk-surface flex w-full max-w-xs flex-col gap-2 rounded-xl border p-4">
+      <p className="text-mk-sub text-xs leading-snug">{t("link.steps")}</p>
       <div className="flex gap-2">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("me.link.placeholder")}
-          className="min-w-0 flex-1 rounded-md border border-mk-line px-3 py-2 text-center font-mono text-sm uppercase"
+          className="border-mk-line min-w-0 flex-1 rounded-md border px-3 py-2 text-center font-mono text-sm uppercase"
         />
         <button
           onClick={() => void redeem(input)}
@@ -68,21 +68,23 @@ export function LinkExisting() {
         </button>
       </div>
       {state === "idle" && (
-        <p className="text-[12px] text-mk-sub">{t("link.txNote")}</p>
+        <p className="text-mk-sub text-[12px]">{t("link.txNote")}</p>
       )}
       {state === "linked" && (
-        <p className="text-xs text-mk-guard-text">{t("me.link.linked")}</p>
+        <p className="text-mk-guard-text text-xs">{t("me.link.linked")}</p>
       )}
       {state === "error" && (
-        <p className="text-xs text-mk-danger">
+        <p className="text-mk-danger text-xs">
           {t(
-            error === "same"
-              ? "me.link.errorSame"
-              : error === "cancelled"
-                ? "me.link.errorCancelled"
-                : error === "wallet"
-                  ? "me.link.errorWallet"
-                  : "me.link.error",
+            error === "busy"
+              ? "me.link.errorBusy"
+              : error === "same"
+                ? "me.link.errorSame"
+                : error === "cancelled"
+                  ? "me.link.errorCancelled"
+                  : error === "wallet"
+                    ? "me.link.errorWallet"
+                    : "me.link.error",
           )}
         </p>
       )}

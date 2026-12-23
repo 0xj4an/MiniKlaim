@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { clientIp } from "@/lib/net/clientIp";
 import { createLogger } from "@/lib/logger";
 import {
   buildSupportAutoReply,
@@ -18,15 +19,6 @@ export const dynamic = "force-dynamic";
 const log = createLogger("support");
 const FROM = `MiniKlaim App <app@miniklaim.fun>`;
 const SUPPORT_FROM = `MiniKlaim Support <support@miniklaim.fun>`;
-
-function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return (
-    forwarded?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
-}
 
 /**
  * Support form. Sends the player's message to support@ through Resend with

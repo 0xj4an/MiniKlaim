@@ -1,4 +1,4 @@
-import { gridDisk, latLngToCell } from "h3-js";
+import { cellToLatLng, gridDisk, latLngToCell } from "h3-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -14,7 +14,7 @@ const ALL = [NEW, LINKED, OTHER];
 const START = latLngToCell(-1.2921, 36.8219, 12); // Nairobi
 const T0 = Date.parse("2030-02-01T08:00:00Z");
 const cells = (h3 = START) =>
-  [0, 20, 40].map((s) => ({ h3, accuracyM: 40, t: T0 + s * 1000 }));
+  [0, 20, 40].map((s) => ({ h3, accuracyM: 40, ms: s * 1000 }));
 
 async function cleanup() {
   await client!`delete from first_capture_grants where user_address in ${client!(ALL)}`;
@@ -92,12 +92,27 @@ describe.skipIf(!url)("grantFirstCapture (B104)", () => {
   it("gives no second block near one granted in the last 7 days", async () => {
     const { grantFirstCapture } = await import("./firstCapture");
     const near = gridDisk(START, 1).find((h) => h !== START)!;
-    await client!`insert into first_capture_grants (run_id, user_address, h3_id, reason)
-      values (gen_random_uuid(), ${OTHER}, ${near}, 'start_hex')`;
+    await client!`insert into first_capture_grants (run_id, user_address, player_key, h3_id, reason)
+      values (gen_random_uuid(), ${OTHER}, ${OTHER}, ${near}, 'start_hex')`;
     expect(await grantFirstCapture(await newRun(NEW), cells())).toEqual({
       granted: false,
       reason: "hex_recent",
     });
+  });
+
+  it("gives one grant when two runs of the player finish at the same moment", async () => {
+    const { grantFirstCapture } = await import("./firstCapture");
+    // Both runs are open when the other one checks, so both pass "first run".
+    const a = await newRun(NEW);
+    const b = await newRun(LINKED);
+    await client!`update runs set ended_at = null where id in (${a.id}, ${b.id})`;
+    const [x, y] = await Promise.all([
+      grantFirstCapture(a, cells()),
+      grantFirstCapture(b, cells(gridDisk(START, 2).at(-1)!)),
+    ]);
+    expect([x, y].filter((g) => g?.granted)).toHaveLength(1);
+    const [n] = await client!`select count(*)::int as n from first_capture_grants where player_key = ${NEW}`;
+    expect(n.n).toBe(1);
   });
 
   it("does nothing for a run that captured blocks, and skips a flagged run", async () => {
@@ -106,5 +121,35 @@ describe.skipIf(!url)("grantFirstCapture (B104)", () => {
     expect(await grantFirstCapture({ ...run, hexesClaimed: 2 }, cells())).toBeNull();
     await client!`update runs set foot_too_fast = true where id = ${run.id}`;
     expect(await grantFirstCapture(run, cells())).toEqual({ granted: false, reason: "fair_play" });
+  });
+
+  it("grants on a phone whose clock is hours off", async () => {
+    const { grantFirstCapture } = await import("./firstCapture");
+    // Server times are years away from any phone clock here; the cells only
+    // say how long after the phone's own start each fix came.
+    const run = await newRun(NEW);
+    const skewed = [
+      { h3: START, accuracyM: 40, ms: 100_000 },
+      { h3: START, accuracyM: 40, ms: 125_000 }, // 5 s past the run's 2 min, inside the slack
+      { h3: START, accuracyM: 40, ms: 60_000 }, // out of order: sorted by ms
+    ];
+    expect(await grantFirstCapture(run, skewed)).toEqual({ granted: true, h3: START, reason: "start_hex" });
+  });
+
+  it("grants when weak fixes jump further than 100 m", async () => {
+    const { grantFirstCapture } = await import("./firstCapture");
+    const [lat, lng] = cellToLatLng(START);
+    const near = latLngToCell(lat + 0.00245, lng, 12); // about 270 m north
+    const weak = [
+      { h3: START, accuracyM: 150, ms: 0 },
+      { h3: near, accuracyM: 150, ms: 1_000 },
+      { h3: START, accuracyM: 150, ms: 2_000 },
+      { h3: START, accuracyM: 40, ms: 40_000 },
+    ];
+    expect(await grantFirstCapture(await newRun(NEW), weak)).toEqual({
+      granted: true,
+      h3: START,
+      reason: "start_hex",
+    });
   });
 });

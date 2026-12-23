@@ -62,7 +62,8 @@ type EventMap = {
       | "rejected"
       | "pending"
       | "threw"
-      | "precheck";
+      | "precheck"
+      | "rate_limited";
     status?: number;
     /**
      * The wallet's own words and JSON-RPC code, on the stages where the wallet
@@ -102,10 +103,13 @@ type EventMap = {
     under_review?: boolean;
     invited?: number;
   };
-  /** Invite (copy link) or Post on X, and where it was tapped. */
+  /**
+   * Invite (share sheet, else copy) or Post on X, and where it was tapped.
+   * action "copy" is the old copy-only Invite, before B016-share.
+   */
   crew_invite_tapped: {
     surface: "me" | "run_summary" | "challenge_win";
-    action: "copy" | "x";
+    action: "invite" | "copy" | "x";
     method: "copied" | "intent" | "sheet" | "none";
   };
   /** The public Top crews board on /stats was drawn. */
@@ -290,6 +294,8 @@ type EventMap = {
     signatures: number;
     /** The smaller batch offered after the wallet could not pay the full one. */
     smaller?: number;
+    /** Free NFTs offered when the tap went to the relayer-paid mint (B064). */
+    free?: number;
   };
   run_summary_nft_skipped: { pending: number };
   streak_shown: { streak: number; counted: boolean };

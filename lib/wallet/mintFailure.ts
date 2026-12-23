@@ -105,6 +105,26 @@ export function affordableCount(message: string, count: number): number | null {
 }
 
 /**
+ * Whether the balance is under the fee of every batch on offer, so the paid
+ * mint can only be refused. The free mint used to show only for a wallet
+ * holding nothing at all: a player with a few cents was sent to the paid
+ * mint, the wallet refused it (no_fee), and only then was "free" offered.
+ * In 30 days to 23 Dec 2026 that was 163 no_fee from 54 players, 20 of whom
+ * never minted after it. False when either figure is unknown.
+ */
+export function cannotPayAnyBatch(
+  quotes: { usd: number | null }[],
+  funds: number | null,
+): boolean {
+  if (funds === null) return false;
+  const priced = quotes
+    .map((q) => q.usd)
+    .filter((u): u is number => typeof u === "number" && u > 0);
+  if (priced.length === 0) return false;
+  return funds < Math.min(...priced);
+}
+
+/**
  * The batch to offer before the wallet is asked at all.
  *
  * The quoted fee is what the server prices the batch at with its buffer

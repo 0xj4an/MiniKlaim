@@ -79,8 +79,8 @@ describe.skipIf(!url)("crew v1 (database)", () => {
     // A clean run whose only block is the guaranteed first one (B104): it
     // must not make M2 counted, give a day or add a block (T&S rule 3).
     await run(M2, "2031-01-08T11:00:00Z", 1);
-    await client!`insert into first_capture_grants (run_id, user_address, h3_id, reason)
-      select id, user_address, 'x', 'start_hex' from runs
+    await client!`insert into first_capture_grants (run_id, user_address, player_key, h3_id, reason)
+      select id, user_address, user_address, 'x', 'start_hex' from runs
       where user_address = ${M2} and ended_at = '2031-01-08T11:00:00Z'`;
     await run(RECRUITER, "2031-01-07T10:00:00Z", 300); // the recruiter's own blocks never count
     await run(M3, "2031-01-06T10:00:00Z", 30);

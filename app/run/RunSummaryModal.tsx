@@ -103,6 +103,8 @@ export function RunSummaryModal({
     feeFunds,
     lastMinted,
     mint,
+    mintFree,
+    freeToday,
     reload: reloadTokens,
   } = useMintTokens((address as `0x${string}` | null) ?? null);
   const nftBatchUsd =
@@ -460,6 +462,11 @@ export function RunSummaryModal({
                   )}
                 </span>
                 {(() => {
+                  // No balance for the fee: the relayer mints up to 100 a
+                  // day. The summary only offered the paid mint, so a player
+                  // with no fee money got a wallet refusal here (42 no_fee
+                  // in 30 days to 23 Dec 2026) and never saw "free".
+                  if (freeToday > 0) return t("me.nfts.freeNote");
                   if (nftFit < tokenStatus.nextBatch && nftBatchUsd != null) {
                     // Said before the wallet is asked: the balance is under
                     // the fee for this batch, so the wallet would refuse.
@@ -480,7 +487,8 @@ export function RunSummaryModal({
                         usd.toFixed(2),
                       );
                 })()}
-                {nftFit >= tokenStatus.nextBatch &&
+                {freeToday === 0 &&
+                  nftFit >= tokenStatus.nextBatch &&
                   (tokenStatus.plan?.signatures ?? 1) > 1 &&
                   ` ${t("run.summary.nftBatches").replaceAll(
                     "{signatures}",
@@ -491,12 +499,21 @@ export function RunSummaryModal({
                 type="button"
                 className="mk-btn mk-btn-sm mk-btn-ink shrink-0 px-3.5 disabled:opacity-60"
                 disabled={
-                  nftFit === 0 ||
+                  (freeToday === 0 && nftFit === 0) ||
                   mintState === "fetching-voucher" ||
                   mintState === "sending" ||
                   mintState === "confirming"
                 }
                 onClick={() => {
+                  if (freeToday > 0) {
+                    track("run_summary_nft_tapped", {
+                      pending: tokenStatus.recorded,
+                      signatures: 1,
+                      free: freeToday,
+                    });
+                    void mintFree();
+                    return;
+                  }
                   const smaller = nftFit < tokenStatus.nextBatch;
                   track("run_summary_nft_tapped", {
                     pending: tokenStatus.recorded,
@@ -510,12 +527,17 @@ export function RunSummaryModal({
                   ? t("me.nfts.minting")
                   : mintState === "confirming"
                     ? t("me.nfts.confirming")
-                    : nftFit > 0 && nftFit < tokenStatus.nextBatch
-                      ? t("run.summary.nftMintCount").replace(
+                    : freeToday > 0
+                      ? t("me.nfts.mintFree").replace(
                           "{count}",
-                          groupNumber(nftFit, locale),
+                          groupNumber(freeToday, locale),
                         )
-                      : t("run.summary.nftGo")}
+                      : nftFit > 0 && nftFit < tokenStatus.nextBatch
+                        ? t("run.summary.nftMintCount").replace(
+                            "{count}",
+                            groupNumber(nftFit, locale),
+                          )
+                        : t("run.summary.nftGo")}
               </button>
               <button
                 type="button"
@@ -558,8 +580,15 @@ export function RunSummaryModal({
             )}
             {mintState === "no_fee" && (
               <div role="status" className="mt-1.5 text-[13px] leading-tight text-mk-danger">
-                <p>{t("me.nfts.noFee")}</p>
-                {mintAffordable !== null && (
+                <p>
+                  {freeToday > 0
+                    ? t("me.nfts.noFeeFree").replace(
+                        "{count}",
+                        groupNumber(freeToday, locale),
+                      )
+                    : t("me.nfts.noFee")}
+                </p>
+                {freeToday === 0 && mintAffordable !== null && (
                   <button
                     type="button"
                     className="mk-btn mk-btn-sm mk-btn-ink mt-1.5 px-3.5"
