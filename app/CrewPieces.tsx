@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { track } from "@/lib/analytics";
 import { withSrc } from "@/lib/client/ref";
-import { shareTo } from "@/lib/client/share";
+import { shareSheetOrCopy, shareTo } from "@/lib/client/share";
 import { crewInviteUrl } from "@/lib/crew/view";
 import { useCrew } from "@/lib/crew/useCrew";
 import { useLocale } from "@/lib/i18n";
@@ -13,9 +13,11 @@ type Surface = "me" | "run_summary" | "challenge_win";
 
 /**
  * Crew v1 invite pieces (B016), shared by the /me card, the run summary and
- * the challenge win sheet. The link is never shown raw: Invite copies it and
- * says so in a short toast; Post on X opens X's composer (or the share sheet
- * when the WebView blocks it), the link carrying ?ref= and &src=.
+ * the challenge win sheet. Invite opens the phone's share sheet (WhatsApp,
+ * Telegram, SMS); only without one does it copy the link and say so. If
+ * even the copy fails, the link is shown so it can be copied by hand,
+ * instead of nothing happening. Post on X opens X's composer (or the share
+ * sheet when the WebView blocks it). The link carries ?ref= and &src=.
  */
 export function CrewInviteButtons({
   username,
@@ -29,20 +31,21 @@ export function CrewInviteButtons({
 }) {
   const { t } = useLocale();
   const [toast, setToast] = useState(false);
+  // The link itself, when neither the sheet nor the clipboard worked.
+  const [manual, setManual] = useState<string | null>(null);
 
   const link = () => crewInviteUrl(window.location.origin, username);
 
   const invite = async () => {
-    let method: "copied" | "none" = "none";
-    try {
-      await navigator.clipboard.writeText(withSrc(link(), "other"));
-      method = "copied";
+    // No await before this: the share sheet needs the tap.
+    const method = await shareSheetOrCopy(t("crew.invite.text"), link());
+    track("crew_invite_tapped", { surface, action: "invite", method });
+    if (method === "copied") {
       setToast(true);
       window.setTimeout(() => setToast(false), 2000);
-    } catch {
-      // No clipboard in this WebView: nothing to say.
+    } else if (method === "none") {
+      setManual(withSrc(link(), "other"));
     }
-    track("crew_invite_tapped", { surface, action: "copy", method });
   };
 
   const post = async () => {
@@ -89,6 +92,18 @@ export function CrewInviteButtons({
           <span className="rounded-full bg-mk-text px-4 py-2 text-[13px] font-semibold text-mk-bg shadow-lg">
             {t("crew.copied")}
           </span>
+        </div>
+      )}
+      {manual && (
+        <div role="status" className="mt-2 rounded-xl bg-mk-surface p-2 text-[13px]">
+          <p className="text-mk-sub">{t("crew.copy.manual")}</p>
+          <input
+            readOnly
+            value={manual}
+            onFocus={(e) => e.currentTarget.select()}
+            className="mt-1 w-full rounded-lg bg-mk-bg px-2 py-1 font-mono text-[12px] text-mk-text"
+            aria-label={t("crew.copy.manual")}
+          />
         </div>
       )}
     </>

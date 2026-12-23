@@ -80,6 +80,22 @@ async function copy(caption: string): Promise<boolean> {
 }
 
 /**
+ * A link for one person, not a public post (crew invite, B016-share): the
+ * system share sheet first, where WhatsApp, Telegram and SMS are; the
+ * clipboard only when there is no sheet. In the MiniPay WebView the
+ * clipboard fails silently, so copy-first meant 1 invite tap from 41 views
+ * and nothing sent (2026-12-22). Must be called straight from the click
+ * handler (no await before it): navigator.share needs the user gesture.
+ */
+export async function shareSheetOrCopy(
+  text: string,
+  url: string,
+): Promise<Exclude<ShareMethod, "intent">> {
+  if (await systemSheet(text, withSrc(url, "wa"))) return "sheet";
+  return (await copy(`${text} ${withSrc(url, "other")}`)) ? "copied" : "none";
+}
+
+/**
  * Must be called straight from the click handler (no await before it).
  * A ref link gets `src=` for the path that carried it: x or fb for the web
  * intent, wa for the system sheet (WhatsApp is where most of it goes),
