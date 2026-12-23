@@ -1,3 +1,5 @@
+import { fixedNumber } from "@/lib/formatNumber";
+
 /**
  * Great-circle distance between two lat/lng points in meters.
  * Haversine formula. Sufficient accuracy for run distances (<100km).
@@ -25,11 +27,15 @@ export function haversineMeters(
  * Returns `-- km/h` only when the signal is objectively invalid (no distance
  * yet, or non-finite math).
  */
-export function formatSpeed(durationMs: number, distanceMeters: number): string {
+export function formatSpeed(
+  durationMs: number,
+  distanceMeters: number,
+  locale = "en",
+): string {
   if (distanceMeters <= 0 || durationMs < 500) return "-- km/h";
   const kmh = (distanceMeters / (durationMs / 1000)) * 3.6;
   if (!Number.isFinite(kmh) || kmh < 0) return "-- km/h";
-  return `${formatKmh(kmh)} km/h`;
+  return `${formatKmh(kmh, locale)} km/h`;
 }
 
 /**
@@ -83,6 +89,6 @@ export function appendSpeedSample(
   return kept;
 }
 
-function formatKmh(kmh: number): string {
-  return kmh >= 100 ? kmh.toFixed(0) : kmh.toFixed(1);
+function formatKmh(kmh: number, locale = "en"): string {
+  return fixedNumber(kmh, locale, kmh >= 100 ? 0 : 1);
 }
