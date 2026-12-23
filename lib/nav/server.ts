@@ -9,6 +9,7 @@
 
 import { NextResponse } from "next/server";
 import { createLogger } from "@/lib/logger";
+import { clientIp } from "@/lib/net/clientIp";
 import { spendNavCredit } from "./budget";
 
 const log = createLogger("api:nav");
@@ -23,8 +24,7 @@ export function navApiKey(): string | null {
 
 /** Enough to tell one phone from another for a per-minute limit. */
 export function navClientKey(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || "unknown";
+  return clientIp(request);
 }
 
 /**

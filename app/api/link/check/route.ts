@@ -1,18 +1,10 @@
 import { NextResponse } from "next/server";
+import { clientIp } from "@/lib/net/clientIp";
 import { allowLinkCheck } from "@/lib/linkCheckRateLimit";
 import { parseChainKey } from "@/lib/onchain/chains";
 import { checkLinkCode } from "@/lib/players";
 
 export const dynamic = "force-dynamic";
-
-function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return (
-    forwarded?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
-}
 
 /**
  * Check a link code before the wallet sends the ownership tx: 404 for a

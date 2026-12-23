@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Hex } from "viem";
+import { allowLinkRedeem, noteBadLinkCode } from "@/lib/linkRedeemRateLimit";
+import { clientIp } from "@/lib/net/clientIp";
 import { parseChainKey } from "@/lib/onchain/chains";
 import { redeemLinkCode } from "@/lib/players";
 
@@ -13,6 +15,10 @@ export const dynamic = "force-dynamic";
  * hasn't confirmed yet so the client can retry.
  */
 export async function POST(request: Request) {
+  const ip = clientIp(request);
+  if (!allowLinkRedeem(ip)) {
+    return NextResponse.json({ error: "rate-limited" }, { status: 429 });
+  }
   const body = (await request.json().catch(() => ({}))) as {
     code?: string;
     txHash?: string;
@@ -28,6 +34,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
   const reason = result.reason ?? "error";
+  if (reason === "bad-code") noteBadLinkCode(ip);
   const status =
     reason === "bad-code"
       ? 404
