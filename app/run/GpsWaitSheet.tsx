@@ -8,8 +8,12 @@ import { useLocale } from "@/lib/i18n";
 
 /** Accuracy the capture gate needs (app/run/page.tsx, lib/runs/validation). */
 const GOAL_M = 30;
-/** "Start anyway" stays out of the way until the player has waited this long. */
-export const ANYWAY_AFTER_MS = 20_000;
+/**
+ * "Start anyway" stays out of the way until the player has waited this long:
+ * 20 s on a first run, where the guide explains the wait, and 12 s (the old
+ * hold) on every later run (Product on #707).
+ */
+export const ANYWAY_AFTER_MS = { firstRun: 20_000, later: 12_000 } as const;
 /** The ready state shows this long before the run starts by itself. */
 const READY_HOLD_MS = 800;
 /** Where the goal tick sits on the bar. */
@@ -20,7 +24,7 @@ const GOAL_AT = 0.85;
  * Instead of a disabled button for 12 s and then "Start anyway", the player
  * gets a sheet that shows the accuracy live, says what helps, and starts the
  * run by itself the moment the fix is good. "Start anyway" is a small link
- * after 20 s. Replaces the first-run coach (#514), for every player.
+ * after 20 s (12 s after the first run). Replaces the first-run coach (#514), for every player.
  *
  * The close X, the backdrop and Escape all mean Cancel.
  */
@@ -45,10 +49,21 @@ export function GpsWaitSheet({
     firstAcc.current = accuracyM;
   const [anywayShown, setAnywayShown] = useState(false);
   const startedRef = useRef(false);
+  // The countdown reads these when it fires, so a new reading or a new
+  // onStart does not restart it (Reviewer on #707).
+  const accRef = useRef(accuracyM);
+  const onStartRef = useRef(onStart);
+  useEffect(() => {
+    accRef.current = accuracyM;
+    onStartRef.current = onStart;
+  });
 
   useEffect(() => {
     track("gps_wait_shown", { acc: accuracyM, first_run: firstRun });
-    const id = window.setTimeout(() => setAnywayShown(true), ANYWAY_AFTER_MS);
+    const id = window.setTimeout(
+      () => setAnywayShown(true),
+      firstRun ? ANYWAY_AFTER_MS.firstRun : ANYWAY_AFTER_MS.later,
+    );
     return () => window.clearTimeout(id);
     // Once per opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -61,12 +76,12 @@ export function GpsWaitSheet({
       startedRef.current = true;
       track("gps_wait_ready", {
         ms: Date.now() - openedAt.current,
-        acc: accuracyM,
+        acc: accRef.current,
       });
-      onStart("ready");
+      onStartRef.current("ready");
     }, READY_HOLD_MS);
     return () => window.clearTimeout(id);
-  }, [fixReady, accuracyM, onStart]);
+  }, [fixReady]);
 
   const cancel = () => {
     if (startedRef.current) return;
@@ -104,34 +119,9 @@ export function GpsWaitSheet({
     },
   ];
 
-  if (fixReady) {
-    return (
-      <Sheet
-        open
-        onClose={cancel}
-        closeLabel={t("run.wait.cancel")}
-        labelledBy="gps-wait-title"
-        topGap={72}
-      >
-        <div role="status" className="flex flex-col gap-2">
-          <h2
-            id="gps-wait-title"
-            className="mk-title text-mk-text flex items-center gap-2 text-[1.5rem] leading-tight"
-          >
-            <Icon name="pin" className="text-mk-guard h-6 w-6" />
-            {t("run.wait.readyTitle")}
-          </h2>
-          <p className="text-mk-sub text-[15px]">{t("run.wait.starting")}</p>
-          {accuracyM !== null && (
-            <span className="bg-mk-guard-tint text-mk-guard-text w-fit rounded-full px-3 py-1 text-[13px] font-semibold">
-              {t("run.wait.accurate").replace("{m}", String(accuracyM))}
-            </span>
-          )}
-        </div>
-      </Sheet>
-    );
-  }
-
+  // The ready body sits in the same grid cell as the wait body, which stays
+  // laid out (invisible, inert), so the sheet keeps its height and the mode
+  // picker behind it does not show through (Design on #707).
   return (
     <Sheet
       open
@@ -140,92 +130,108 @@ export function GpsWaitSheet({
       labelledBy="gps-wait-title"
       topGap={72}
     >
-      <div className="flex flex-col">
-        <h2
-          id="gps-wait-title"
-          className="mk-title text-mk-text flex items-center gap-2 text-[1.5rem] leading-tight"
+      <div className="grid">
+        {fixReady && (
+          <div role="status" className="flex flex-col gap-2 [grid-area:1/1]">
+            <h2
+              id="gps-wait-title"
+              className="mk-title text-mk-text flex items-center gap-2 text-[1.5rem] leading-tight"
+            >
+              <Icon name="pin" className="text-mk-guard h-6 w-6" />
+              {t("run.wait.readyTitle")}
+            </h2>
+            <p className="text-mk-sub text-[15px]">{t("run.wait.starting")}</p>
+            {accuracyM !== null && (
+              <span className="bg-mk-guard-tint text-mk-guard-text flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold">
+                <Icon name="check" className="h-3.5 w-3.5" strokeWidth={2.6} />
+                {t("run.wait.accurate").replace("{m}", String(accuracyM))}
+              </span>
+            )}
+          </div>
+        )}
+        <div
+          className={`flex flex-col [grid-area:1/1] ${fixReady ? "invisible" : ""}`}
+          aria-hidden={fixReady || undefined}
+          inert={fixReady}
         >
-          <Icon name="pin" className="text-mk-orange-text h-6 w-6" />
-          {t("run.wait.title")}
-        </h2>
-        <p className="text-mk-sub mt-1 text-[15px] leading-snug text-pretty">
-          {t("run.wait.body")}
-        </p>
-        <div className="mk-well mt-4 p-3">
-          <div className="flex items-baseline justify-between">
-            <span className="text-mk-sub text-[13px]">{t("run.wait.now")}</span>
-            <span
-              className="text-mk-text font-display text-[1.75rem] leading-none font-extrabold"
-              aria-live="polite"
-            >
-              {accuracyM === null ? "-" : `±${accuracyM} m`}
-            </span>
-          </div>
-          <div className="bg-mk-line relative mt-3 h-2 rounded-full">
-            <div
-              className="bg-mk-sun h-2 rounded-full transition-[width] duration-500"
-              style={{ width: `${Math.round(fill * 100)}%` }}
-            />
-            <span
-              aria-hidden
-              className="bg-mk-text absolute -top-1 h-4 w-0.5 rounded"
-              style={{ left: `${GOAL_AT * 100}%` }}
-            />
-          </div>
-          <p className="text-mk-sub mt-1.5 text-right text-[12px]">
-            {t("run.wait.goal").replace("{m}", String(GOAL_M))}
+          <h2
+            id={fixReady ? undefined : "gps-wait-title"}
+            className="mk-title text-mk-text flex items-center gap-2 text-[1.5rem] leading-tight"
+          >
+            <Icon name="pin" className="text-mk-orange-text h-6 w-6" />
+            {t("run.wait.title")}
+          </h2>
+          <p className="text-mk-sub mt-1 text-[15px] leading-snug text-pretty">
+            {t("run.wait.body")}
           </p>
-        </div>
-        <ul className="mt-3 flex flex-col gap-2">
-          {tips.map((tip) => (
-            <li
-              key={tip.key}
-              className="text-mk-text flex items-center gap-2 text-[14px]"
-            >
+          <div className="mk-well mt-4 p-3">
+            <div className="flex items-baseline justify-between">
+              <span className="text-mk-sub text-[13px]">
+                {t("run.wait.now")}
+              </span>
+              <span
+                className="text-mk-text font-display text-[1.75rem] leading-none font-extrabold"
+                aria-live="polite"
+              >
+                {accuracyM === null ? "-" : `±${accuracyM} m`}
+              </span>
+            </div>
+            <div className="bg-mk-line relative mt-3 h-2 rounded-full">
+              <div
+                className="bg-mk-sun h-2 rounded-full transition-[width] duration-500"
+                style={{ width: `${Math.round(fill * 100)}%` }}
+              />
               <span
                 aria-hidden
-                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] ${
-                  tip.done
-                    ? "border-mk-guard bg-mk-guard text-white"
-                    : "border-mk-line"
-                }`}
+                className="bg-mk-text absolute -top-1 h-4 w-0.5 rounded"
+                style={{ left: `${GOAL_AT * 100}%` }}
+              />
+            </div>
+            <p className="text-mk-sub mt-1.5 text-right text-[12px]">
+              {t("run.wait.goal").replace("{m}", String(GOAL_M))}
+            </p>
+          </div>
+          <ul className="mt-3 flex flex-col gap-2">
+            {tips.map((tip) => (
+              <li
+                key={tip.key}
+                className="text-mk-text flex items-center gap-2 text-[14px]"
               >
-                {tip.done && (
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="h-3 w-3"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="m3.5 8.5 3 3 6-7" />
-                  </svg>
-                )}
-              </span>
-              <span className={tip.done ? "text-mk-sub" : ""}>
-                {t(tip.key)}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          onClick={cancel}
-          className="mk-btn mk-btn-ghost mk-btn-sm mt-4 w-full px-4"
-        >
-          {t("run.wait.cancel")}
-        </button>
-        {anywayShown && (
+                <span
+                  aria-hidden
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] ${
+                    tip.done
+                      ? "border-mk-guard bg-mk-guard text-white"
+                      : "border-mk-line"
+                  }`}
+                >
+                  {tip.done && (
+                    <Icon name="check" className="h-3 w-3" strokeWidth={2.6} />
+                  )}
+                </span>
+                <span className={tip.done ? "text-mk-sub" : ""}>
+                  {t(tip.key)}
+                </span>
+              </li>
+            ))}
+          </ul>
           <button
             type="button"
-            onClick={anyway}
-            className="text-mk-sub mx-auto mt-2 py-1 text-[13px] underline"
+            onClick={cancel}
+            className="mk-btn mk-btn-ghost mk-btn-sm mt-4 w-full px-4"
           >
-            {t("run.wait.anyway")}
+            {t("run.wait.cancel")}
           </button>
-        )}
+          {anywayShown && (
+            <button
+              type="button"
+              onClick={anyway}
+              className="text-mk-sub mx-auto mt-2 py-1 text-[13px] underline"
+            >
+              {t("run.wait.anyway")}
+            </button>
+          )}
+        </div>
       </div>
     </Sheet>
   );
