@@ -132,7 +132,7 @@ export function GpsWaitSheet({
     >
       <div className="grid">
         {fixReady && (
-          <div role="status" className="flex flex-col gap-2 [grid-area:1/1]">
+          <div role="status" className="flex flex-col gap-2 self-center [grid-area:1/1]">
             <h2
               id="gps-wait-title"
               className="mk-title text-mk-text flex items-center gap-2 text-[1.5rem] leading-tight"
