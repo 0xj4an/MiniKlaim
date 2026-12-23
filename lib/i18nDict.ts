@@ -231,6 +231,8 @@ export const dictionaries = {
     "me.link.errorWallet":
       "Your wallet could not send the verification. The code is still fine: try again in a moment, or redeem it from your other wallet.",
     "me.link.errorCancelled": "The verification was cancelled. Tap Link to try again.",
+    "me.link.errorBusy":
+      "Too many tries at once. Your verification was sent: wait a minute and tap Link again. You will not pay again.",
     "me.link.errorSame":
       "This code was made in this same wallet, so there is nothing to link here. Open MiniKlaim in your other wallet and enter the code there.",
     "link.haveAccount": "Already play on another wallet? Link it",
@@ -1390,6 +1392,8 @@ export const dictionaries = {
     "me.link.errorWallet":
       "Tu wallet no pudo enviar la verificación. El código sigue sirviendo: inténtalo de nuevo en un momento o canjéalo desde tu otra wallet.",
     "me.link.errorCancelled": "Cancelaste la verificación. Toca Vincular para intentarlo de nuevo.",
+    "me.link.errorBusy":
+      "Hay demasiados intentos en este momento. Tu verificación ya se envió: espera un minuto y toca Vincular otra vez. No vas a pagar de nuevo.",
     "me.link.errorSame":
       "Este código lo generaste en esta misma wallet, así que aquí no hay nada que vincular. Abre MiniKlaim en tu otra wallet y escribe el código allí.",
     "link.haveAccount": "¿Ya juegas en otra wallet? Vincula esta",

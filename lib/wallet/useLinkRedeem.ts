@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { createPublicClient, http, keccak256, toBytes, type Hex } from "viem";
 import { useWalletClient } from "wagmi";
 import { track } from "@/lib/analytics";
@@ -33,7 +33,7 @@ export type LinkRedeemState =
  * refused the verification tx with a valid code (0xj4an, 3 Dec 2026:
  * MetaMask's Celo RPC returned an HTTP error, the code was fine).
  */
-export type LinkRedeemError = "code" | "cancelled" | "wallet" | "same";
+export type LinkRedeemError = "code" | "cancelled" | "wallet" | "same" | "busy";
 
 /**
  * Redeem a link code from the current wallet by sending a 0-value tx to the
@@ -51,6 +51,13 @@ export function useLinkRedeem(address: `0x${string}` | null) {
   const balances = useBalances(address, !!address);
   const [state, setState] = useState<LinkRedeemState>("idle");
   const [error, setError] = useState<LinkRedeemError>("code");
+  // The verification tx already sent for a code whose redeem did not finish
+  // (429, still pending, network). A retry with the same code posts this tx
+  // again instead of asking the wallet for a second one, so a player who
+  // already sent it is never charged twice (Reviewer on #696).
+  const sentTx = useRef<{ code: string; chainKey: string; txHash: Hex } | null>(
+    null,
+  );
 
   const redeem = useCallback(
     async (rawCode: string): Promise<boolean> => {
@@ -66,8 +73,17 @@ export function useLinkRedeem(address: `0x${string}` | null) {
 
       track("link_redeem_started", { chain: chainKey });
 
+      const reuse =
+        sentTx.current &&
+        sentTx.current.code === code &&
+        sentTx.current.chainKey === chainKey
+          ? sentTx.current.txHash
+          : null;
+
       setState("sending");
-      const check = await precheckLinkCode(chainKey, code, address);
+      const check = reuse
+        ? ({ kind: "ok" } as const)
+        : await precheckLinkCode(chainKey, code, address);
       if (check.kind === "blocked") {
         log.info("link code refused before tx", { status: check.status });
         track("link_redeem_failed", {
@@ -86,18 +102,24 @@ export function useLinkRedeem(address: `0x${string}` | null) {
 
       let txHash: Hex;
       try {
-        ({ result: txHash } = await sendWithFeeFallback(held, (fee) =>
-          walletClient.sendTransaction({
-            account: address,
-            to: chain.linkVerifier,
-            value: 0n,
-            data: withAttribution(codeHash),
-            chain: chain.chain,
-            kzg: undefined,
-            ...(fee ? { feeCurrency: fee.adapter } : {}),
-          }),
-        ));
-        log.info("link tx submitted", { chainKey, txHash });
+        if (reuse) {
+          txHash = reuse;
+          log.info("link retry with the tx already sent", { chainKey, txHash });
+        } else {
+          ({ result: txHash } = await sendWithFeeFallback(held, (fee) =>
+            walletClient.sendTransaction({
+              account: address,
+              to: chain.linkVerifier,
+              value: 0n,
+              data: withAttribution(codeHash),
+              chain: chain.chain,
+              kzg: undefined,
+              ...(fee ? { feeCurrency: fee.adapter } : {}),
+            }),
+          ));
+          log.info("link tx submitted", { chainKey, txHash });
+          sentTx.current = { code, chainKey, txHash };
+        }
       } catch (e) {
         log.warn("link tx rejected", {
           message: e instanceof Error ? e.message : String(e),
@@ -159,6 +181,7 @@ export function useLinkRedeem(address: `0x${string}` | null) {
             continue;
           }
           if (res.ok) {
+            sentTx.current = null;
             track("wallet_linked", { linked_chain_id: chain.chain.id });
             setState("linked");
             return true;
@@ -167,10 +190,23 @@ export function useLinkRedeem(address: `0x${string}` | null) {
             status: res.status,
             txHash,
           });
+          if (res.status === 429) {
+            // Too many tries right now, not a bad code: the tx is kept and
+            // the next tap on Link posts it again.
+            track("link_redeem_failed", {
+              reason: "rate_limited",
+              status: 429,
+            });
+            setError("busy");
+            setState("error");
+            return false;
+          }
           track("link_redeem_failed", {
             reason: "rejected",
             status: res.status,
           });
+          // A definite answer on this tx: a retry must start over.
+          if (res.status < 500) sentTx.current = null;
           setError(
             res.status === 409 ? "same" : res.status >= 500 ? "wallet" : "code",
           );
