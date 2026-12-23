@@ -266,6 +266,12 @@ export function sendErrorInfo(err: unknown): { error_name: string; error_message
     .replace(/[^\s@]+@[^\s@]+/g, "<email>")
     // Stellar account (G...) and muxed (M...) addresses: base32, 56 or 69.
     .replace(/\b[GM][A-Z2-7]{55}(?:[A-Z2-7]{13})?\b/g, "<address>")
+    // An IPv6 address, bracketed or not, with an optional port. Only runs
+    // with "::" or all 8 groups count, so a time like 12:30:45 stays.
+    .replace(
+      /\[?(?:[0-9a-f]{0,4}:){2,7}(?:(?:\d{1,3}\.){3}\d{1,3}|[0-9a-f]{1,4})?(?:%\w+)?\]?(?::\d+)?/gi,
+      (m) => (m.includes("::") || (m.match(/:/g) ?? []).length >= 7 ? "<ip>" : m),
+    )
     // An IPv4 address, with or without a port.
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g, "<ip>")
     // A host with no scheme (www.x.com, miniklaim.fun/api/support): a dot,
