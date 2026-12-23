@@ -222,7 +222,7 @@ export const dictionaries = {
       "With no balance for the fee, MiniKlaim pays for up to 100 NFTs a day.",
     "me.link.title": "Link another wallet",
     "me.link.desc":
-      "Use the same MiniKlaim identity (name, profile) across chains.",
+      "Use your same MiniKlaim name and profile in your other wallets.",
     "me.link.generate": "Generate link code",
     "me.link.codeHint":
       "Now open MiniKlaim in your other wallet and enter this code there, within 10 minutes. It does not work in this wallet.",
@@ -237,6 +237,8 @@ export const dictionaries = {
       "That code did not work. Codes come from a wallet you already played on. If this is your first time, you do not need one: just close this and press Start.",
     "me.link.errorWallet":
       "Your wallet could not send the verification. The code is still fine: try again in a moment, or redeem it from your other wallet.",
+    "me.link.errorServer":
+      "Something went wrong on our side. Your verification is still good: try again in a moment and tap Link.",
     "me.link.errorCancelled": "The verification was cancelled. Tap Link to try again.",
     "me.link.errorExpired": "This code expired. Make a new one in the other app.",
     "me.link.errorBusy":
@@ -260,7 +262,7 @@ export const dictionaries = {
     "me.money.header": "Your money",
     "me.wallet.header": "Wallet",
     "me.wallet.subtitle":
-      "Shown for reference. Playing is free. Saving a run on-chain uses a small network fee from this wallet, usually under $0.01; MiniKlaim pays it when you can't.",
+      "Shown for reference. Playing is free. Saving a run uses a small network fee from this wallet, usually under $0.01; MiniKlaim pays it when you can't.",
     "me.signOut": "Sign out",
     "error.id": "Error ID: {id}",
     "me.settings.title": "Settings",
@@ -1411,7 +1413,7 @@ export const dictionaries = {
       "Sin saldo para la comisión, MiniKlaim te paga hasta 100 NFT al día.",
     "me.link.title": "Vincular otra wallet",
     "me.link.desc":
-      "Usa la misma identidad MiniKlaim (nombre, perfil) en todas las chains.",
+      "Usa tu mismo nombre y perfil de MiniKlaim en tus otras wallets.",
     "me.link.generate": "Generar código",
     "me.link.codeHint":
       "Ahora abre MiniKlaim en tu otra wallet y escribe este código allí, antes de 10 minutos. En esta wallet no funciona.",
@@ -1426,6 +1428,8 @@ export const dictionaries = {
       "Ese código no sirvió. Los códigos salen de una wallet en la que ya jugaste; si es tu primera vez no necesitas ninguno: cierra esto y dale a Empezar.",
     "me.link.errorWallet":
       "Tu wallet no pudo enviar la verificación. El código sigue sirviendo: inténtalo de nuevo en un momento o canjéalo desde tu otra wallet.",
+    "me.link.errorServer":
+      "Algo falló de nuestro lado. Tu verificación sigue sirviendo: intenta de nuevo en un momento y toca Vincular.",
     "me.link.errorCancelled": "Cancelaste la verificación. Toca Vincular para intentarlo de nuevo.",
     "me.link.errorExpired": "Este código venció. Crea uno nuevo en la otra app.",
     "me.link.errorBusy":
@@ -1449,7 +1453,7 @@ export const dictionaries = {
     "me.money.header": "Tu plata",
     "me.wallet.header": "Tu wallet",
     "me.wallet.subtitle":
-      "Solo de referencia. Jugar es gratis. Guardar una ruta on-chain usa una pequeña comisión de red de esta billetera, normalmente menos de $0.01; MiniKlaim la paga cuando tú no puedes.",
+      "Solo de referencia. Jugar es gratis. Guardar una ruta usa una pequeña comisión de red de esta wallet, normalmente menos de $0.01; MiniKlaim la paga cuando tú no puedes.",
     "me.signOut": "Cerrar sesión",
     "error.id": "ID del error: {id}",
     "me.settings.title": "Ajustes",

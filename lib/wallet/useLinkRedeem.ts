@@ -211,7 +211,8 @@ export function useLinkRedeem(address: `0x${string}` | null) {
         }
         log.warn("redeem still pending after retries", { txHash });
         track("link_redeem_failed", { reason: "pending" });
-        setError("wallet");
+        // The tx went out; our side did not confirm it in time.
+        setError("server");
         setState("error");
         return false;
       } catch (e) {

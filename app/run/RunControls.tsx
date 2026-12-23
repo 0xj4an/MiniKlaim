@@ -295,7 +295,9 @@ export function RunControls({
             <div
               onClick={() => {
                 reportBlocked("tap");
-                if (canStart && !mode) setNudge((n) => n + 1);
+                // Only nudge the step the button asks for: with location off
+                // it asks for location, not a mode.
+                if (label === "pickMode") setNudge((n) => n + 1);
               }}
             >
               <button
