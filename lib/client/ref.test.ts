@@ -119,10 +119,14 @@ describe("withSrc", () => {
     );
   });
 
-  it("leaves a link with no ref alone", () => {
+  it("tags a link with no ref too, without adding a ref", () => {
     expect(withSrc("https://miniklaim.fun/r/abc", "x")).toBe(
-      "https://miniklaim.fun/r/abc",
+      "https://miniklaim.fun/r/abc?src=x",
     );
+  });
+
+  it("src alone is not stored as a ref", () => {
+    expect(parseIncoming("?src=wa")).toBeNull();
   });
 });
 
