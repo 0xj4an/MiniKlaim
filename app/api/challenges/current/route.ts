@@ -28,12 +28,12 @@ import { msFromEnv, TIMED_OUT, withDeadline } from "@/lib/deadline";
 import { createLogger } from "@/lib/logger";
 import {
   badgeProgress,
-  computeBadgeStats,
   eligibleFromStats,
 } from "@/lib/onchain/badgeEligibility";
 import { onchainBadgeIdsHeldOrThrow } from "@/lib/onchain/badges";
 import { ownerNameMap } from "@/lib/ownerNames";
 import { addressesForPlayer } from "@/lib/players";
+import { displayBadgeStats } from "@/lib/onchain/displayBadgeStats";
 
 type Result = { winners?: string[]; perWinner?: string } | null;
 
@@ -162,7 +162,7 @@ async function build(params: URLSearchParams, address: string | null): Promise<R
         ),
         "held",
       ),
-      orNull(computeBadgeStats(address as Address), "stats"),
+      orNull(displayBadgeStats(address as Address, linked), "stats"),
     ]);
     const eligible = stats ? eligibleFromStats(stats) : [];
     const held = heldRead ?? [];

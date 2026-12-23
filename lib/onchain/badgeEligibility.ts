@@ -95,10 +95,17 @@ export async function bestWeekBigRunDaysOf(linked: string[]): Promise<number> {
   return bestWeekDays(days);
 }
 
-export async function computeBadgeStats(player: Address): Promise<BadgeStats> {
+/**
+ * `linked`: the player's wallets when the caller already read them
+ * (addressesForPlayer), so they are not looked up a second time.
+ */
+export async function computeBadgeStats(
+  player: Address,
+  linked?: string[],
+): Promise<BadgeStats> {
   const lower = player.toLowerCase();
 
-  const linked = await addressesForPlayer(lower);
+  linked ??= await addressesForPlayer(lower);
 
   const [
     ownedHexes,
