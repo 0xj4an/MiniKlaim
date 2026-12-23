@@ -18,7 +18,7 @@ export type SharedCache<T> = {
   size: () => number;
 };
 
-export type SharedCacheOptions = {
+export type SharedCacheOptions<T = unknown> = {
   /**
    * Serve an expired value right away and refresh it in the background, so
    * one unlucky request per TTL does not pay the whole build. Opt in: it
@@ -26,6 +26,14 @@ export type SharedCacheOptions = {
    * makes sense where a slightly old value is better than a slow one.
    */
   serveStaleWhileRevalidating?: boolean;
+  /**
+   * With serveStaleWhileRevalidating: whether this expired value may still be
+   * served, given how old it is. False makes the caller wait for the rebuild
+   * as without the option. For values that must not outlive an event, such
+   * as a challenge closing, or must not stay stale for long while every
+   * rebuild fails.
+   */
+  canServeStale?: (value: T, ageMs: number) => boolean;
 };
 
 /** Entries added between sweeps of expired ones. */
@@ -33,7 +41,7 @@ const SWEEP_EVERY = 256;
 
 export function createSharedCache<T>(
   ttlMs: number,
-  options: SharedCacheOptions = {},
+  options: SharedCacheOptions<T> = {},
 ): SharedCache<T> {
   const cache = new Map<string, { value: T; at: number }>();
   const inflight = new Map<string, Promise<T>>();
@@ -53,11 +61,18 @@ export function createSharedCache<T>(
       const now = Date.now();
       const hit = cache.get(key);
       if (hit && now - hit.at < ttlMs) return hit.value;
+      // The expired entry this caller may get instead of waiting, if any.
+      const stale =
+        hit &&
+        options.serveStaleWhileRevalidating &&
+        (options.canServeStale?.(hit.value, now - hit.at) ?? true)
+          ? hit
+          : null;
 
       const running = inflight.get(key);
       if (running) {
         // A stale value beats waiting for someone else's build.
-        if (hit && options.serveStaleWhileRevalidating) return hit.value;
+        if (stale) return stale.value;
         return running;
       }
 
@@ -84,12 +99,12 @@ export function createSharedCache<T>(
         });
       inflight.set(key, started);
 
-      if (hit && options.serveStaleWhileRevalidating) {
+      if (stale) {
         // Nobody is awaiting `started` in this branch, so a rejection would
         // otherwise surface as an unhandled rejection and take the process
         // down. The next caller runs the load again and sees the error then.
         started.catch(() => {});
-        return hit.value;
+        return stale.value;
       }
       return started;
     },

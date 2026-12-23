@@ -45,10 +45,14 @@ export async function grantFirstCapture(
   if (run.hexesClaimed > 0) return null;
   try {
     const result = await decide(run, cells, now);
+    // warn, not info: production drops info (lib/logger.ts), and without
+    // these lines nobody can tell why a first run got no block. Only the
+    // outcome and the reason, no run, wallet or block: it is one line per
+    // new player's first empty run, so the volume stays small.
     if (result.granted) {
-      log.info("first_capture_granted", { runId: run.id, h3: result.h3, reason: result.reason });
+      log.warn("first_capture_granted", { reason: result.reason });
     } else {
-      log.info("first_capture_skipped", { runId: run.id, reason: result.reason });
+      log.warn("first_capture_skipped", { reason: result.reason });
     }
     return result;
   } catch (err) {

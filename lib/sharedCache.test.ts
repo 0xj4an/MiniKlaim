@@ -111,4 +111,80 @@ describe("createSharedCache", () => {
     expect(await joined).toBe("new");
     expect(load).not.toHaveBeenCalled();
   });
+
+  describe("serveStaleWhileRevalidating", () => {
+    const deferred = () => {
+      let resolve!: (v: number) => void;
+      let reject!: (e: Error) => void;
+      const promise = new Promise<number>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+
+    it("serves the expired value at once while one slow rebuild runs", async () => {
+      vi.useFakeTimers();
+      try {
+        const cache = createSharedCache<number>(1_000, { serveStaleWhileRevalidating: true });
+        expect(await cache.get("k", async () => 1)).toBe(1);
+        vi.advanceTimersByTime(1_001);
+        const slow = deferred();
+        const load = vi.fn(() => slow.promise);
+        expect(await cache.get("k", load)).toBe(1);
+        expect(await cache.get("k", load)).toBe(1);
+        expect(load).toHaveBeenCalledTimes(1);
+        slow.resolve(2);
+        await slow.promise;
+        expect(await cache.get("k", load)).toBe(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("waits for the rebuild when canServeStale refuses the old value", async () => {
+      vi.useFakeTimers();
+      try {
+        const seen: number[] = [];
+        const cache = createSharedCache<number>(1_000, {
+          serveStaleWhileRevalidating: true,
+          canServeStale: (_v, ageMs) => {
+            seen.push(ageMs);
+            return ageMs < 5_000;
+          },
+        });
+        expect(await cache.get("k", async () => 1)).toBe(1);
+        vi.advanceTimersByTime(6_000);
+        const slow = deferred();
+        const answer = cache.get("k", () => slow.promise);
+        let settled = false;
+        void answer.then(() => (settled = true));
+        await Promise.resolve();
+        expect(settled).toBe(false);
+        slow.resolve(2);
+        expect(await answer).toBe(2);
+        expect(seen).toEqual([6_000]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("a failed background rebuild is not unhandled and the next caller retries", async () => {
+      vi.useFakeTimers();
+      try {
+        const cache = createSharedCache<number>(1_000, { serveStaleWhileRevalidating: true });
+        expect(await cache.get("k", async () => 1)).toBe(1);
+        vi.advanceTimersByTime(1_001);
+        const bad = deferred();
+        expect(await cache.get("k", () => bad.promise)).toBe(1);
+        bad.reject(new Error("db down"));
+        await bad.promise.catch(() => {});
+        expect(await cache.get("k", async () => 3)).toBe(1);
+        await Promise.resolve();
+        expect(await cache.get("k", async () => 4)).toBe(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });
