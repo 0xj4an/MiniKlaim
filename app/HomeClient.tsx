@@ -263,13 +263,15 @@ export function HomeClient({
         </div>
 
         <SettleHold
-          hold={showPlayer}
+          // A new player is held too while the server says leagues are
+          // being built: their league may still answer "none".
+          hold={showPlayer || leagueBuilding}
           ready={mounted && !holdingHint && (!named || statsSettled)}
           placeholder={
             <div aria-hidden className="flex w-full flex-col items-center gap-3">
               {leagueBuilding ? <LeagueBuildingLine /> : <LeagueCardSkeleton />}
-              <ChallengeSkeleton />
-              <PairSkeleton />
+              {showPlayer && <ChallengeSkeleton />}
+              {showPlayer && <PairSkeleton />}
             </div>
           }
         >
@@ -321,10 +323,12 @@ export function HomeClient({
         </SettleHold>
 
         {mounted && (
-          <PendingClaimPrompt
-            address={address ?? null}
-            enabled={isConnected && !isWrongChain}
-          />
+          <div className="settle-after contents">
+            <PendingClaimPrompt
+              address={address ?? null}
+              enabled={isConnected && !isWrongChain}
+            />
+          </div>
         )}
       </div>
     </>
