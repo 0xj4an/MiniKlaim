@@ -109,6 +109,18 @@ describe.skipIf(!url)("raid news seen once per player (B094)", () => {
     expect(body.captured).toBe(1);
     expect(body.by[0]).toMatchObject({ address: R, captured: 1 });
   });
+
+  it("keeps no mark for an address that has never played", async () => {
+    const { POST } = await import("./seen/route");
+    const stranger = "0x00000000000000000000000000000000000094f9";
+    const res = await POST(
+      new Request(`http://x/api/users/${stranger}/losses/seen`, { method: "POST", body: "{}" }),
+      params(stranger),
+    );
+    expect(res.status).toBe(204);
+    const rows = await client!`select 1 from loss_notice_seen where address = ${stranger}`;
+    expect(rows).toHaveLength(0);
+  });
 });
 
 afterAll(async () => {
