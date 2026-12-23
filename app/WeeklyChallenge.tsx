@@ -8,7 +8,7 @@ import type { Address } from "viem";
 import { track } from "@/lib/analytics";
 import { deviceTimeZone, useEnterChallenge } from "@/lib/challenges/useEnterChallenge";
 import { useClaimTreasures } from "@/lib/drops/useClaimTreasures";
-import { formatPrize } from "@/lib/drops/format";
+import { formatPrize, roundTokenAmount } from "@/lib/drops/format";
 import { ChallengeComeback } from "@/app/ChallengeComeback";
 import { PrizeClaim, type PrizeStatus } from "@/app/ChallengePrize";
 import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
@@ -245,10 +245,18 @@ export function WeeklyChallenge({
       ? BigInt(data.player.balance)
       : null;
   const short = balance !== null && balance < BigInt(c.entryAmount);
+  // Shown at 2 decimals: what they have rounds down, what is missing up,
+  // so 0.996 USDT never reads as "you have 1, you need 0".
   const balanceLabel =
-    balance !== null ? formatPrize(c.token, balance.toString(), locale) : null;
+    balance !== null
+      ? formatPrize(c.token, roundTokenAmount(c.token, balance, "down").toString(), locale)
+      : null;
   const missingLabel = short
-    ? formatPrize(c.token, (BigInt(c.entryAmount) - (balance ?? BigInt(0))).toString(), locale)
+    ? formatPrize(
+        c.token,
+        roundTokenAmount(c.token, BigInt(c.entryAmount) - (balance ?? BigInt(0)), "up").toString(),
+        locale,
+      )
     : null;
   const approveLabel = approveTotal
     ? formatPrize(c.token, approveTotal.toString(), locale)
