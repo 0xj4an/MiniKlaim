@@ -1,4 +1,4 @@
-import { FIRST_CAPTURE, type StartCell } from "@/lib/runs/firstCaptureRules";
+import { FIRST_CAPTURE } from "@/lib/runs/firstCaptureRules";
 
 /**
  * B104, the phone's half: while a first run is on, every fix's block,
@@ -7,14 +7,21 @@ import { FIRST_CAPTURE, type StartCell } from "@/lib/runs/firstCaptureRules";
  * and sent once with /finish; the server keeps none of it.
  */
 
+/**
+ * One sample as sent: `ms` is milliseconds since the run started, on the
+ * phone's own clock, so a phone whose clock is off by seconds is not
+ * judged against the server's time (Reviewer on #704).
+ */
+export type StartSample = { h3: string; accuracyM: number; ms: number };
+
 /** At most one sample this often: plenty for a 30 s span, little memory. */
 export const SAMPLE_EVERY_MS = 2_000;
 /** Buffer cap; past it every other sample is dropped, so the span survives. */
 export const BUFFER_MAX = 200;
 
-export function addSample(buf: StartCell[], cell: StartCell): StartCell[] {
+export function addSample(buf: StartSample[], cell: StartSample): StartSample[] {
   const last = buf[buf.length - 1];
-  if (last && cell.t - last.t < SAMPLE_EVERY_MS) return buf;
+  if (last && cell.ms - last.ms < SAMPLE_EVERY_MS) return buf;
   const next = [...buf, cell];
   return next.length > BUFFER_MAX ? next.filter((_, i) => i % 2 === 0 || i === next.length - 1) : next;
 }
@@ -24,7 +31,7 @@ export function addSample(buf: StartCell[], cell: StartCell): StartCell[] {
  * (the time span), the earliest good fix (the block the server grants), and
  * the rest spread evenly, in time order.
  */
-export function pickStartCells(buf: readonly StartCell[], max: number = FIRST_CAPTURE.maxCells): StartCell[] {
+export function pickStartCells(buf: readonly StartSample[], max: number = FIRST_CAPTURE.maxCells): StartSample[] {
   if (buf.length <= max) return [...buf];
   const keep = new Set<number>([0, buf.length - 1]);
   const good = buf.findIndex((c) => c.accuracyM <= FIRST_CAPTURE.goodAccuracyM);

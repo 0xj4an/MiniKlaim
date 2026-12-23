@@ -163,8 +163,11 @@ import {
   viewBoxUrl,
 } from "@/lib/map/viewBox";
 import { RunSummaryModal } from "./RunSummaryModal";
-import { addSample, pickStartCells } from "@/lib/runs/startCells";
-import type { StartCell } from "@/lib/runs/firstCaptureRules";
+import {
+  addSample,
+  pickStartCells,
+  type StartSample,
+} from "@/lib/runs/startCells";
 import { type LevelRange, levelRange } from "@/lib/runs/levelRange";
 import { ChallengeRunChip } from "./ChallengeRunBits";
 
@@ -301,7 +304,9 @@ export default function RunPage() {
   const runH3Ref = useRef<Set<string>>(new Set());
   // B104: on a first run, each fix's block, accuracy and time (weak ones
   // too), for /finish if the run captures nothing. Never coordinates.
-  const startCellsRef = useRef<StartCell[]>([]);
+  const startCellsRef = useRef<StartSample[]>([]);
+  // When this phone saw the run start, on its own clock (performance.now).
+  const startCellsZeroRef = useRef(0);
   const firstRunRef = useRef(false);
   // Own blocks reinforced in this run. Painted with a green rim.
   const reinforcedH3Ref = useRef<Set<string>>(new Set());
@@ -1678,6 +1683,7 @@ export default function RunPage() {
       if (data.claimToken) rememberRunToken(data.id, addr, data.claimToken);
       log.info("run started", { id: data.id });
       startCellsRef.current = [];
+      startCellsZeroRef.current = performance.now();
       setStartedBlind(!fixReadyRef.current);
       track(
         "run_started",
@@ -2084,7 +2090,7 @@ export default function RunPage() {
               startCellsRef.current = addSample(startCellsRef.current, {
                 h3: latLngToCell(latitude, longitude, HEX_RESOLUTION),
                 accuracyM: Math.round(accuracy),
-                t: Date.now(),
+                ms: Math.round(performance.now() - startCellsZeroRef.current),
               });
             }
           }
