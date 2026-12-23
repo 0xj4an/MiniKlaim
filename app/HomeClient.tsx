@@ -21,8 +21,8 @@ import {
 import { LinkExisting } from "@/app/LinkExisting";
 import { PendingLink, Spinner } from "@/app/PendingLink";
 import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
-import { WeeklyChallenge } from "@/app/WeeklyChallenge";
-import { LeagueCard } from "@/app/LeagueCard";
+import { ChallengeSkeleton, WeeklyChallenge } from "@/app/WeeklyChallenge";
+import { LeagueCard, LeagueCardSkeleton } from "@/app/LeagueCard";
 import { PendingClaimPrompt } from "@/app/PendingClaimPrompt";
 import { NeedCeloNote } from "@/app/NeedCeloNote";
 import { ReturnNote } from "@/app/ReturnNote";
@@ -35,10 +35,17 @@ import { NoticeStack } from "@/app/NoticeStack";
 import { needsFirstName } from "@/lib/wallet/fetchUser";
 import { useUser } from "@/lib/wallet/useUser";
 import { type UserStats, useUserStatsState } from "@/lib/wallet/useUserStats";
-import { NAMED_COOKIE } from "@/lib/namedCookie";
+import { NAMED_COOKIE, NOTICE_COOKIE } from "@/lib/namedCookie";
 import { useWallet } from "@/lib/wallet/useWallet";
 
-export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
+export function HomeClient({
+  namedHint = false,
+  noticeHint = 0,
+}: {
+  namedHint?: boolean;
+  /** The notice slot's height on this browser's last visit (NOTICE_COOKIE). */
+  noticeHint?: number;
+}) {
   const {
     address,
     isConnected,
@@ -107,7 +114,17 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
 
   // The band shows the player as soon as the server knows this browser has
   // one (the cookie), so nothing jumps when the wallet connects.
-  const showPlayer = named || (namedHint && !mounted);
+  // The hint holds until the wallet and its profile have answered: dropped at
+  // mount, it flashed the newcomer's tagline and start tile for the half
+  // second the profile took, then the player's home again (B098, CLS 0.19).
+  const holdingHint =
+    namedHint &&
+    (!mounted ||
+      isConnecting ||
+      (isConnected &&
+        !isWrongChain &&
+        (userStatus === "idle" || userStatus === "loading")));
+  const showPlayer = named || holdingHint;
   const { stats, settled: statsSettled } = useUserStatsState(
     named ? address : null,
   );
@@ -135,7 +152,9 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
         <div
           className={`mx-auto w-full max-w-md px-4 pt-4 ${showPlayer ? "pb-14" : "pb-12"}`}
         >
-          <div className="flex items-center justify-between gap-3">
+          <div
+            className={`flex items-center justify-between gap-3 ${showPlayer ? "min-h-11" : ""}`}
+          >
             <LogoWordmark height={20} tone="white" />
             {named && user?.username && (
               <Link
@@ -193,14 +212,14 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
           />
         )}
 
-        {mounted ? (
-          <div
-            className={
-              showPlayer
-                ? "flex w-full flex-col items-center"
-                : "mk-tile flex w-full flex-col items-center px-4 py-5 text-center"
-            }
-          >
+        <div
+          className={
+            showPlayer
+              ? "flex w-full flex-col items-center"
+              : "mk-tile flex w-full flex-col items-center px-4 py-5 text-center"
+          }
+        >
+          {mounted && !holdingHint ? (
             <PrimaryCTA
               isConnected={isConnected}
               isConnecting={isConnecting}
@@ -208,19 +227,35 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
               isWrongChain={isWrongChain}
               isSwitchingChain={isSwitchingChain}
               askName={needsFirstName(userStatus, user)}
+              reserveName={
+                !namedHint &&
+                !isWrongChain &&
+                (!isConnected ||
+                  userStatus === "idle" ||
+                  userStatus === "loading")
+              }
               lastRunAt={user?.lastRunAt ?? null}
               hasActiveRun={activeRun !== null}
               env={env}
               connect={requestSignInAndRun}
               switchToCelo={switchToCelo}
             />
-          </div>
-        ) : (
-          <WelcomePlaceholder />
-        )}
+          ) : (
+            <CtaWait
+              text={mounted && isConnecting ? t("home.cta.signingIn") : undefined}
+              nameLine={!showPlayer}
+            />
+          )}
+        </div>
 
-        {mounted && (
-          <NoticeStack>
+        {mounted ? (
+          <NoticeStack
+            reserve={showPlayer && (!named || !statsSettled) ? noticeHint : 0}
+            onHeight={(px) => {
+              if (!named || !statsSettled || px === noticeHint) return;
+              document.cookie = `${NOTICE_COOKIE}=${px}; path=/; max-age=31536000; samesite=lax`;
+            }}
+          >
             <BadgeClaimPrompt
               address={address ?? null}
               enabled={isConnected && !isWrongChain && !!user?.username}
@@ -232,31 +267,45 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
               enabled={isConnected && !isWrongChain}
             />
             <StreakCard
-              address={address ?? null}
+              stats={stats}
               enabled={isConnected && !isWrongChain && !!user?.username}
             />
           </NoticeStack>
+        ) : (
+          showPlayer &&
+          noticeHint > 0 && (
+            <div
+              aria-hidden
+              style={{ height: noticeHint }}
+              className="bg-mk-well w-full animate-pulse rounded-2xl"
+            />
+          )
         )}
 
-        {mounted && (
+        {mounted ? (
           <LeagueCard
             address={isConnected && !isWrongChain ? (address ?? null) : null}
             showResult={!showOnboarding}
+            reserve={showPlayer}
           />
+        ) : (
+          showPlayer && <LeagueCardSkeleton />
         )}
 
         {/* A player with no run yet gets one row, not the full card: the
             welcome and the CTA above send them to the map first. Unknown
             stats count as no run, unless this browser had a named player. */}
-        {mounted && (
+        {mounted ? (
           <WeeklyChallenge
             compact={stats ? stats.totalRuns === 0 : !showPlayer}
           />
+        ) : (
+          <ChallengeSkeleton compact={!showPlayer} />
         )}
 
         {named && stats && stats.totalRuns > 0 ? (
           <PlayerPair stats={stats} />
-        ) : named && !statsSettled ? (
+        ) : (named && !statsSettled) || holdingHint ? (
           // Same height as the pair, so Home does not jump when it lands.
           <div aria-hidden className="grid w-full grid-cols-2 gap-3">
             <div className="bg-mk-well h-16 animate-pulse rounded-2xl" />
@@ -524,12 +573,31 @@ function MovementModes() {
   );
 }
 
-function WelcomePlaceholder() {
+/**
+ * The start button's place while the wallet connects: the button's own
+ * height, with what is happening in it when there is something to say, so
+ * the button lands without moving anything (B098).
+ */
+function CtaWait({ text, nameLine = false }: { text?: string; nameLine?: boolean }) {
   return (
-    <div
-      className="bg-mk-well h-14 w-full rounded-[0.875rem]"
-      aria-hidden="true"
-    />
+    <div className="flex w-full flex-col items-center gap-3">
+      <p
+        aria-hidden={text ? undefined : true}
+        className="bg-mk-well text-mk-sub flex min-h-14 w-full items-center justify-center rounded-[0.875rem] px-4 text-sm"
+      >
+        {text}
+      </p>
+      {nameLine && <NameLineSpace />}
+    </div>
+  );
+}
+
+/** The height of the "name later" link under the start button. */
+function NameLineSpace() {
+  return (
+    <span aria-hidden className="invisible py-1 text-sm">
+      &nbsp;
+    </span>
   );
 }
 
@@ -627,6 +695,7 @@ function PrimaryCTA({
   isWrongChain,
   isSwitchingChain,
   askName,
+  reserveName,
   lastRunAt,
   hasActiveRun,
   env,
@@ -643,6 +712,13 @@ function PrimaryCTA({
    * when it never answered: a named player must not be offered a first name.
    */
   askName: boolean;
+  /**
+   * The wallet or its profile is still loading on a browser with no named
+   * player: most such wallets turn out to have no name, so the waiting
+   * states keep the name link's line (B098). Only those states and the
+   * start button read it; the sign-in button for a browser wallet does not.
+   */
+  reserveName: boolean;
   lastRunAt: string | null;
   hasActiveRun: boolean;
   env: WalletEnvironment;
@@ -654,15 +730,16 @@ function PrimaryCTA({
   const showAutoSpinner =
     isConnecting && (env === "minipay" || env === "farcaster" || isMiniPay);
   if (showAutoSpinner) {
-    return <p className="text-mk-sub text-sm">{t("home.cta.signingIn")}</p>;
+    return <CtaWait text={t("home.cta.signingIn")} nameLine={reserveName} />;
   }
 
   if (!isConnected) {
     if (isMiniPay || env === "minipay") {
       return (
-        <p className="text-mk-sub text-sm">
-          {t("home.env.minipay.connecting")}
-        </p>
+        <CtaWait
+          text={t("home.env.minipay.connecting")}
+          nameLine={reserveName}
+        />
       );
     }
     if (env === "telegram-webview") {
@@ -741,6 +818,7 @@ function PrimaryCTA({
         )}
       </PendingLink>
       <ReturnNote lastRunAt={lastRunAt} hasActiveRun={hasActiveRun} />
+      {reserveName && <NameLineSpace />}
     </div>
   );
 }

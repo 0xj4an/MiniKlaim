@@ -9,7 +9,7 @@ import {
   daysToNextRestDay,
   nextStreakBadge,
 } from "@/lib/runs/streakMath";
-import { useUserStats } from "@/lib/wallet/useUserStats";
+import type { UserStats } from "@/lib/wallet/useUserStats";
 
 /**
  * The day streak on the home screen, with how far the next badge is.
@@ -31,14 +31,18 @@ import { useUserStats } from "@/lib/wallet/useUserStats";
  * missed day.
  */
 export function StreakCard({
-  address,
+  stats,
   enabled,
 }: {
-  address: string | null;
+  /**
+   * The home's own stats, so the card lands in the same paint as the rest
+   * of the player's numbers and the slot held for it (B098), with one
+   * request instead of two.
+   */
+  stats: UserStats | null;
   enabled: boolean;
 }) {
   const { t } = useLocale();
-  const stats = useUserStats(enabled ? address : null);
   const streak = stats?.streak ?? 0;
   const restDays = stats?.restDays ?? 0;
   const restCovering = stats?.restDaysCovering ?? 0;
