@@ -13,6 +13,7 @@ import { track, trackLimited } from "@/lib/analytics";
 import { isMoveMode, type MoveMode, moveMode } from "@/lib/runs/moveMode";
 import { captureStatus } from "@/lib/runs/captureStatus";
 import {
+  noteTooFast,
   GPS_STUCK_AFTER_MS,
   shownDistanceMeters,
   startSpot,
@@ -489,6 +490,8 @@ export default function RunPage() {
   const [attackedCount, setAttackedCount] = useState(0);
   const [stolenCount, setStolenCount] = useState(0);
   const stolenRef = useRef(0);
+  // Blocks this run lost for going faster than its mode. See noteTooFast.
+  const tooFastH3Ref = useRef<Set<string>>(new Set());
   const capture = captureStatus({
     pending: pendingCount,
     saved: hexCount,
@@ -572,6 +575,8 @@ export default function RunPage() {
     hexesClaimed: number;
     hexesReinforced: number;
     hexesDamaged: number;
+    hexesTooFast: number;
+    declaredMode: string | null;
     hexesStolen: number;
     reinforcedLevels: LevelRange | null;
     attackedLevels: LevelRange | null;
@@ -1324,6 +1329,7 @@ export default function RunPage() {
             ...won.filter((d) => !prev.some((p) => p.dropId === d.dropId)),
           ]);
         }
+        noteTooFast(tooFastH3Ref.current, outcome.results);
         let footRejected = 0;
         let modeRejected = 0;
         // What this answer changed, written into the rows the phone holds
@@ -1714,6 +1720,7 @@ export default function RunPage() {
       setAttackedCount(0);
       setStolenCount(0);
       stolenRef.current = 0;
+      tooFastH3Ref.current = new Set();
       setRepeatedCount(0);
       setDistanceMeters(0);
       setRunStartTime(Date.now());
@@ -1796,6 +1803,7 @@ export default function RunPage() {
         hexesClaimed: number;
         hexesReinforced?: number;
         hexesDamaged?: number;
+        declaredMode?: string | null;
         distanceMeters: number;
         serverDistanceMeters?: number;
         startedAt: string;
@@ -1852,6 +1860,8 @@ export default function RunPage() {
         hexesClaimed: data.hexesClaimed,
         hexesReinforced: data.hexesReinforced ?? 0,
         hexesDamaged: data.hexesDamaged ?? 0,
+        hexesTooFast: tooFastH3Ref.current.size,
+        declaredMode: data.declaredMode ?? null,
         hexesStolen: stolenRef.current,
         reinforcedLevels: reinforcedLevelsRef.current,
         attackedLevels: levelRange([...attackedLeftRef.current.values()]),
@@ -1897,6 +1907,7 @@ export default function RunPage() {
       setAttackedCount(0);
       setStolenCount(0);
       stolenRef.current = 0;
+      tooFastH3Ref.current = new Set();
       setDistanceMeters(0);
       setRunStartTime(null);
       lastPosRef.current = null;
