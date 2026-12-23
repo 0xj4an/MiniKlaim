@@ -99,6 +99,9 @@ export default function MePage() {
   );
   // Wrong chain asks nothing, so it has nothing to wait for.
   const statsReady = statsSettled || isWrongChain;
+  // No run yet, or not known yet: the first session is about the first run.
+  const firstRunPending = !stats || stats.totalRuns === 0;
+  const [moreOpen, setMoreOpen] = useState(false);
   // A player with no name yet sees only the name field: zeros, an empty map
   // and 55 locked badges are noise before the one step that matters.
   const naming = isConnected && needsFirstName(userInfo.status, userInfo.user);
@@ -252,13 +255,18 @@ export default function MePage() {
                   <GeoSummarySection summary={geoSummary} />
                 )}
 
-              <LinkWallet address={address ?? null} />
+              {/* Before the first run the link panel is not offered up front
+              (B103): it waits in "More", for a player moving to this phone. */}
+              {!firstRunPending && <LinkWallet address={address ?? null} />}
 
               {/* The rarely needed sections sit behind one row, so the profile
               does not run two more screens past the wallet link. They open
               inside the same card as the row, not as cards of their own. */}
               {!isWrongChain && (
-                <details className="group flex flex-col mk-flat">
+                <details
+                  className="group flex flex-col mk-flat"
+                  onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+                >
                   <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium text-mk-text [&::-webkit-details-marker]:hidden">
                     {t("me.more")}
                     <svg
@@ -274,6 +282,9 @@ export default function MePage() {
                     </svg>
                   </summary>
                   <div className="flex flex-col divide-y divide-mk-line border-t border-mk-line">
+                    {firstRunPending && (
+                      <LinkWallet address={address ?? null} inList open={moreOpen} />
+                    )}
                     {stats && <NftSection address={address ?? null} />}
                     {balances && <BalancesCard balances={balances} />}
                   </div>
