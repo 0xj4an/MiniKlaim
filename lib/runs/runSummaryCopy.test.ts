@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   emptyRunReason,
+  noteTooFast,
   shareKind,
   shownDistanceMeters,
   startSpot,
@@ -49,6 +50,34 @@ describe("emptyRunReason", () => {
     expect(emptyRunReason("acted")).toBeNull();
     expect(emptyRunReason("saved")).toBeNull();
     expect(emptyRunReason(undefined)).toBeNull();
+  });
+});
+
+describe("noteTooFast", () => {
+  const no = (h3: string, reason: string) => ({ h3, rejected: { reason } });
+
+  it("counts a block once, however many times it is refused or resent", () => {
+    const dropped = new Set<string>();
+    const batch = [no("a", "too-fast-on-foot"), no("b", "too-fast-for-mode")];
+    noteTooFast(dropped, batch);
+    noteTooFast(dropped, batch);
+    expect([...dropped]).toEqual(["a", "b"]);
+  });
+  it("leaves out refusals that are not about the mode", () => {
+    const dropped = new Set<string>();
+    noteTooFast(dropped, [
+      no("a", "too-fast"),
+      no("b", "path-mismatch"),
+      no("c", "in-flight"),
+      no("d", "late-crossing"),
+      no("", "too-fast-on-foot"),
+    ]);
+    expect(dropped.size).toBe(0);
+  });
+  it("forgets a block that counts on a later pass, not one refused again", () => {
+    const dropped = new Set(["a", "b"]);
+    noteTooFast(dropped, [{ h3: "a", action: "new" }, no("b", "in-flight")]);
+    expect([...dropped]).toEqual(["b"]);
   });
 });
 

@@ -358,7 +358,7 @@ export function RunSummaryModal({
           </div>
         )}
         {tooFast && (
-          <p className="mt-2 text-[15px] leading-snug text-mk-sub">
+          <p className="mt-2 text-[15px] leading-snug text-pretty text-mk-sub">
             {t(tooFast.key)
               .replace("{n}", groupNumber(tooFast.count, locale))
               .replace("{mode}", t(tooFast.modeKey).toLowerCase())}

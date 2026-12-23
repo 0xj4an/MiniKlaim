@@ -2,6 +2,7 @@
 // import from client components.
 
 import type { TranslationKey } from "@/lib/i18nDict";
+import type { ClaimResultRow } from "@/lib/runs/claimOutbox";
 import { isMoveMode } from "@/lib/runs/moveMode";
 
 /**
@@ -59,10 +60,32 @@ export function emptyRunReason(
 }
 
 /**
+ * Keeps the set of blocks this run lost for going faster than its mode, from
+ * the claim answers as they arrive. Distinct blocks, so a resent batch adds
+ * nothing, and only the two reasons that are about the mode: a GPS jump or a
+ * flight is not "too fast for walking". A block that counts on a later pass
+ * leaves the set.
+ */
+export function noteTooFast(
+  dropped: Set<string>,
+  rows: readonly ClaimResultRow[],
+): void {
+  for (const row of rows) {
+    if (!row.h3) continue;
+    const reason = row.rejected?.reason;
+    if (reason === "too-fast-on-foot" || reason === "too-fast-for-mode") {
+      dropped.add(row.h3);
+    } else if (!row.rejected) {
+      dropped.delete(row.h3);
+    }
+  }
+}
+
+/**
  * The line that says how many blocks the speed checks dropped, or null when
  * they dropped none. The mode is the one the player picked, never the run's
  * label: finish relabels a fast walk as a car, and "too fast for car" would
- * be wrong. An old server sends no count, which reads as none.
+ * be wrong.
  */
 export function tooFastLine(run: {
   hexesTooFast?: number | null;
