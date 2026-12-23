@@ -62,7 +62,8 @@ type EventMap = {
       | "rejected"
       | "pending"
       | "threw"
-      | "precheck";
+      | "precheck"
+      | "rate_limited";
     status?: number;
     /**
      * The wallet's own words and JSON-RPC code, on the stages where the wallet
