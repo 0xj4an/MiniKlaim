@@ -364,6 +364,17 @@ export const hexLosses = pgTable(
 );
 
 /**
+ * When a wallet last saw its raid news (B094). The home card asks for the
+ * losses since the latest mark of any of the player's wallets, so a loss is
+ * told once per player, not once per phone. Written by the client right
+ * after the card shows; one row per wallet, only ever moved forward.
+ */
+export const lossNoticeSeen = pgTable("loss_notice_seen", {
+  address: text("address").primaryKey(),
+  seenAt: timestamp("seen_at", { withTimezone: true }).notNull(),
+});
+
+/**
  * Guaranteed first capture (B104): the block a player's first run got
  * because it captured none. One row per run. The block itself is a normal
  * `hexes` row and counts in `runs.hexes_claimed`; crews read this table to
