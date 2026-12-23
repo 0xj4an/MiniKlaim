@@ -102,10 +102,13 @@ type EventMap = {
     under_review?: boolean;
     invited?: number;
   };
-  /** Invite (copy link) or Post on X, and where it was tapped. */
+  /**
+   * Invite (share sheet, else copy) or Post on X, and where it was tapped.
+   * action "copy" is the old copy-only Invite, before B016-share.
+   */
   crew_invite_tapped: {
     surface: "me" | "run_summary" | "challenge_win";
-    action: "copy" | "x";
+    action: "invite" | "copy" | "x";
     method: "copied" | "intent" | "sheet" | "none";
   };
   /** The public Top crews board on /stats was drawn. */

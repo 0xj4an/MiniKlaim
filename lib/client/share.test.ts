@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { mentionsUs, shareIntentUrl } from "@/lib/client/share";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { mentionsUs, shareIntentUrl, shareSheetOrCopy } from "@/lib/client/share";
 
 describe("shareIntentUrl", () => {
   it("builds the X intent with text and url", () => {
@@ -30,5 +30,48 @@ describe("shareIntentUrl", () => {
     expect(shareIntentUrl("facebook", "hi", "https://miniklaim.fun")).toContain(
       "facebook.com/sharer/sharer.php?u=https%3A%2F%2Fminiklaim.fun",
     );
+  });
+});
+
+// B016-share: the crew invite goes to the share sheet first, the clipboard
+// only without one, and says "none" when both fail so the card can show the
+// link instead of doing nothing.
+describe("shareSheetOrCopy", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const url = "https://miniklaim.fun/crew?ref=ana";
+
+  it("uses the share sheet when there is one, with src=wa", async () => {
+    const share = vi.fn(async (_data: ShareData) => undefined);
+    const writeText = vi.fn(async (_text: string) => undefined);
+    vi.stubGlobal("navigator", { share, clipboard: { writeText } });
+    expect(await shareSheetOrCopy("Join", url)).toBe("sheet");
+    expect(share.mock.calls[0][0].url).toContain("src=wa");
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("counts a closed sheet as handled", async () => {
+    const share = vi.fn(async () => {
+      throw new DOMException("closed", "AbortError");
+    });
+    vi.stubGlobal("navigator", { share, clipboard: { writeText: vi.fn() } });
+    expect(await shareSheetOrCopy("Join", url)).toBe("sheet");
+  });
+
+  it("copies when there is no share sheet", async () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    expect(await shareSheetOrCopy("Join", url)).toBe("copied");
+    expect(writeText.mock.calls[0][0]).toContain("src=other");
+  });
+
+  it("answers none when the sheet fails and the clipboard is blocked", async () => {
+    const share = vi.fn(async () => {
+      throw new DOMException("no", "NotAllowedError");
+    });
+    const writeText = vi.fn(async () => {
+      throw new Error("blocked");
+    });
+    vi.stubGlobal("navigator", { share, clipboard: { writeText } });
+    expect(await shareSheetOrCopy("Join", url)).toBe("none");
   });
 });
