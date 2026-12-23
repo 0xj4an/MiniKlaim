@@ -34,6 +34,7 @@ import { onchainBadgeIdsHeldOrThrow } from "@/lib/onchain/badges";
 import { ownerNameMap } from "@/lib/ownerNames";
 import { addressesForPlayer } from "@/lib/players";
 import { displayBadgeStats } from "@/lib/onchain/displayBadgeStats";
+import { publicCardCache } from "@/lib/challenges/publicCard";
 import { createSharedCache } from "@/lib/sharedCache";
 
 type Result = { winners?: string[]; perWinner?: string } | null;
@@ -123,7 +124,7 @@ export async function GET(request: Request) {
  */
 const playerBudgetMs = () => msFromEnv("CHALLENGE_PLAYER_BUDGET_MS", 7_000);
 
-type PublicPart = {
+export type PublicPart = {
   c: Challenge;
   prev: Challenge | null;
   live: boolean;
@@ -140,7 +141,42 @@ type PublicPart = {
  * alone took 2 to 3 s (Caddy log 2026-12-23 13:58-14:00Z).
  */
 const PUBLIC_TTL_MS = 15_000;
-const publicShared = createSharedCache<PublicPart | null>(PUBLIC_TTL_MS);
+
+/**
+ * How long an expired public half may still be served while its rebuild
+ * runs. Past it, callers wait for the rebuild (and its deadline) as before,
+ * so a database that stays down does not freeze the card on an old copy.
+ */
+export const PUBLIC_STALE_MAX_MS = 2 * 60_000;
+
+/**
+ * Whether an expired public half may be served while the rebuild runs
+ * (stale-while-revalidate, for host-load spikes: p95 22 s on 23 Dec 2026).
+ * Only a live challenge that is still live now: across its close the card
+ * must switch to the result, and once closed a new week may have opened, so
+ * a closed or missing copy is never served stale. Entering is checked again
+ * on the server by challenge id (enter route), so even a stale card cannot
+ * enter a closed week. Only the shared half is cached; the player half is
+ * built per request.
+ */
+export function publicStaleUsable(
+  pub: PublicPart | null,
+  ageMs: number,
+  now = Date.now(),
+): boolean {
+  if (!pub || !pub.live) return false;
+  if (ageMs > PUBLIC_STALE_MAX_MS) return false;
+  return pub.c.closesAt.getTime() > now;
+}
+
+// A recorded entry drops it (forgetPublicCard in recordEntry), so the pot
+// and the count move at once in this container.
+const publicShared = publicCardCache(() =>
+  createSharedCache<PublicPart | null>(PUBLIC_TTL_MS, {
+    serveStaleWhileRevalidating: true,
+    canServeStale: (pub, ageMs) => publicStaleUsable(pub, ageMs),
+  }),
+);
 
 /** Tests only. */
 export function clearPublicPart(): void {
