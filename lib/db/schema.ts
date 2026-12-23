@@ -620,7 +620,7 @@ export const leagueWeeks = pgTable("league_weeks", {
   // Set when the week's final ranks were written (at the next Monday build).
   closedAt: timestamp("closed_at", { withTimezone: true }),
   // Set by scripts/league-review.ts once Trust and Safety signed the week's
-  // podiums off (Wednesday mark). Podiums count for badges only after it.
+  // podiums off (Monday mark). Podiums count for badges only after it.
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
 });
 
