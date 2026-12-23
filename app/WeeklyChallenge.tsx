@@ -66,6 +66,12 @@ type MissionDef =
   | { kind: "days"; count: number; minBlocks?: number }
   | { kind: "blocks"; total: number };
 
+/** Shown for a count the server could not give (B101). */
+const UNKNOWN_COUNT = "-";
+/** Re-reads for a missing player half: 5 s, 10 s, 15 s. */
+const PLAYER_RETRY_MS = 5_000;
+const PLAYER_RETRY_MAX = 3;
+
 type MissionState = { kind: string; have: number; need: number; done: boolean };
 
 type Previous = View & {
@@ -145,8 +151,12 @@ export function WeeklyChallenge({
     n: number;
   } | null>(null);
 
+  // Set by the B101 re-read: that read is not a new view of the card.
+  const rereadRef = useRef(false);
   useEffect(() => {
     let cancelled = false;
+    const reread = rereadRef.current;
+    rereadRef.current = false;
     const tz = deviceTimeZone();
     const q = address
       ? `?address=${address}${tz ? `&tz=${encodeURIComponent(tz)}` : ""}`
@@ -156,10 +166,18 @@ export function WeeklyChallenge({
       init: { cache: "no-store" },
       cancelled: () => cancelled,
     })
-      .then((r) => (r.ok ? r.json() : { challenge: null }))
-      .then((body: Payload) => {
+      .then((r) => (r.ok ? (r.json() as Promise<Payload>) : null))
+      .then((body: Payload | null) => {
         if (cancelled) return;
+        // A failed re-read keeps the card already shown: a 503 under load
+        // must not make it vanish mid-session (Reviewer on #692). Any other
+        // failed read settles as "no challenge", as before.
+        if (!body) {
+          setData((d) => (reread && d ? d : { challenge: null }));
+          return;
+        }
         setData(body);
+        if (reread) return;
         // Only count a view the player can actually see. This fires from the
         // fetch, which knows a challenge exists but not that the render below
         // hides the card while entries are paused, so from 07:13 UTC on 8 Nov
@@ -301,6 +319,30 @@ export function WeeklyChallenge({
         : state === "no-funds"
           ? "no-funds"
           : null;
+  // B101: the challenge came back without the player's half (the server
+  // was slow). Ask again a few times, a little later each time.
+  const playerRetries = useRef(0);
+  // After the last re-read Enter comes back even without the player's
+  // half: the server refuses a second entry, so nobody pays twice.
+  const [playerGaveUp, setPlayerGaveUp] = useState(false);
+  const needsPlayer = !!address && !!data?.challenge && !data.player;
+  useEffect(() => {
+    if (!needsPlayer) {
+      playerRetries.current = 0;
+      return;
+    }
+    if (playerRetries.current >= PLAYER_RETRY_MAX) return;
+    const wait = PLAYER_RETRY_MS * (playerRetries.current + 1);
+    const id = window.setTimeout(() => {
+      playerRetries.current += 1;
+      if (playerRetries.current >= PLAYER_RETRY_MAX) setPlayerGaveUp(true);
+      rereadRef.current = true;
+      load();
+    }, wait);
+    return () => window.clearTimeout(id);
+    // `refresh`, not `data`: a read that throws leaves data as it was, and
+    // the next attempt must still be scheduled (Reviewer on #692).
+  }, [needsPlayer, refresh, load]);
   const blockedSeen = useRef<string | null>(null);
   useEffect(() => {
     if (!open || !blockedReason || !challengeId) return;
@@ -364,6 +406,13 @@ export function WeeklyChallenge({
     ? missionState.filter((m) => !m.done).length
     : missionDefs.length;
   const totalMissions = c.badgeIds.length + missionDefs.length;
+  // B101: under load the route can answer the challenge with player null.
+  // Then progress is unknown, not zero: someone who paid must never read
+  // "0 of 3" as their progress lost.
+  const playerMissing = !!address && !data?.player;
+  const badgesUnknown = playerMissing || data?.player?.heldKnown === false;
+  const missionsUnknown = playerMissing || (hasMissions && missionState === null);
+  const progressUnknown = badgesUnknown || missionsUnknown;
   const standing =
     entered &&
     data?.player &&
@@ -424,6 +473,17 @@ export function WeeklyChallenge({
         : "missing";
     const p = status === "missing" ? progress.get(id) : undefined;
     const copy = badgeCopy(id, locale === "es" ? "es" : "en");
+    if (badgesUnknown && status === "missing") {
+      return {
+        id,
+        name: copy.name,
+        desc: copy.description || undefined,
+        status,
+        fraction: 0,
+        short: UNKNOWN_COUNT,
+        unknown: true,
+      };
+    }
     return {
       id,
       name: copy.name,
@@ -471,7 +531,10 @@ export function WeeklyChallenge({
       fraction: p ? p.have / need : 0,
       short: p?.done
         ? t("challenge.mission.done")
-        : `${p?.have ?? 0}/${need}`,
+        : missionsUnknown
+          ? UNKNOWN_COUNT
+          : `${p?.have ?? 0}/${need}`,
+      ...(missionsUnknown && !p?.done ? { unknown: true } : {}),
     };
   });
   const heldCount =
@@ -566,14 +629,16 @@ export function WeeklyChallenge({
                   : t("challenge.kicker")}
               </span>
               <span className="flex items-center gap-2">
-                <Pips
-                  n={totalMissions}
-                  on={heldCount}
-                  className="text-mk-reto-text"
-                />
+                {!progressUnknown && (
+                  <Pips
+                    n={totalMissions}
+                    on={heldCount}
+                    className="text-mk-reto-text"
+                  />
+                )}
                 <span className="truncate text-[13px] leading-none text-mk-sub">
                   {t("challenge.teaser.count")
-                    .replace("{n}", String(heldCount))
+                    .replace("{n}", progressUnknown ? UNKNOWN_COUNT : String(heldCount))
                     .replace("{m}", String(totalMissions))}
                 </span>
               </span>
@@ -879,6 +944,11 @@ export function WeeklyChallenge({
                   : t("challenge.outOfTimeShort")}
               </p>
             </div>
+          ) : entriesOpen && playerMissing && !playerGaveUp && state === "idle" ? (
+            // B101: whether this wallet already entered is unknown for a
+            // moment. No Enter until the re-read says, so a player who paid
+            // is not shown "Enter" as if they had not.
+            <p className="text-center text-sm text-mk-sub">{t("challenge.checking")}</p>
           ) : entriesOpen && address && (shortfall || state === "no-funds") ? (
             // B095: not enough USDT. No red, no dead Enter: what they have,
             // what is missing, and the way to add it. Unknown balance keeps
