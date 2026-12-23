@@ -235,9 +235,12 @@ export function WeeklyChallenge({
       afterAddCash.current = true;
       checkOnBack.current = true;
     }
+    // Any return while the card says "short" reads again, not only after
+    // our add-cash link: USDT can arrive by a transfer or a deposit made
+    // elsewhere, and a no-funds tap can be RPC lag (Reviewer on #679).
     const onBack = () => {
       if (document.visibilityState !== "visible") return;
-      if (!afterAddCash.current) return;
+      if (!shortRef.current) return;
       checkOnBack.current = true;
       refreshFundsRef.current();
       load();
@@ -250,6 +253,19 @@ export function WeeklyChallenge({
     };
   }, [challengeId, load]);
   const balanceRaw = data?.player?.balance ?? null;
+  // Whether the card shows the short state now, for the listeners above.
+  const shortRef = useRef(false);
+  useEffect(() => {
+    shortRef.current = shortfall !== null || state === "no-funds";
+  });
+  // Opening the sheet on a short card reads again too: Enter must never
+  // stay hidden behind an old balance.
+  useEffect(() => {
+    if (!open || !shortRef.current) return;
+    checkOnBack.current = true;
+    refreshFundsRef.current();
+    load();
+  }, [open, load]);
   // A tap that failed with no funds while the balance was unknown: read the
   // card again, so the short state can say how much is there.
   useEffect(() => {
