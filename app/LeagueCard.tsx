@@ -33,10 +33,16 @@ import {
 export function LeagueCard({
   address,
   showResult = true,
+  reserve = false,
 }: {
   address: string | null;
   /** False while the welcome is up: one sheet at a time. */
   showResult?: boolean;
+  /**
+   * Hold the card's place until the league answers, for a home that expects
+   * a returning player (B098): the card is the tallest thing that lands late.
+   */
+  reserve?: boolean;
 }) {
   const { t } = useLocale();
   const { card, board, hidden, building } = useLeague(address);
@@ -56,6 +62,10 @@ export function LeagueCard({
       dry_run: data.group.week.dryRun,
     });
   }, [show, data]);
+
+  if (reserve && !hidden && (!address || card.state === "loading")) {
+    return <LeagueCardSkeleton />;
+  }
 
   return (
     <>
@@ -108,6 +118,17 @@ export function LeagueCard({
         </Link>
       )}
     </>
+  );
+}
+
+/** The card's frame at its loaded height: header, three rows, the duel line. */
+export function LeagueCardSkeleton() {
+  return (
+    <div aria-hidden className="mk-tile block w-full overflow-hidden">
+      <div className="h-13 border-b border-mk-line" />
+      <div className="h-33 animate-pulse bg-mk-well" />
+      <div className="min-h-11" />
+    </div>
   );
 }
 
