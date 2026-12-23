@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resetLinkRedeemRateLimit } from "@/lib/linkRedeemRateLimit";
+import {
+  GLOBAL_BAD_CODES_PER_HOUR,
+  noteBadLinkCode,
+  resetLinkRedeemRateLimit,
+} from "@/lib/linkRedeemRateLimit";
 
 const redeem = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/players", () => ({ redeemLinkCode: redeem }));
@@ -54,5 +58,17 @@ describe("POST /api/link/redeem", () => {
     redeem.mockResolvedValue({ ok: false, reason: "bad-code" });
     for (let i = 0; i < 10; i++) await POST(req(`10.0.0.${i}, 102.92.54.111`));
     expect((await POST(req("10.9.9.9, 102.92.54.111"))).status).toBe(429);
+  });
+
+  it("counts a whole IPv6 /64 as one address", async () => {
+    redeem.mockResolvedValue({ ok: false, reason: "bad-code" });
+    for (let i = 0; i < 10; i++) await POST(req(`2001:db8:5:6::${i + 1}`));
+    expect((await POST(req("2001:db8:5:6:ffff::1"))).status).toBe(429);
+  });
+
+  it("pauses redeem for everyone past the hourly wrong-code ceiling", async () => {
+    for (let i = 0; i < GLOBAL_BAD_CODES_PER_HOUR; i++) noteBadLinkCode(`198.18.${i >> 8}.${i & 255}`);
+    expect((await POST(req("203.0.113.99"))).status).toBe(429);
+    expect(redeem).not.toHaveBeenCalled();
   });
 });

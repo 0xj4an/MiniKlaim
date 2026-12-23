@@ -80,3 +80,15 @@ export function clientIp(request: Request): string {
   // Every hop was a trusted proxy (or no header, as in `next dev`).
   return hops[0] || request.headers.get("x-real-ip")?.trim() || "unknown";
 }
+
+/**
+ * The key a per-IP limit counts under. An IPv6 user usually holds a whole
+ * /64 and can pick a new address in it for free, so v6 is counted per /64
+ * (T&S on #696); v4 stays per address.
+ */
+export function limitKey(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const n = parseV6(ip);
+  if (n === null) return ip;
+  return `${(n >> BigInt(64)).toString(16)}::/64`;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientIp } from "./clientIp";
+import { clientIp, limitKey } from "./clientIp";
 
 const req = (xff?: string, realIp?: string) =>
   new Request("https://www.miniklaim.fun/api/x", {
@@ -31,5 +31,11 @@ describe("clientIp", () => {
   it("falls back when there is no header", () => {
     expect(clientIp(req(undefined, "203.0.113.5"))).toBe("203.0.113.5");
     expect(clientIp(req())).toBe("unknown");
+  });
+
+  it("counts IPv6 per /64 and IPv4 per address", () => {
+    expect(limitKey("2001:db8:1:2:aaaa::1")).toBe(limitKey("2001:db8:1:2:bbbb::9"));
+    expect(limitKey("2001:db8:1:2::1")).not.toBe(limitKey("2001:db8:1:3::1"));
+    expect(limitKey("102.92.54.111")).toBe("102.92.54.111");
   });
 });
