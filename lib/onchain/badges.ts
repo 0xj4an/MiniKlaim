@@ -206,6 +206,10 @@ export const BADGE_IDS = {
   leaguePodium: BigInt(100),
   leaguePodium5: BigInt(101),
   leaguePodium20: BigInt(102),
+  // Season 1 "Conquista" (B105): counted only after the season closes and
+  // Trust and Safety reviews it (lib/onchain/seasonBadges.ts).
+  seasonTop10: BigInt(103),
+  cityDuelWinner: BigInt(104),
 } as const;
 
 export type MintBadgesResult =

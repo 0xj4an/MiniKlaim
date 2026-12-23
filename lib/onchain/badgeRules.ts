@@ -45,6 +45,13 @@ export type BadgeStats = {
   countedRecruits: number;
   crewBlocks: number;
   crewMember: number;
+  /**
+   * Season 1 (B105, lib/onchain/seasonBadges.ts): reviewed seasons closed in
+   * the top 10 of the player's city, and city duels won with 2+ days played.
+   * Zero until the season closes and T&S reviews it: badges 103 and 104.
+   */
+  seasonTop10: number;
+  cityDuelWins: number;
 };
 
 type Metric = keyof BadgeStats;
@@ -191,6 +198,9 @@ export const BADGE_RULES: ReadonlyArray<
   ["company", "crewBlocks", 2_000],
   ["legion", "crewBlocks", 10_000],
   ["recruit", "crewMember", 1],
+  // B105 Season 1: city top 10, city duel winner.
+  ["seasonTop10", "seasonTop10", 1],
+  ["cityDuelWinner", "cityDuelWins", 1],
 ];
 
 /** Badge IDs these stats qualify for. */

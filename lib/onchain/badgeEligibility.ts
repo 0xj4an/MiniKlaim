@@ -9,6 +9,7 @@ import { companionCaptures, fairConquests } from "@/lib/fairConquests";
 import { leaguePodiums } from "@/lib/league/read";
 import { freeWeeksOf } from "@/lib/freeTrack/store";
 import { crewStatsFor } from "@/lib/onchain/crewBadges";
+import { seasonStatsFor } from "@/lib/onchain/seasonBadges";
 import { conquestsOf } from "@/lib/playerConquests";
 import {
   type BadgeStats,
@@ -146,6 +147,8 @@ export async function computeBadgeStats(
     () => freeWeeksOf(db, wallets, true),
     () => crewStatsFor(lower),
   ] as const);
+  // Season 1 (B105): no query before the season closes.
+  const season = await seasonStatsFor(wallets);
 
   const stats: BadgeStats = {
     totalRuns: runTotals.totalRuns,
@@ -173,6 +176,7 @@ export async function computeBadgeStats(
     leaguePodiums: podiums,
     freeWeeksCompleted: freeWeeks,
     ...crew,
+    ...season,
   };
   return stats;
 }

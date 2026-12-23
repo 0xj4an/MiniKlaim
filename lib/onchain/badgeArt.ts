@@ -119,6 +119,8 @@ export const BADGE_META: Record<number, BadgeMeta> = {
   62: { name: "Legion", description: "Your crew captures 10,000 blocks" },
   63: { name: "Recruit", description: "Join a crew by invite and play 3 days in your first 2 weeks" },
   94: { name: "Stroll", description: "Cover 2 km in a single run" },
+  103: { name: "Season 1 Top 10", description: "Top 10 of your city in Season 1 (Jan 2027)" },
+  104: { name: "City Duel Winner", description: "Played 2 days for the winning city in the Jan 2027 city duel" },
 };
 
 /** Spanish copy, parallel to BADGE_META. Single source for localized display. */
@@ -225,6 +227,8 @@ export const BADGE_META_ES: Record<number, BadgeMeta> = {
   62: { name: "Legión", description: "Tu crew captura 10.000 cuadras" },
   63: { name: "Recluta", description: "Únete a una crew con una invitación y juega 3 días en tus primeras 2 semanas" },
   94: { name: "Paseo", description: "Recorre 2 km en una ruta" },
+  103: { name: "Top 10 Temporada 1", description: "Top 10 de tu ciudad en la Temporada 1 (enero 2027)" },
+  104: { name: "Ganador del duelo", description: "Jugaste 2 d\u00edas por la ciudad ganadora en el duelo de enero 2027" },
 };
 
 export const BADGE_IDS_WITH_ART = Object.keys(BADGE_META).map(Number);

@@ -24,6 +24,8 @@ const zero: BadgeStats = {
   countedRecruits: 0,
   crewBlocks: 0,
   crewMember: 0,
+  seasonTop10: 0,
+  cityDuelWins: 0,
   countryCount: 0,
   streak: 0,
   bestWeekBigRunDays: 0,
@@ -224,6 +226,8 @@ describe("catalog from 64 on (B048, B051, B054)", () => {
       countedRecruits: 0,
       crewBlocks: 0,
       crewMember: 0,
+      seasonTop10: 0,
+      cityDuelWins: 0,
     })
       .map(Number)
       .sort((a, b) => a - b);

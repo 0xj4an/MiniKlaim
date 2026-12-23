@@ -21,6 +21,11 @@ import {
 } from "@/lib/supportMail";
 import { useWallet } from "@/lib/wallet/useWallet";
 import { BADGE_IDS_WITH_ART, badgeCopy } from "@/lib/onchain/badgeArt";
+import { badgeGroups } from "@/lib/onchain/badgeCatalog";
+
+// Only badges the catalog shows now: a hidden group (Season, before
+// SEASON_PUBLIC_FROM) must not leak through the support form.
+const SHOWN_BADGE_IDS = new Set(badgeGroups().flatMap((g) => g.ids));
 
 /** Topics where a picture of the screen usually settles it. */
 const SCREENSHOT_TOPICS: readonly SupportTopic[] = ["start", "badges", "other"];
@@ -326,7 +331,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
                   className="mt-2 min-h-11 w-full rounded-lg border border-mk-line bg-mk-surface px-3 text-sm text-mk-text focus:border-mk-edge focus:outline-none"
                 >
                   <option value="">{t("support.q.pick")}</option>
-                  {BADGE_IDS_WITH_ART.map((id) => (
+                  {BADGE_IDS_WITH_ART.filter((id) => SHOWN_BADGE_IDS.has(id)).map((id) => (
                     <option key={id} value={`Badge ${id} (${badgeCopy(id, "en").name})`}>
                       {badgeCopy(id, badgeLocale).name}
                     </option>

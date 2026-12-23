@@ -30,6 +30,8 @@ type PublicProfile = {
   countedRecruits?: number;
   crewBlocks?: number;
   crewMember?: number;
+  seasonTop10?: number;
+  cityDuelWins?: number;
 };
 
 async function fetchProfile(username: string): Promise<PublicProfile | null> {

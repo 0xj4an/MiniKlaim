@@ -3,6 +3,8 @@ import { leaguePodiums } from "@/lib/league/read";
 import { freeWeeksOf } from "@/lib/freeTrack/store";
 import { crewStatsFor } from "@/lib/onchain/crewBadges";
 import { NO_CREW } from "@/lib/onchain/crewBadgeGate";
+import { seasonStatsFor } from "@/lib/onchain/seasonBadges";
+import { NO_SEASON } from "@/lib/season/badgeResult";
 import { cellToParent } from "h3-js";
 import { and, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -59,6 +61,8 @@ export async function GET(
   const freeWeeksP = freeWeeksOf(db, linked, true).catch(() => 0);
   // Crew badges (56-63): zero while they are closed (crewBadgeGate.ts).
   const crewP = crewStatsFor(user.address).catch(() => NO_CREW);
+  // Season 1 badges (103-104): zero until the season closes and is reviewed.
+  const seasonP = seasonStatsFor(linked).catch(() => NO_SEASON);
   // The gated conquest badges (B055) read it, for the same reason.
   const captureLogP = companionCaptures(linked).catch(() => null);
 
@@ -130,5 +134,6 @@ export async function GET(
     leaguePodiums: await podiumsP,
     freeWeeksCompleted: await freeWeeksP,
     ...(await crewP),
+    ...(await seasonP),
   });
 }

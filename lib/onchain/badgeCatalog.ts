@@ -8,6 +8,7 @@ import { LEAGUE_PUBLIC_FROM } from "@/lib/league/publicGate";
 import { FREE_TRACK_FROM } from "@/lib/freeTrack/rules";
 import { CREW_PUBLIC_FROM } from "@/lib/crew/publicGate";
 import { crewBadgesLive } from "@/lib/onchain/crewBadgeGate";
+import { SEASON_PUBLIC_FROM } from "@/lib/season/publicGate";
 
 // Stats needed to evaluate which badges a player has unlocked. Both the owner
 // view (/me, UserStats) and the public profile (/p, PublicProfile) satisfy it.
@@ -45,6 +46,9 @@ export type BadgeStats = {
   countedRecruits?: number;
   crewBlocks?: number;
   crewMember?: number;
+  /** Season 1 (B105): badges 103-104. Absent or 0 until the season is reviewed. */
+  seasonTop10?: number;
+  cityDuelWins?: number;
 };
 
 export type EvaluatedBadge = {
@@ -58,6 +62,7 @@ export type EvaluatedBadge = {
 // contiguous per group (see lib/onchain/badges.ts); later ids slot into the
 // ladder they belong to.
 const LEAGUE_BADGE_IDS = [100, 101, 102];
+const SEASON_BADGE_IDS = [103, 104];
 const FREE_WEEK_BADGE_IDS = [95, 96, 97, 98, 99];
 const RECRUITER_BADGE_IDS = [56, 57, 58, 59];
 const CREW_BADGE_IDS = [63, 60, 61, 62];
@@ -100,6 +105,8 @@ export const BADGE_GROUPS: BadgeGroup[] = [
   // two ladders.
   { en: "Recruiter", es: "Reclutador", ids: RECRUITER_BADGE_IDS },
   { en: "Crew", es: "Crew", ids: CREW_BADGE_IDS },
+  // Season 1 "Conquista" (B105): hidden until the season opens.
+  { en: "Season", es: "Temporada", ids: SEASON_BADGE_IDS },
 ];
 
 /**
@@ -114,6 +121,7 @@ export function badgeGroups(now: Date = new Date()): BadgeGroup[] {
     (g) =>
       (g.ids !== LEAGUE_BADGE_IDS || t >= LEAGUE_PUBLIC_FROM.getTime()) &&
       (g.ids !== FREE_WEEK_BADGE_IDS || t >= FREE_TRACK_FROM.getTime()) &&
+      (g.ids !== SEASON_BADGE_IDS || t >= SEASON_PUBLIC_FROM.getTime()) &&
       ((g.ids !== RECRUITER_BADGE_IDS && g.ids !== CREW_BADGE_IDS) ||
         (crewBadgesLive(now) && t >= CREW_PUBLIC_FROM.getTime())),
   );
@@ -155,6 +163,8 @@ export function evaluateBadges(
     countedRecruits: s.countedRecruits ?? 0,
     crewBlocks: s.crewBlocks ?? 0,
     crewMember: s.crewMember ?? 0,
+    seasonTop10: s.seasonTop10 ?? 0,
+    cityDuelWins: s.cityDuelWins ?? 0,
   };
   return badgeGroups(now).flatMap((g) => g.ids).map((onchainId) => {
     const rule = RULE_BY_ID.get(onchainId);

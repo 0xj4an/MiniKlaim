@@ -11,6 +11,8 @@ import { bestWeekBigRunDaysOf } from "@/lib/onchain/badgeEligibility";
 import { bestCheckedRunsOf } from "@/lib/onchain/checkedRuns";
 import { NO_CREW } from "@/lib/onchain/crewBadgeGate";
 import { crewStatsFor } from "@/lib/onchain/crewBadges";
+import { seasonStatsFor } from "@/lib/onchain/seasonBadges";
+import { NO_SEASON } from "@/lib/season/badgeResult";
 import { conquestsOf } from "@/lib/playerConquests";
 import { addressesForPlayer } from "@/lib/players";
 import { streakDays, streaksFrom } from "@/lib/runs/streak";
@@ -77,6 +79,9 @@ async function buildUserStats(lower: string) {
     () => companionCaptures(linked).catch(() => null),
   ] as const);
 
+  // Season 1 badges (103-104): no query before the season closes.
+  const season = await seasonStatsFor(linked).catch(() => NO_SEASON);
+
   // Live own count against the shared leaderboard snapshot (rankForCount).
   const rank = rankForCount(ranking, ranking.groupOf.get(lower), owned.length);
   const { current: streak, best: bestStreak, restDays, restDaysCovering } = streaksFrom(runDays);
@@ -105,6 +110,7 @@ async function buildUserStats(lower: string) {
     leaguePodiums: podiums,
     freeWeeksCompleted: freeWeeks,
     ...crew,
+    ...season,
     // The home screen's thumbnail of the player's land (lib/map/territoryMini).
     // Built from the block list this read already has, so it adds no query.
     mini: territoryMini(ids),
