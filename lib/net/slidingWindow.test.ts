@@ -48,4 +48,11 @@ describe("in-memory rate limits forget a key after its window", () => {
     vi.advanceTimersByTime(61 * 60_000);
     expect(m.autoReplyLimitKeys().ips).toBe(0);
   });
+
+  it("directions budget, one minute", async () => {
+    const m = await import("@/lib/nav/budget");
+    expect(m.spendNavCredit("1.2.3.4")).toBe("ok");
+    vi.advanceTimersByTime(2 * 60_000);
+    expect(m.navClientKeys()).toBe(0);
+  });
 });
