@@ -235,6 +235,21 @@ export function WeeklyChallenge({
     data.player.balance !== null &&
     data.player.balance !== undefined &&
     BigInt(data.player.balance) < BigInt(c.entryAmount);
+  // The player's balance of the entry token, read by the API, shown before
+  // the button (owner 2026-12-23: 17 players tapped Enter without the
+  // 1 USDT). Short: the card says what they have, what is missing and how
+  // to add it, instead of letting them find out after the tap. Unknown
+  // balance: nothing is shown, the hook still checks on Enter.
+  const balance =
+    data?.player?.balance !== null && data?.player?.balance !== undefined
+      ? BigInt(data.player.balance)
+      : null;
+  const short = balance !== null && balance < BigInt(c.entryAmount);
+  const balanceLabel =
+    balance !== null ? formatPrize(c.token, balance.toString(), locale) : null;
+  const missingLabel = short
+    ? formatPrize(c.token, (BigInt(c.entryAmount) - (balance ?? BigInt(0))).toString(), locale)
+    : null;
   const approveLabel = approveTotal
     ? formatPrize(c.token, approveTotal.toString(), locale)
     : price;
@@ -776,7 +791,36 @@ export function WeeklyChallenge({
             </div>
           ) : entriesOpen ? (
             <>
-              {address && !freeFirst && (
+              {address && short && state !== "no-funds" && (
+                <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-mk-warn-edge bg-mk-warn px-4 py-3">
+                  <p className="text-center text-sm font-semibold text-mk-warn-text">
+                    {t("challenge.short")
+                      .replace("{balance}", balanceLabel ?? "")
+                      .replace("{missing}", missingLabel ?? "")}
+                  </p>
+                  <p className="text-center text-xs text-mk-sub">
+                    {t("challenge.entryNeeds").replace("{amount}", price)}
+                  </p>
+                  <a
+                    href={ADD_CASH_URL}
+                    onClick={() =>
+                      track("challenge_add_cash_tapped", { challenge: c.id, where: "before_enter" })
+                    }
+                    className="mk-btn mk-btn-sm mk-btn-reto px-5"
+                  >
+                    {t("challenge.addCash").replace("{amount}", missingLabel ?? price)}
+                  </a>
+                  <p className="text-center text-xs text-mk-reto-text">
+                    {t("challenge.addCashThen")}
+                  </p>
+                </div>
+              )}
+              {address && balanceLabel && !short && (
+                <p className="text-center text-xs text-mk-sub">
+                  {t("challenge.balance").replace("{balance}", balanceLabel)}
+                </p>
+              )}
+              {address && !freeFirst && !short && (
                 <p className="text-center text-xs text-mk-sub">
                   {needsApproval
                     ? t("challenge.approveWhy")
@@ -792,7 +836,7 @@ export function WeeklyChallenge({
                   !address || state === "approving" || state === "entering"
                 }
                 className={
-                  freeFirst
+                  freeFirst || short
                     ? "mk-btn mk-btn-sm mk-btn-ghost w-full px-6 disabled:opacity-60"
                     : "mk-btn mk-btn-reto w-full px-6 disabled:opacity-60"
                 }
