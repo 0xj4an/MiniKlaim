@@ -118,9 +118,14 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
         !isWrongChain &&
         (userStatus === "idle" || userStatus === "loading")));
   const showPlayer = named || holdingHint;
-  const { stats, settled: statsSettled } = useUserStatsState(
-    named ? address : null,
+  // Read for any signed-in wallet, so a player with no run yet is known as
+  // one (B103); everything else on Home still shows them only once named.
+  const { stats: walletStats, settled: walletStatsSettled } = useUserStatsState(
+    mounted && isConnected && !isWrongChain ? (address ?? null) : null,
   );
+  const stats = named ? walletStats : null;
+  const statsSettled = named ? walletStatsSettled : false;
+  const showChallenge = walletStats ? walletStats.totalRuns > 0 : showPlayer;
   const { losses, clear: clearLosses } = useLosses(
     named ? (address ?? null) : null,
   );
@@ -220,6 +225,7 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
               isWrongChain={isWrongChain}
               isSwitchingChain={isSwitchingChain}
               askName={needsFirstName(userStatus, user)}
+              offerLink={!!walletStats && walletStats.totalRuns > 0}
               reserveName={
                 !namedHint &&
                 !isWrongChain &&
@@ -273,16 +279,12 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
           showPlayer && <LeagueCardSkeleton />
         )}
 
-        {/* A player with no run yet gets one row, not the full card: the
-            welcome and the CTA above send them to the map first. Unknown
-            stats count as no run, unless this browser had a named player. */}
-        {mounted ? (
-          <WeeklyChallenge
-            compact={stats ? stats.totalRuns === 0 : !showPlayer}
-          />
-        ) : (
-          <ChallengeSkeleton compact={!showPlayer} />
-        )}
+        {/* A player with no run yet sees no challenge at all (B103): the
+            welcome and the CTA send them to the map first, not to a paid
+            entry. Unknown stats count as no run, unless this browser had a
+            named player, whose card keeps its place. */}
+        {showChallenge &&
+          (mounted ? <WeeklyChallenge /> : <ChallengeSkeleton />)}
 
         {named && stats && stats.totalRuns > 0 ? (
           <PlayerPair stats={stats} />
@@ -682,6 +684,7 @@ function PrimaryCTA({
   isWrongChain,
   isSwitchingChain,
   askName,
+  offerLink,
   reserveName,
   lastRunAt,
   hasActiveRun,
@@ -700,6 +703,8 @@ function PrimaryCTA({
    * when it never answered: a named player must not be offered a first name.
    */
   askName: boolean;
+  /** The "already play on another wallet" link, only once they have run. */
+  offerLink: boolean;
   /**
    * The wallet or its profile is still loading on a browser with no named
    * player: most such wallets turn out to have no name, so the waiting
@@ -793,7 +798,9 @@ function PrimaryCTA({
         >
           {t("home.cta.nameLater")}
         </Link>
-        <LinkExisting />
+        {/* Not before the first run (B103): that session is for the map.
+            The code path stays on the profile, under "More". */}
+        {offerLink && <LinkExisting />}
       </div>
     );
   }

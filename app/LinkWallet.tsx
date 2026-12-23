@@ -13,13 +13,26 @@ import { useLinkRedeemOffered } from "@/lib/wallet/useLinkRedeemOffered";
 
 const log = createLogger("ui:linkWallet");
 
+const LIST_ROW = "flex flex-col gap-3 px-4 py-3 text-sm";
+const CARD = "mk-flat flex flex-col gap-3 px-4 py-3 text-sm";
+
 /**
  * Link the connected wallet to an existing MiniKlaim player so identity (name,
  * profile) is shared across chains. Two paths: generate a code here to enter on
  * another wallet, or enter a code from another wallet and prove control by
  * broadcasting an ownership tx (MiniPay-safe, no `personal_sign`).
  */
-export function LinkWallet({ address }: { address: `0x${string}` | null }) {
+export function LinkWallet({
+  address,
+  inList = false,
+  open = true,
+}: {
+  address: `0x${string}` | null;
+  /** Drawn as a row of the profile's "More" list, not as a card of its own. */
+  inList?: boolean;
+  /** False while the list it sits in is closed: not in front of anyone yet. */
+  open?: boolean;
+}) {
   const { t } = useLocale();
   const chainKey = useActiveChainKey();
   const { redeem, state, error } = useLinkRedeem(address);
@@ -45,7 +58,7 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
   // codes generated is unreadable: it could mean nobody wants to link, or it
   // could mean nobody ever got here. On 31 Oct the zero was read as the first
   // and it was never evidence for either (P67, P88).
-  const seen = address !== null;
+  const seen = address !== null && open;
   useEffect(() => {
     if (seen) track("link_prompt_shown", {});
   }, [seen]);
@@ -100,7 +113,7 @@ export function LinkWallet({ address }: { address: `0x${string}` | null }) {
   }
 
   return (
-    <div className="mk-flat flex flex-col gap-3 px-4 py-3 text-sm">
+    <div className={inList ? LIST_ROW : CARD}>
       <div>
         <p className="text-mk-text font-semibold">{t("me.link.title")}</p>
         <p className="text-mk-sub text-xs">{t("me.link.desc")}</p>
