@@ -111,9 +111,17 @@ async function decide(run: EndedRun, cells: StartCell[] | null, now: Date): Prom
   const done = await db.transaction(async (tx) => {
     const [grant] = await tx
       .insert(firstCaptureGrants)
-      .values({ runId: run.id, userAddress: run.userAddress, h3Id: pick, reason, createdAt: now })
+      .values({
+        runId: run.id,
+        userAddress: run.userAddress,
+        playerKey: [...mine].sort()[0],
+        h3Id: pick,
+        reason,
+        createdAt: now,
+      })
       .onConflictDoNothing()
       .returning({ runId: firstCaptureGrants.runId });
+    // This run, or another run of the player, already has the grant.
     if (!grant) return false;
     // Free means no row: someone who took it a moment ago keeps it.
     const [hex] = await tx
@@ -135,6 +143,6 @@ async function decide(run: EndedRun, cells: StartCell[] | null, now: Date): Prom
     if (err instanceof Error && err.message.toLowerCase().includes("rollback")) return false;
     throw err;
   });
-  if (!done) return { granted: false, reason: "owned_no_free" };
+  if (!done) return { granted: false, reason: "lost_race" };
   return { granted: true, h3: pick, reason };
 }

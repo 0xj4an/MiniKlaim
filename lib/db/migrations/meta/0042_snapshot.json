@@ -1,5 +1,5 @@
 {
-  "id": "f4dee80a-5150-49d5-8c48-78befc5f44bc",
+  "id": "985a2029-0e9b-4d0c-ab69-a292a5da19f9",
   "prevId": "05d88f85-4318-4745-8bc7-70859c07c7b6",
   "version": "7",
   "dialect": "postgresql",
@@ -745,6 +745,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "player_key": {
+          "name": "player_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "h3_id": {
           "name": "h3_id",
           "type": "text",
@@ -790,7 +796,15 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "first_capture_grants_player_key_unique": {
+          "name": "first_capture_grants_player_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "player_key"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

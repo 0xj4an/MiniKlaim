@@ -374,6 +374,9 @@ export const firstCaptureGrants = pgTable(
   {
     runId: uuid("run_id").primaryKey(),
     userAddress: text("user_address").notNull(),
+    // Lowest address of the player at grant time (as in hex_actions): unique,
+    // so two runs of one player finishing at once get one grant, not two.
+    playerKey: text("player_key").notNull().unique(),
     h3Id: text("h3_id").notNull(),
     // start_hex or nearest_free.
     reason: text("reason").notNull(),

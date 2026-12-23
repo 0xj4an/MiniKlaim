@@ -92,12 +92,27 @@ describe.skipIf(!url)("grantFirstCapture (B104)", () => {
   it("gives no second block near one granted in the last 7 days", async () => {
     const { grantFirstCapture } = await import("./firstCapture");
     const near = gridDisk(START, 1).find((h) => h !== START)!;
-    await client!`insert into first_capture_grants (run_id, user_address, h3_id, reason)
-      values (gen_random_uuid(), ${OTHER}, ${near}, 'start_hex')`;
+    await client!`insert into first_capture_grants (run_id, user_address, player_key, h3_id, reason)
+      values (gen_random_uuid(), ${OTHER}, ${OTHER}, ${near}, 'start_hex')`;
     expect(await grantFirstCapture(await newRun(NEW), cells())).toEqual({
       granted: false,
       reason: "hex_recent",
     });
+  });
+
+  it("gives one grant when two runs of the player finish at the same moment", async () => {
+    const { grantFirstCapture } = await import("./firstCapture");
+    // Both runs are open when the other one checks, so both pass "first run".
+    const a = await newRun(NEW);
+    const b = await newRun(LINKED);
+    await client!`update runs set ended_at = null where id in (${a.id}, ${b.id})`;
+    const [x, y] = await Promise.all([
+      grantFirstCapture(a, cells()),
+      grantFirstCapture(b, cells(gridDisk(START, 2).at(-1)!)),
+    ]);
+    expect([x, y].filter((g) => g?.granted)).toHaveLength(1);
+    const [n] = await client!`select count(*)::int as n from first_capture_grants where player_key = ${NEW}`;
+    expect(n.n).toBe(1);
   });
 
   it("does nothing for a run that captured blocks, and skips a flagged run", async () => {

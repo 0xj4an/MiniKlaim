@@ -35,7 +35,8 @@ export type SkipReason =
   | "bad_cells"
   | "tripwire"
   | "owned_no_free"
-  | "hex_recent";
+  | "hex_recent"
+  | "lost_race";
 
 /** The list as the phone sent it, cleaned; null when there is none. */
 export function parseStartCells(raw: unknown): StartCell[] | null {
