@@ -142,6 +142,18 @@ export async function weekBuilt(weekStart: string): Promise<boolean> {
   return true;
 }
 
+/**
+ * Whether this week's groups are still being built (Monday, right after
+ * 00:00Z). The same for every player, so the home page can ask it on the
+ * server and draw the "building" line on the first paint instead of a card
+ * frame that then collapses (B098 follow-up).
+ */
+export async function leagueBuildingNow(now = new Date()): Promise<boolean> {
+  const weekStart = weekStartOf(now);
+  if (weekStart < FIRST_LEAGUE_WEEK) return false;
+  return !(await weekBuilt(weekStart));
+}
+
 type Membership = {
   weekStart: string;
   key: string;
