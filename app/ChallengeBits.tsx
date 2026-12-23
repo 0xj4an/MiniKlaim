@@ -269,6 +269,11 @@ export type HexMissionData = {
   /** 0..1 */
   fraction: number;
   short: string;
+  /**
+   * The server could not say where the player stands (B101): no bar, a dash
+   * for the count. Never a 0 that reads as "nothing done".
+   */
+  unknown?: boolean;
 };
 
 /**
@@ -350,7 +355,7 @@ export function MissionRows({
                   </span>
                 )}
               </span>
-              {m.status !== "held" && (
+              {m.status !== "held" && !m.unknown && (
                 <span className="block h-1.5 overflow-hidden rounded-full bg-mk-well">
                   <span
                     className={`block h-full rounded-full ${
