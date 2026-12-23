@@ -127,12 +127,13 @@ export function RewardsSection({
       {reason === "ready" && pending && pending.count > 0 && (
         <>
           <p className="text-center text-sm text-mk-text">
-            {t("me.rewards.pending")
+            {t(
+              pending.count === 1
+                ? "me.rewards.pending.one"
+                : "me.rewards.pending",
+            )
               .replace("{amount}", formatUsdm(pending.amountWei))
-              .replace("{count}", String(pending.count))}{" "}
-            {pending.count === 1
-              ? t("me.rewards.pendingOne")
-              : t("me.rewards.pendingMany")}
+              .replace("{count}", String(pending.count))}
           </p>
           <button
             onClick={() => void onClaim()}

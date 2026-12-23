@@ -503,17 +503,23 @@ export function WeeklyChallenge({
           : m.total;
     const name =
       m.kind === "runs"
-        ? t("challenge.m.runs")
+        ? t(m.count === 1 ? "challenge.m.bestRun" : "challenge.m.runs")
             .replace("{n}", String(m.count))
             .replace("{b}", String(m.minBlocks))
         : m.kind === "bestRun"
           ? t("challenge.m.bestRun").replace("{b}", String(m.blocks))
           : m.kind === "days"
             ? m.minBlocks
-              ? t("challenge.m.daysMin")
+              ? t(
+                  m.count === 1
+                    ? "challenge.m.daysMin.one"
+                    : "challenge.m.daysMin",
+                )
                   .replace("{n}", String(m.count))
                   .replace("{b}", String(m.minBlocks))
-              : t("challenge.m.days").replace("{n}", String(m.count))
+              : t(
+                  m.count === 1 ? "challenge.m.days.one" : "challenge.m.days",
+                ).replace("{n}", String(m.count))
             : t("challenge.m.blocks").replace("{n}", String(m.total));
     return {
       // Negative: never a badge id, so the row key cannot clash with one.
@@ -733,7 +739,11 @@ export function WeeklyChallenge({
               ) : (
                 <p className="prize-pop text-sm">
                   {prevPerWinner && prevCount > 0
-                    ? t("challenge.prev.lost")
+                    ? t(
+                        prevCount === 1
+                          ? "challenge.prev.lost.one"
+                          : "challenge.prev.lost",
+                      )
                         .replace("{n}", String(prevCount))
                         .replace("{amount}", prevPerWinner)
                     : t("challenge.result.pending")}
@@ -790,7 +800,9 @@ export function WeeklyChallenge({
                   ? c.entrants === 1
                     ? "challenge.qualifiedMissions.one"
                     : "challenge.qualifiedMissions"
-                  : "challenge.qualified",
+                  : c.entrants === 1
+                    ? "challenge.qualified.one"
+                    : "challenge.qualified",
               )
                 .replace("{n}", String(c.qualified))
                 .replace("{m}", String(c.entrants))}
@@ -798,7 +810,11 @@ export function WeeklyChallenge({
           )}
           {prev && !prevMine?.entered && prevCount > 0 && prevPerWinner && (
             <p className="text-[13px] leading-snug text-mk-sub">
-              {t("challenge.prev.proof")
+              {t(
+                prevCount === 1
+                  ? "challenge.prev.proof.one"
+                  : "challenge.prev.proof",
+              )
                 .replace("{n}", String(prevCount))
                 .replace("{amount}", prevPerWinner)}
               {prevNamed.length > 0 && (
@@ -862,7 +878,11 @@ export function WeeklyChallenge({
               {c.status === "rolled"
                 ? t("challenge.result.rolled")
                 : c.result?.winners && perWinner
-                  ? t("challenge.result.done")
+                  ? t(
+                      c.result.winners.length === 1
+                        ? "challenge.result.done.one"
+                        : "challenge.result.done",
+                    )
                       .replace("{n}", String(c.result.winners.length))
                       .replace("{amount}", perWinner)
                   : t("challenge.result.pending")}

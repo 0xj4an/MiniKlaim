@@ -1,3 +1,5 @@
+import { createSlidingWindow } from "@/lib/net/slidingWindow";
+
 /**
  * Keeps navigation inside the provider's free plan.
  *
@@ -21,7 +23,9 @@ const MINUTE_MS = 60_000;
 
 let day = "";
 let spent = 0;
-const perClient = new Map<string, number[]>();
+// Keyed by client IP: swept a minute after a client's last request, so the
+// IP is not held after the limit is over (Privacy, QA on #717).
+const perClient = createSlidingWindow(MINUTE_MS, PER_CLIENT_PER_MINUTE);
 
 function today(now: number): string {
   return new Date(now).toISOString().slice(0, 10);
@@ -41,20 +45,7 @@ export function spendNavCredit(
   }
   if (spent >= DAILY_BUDGET) return "day_spent";
 
-  const recent = (perClient.get(clientKey) ?? []).filter(
-    (t) => now - t < MINUTE_MS,
-  );
-  if (recent.length >= PER_CLIENT_PER_MINUTE) {
-    perClient.set(clientKey, recent);
-    return "client_limited";
-  }
-  recent.push(now);
-  perClient.set(clientKey, recent);
-  if (perClient.size > 5000) {
-    for (const [key, times] of perClient) {
-      if (times.every((t) => now - t >= MINUTE_MS)) perClient.delete(key);
-    }
-  }
+  if (!perClient.take(clientKey, now)) return "client_limited";
 
   spent += 1;
   return "ok";
@@ -64,8 +55,13 @@ export function navCreditsLeft(now = Date.now()): number {
   return today(now) === day ? Math.max(0, DAILY_BUDGET - spent) : DAILY_BUDGET;
 }
 
+/** Client keys held in memory (for tests). */
+export function navClientKeys(): number {
+  return perClient.size();
+}
+
 export function resetNavBudget(): void {
   day = "";
   spent = 0;
-  perClient.clear();
+  perClient.reset();
 }
