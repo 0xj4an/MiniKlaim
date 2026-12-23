@@ -1,7 +1,7 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { lossNoticeSeen } from "@/lib/db/schema";
+import { lossNoticeSeen, users } from "@/lib/db/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,9 @@ export const dynamic = "force-dynamic";
  * mark only moves forward and never past now.
  *
  * Unsigned, like the read: the worst a stranger can do is mark a player's
- * news as seen early, which hides one card and nothing else.
+ * news as seen early, which hides one card and nothing else. Only wallets
+ * that already have a users row get a mark, so random addresses cannot
+ * fill the table; any other address gets the same 204 and nothing is kept.
  */
 export async function POST(
   request: Request,
@@ -29,6 +31,12 @@ export async function POST(
       ? Math.min(body.at, now)
       : now,
   );
+  const [known] = await db
+    .select({ address: users.address })
+    .from(users)
+    .where(eq(users.address, lower))
+    .limit(1);
+  if (!known) return new NextResponse(null, { status: 204 });
   await db
     .insert(lossNoticeSeen)
     .values({ address: lower, seenAt: at })
