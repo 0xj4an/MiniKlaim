@@ -35,7 +35,7 @@ export function PendingClaimPrompt({
   address: Address | null;
   enabled: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { pending, refresh } = usePendingClaim(address, enabled);
   const { claim } = useClaimRun(address, enabled);
   const [state, setState] = useState<"idle" | "pending" | "error">("idle");
@@ -229,9 +229,14 @@ export function PendingClaimPrompt({
         </p>
         {pending.length > 1 && (
           <p className="mt-1 text-center text-xs font-medium text-mk-orange-text">
-            {t("pendingClaim.total")
-              .replace("{runs}", String(pending.length))
-              .replace("{blocks}", String(totalBlocks))}
+            {[
+              t("pendingClaim.runs").replace("{n}", String(pending.length)),
+              t(
+                totalBlocks === 1
+                  ? "pendingClaim.waiting.one"
+                  : "pendingClaim.waiting",
+              ).replace("{n}", String(totalBlocks)),
+            ].join(locale === "es" ? ", " : " · ")}
           </p>
         )}
         <div className="mt-4 flex justify-center gap-8 text-center">
@@ -239,7 +244,7 @@ export function PendingClaimPrompt({
             <div className="mk-num text-2xl text-mk-text">
               {next.pendingHexes ?? next.hexesClaimed}
             </div>
-            <div className="text-[12px] tracking-wide text-mk-sub uppercase">
+            <div className="text-[12px] text-mk-sub">
               {t("pendingClaim.blocks")}
             </div>
           </div>
@@ -248,7 +253,7 @@ export function PendingClaimPrompt({
               <MoveModeIcon mode={runMoveMode(next)} />
               {distLabel}
             </div>
-            <div className="text-[12px] tracking-wide text-mk-sub uppercase">
+            <div className="text-[12px] text-mk-sub">
               {t("pendingClaim.distance")}
             </div>
           </div>

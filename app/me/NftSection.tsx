@@ -23,7 +23,7 @@ function priceOf(status: TokenStatus, count: number): number | null {
 }
 
 /**
- * "Mint 586 blocks as NFTs · about $0.31". The price is appended rather than
+ * "Make 586 blocks NFTs · ~$0.31". The price is appended rather than
  * baked into the string so a failed quote simply leaves the old wording,
  * instead of a button that says "about $null".
  */
@@ -156,7 +156,11 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
               >
                 {state === "sending"
                   ? t("me.nfts.minting")
-                  : t("me.nfts.mintFree").replace(
+                  : t(
+                      freeToday === 1
+                        ? "me.nfts.mintFree.one"
+                        : "me.nfts.mintFree",
+                    ).replace(
                       "{count}",
                       groupNumber(freeToday, locale),
                     )}
@@ -177,7 +181,11 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                   : state === "confirming"
                     ? t("me.nfts.confirming")
                     : label(
-                        t("me.nfts.mint"),
+                        t(
+                          status.nextBatch === 1
+                            ? "me.nfts.mint.one"
+                            : "me.nfts.mint",
+                        ),
                         status.nextBatch,
                         priceOf(status, status.nextBatch),
                         locale,
@@ -228,7 +236,10 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
 
       {state === "done" && lastMinted > 0 && (
         <p className="text-center text-xs text-mk-guard-text">
-          {t("me.nfts.done").replace("{count}", groupNumber(lastMinted, locale))}
+          {t(lastMinted === 1 ? "me.nfts.done.one" : "me.nfts.done").replace(
+            "{count}",
+            groupNumber(lastMinted, locale),
+          )}
         </p>
       )}
       {/* Said in both cases. With free mints left the button above quietly

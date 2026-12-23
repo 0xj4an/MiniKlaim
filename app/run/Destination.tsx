@@ -481,7 +481,7 @@ export function Destination({
             {t("run.nav.arrived")}: {phase.place.title}
           </p>
           <CloseButton
-            label={t("campaign.close")}
+            label={t("challenge.close")}
             onClick={() => setPhase({ kind: "idle" })}
           />
         </div>
@@ -511,7 +511,7 @@ export function Destination({
                 </p>
               </div>
               <CloseButton
-                label={t("campaign.close")}
+                label={t("challenge.close")}
                 onClick={() => setPhase({ kind: "idle" })}
               />
             </div>
@@ -608,7 +608,7 @@ export function Destination({
           {/* Tapping the map behind the sheet closes it. */}
           <button
             type="button"
-            aria-label={t("campaign.close")}
+            aria-label={t("challenge.close")}
             className="flex-1"
             onClick={() => setPhase({ kind: "idle" })}
           />
