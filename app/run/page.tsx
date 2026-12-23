@@ -245,7 +245,7 @@ function writeClaimQueue(runId: string, items: QueuedHex[]) {
 }
 
 export default function RunPage() {
-  const { address, isConnected, isWrongChain } = useWallet();
+  const { address, isConnected, isConnecting, isWrongChain } = useWallet();
   const { user, status: userStatus } = useUser(isConnected ? address : null);
   const { t } = useLocale();
 
@@ -3129,6 +3129,7 @@ export default function RunPage() {
         onModeChange={pickMode}
         startSpot={spot}
         firstRun={firstRun}
+        walletPending={isConnecting || (isConnected && isActiveLoading)}
       />
       {isActive && <CaptureBursts bursts={bursts} />}
       {!isActive && !gpsExplain && !lastFinishedRun && (
