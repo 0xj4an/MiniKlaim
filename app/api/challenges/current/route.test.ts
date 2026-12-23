@@ -3,12 +3,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 // B084: the challenge card's read answers within its budget when a part of it
 // (badge stats, onchain holdings) or the whole of it is slow.
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const slow = { challenge: 0, stats: 0, held: 0 };
+const slow = { challenge: 0, stats: 0, held: 0, linked: 0 };
+let challengeReads = 0;
 const A = "0x00000000000000000000000000000000000b0841";
 
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/challenges/server", () => ({
   currentChallenge: async () => {
+    challengeReads++;
     await sleep(slow.challenge);
     return {
       id: "w52",
@@ -58,25 +60,36 @@ vi.mock("@/lib/onchain/badges", () => ({
   },
 }));
 vi.mock("@/lib/ownerNames", () => ({ ownerNameMap: async () => new Map() }));
-vi.mock("@/lib/players", () => ({ addressesForPlayer: async (a: string) => [a] }));
+vi.mock("@/lib/players", () => ({
+  addressesForPlayer: async (a: string) => {
+    await sleep(slow.linked);
+    return [a];
+  },
+}));
 
 let GET: (request: Request) => Promise<Response>;
+let clearPublicPart: () => void;
 const ask = () => GET(new Request(`http://test/api/challenges/current?address=${A}`));
 
 describe("GET /api/challenges/current, deadlines", () => {
   beforeAll(async () => {
     process.env.CHALLENGE_ROUTE_BUDGET_MS = "400";
     process.env.CHALLENGE_PART_BUDGET_MS = "100";
-    ({ GET } = await import("./route"));
+    process.env.CHALLENGE_PLAYER_BUDGET_MS = "250";
+    ({ GET, clearPublicPart } = await import("./route"));
   });
   afterAll(() => {
     delete process.env.CHALLENGE_ROUTE_BUDGET_MS;
     delete process.env.CHALLENGE_PART_BUDGET_MS;
+    delete process.env.CHALLENGE_PLAYER_BUDGET_MS;
   });
   beforeEach(() => {
     slow.challenge = 0;
     slow.stats = 0;
     slow.held = 0;
+    slow.linked = 0;
+    challengeReads = 0;
+    clearPublicPart();
   });
 
   it("answers the player's standing when every part is in time", async () => {
@@ -109,5 +122,24 @@ describe("GET /api/challenges/current, deadlines", () => {
     expect(res.status).toBe(503);
     expect(res.headers.get("Retry-After")).toBe("5");
     expect(await res.json()).toEqual({ challenge: null });
+  });
+
+  it("answers the challenge with player null when the player half is past its budget", async () => {
+    slow.linked = 2_000;
+    const t = Date.now();
+    const res = await ask();
+    expect(Date.now() - t).toBeLessThan(400);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.challenge.id).toBe("w52");
+    expect(body.player).toBeNull();
+  });
+
+  it("reads the public half once for players arriving together", async () => {
+    const [a, b, c] = await Promise.all([ask(), ask(), ask()]);
+    expect([a.status, b.status, c.status]).toEqual([200, 200, 200]);
+    expect(challengeReads).toBe(1);
+    await ask();
+    expect(challengeReads).toBe(1);
   });
 });
