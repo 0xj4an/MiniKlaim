@@ -17,7 +17,7 @@ vi.mock("@/lib/stats/limit", () => ({
 vi.mock("@/lib/leaderboardRanking", () => ({ getRanking: vi.fn(), rankForCount: () => null }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 
-const { userStats, clearUserStats } = await import("./userStats");
+const { userStats, clearUserStats, forgetUserStats } = await import("./userStats");
 const A = "0xAbC0000000000000000000000000000000000001";
 
 describe("userStats cache (B090b)", () => {
@@ -44,5 +44,15 @@ describe("userStats cache (B090b)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("builds again right after forgetUserStats, for that wallet only", async () => {
+    const other = "0x00000000000000000000000000000000000000b2";
+    await userStats(A);
+    await userStats(other);
+    forgetUserStats(A);
+    await userStats(A);
+    await userStats(other);
+    expect(builds).toBe(3);
   });
 });
