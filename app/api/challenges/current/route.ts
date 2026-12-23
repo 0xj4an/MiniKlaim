@@ -34,6 +34,7 @@ import { onchainBadgeIdsHeldOrThrow } from "@/lib/onchain/badges";
 import { ownerNameMap } from "@/lib/ownerNames";
 import { addressesForPlayer } from "@/lib/players";
 import { displayBadgeStats } from "@/lib/onchain/displayBadgeStats";
+import { publicCardCache } from "@/lib/challenges/publicCard";
 import { createSharedCache } from "@/lib/sharedCache";
 
 type Result = { winners?: string[]; perWinner?: string } | null;
@@ -168,10 +169,14 @@ export function publicStaleUsable(
   return pub.c.closesAt.getTime() > now;
 }
 
-const publicShared = createSharedCache<PublicPart | null>(PUBLIC_TTL_MS, {
-  serveStaleWhileRevalidating: true,
-  canServeStale: (pub, ageMs) => publicStaleUsable(pub, ageMs),
-});
+// A recorded entry drops it (forgetPublicCard in recordEntry), so the pot
+// and the count move at once in this container.
+const publicShared = publicCardCache(() =>
+  createSharedCache<PublicPart | null>(PUBLIC_TTL_MS, {
+    serveStaleWhileRevalidating: true,
+    canServeStale: (pub, ageMs) => publicStaleUsable(pub, ageMs),
+  }),
+);
 
 /** Tests only. */
 export function clearPublicPart(): void {

@@ -9,6 +9,7 @@ import { dropsPublicClient } from "@/lib/drops/claim";
 import { dropsAddress } from "@/lib/drops/config";
 import { createLogger } from "@/lib/logger";
 import { challengeWalletAddress, signerAddresses } from "@/lib/onchain/signer";
+import { forgetPublicCard } from "@/lib/challenges/publicCard";
 
 const log = createLogger("challenges");
 
@@ -286,6 +287,9 @@ export async function recordEntry(
     .returning({ id: challengeEntries.id });
   if (rows.length === 0) return "duplicate";
   log.warn("challenge entry", { challengeId: c.id, player: e.player, txHash });
+  // The card's shared half holds the pot and the count: rebuild it on the
+  // next read here instead of up to its TTL plus a stale copy later.
+  forgetPublicCard();
   return "entered";
 }
 
