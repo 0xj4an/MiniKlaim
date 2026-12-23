@@ -1,16 +1,20 @@
 import { and, eq, gt, inArray, notInArray, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { hexLosses, users } from "@/lib/db/schema";
+import { hexLosses, lossNoticeSeen, users } from "@/lib/db/schema";
 import { addressesForPlayer } from "@/lib/players";
 
 export const dynamic = "force-dynamic";
 
 const DAY_MS = 86_400_000;
-/** Looked back when the caller does not say since when. */
-const DEFAULT_WINDOW_MS = 3 * DAY_MS;
 /** Rows are pruned after two weeks, so asking further back finds nothing. */
 const MAX_WINDOW_MS = 14 * DAY_MS;
+/**
+ * Looked back when neither this phone nor any of the player's wallets has a
+ * mark: everything still kept, so a player back after a week away, or on a
+ * new phone, hears about every block they lost (B094; was 3 days).
+ */
+const DEFAULT_WINDOW_MS = MAX_WINDOW_MS;
 const MAX_ACTORS = 5;
 
 /**
@@ -18,7 +22,9 @@ const MAX_ACTORS = 5;
  * blocks taken, blocks knocked down a level, and who did it. Both counts
  * are distinct blocks.
  *
- * `since` is epoch milliseconds, the last time the player saw this notice.
+ * `since` is epoch milliseconds, the last time this phone saw this notice.
+ * The server also keeps when each wallet last saw it (POST ./seen), and the
+ * later of the two wins.
  * Every wallet linked to the player counts as theirs, and what one of their
  * own wallets did to another is not a loss.
  */
@@ -34,13 +40,23 @@ export async function GET(
 
   const now = Date.now();
   const asked = Number(new URL(request.url).searchParams.get("since"));
+  const mine = await addressesForPlayer(lower);
+  // The phone's own mark and the latest mark of any of the player's wallets
+  // (B094): news seen on one phone or wallet is not told again on another.
+  const [mark] = await db
+    .select({ at: sql<Date | null>`max(${lossNoticeSeen.seenAt})` })
+    .from(lossNoticeSeen)
+    .where(inArray(lossNoticeSeen.address, mine));
+  const seenMs = Math.max(
+    Number.isFinite(asked) && asked > 0 ? asked : 0,
+    mark?.at ? new Date(mark.at).getTime() : 0,
+  );
   const since = new Date(
-    Number.isFinite(asked) && asked > 0
-      ? Math.min(now, Math.max(asked, now - MAX_WINDOW_MS))
+    seenMs > 0
+      ? Math.min(now, Math.max(seenMs, now - MAX_WINDOW_MS))
       : now - DEFAULT_WINDOW_MS,
   );
 
-  const mine = await addressesForPlayer(lower);
   const inWindow = and(
     inArray(hexLosses.victim, mine),
     notInArray(hexLosses.actor, mine),
