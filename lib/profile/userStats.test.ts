@@ -1,0 +1,48 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// The cache only: the build is checked against a database in userStats.db.test.ts.
+let builds = 0;
+vi.mock("@/lib/players", () => ({
+  addressesForPlayer: vi.fn(async (a: string) => {
+    builds++;
+    return [a];
+  }),
+}));
+vi.mock("@/lib/stats/limit", () => ({
+  STATS_PARALLEL: 4,
+  inBatches: vi.fn(async () => [[], { totalRuns: builds, bestRunHexes: 0, bestRunDistance: 0, lifetimeDistance: 0 },
+    { groupOf: new Map() }, { days: [], timeZone: "UTC" }, 0, [], 0, { hexes: 0, distance: 0 }, 0, 0,
+    { countedRecruits: 0, crewBlocks: 0, crewMember: 0 }, null]),
+}));
+vi.mock("@/lib/leaderboardRanking", () => ({ getRanking: vi.fn(), rankForCount: () => null }));
+vi.mock("@/lib/db", () => ({ db: {} }));
+
+const { userStats, clearUserStats } = await import("./userStats");
+const A = "0xAbC0000000000000000000000000000000000001";
+
+describe("userStats cache (B090b)", () => {
+  beforeEach(() => {
+    builds = 0;
+    clearUserStats();
+  });
+
+  it("builds once for callers together and within the minute, whatever the case", async () => {
+    const [one, two] = await Promise.all([userStats(A), userStats(A.toLowerCase())]);
+    expect(one).toBe(two);
+    await userStats(A);
+    expect(builds).toBe(1);
+    expect(one.totalRuns).toBe(1);
+  });
+
+  it("builds again after a minute", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      await userStats(A);
+      vi.setSystemTime(Date.now() + 60_000);
+      await userStats(A);
+      expect(builds).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

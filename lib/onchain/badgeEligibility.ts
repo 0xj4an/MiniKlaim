@@ -1,5 +1,5 @@
 import { cellToParent } from "h3-js";
-import { and, count, desc, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, gte, inArray, isNotNull } from "drizzle-orm";
 import type { Address } from "viem";
 import { db } from "@/lib/db";
 import { hexes, runs, users } from "@/lib/db/schema";
@@ -16,7 +16,9 @@ import {
   eligibleFromStats,
   REGULAR_RUN_HEXES,
 } from "@/lib/onchain/badgeRules";
-import { getPlayerStreaks } from "@/lib/runs/streak";
+import { streakDays, streaksFrom } from "@/lib/runs/streak";
+import { inBatches, STATS_PARALLEL } from "@/lib/stats/limit";
+import { runsSummaryOf } from "@/lib/stats/runsSummary";
 import { isValidTimeZone, localDay } from "@/lib/runs/streakMath";
 
 export { badgeProgress, BADGE_RULES, eligibleFromStats } from "@/lib/onchain/badgeRules";
@@ -106,13 +108,13 @@ export async function computeBadgeStats(
   const lower = player.toLowerCase();
 
   linked ??= await addressesForPlayer(lower);
+  const wallets = linked;
 
+  // At most STATS_PARALLEL queries in flight for one build (B090c): started
+  // all at once they took most of the pool of 10 for one player.
   const [
     ownedHexes,
-    runCountRow,
-    bestRunRow,
-    bestDistRow,
-    lifetimeRow,
+    runTotals,
     conquests,
     countryRows,
     streaks,
@@ -122,53 +124,35 @@ export async function computeBadgeStats(
     podiums,
     freeWeeks,
     crew,
-  ] = await Promise.all([
-    db
-      .select({ h3Id: hexes.h3Id })
-      .from(hexes)
-      .where(inArray(hexes.ownerAddress, linked)),
-    db
-      .select({ c: count() })
-      .from(runs)
-      .where(inArray(runs.userAddress, linked)),
-    db
-      .select({ hexesClaimed: runs.hexesClaimed })
-      .from(runs)
-      .where(inArray(runs.userAddress, linked))
-      .orderBy(desc(runs.hexesClaimed))
-      .limit(1),
-    db
-      .select({ distanceMeters: runs.distanceMeters })
-      .from(runs)
-      .where(inArray(runs.userAddress, linked))
-      .orderBy(desc(runs.distanceMeters))
-      .limit(1),
-    db
-      .select({ total: sql<number>`coalesce(sum(${runs.distanceMeters}), 0)` })
-      .from(runs)
-      .where(inArray(runs.userAddress, linked)),
-    conquestsOf(linked),
-    db
-      .selectDistinct({ country: hexes.country })
-      .from(hexes)
-      .where(
-        and(inArray(hexes.ownerAddress, linked), isNotNull(hexes.country)),
-      ),
-    getPlayerStreaks(lower),
-    bestWeekBigRunDaysOf(linked),
-    bestCheckedRunsOf(linked),
-    companionCaptures(linked),
-    leaguePodiums(lower),
-    freeWeeksOf(db, linked, true),
-    crewStatsFor(lower),
-  ]);
+  ] = await inBatches(STATS_PARALLEL, [
+    () =>
+      db
+        .select({ h3Id: hexes.h3Id })
+        .from(hexes)
+        .where(inArray(hexes.ownerAddress, wallets)),
+    () => runsSummaryOf(wallets),
+    () => conquestsOf(wallets),
+    () =>
+      db
+        .selectDistinct({ country: hexes.country })
+        .from(hexes)
+        .where(and(inArray(hexes.ownerAddress, wallets), isNotNull(hexes.country))),
+    // The wallets are already known: no second addressesForPlayer.
+    async () => streaksFrom(await streakDays(wallets)),
+    () => bestWeekBigRunDaysOf(wallets),
+    () => bestCheckedRunsOf(wallets),
+    () => companionCaptures(wallets),
+    () => leaguePodiums(lower),
+    () => freeWeeksOf(db, wallets, true),
+    () => crewStatsFor(lower),
+  ] as const);
 
   const stats: BadgeStats = {
-    totalRuns: runCountRow[0]?.c ?? 0,
+    totalRuns: runTotals.totalRuns,
     hexesOwned: ownedHexes.length,
-    bestRunHexes: bestRunRow[0]?.hexesClaimed ?? 0,
-    bestRunDistance: bestDistRow[0]?.distanceMeters ?? 0,
-    lifetimeDistance: Number(lifetimeRow[0]?.total ?? 0),
+    bestRunHexes: runTotals.bestRunHexes,
+    bestRunDistance: runTotals.bestRunDistance,
+    lifetimeDistance: runTotals.lifetimeDistance,
     cityCount: new Set(
       ownedHexes.map((h) => cellToParent(h.h3Id, CITY_RESOLUTION)),
     ).size,

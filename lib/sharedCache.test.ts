@@ -56,4 +56,18 @@ describe("createSharedCache", () => {
     expect(await cache.get("k", load)).toBe("ok");
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  it("drops expired entries now and then, so per-player keys do not pile up", async () => {
+    vi.useFakeTimers();
+    try {
+      const cache = createSharedCache<number>(1_000);
+      for (let i = 0; i < 200; i++) await cache.get(`old${i}`, async () => i);
+      vi.advanceTimersByTime(1_000);
+      for (let i = 0; i < 56; i++) await cache.get(`new${i}`, async () => i);
+      // The 256th entry swept the 200 expired ones.
+      expect(cache.size()).toBe(56);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

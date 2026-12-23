@@ -553,6 +553,8 @@ export const dictionaries = {
       "Faster than the mode you picked. Blocks at this speed do not count. Finish and start a new run with the right mode.",
     "run.claimRefused":
       "This phone can't save blocks for this run any more. End the run and start a new one.",
+    "run.lateClosed":
+      "This run closed before your last blocks were sent, so they did not count. End it and start a new one.",
     "run.summary.nothingNew":
       "No new blocks this run, so there is nothing to claim.",
     "run.summary.empty.gps":
@@ -1706,6 +1708,8 @@ export const dictionaries = {
       "Vas más rápido que el modo que elegiste. A esta velocidad las cuadras no cuentan. Termina y empieza otra ruta con el modo correcto.",
     "run.claimRefused":
       "Este teléfono ya no puede guardar cuadras en esta ruta. Termínala y empieza una nueva.",
+    "run.lateClosed":
+      "Esta ruta se cerró antes de enviar tus últimas cuadras, así que no contaron. Termínala y empieza una nueva.",
     "run.summary.nothingNew":
       "No hubo cuadras nuevas en esta ruta, así que no hay nada que reclamar.",
     "run.summary.empty.gps":
