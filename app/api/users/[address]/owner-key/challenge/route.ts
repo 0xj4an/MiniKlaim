@@ -1,18 +1,10 @@
 import { NextResponse } from "next/server";
+import { clientIp } from "@/lib/net/clientIp";
 import { parseChainKey } from "@/lib/onchain/chains";
 import { createRekeyChallenge } from "@/lib/ownerKeyRekey";
 import { isSecretHash } from "@/lib/ownerKeyRekeyRules";
 
 export const dynamic = "force-dynamic";
-
-function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return (
-    forwarded?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
-}
 
 /**
  * Start re-keying a wallet from this phone (B063). Body: { secretHash }, the

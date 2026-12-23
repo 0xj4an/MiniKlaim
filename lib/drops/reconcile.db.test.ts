@@ -80,6 +80,28 @@ describe.skipIf(!db)("reconcilePendingClaims (database, B031)", () => {
     expect(d.status).toBe("found");
   });
 
+  it("looks at a fresh claim before old ones the chain may have dropped", async () => {
+    // A, B, C were sent on T0, over a week ago. D is sent now.
+    const D = "0x00000000000000000000000000000000000000e4";
+    await db!.insert(dropFinds).values({
+      dropId: DROP,
+      player: D,
+      runId: RUN(4),
+      firstNearAt: T0,
+      lastNearAt: T0,
+      review: "ok",
+      foundAt: T0,
+      claimRequestedAt: new Date(),
+      nonce: "4",
+      claimTx: TX_OK,
+    });
+    // One player per pass: D, the fresh one, goes first.
+    expect(await reconcilePendingClaims(db!, chain, 1)).toBe(1);
+    const byPlayer = Object.fromEntries((await rows()).map((r) => [r.player, r]));
+    expect(byPlayer[D].claimedAt).not.toBeNull();
+    expect(byPlayer[A].claimedAt).toBeNull();
+  });
+
   it("closes the drop once every slot is paid, and then has nothing to do", async () => {
     await db!.update(dropFinds).set({ claimTx: TX_OK }).where(inArray(dropFinds.player, [B]));
     await reconcilePendingClaims(db!, chain);

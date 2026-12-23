@@ -25,9 +25,17 @@ async function runOnce(): Promise<void> {
       // method of another object (QA on #529).
       fetchImpl: (input, init) => fetch(input, init),
       now: Date.now,
-      onDropped: (runId, reason, count) => {
-        log.warn("queue dropped", { runId, reason, count });
-        track("run_queue_dropped", { reason, count, runAgeMin: null });
+      onDropped: (runId, reason, count, info) => {
+        log.warn("queue dropped", { runId, reason, count, ...info });
+        track("run_queue_dropped", {
+          reason,
+          count,
+          runAgeMin: info.ageMin,
+          runId,
+          source: "sweep",
+          serverClosed: info.serverClosed,
+          lateReason: info.lateReason,
+        });
       },
       onAccepted: (runId, count) => {
         log.info("late queue accepted", { runId, count });

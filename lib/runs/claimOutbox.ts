@@ -317,6 +317,25 @@ export function queueStorageKey(runId: string): string {
 }
 
 /**
+ * Set by the run page when the server answers 409 mid-run: the server
+ * closed this run (an auto-close of an idle run, or a finish on another
+ * device) and the queue was left to the sweep. The sweep reports it with a
+ * drop and removes it with the queue (B091).
+ */
+export function serverClosedKey(runId: string): string {
+  return `miniklaim.runServerClosed.${runId}`;
+}
+
+/** Minutes since the oldest stamped block in a queue; null if none is stamped. */
+export function queueAgeMin(items: readonly QueuedHex[], now: number): number | null {
+  let oldest: number | null = null;
+  for (const item of items) {
+    if (typeof item.at === "number" && (oldest === null || item.at < oldest)) oldest = item.at;
+  }
+  return oldest === null ? null : Math.max(0, Math.round((now - oldest) / 60_000));
+}
+
+/**
  * Hexes to store for one GPS fix.
  * A fresh pair of fixes keeps the cells between them, because those pings
  * are a few seconds apart and the player did cross them.

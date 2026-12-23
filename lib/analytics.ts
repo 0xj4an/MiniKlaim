@@ -62,7 +62,8 @@ type EventMap = {
       | "rejected"
       | "pending"
       | "threw"
-      | "precheck";
+      | "precheck"
+      | "rate_limited";
     status?: number;
     /**
      * The wallet's own words and JSON-RPC code, on the stages where the wallet
@@ -102,10 +103,13 @@ type EventMap = {
     under_review?: boolean;
     invited?: number;
   };
-  /** Invite (copy link) or Post on X, and where it was tapped. */
+  /**
+   * Invite (share sheet, else copy) or Post on X, and where it was tapped.
+   * action "copy" is the old copy-only Invite, before B016-share.
+   */
   crew_invite_tapped: {
     surface: "me" | "run_summary" | "challenge_win";
-    action: "copy" | "x";
+    action: "invite" | "copy" | "x";
     method: "copied" | "intent" | "sheet" | "none";
   };
   /** The public Top crews board on /stats was drawn. */
@@ -290,6 +294,8 @@ type EventMap = {
     signatures: number;
     /** The smaller batch offered after the wallet could not pay the full one. */
     smaller?: number;
+    /** Free NFTs offered when the tap went to the relayer-paid mint (B064). */
+    free?: number;
   };
   run_summary_nft_skipped: { pending: number };
   streak_shown: { streak: number; counted: boolean };
@@ -331,13 +337,23 @@ type EventMap = {
   /**
    * Queued blocks thrown away for good: the server said too late (410), this
    * phone cannot prove it played the run (403, or no token stored), or the
-   * run ended and late blocks are not taken (409). runAgeMin is null when
-   * the start time is unknown (the sweep).
+   * run ended and late blocks are not taken (409).
+   *
+   * B091: `source` says who dropped it. On the run page runAgeMin is minutes
+   * since the run started; from the sweep it is minutes since the oldest
+   * queued block (null for old queues without stamps), which splits stale
+   * queues cleared days later from fresh loss. `serverClosed` is true when
+   * the run page had seen the server close the run (409, such as an
+   * auto-close) before the queue went; `lateReason` is the 410's reason.
    */
   run_queue_dropped: {
     reason: "late_window_closed" | "forbidden" | "ended" | "no_token";
     count: number;
     runAgeMin: number | null;
+    runId?: string;
+    source?: "run" | "sweep";
+    serverClosed?: boolean;
+    lateReason?: string | null;
   };
   /** A claim got 409 mid-run: the run page stops and leaves the queue to the sweep. */
   run_queue_handed_over: { count: number; runAgeMin: number | null };

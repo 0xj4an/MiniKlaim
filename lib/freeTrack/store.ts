@@ -110,7 +110,7 @@ export async function completersOf(
   return out;
 }
 
-/** Write the week and its completers in one go. Reviewed later (Wednesday). */
+/** Write the week and its completers in one go. Reviewed later (Monday). */
 export async function writeWeek(db: Db, challengeId: string, completers: Completer[]): Promise<void> {
   await db.transaction(async (tx) => {
     await tx
