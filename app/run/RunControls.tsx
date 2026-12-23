@@ -11,7 +11,11 @@ import type { CaptureStatus } from "@/lib/runs/captureStatus";
 import { screenTipShowing } from "@/lib/runs/longRun";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
-import { startBlockedReason } from "@/lib/runs/startBlocked";
+import {
+  type StartLabel,
+  startBlockedReason,
+  startLabel,
+} from "@/lib/runs/startBlocked";
 import { ElapsedBanner } from "./ElapsedBanner";
 import { GpsWaitSheet } from "./GpsWaitSheet";
 import type { GeoStatus } from "./GeoStatusBanner";
@@ -42,7 +46,13 @@ export function RunControls({
   onModeChange,
   startSpot = null,
   firstRun = false,
+  walletPending = false,
 }: {
+  /**
+   * The wallet or its active-run check has not answered yet: Start says it is
+   * connecting, and a tap is not counted as "no wallet" (B099).
+   */
+  walletPending?: boolean;
   /**
    * No run yet on this wallet: tags run_mode_picked, and Start without an
    * accurate fix opens the coach first.
@@ -93,16 +103,21 @@ export function RunControls({
     holdForFix: false,
   });
   const blockedRef = useRef(blocked);
+  const walletPendingRef = useRef(walletPending);
   const startedRef = useRef(isActive);
   const reportedRef = useRef(false);
   const openedAtRef = useRef(0);
   useEffect(() => {
     blockedRef.current = blocked;
+    walletPendingRef.current = walletPending;
     if (isActive) startedRef.current = true;
-  }, [blocked, isActive]);
+  }, [blocked, walletPending, isActive]);
   const reportBlocked = useCallback((via: "tap" | "leave") => {
     const reason = blockedRef.current;
     if (reportedRef.current || startedRef.current || !reason) return;
+    // Before the wallet has answered, "no wallet" is only "not yet": it fired
+    // on every first mount (#514 review). Wait until it is known.
+    if (reason === "no_wallet" && walletPendingRef.current) return;
     reportedRef.current = true;
     track("start_blocked_reason", {
       reason,
@@ -121,6 +136,34 @@ export function RunControls({
   }, [reportBlocked]);
 
   const [waitOpen, setWaitOpen] = useState(false);
+  // A tap on Start before a move mode is picked shakes the picker once, so
+  // the button's "Pick how you move" points somewhere (B099: no_mode held 22
+  // players at Start).
+  const [nudge, setNudge] = useState(0);
+  const geo: "granted" | "pending" | "off" =
+    geoStatus === "granted"
+      ? "granted"
+      : geoStatus === "denied" ||
+          geoStatus === "unavailable" ||
+          geoStatus === "timeout"
+        ? "off"
+        : "pending";
+  const label: StartLabel = startLabel({
+    canStart,
+    walletPending,
+    isBusy,
+    geo,
+    hasMode: !!mode,
+  });
+  const LABEL_KEY = {
+    connecting: "run.start.connecting",
+    signIn: "run.start.signIn",
+    starting: "run.start.starting",
+    noLocation: "run.start.noLocation",
+    pickMode: "run.mode.pick",
+    findingLocation: "run.start.findingLocation",
+    start: "run.start.button",
+  } as const;
   const start = useCallback(() => {
     startedRef.current = true;
     onStart();
@@ -180,9 +223,10 @@ export function RunControls({
                   )}
                 </div>
                 <div
+                  key={nudge}
                   role="radiogroup"
                   aria-label={t("run.mode.ask")}
-                  className="mt-3 grid grid-cols-5 gap-1.5"
+                  className={`mt-3 grid grid-cols-5 gap-1.5 ${nudge > 0 && !mode ? "mode-nudge" : ""}`}
                 >
                   {MOVE_MODES.map((m) => {
                     const label = t(moveModeLabelKey(m));
@@ -248,7 +292,12 @@ export function RunControls({
             )}
             {/* A disabled button gets no click, so the tap is caught here:
                 the button lets pointer events through while disabled. */}
-            <div onClick={() => reportBlocked("tap")}>
+            <div
+              onClick={() => {
+                reportBlocked("tap");
+                if (canStart && !mode) setNudge((n) => n + 1);
+              }}
+            >
               <button
                 onClick={() => {
                   // Started without an accurate fix, a run captures nothing
@@ -261,17 +310,8 @@ export function RunControls({
                 }}
                 disabled={!canStart || !locationReady || isBusy || !mode}
                 className="mk-btn mt-3 w-full px-4 disabled:pointer-events-none"
-                aria-label={
-                  !canStart ? t("run.start.signIn") : t("run.start.button")
-                }
               >
-                {!canStart
-                  ? t("run.start.signIn")
-                  : isBusy
-                    ? t("run.start.starting")
-                    : !mode
-                      ? t("run.mode.pick")
-                      : t("run.start.button")}
+                {t(LABEL_KEY[label])}
               </button>
             </div>
           </div>

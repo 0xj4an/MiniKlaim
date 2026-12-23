@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { linkErrorKey } from "@/lib/wallet/linkRedeemStatus";
 import { track } from "@/lib/analytics";
 import { useLocale } from "@/lib/i18n";
 import { createLogger } from "@/lib/logger";
@@ -182,17 +183,7 @@ export function LinkWallet({
           )}
           {state === "error" && (
             <p className="text-mk-danger text-xs">
-              {t(
-                error === "busy"
-                  ? "me.link.errorBusy"
-                  : error === "same"
-                    ? "me.link.errorSame"
-                    : error === "cancelled"
-                      ? "me.link.errorCancelled"
-                      : error === "wallet"
-                        ? "me.link.errorWallet"
-                        : "me.link.error",
-              )}
+              {t(linkErrorKey(error))}
             </p>
           )}
         </div>

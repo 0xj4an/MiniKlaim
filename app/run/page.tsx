@@ -245,7 +245,7 @@ function writeClaimQueue(runId: string, items: QueuedHex[]) {
 }
 
 export default function RunPage() {
-  const { address, isConnected, isWrongChain } = useWallet();
+  const { address, isConnected, isConnecting, isWrongChain } = useWallet();
   const { user, status: userStatus } = useUser(isConnected ? address : null);
   const { t } = useLocale();
 
@@ -580,7 +580,14 @@ export default function RunPage() {
     captureState: string;
     moveMode: MoveMode | null;
     firstCapture: boolean;
+    firstRun: boolean;
   } | null>(null);
+  // Whether the run on screen is the player's first, fixed at its start
+  // from firstRunRef. The profile is read once per page, so a second run
+  // here must not count as first again. The start cells (B104) and the
+  // first-run summary (B093) both read this one.
+  const ranHereRef = useRef(false);
+  const runIsFirstRef = useRef(false);
   // Gate any wallet-dependent UI so SSR and first-client-render emit the
   // same tree. Without this the wallet badge appears on SSR (cookie state)
   // but not on the first client render, shifting siblings and forcing
@@ -1694,6 +1701,8 @@ export default function RunPage() {
         },
       );
       setRunId(data.id);
+      runIsFirstRef.current = firstRunRef.current && !ranHereRef.current;
+      ranHereRef.current = true;
       runH3Ref.current = new Set();
       reinforcedH3Ref.current = new Set();
       attackedLeftRef.current = new Map();
@@ -1766,7 +1775,7 @@ export default function RunPage() {
       // B104: a first run that captured nothing sends the blocks its fixes
       // fell in, so the server can grant the start block.
       const startCells =
-        firstRunRef.current && runH3Ref.current.size === 0
+        runIsFirstRef.current && runH3Ref.current.size === 0
           ? pickStartCells(startCellsRef.current)
           : [];
       const res = await fetch(`/api/runs/${id}/finish`, {
@@ -1855,6 +1864,7 @@ export default function RunPage() {
         captureState: captureStatusRef.current,
         moveMode: isMoveMode(data.moveMode) ? data.moveMode : null,
         firstCapture: data.firstCapture?.granted === true,
+        firstRun: runIsFirstRef.current,
       });
       // The block under the player has just been used.
       refreshSpot();
@@ -2086,7 +2096,7 @@ export default function RunPage() {
           if (typeof accuracy === "number" && Number.isFinite(accuracy)) {
             const stepped = Math.max(5, Math.round(accuracy / 5) * 5);
             setAccuracyM((cur) => (cur === stepped ? cur : stepped));
-            if (runIdRef.current && firstRunRef.current) {
+            if (runIdRef.current && runIsFirstRef.current) {
               startCellsRef.current = addSample(startCellsRef.current, {
                 h3: latLngToCell(latitude, longitude, HEX_RESOLUTION),
                 accuracyM: Math.round(accuracy),
@@ -3119,6 +3129,7 @@ export default function RunPage() {
         onModeChange={pickMode}
         startSpot={spot}
         firstRun={firstRun}
+        walletPending={isConnecting || (isConnected && isActiveLoading)}
       />
       {isActive && <CaptureBursts bursts={bursts} />}
       {!isActive && !gpsExplain && !lastFinishedRun && (
