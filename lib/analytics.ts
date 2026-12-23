@@ -426,6 +426,16 @@ type EventMap = {
   drop_claim_rejected: { count: number };
   /** Tapped the MiniPay add-cash link after "not enough funds". */
   challenge_add_cash_tapped: { challenge: string };
+  /**
+   * B095: the card showed "you have X, you need Y more" instead of Enter.
+   * `reason`: "balance" (the API read it short) or "no-funds" (the tap
+   * failed). `balance` in token units (6 decimals for USDT), "" if unknown.
+   */
+  challenge_enter_blocked: { challenge: string; reason: "balance" | "no-funds"; balance: string };
+  /** B095: tapped "Deposit USDT in MiniPay" from that state. */
+  add_cash_tapped: { challenge: string; balance: string };
+  /** B095: entered the challenge after an add-cash tap in this tab. */
+  entered_after_add_cash: { challenge: string };
   /** B060 free weekly track line seen on the challenge card. */
   free_track_progress_viewed: {
     challenge: string;

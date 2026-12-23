@@ -29,6 +29,8 @@ export type UseBalances = {
   celo: bigint | null;
   isLoading: boolean;
   isError: boolean;
+  /** Read again now, e.g. back from MiniPay's add-cash screen. */
+  refetch: () => void;
 };
 
 /**
@@ -118,6 +120,10 @@ export function useBalances(
     celo: native.data?.value ?? null,
     isLoading: q.isLoading,
     isError: q.isError,
+    refetch: () => {
+      void q.refetch();
+      void native.refetch();
+    },
   };
 }
 
