@@ -1175,11 +1175,14 @@ export default function RunPage() {
         claimEndedRef.current = true;
         claimFlushing.current = false;
         // Tell the sweep this run was closed by the server, so a later drop
-        // of its queue says so (B091).
-        try {
-          localStorage.setItem(serverClosedKey(id), String(Date.now()));
-        } catch {
-          // Only the report loses the flag.
+        // of its queue says so (B091). Only with blocks left: the sweep
+        // removes the mark with the queue, and never visits a run without one.
+        if (claimQueueRef.current.length > 0) {
+          try {
+            localStorage.setItem(serverClosedKey(id), String(Date.now()));
+          } catch {
+            // Only the report loses the flag.
+          }
         }
         const startedAt = runStartRef.current;
         track("run_queue_handed_over", {
