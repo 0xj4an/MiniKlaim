@@ -565,6 +565,13 @@ function freeFailures(id: string): { failures: number; nextAt: number } {
  * (the mark is a file: each settle pass is a new process), so a pass with
  * nothing pending costs one query and no RPC most of the time. Reads
  * receipts and writes our rows; it sends nothing on chain.
+ *
+ * The mark lives as long as the container, not the process: prod runs the
+ * settle loop as one long-lived container (miniklaim-challenges, `while
+ * true; npm run challenges:settle; sleep 300`), so /tmp survives between
+ * passes. Passes come about 5.5 min apart, so in practice this runs on every
+ * pass; the mark only matters if the loop is ever run faster. A recreated
+ * container starts with no mark and simply reconciles on its first pass.
  */
 const RECONCILE_EVERY_MS = 5 * 60_000;
 const reconcileMark = join(tmpdir(), "miniklaim-drops-reconcile");
