@@ -3,7 +3,7 @@
 import { Icon } from "@/app/Icon";
 import { fetchRetrying503 } from "@/lib/http/fetchRetry";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
 import { track } from "@/lib/analytics";
 import { deviceTimeZone, useEnterChallenge } from "@/lib/challenges/useEnterChallenge";
@@ -16,6 +16,14 @@ import { WinnerCrewOffer } from "@/app/CrewPieces";
 import { type FreeTrack, FreeTrackLine } from "@/app/FreeTrackLine";
 import { ChallengeReminder } from "@/app/ChallengeReminder";
 import { HexAlert, HexRing, Pips } from "@/app/Hex";
+import {
+  ADD_CASH_URL,
+  entryShortfall,
+  forgetAddCash,
+  formatTokenAmount,
+  rememberAddCash,
+  wentToAddCash,
+} from "@/lib/challenges/addCash";
 import { comebackDue } from "@/lib/challenges/comeback";
 import { entryStanding } from "@/lib/challenges/standing";
 import { useLocale } from "@/lib/i18n";
@@ -64,8 +72,6 @@ type Previous = View & {
   winnerNames?: { address: string; name: string | null }[];
 };
 
-/** MiniPay's add-cash screen, scoped to the token the entry is paid in. */
-const ADD_CASH_URL = "https://link.minipay.xyz/add_cash?tokens=USDT";
 
 type Payload = {
   challenge: View | null;
@@ -182,7 +188,7 @@ export function WeeklyChallenge({
     ? BigInt(data.player.allowance)
     : null;
   const approveTotal = data?.approveAmount ? BigInt(data.approveAmount) : null;
-  const { enter, state } = useEnterChallenge({
+  const { enter, state, refreshFunds, walletUsdt } = useEnterChallenge({
     address: (address as Address) ?? null,
     challengeId: c?.id ?? null,
     token: c?.token ?? null,
@@ -200,6 +206,113 @@ export function WeeklyChallenge({
   const [burst, setBurst] = useState(false);
   const [open, setOpen] = useState(false);
   const closeSheet = useCallback(() => setOpen(false), []);
+
+  // B095: a wallet short of the entry fee gets "you have X, Y more" and
+  // MiniPay's add-cash screen instead of an Enter that fails in red.
+  const challengeId = c?.id ?? null;
+  // The API's read first; after a tap that failed with no funds, the
+  // phone's own read can fill in a balance the API did not have.
+  const serverShort = c ? entryShortfall(data?.player?.balance, c.entryAmount) : null;
+  const shortfall = c
+    ? (serverShort ??
+      (state === "no-funds" && walletUsdt !== null
+        ? entryShortfall(walletUsdt.toString(), c.entryAmount)
+        : null))
+    : null;
+  // Set by the add-cash tap (or found in sessionStorage after MiniPay
+  // reloaded the app), cleared once the player enters.
+  const afterAddCash = useRef(false);
+  // The next card read after coming back decides the toast.
+  const checkOnBack = useRef(false);
+  const [backBalance, setBackBalance] = useState<bigint | null>(null);
+  const refreshFundsRef = useRef(refreshFunds);
+  useEffect(() => {
+    refreshFundsRef.current = refreshFunds;
+  });
+  useEffect(() => {
+    if (!challengeId) return;
+    if (wentToAddCash(challengeId)) {
+      afterAddCash.current = true;
+      checkOnBack.current = true;
+    }
+    // Any return while the card says "short" reads again, not only after
+    // our add-cash link: USDT can arrive by a transfer or a deposit made
+    // elsewhere, and a no-funds tap can be RPC lag (Reviewer on #679).
+    const onBack = () => {
+      if (document.visibilityState !== "visible") return;
+      if (!shortRef.current) return;
+      checkOnBack.current = true;
+      refreshFundsRef.current();
+      load();
+    };
+    document.addEventListener("visibilitychange", onBack);
+    window.addEventListener("focus", onBack);
+    return () => {
+      document.removeEventListener("visibilitychange", onBack);
+      window.removeEventListener("focus", onBack);
+    };
+  }, [challengeId, load]);
+  const balanceRaw = data?.player?.balance ?? null;
+  // Whether the card shows the short state now, for the listeners above.
+  const shortRef = useRef(false);
+  useEffect(() => {
+    shortRef.current = shortfall !== null || state === "no-funds";
+  });
+  // Opening the sheet on a short card reads again too: Enter must never
+  // stay hidden behind an old balance.
+  useEffect(() => {
+    if (!open || !shortRef.current) return;
+    checkOnBack.current = true;
+    refreshFundsRef.current();
+    load();
+  }, [open, load]);
+  // A tap that failed with no funds while the balance was unknown: read the
+  // card again, so the short state can say how much is there.
+  useEffect(() => {
+    if (state === "no-funds") load();
+  }, [state, load]);
+  useEffect(() => {
+    if (!checkOnBack.current || !c || balanceRaw === null) return;
+    checkOnBack.current = false;
+    // Still short: the same state stays, nothing to say.
+    if (entryShortfall(balanceRaw, c.entryAmount)) return;
+    const have = BigInt(balanceRaw);
+    setBackBalance(have);
+    refreshFundsRef.current();
+  }, [balanceRaw, c]);
+  // The toast lives 6 s once the sheet shows it: after a reload on the way
+  // back the sheet starts closed, and the toast waits for it.
+  useEffect(() => {
+    if (backBalance === null || !open) return;
+    const id = window.setTimeout(() => setBackBalance(null), 6_000);
+    return () => window.clearTimeout(id);
+  }, [backBalance, open]);
+  useEffect(() => {
+    if (state !== "entered" || !afterAddCash.current || !challengeId) return;
+    afterAddCash.current = false;
+    forgetAddCash();
+    track("entered_after_add_cash", { challenge: challengeId });
+  }, [state, challengeId]);
+  const blockedReason: "balance" | "no-funds" | null =
+    !c || data?.player?.entered || state === "entered"
+      ? null
+      : serverShort
+        ? "balance"
+        : state === "no-funds"
+          ? "no-funds"
+          : null;
+  const blockedSeen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open || !blockedReason || !challengeId) return;
+    const key = `${challengeId}:${blockedReason}`;
+    if (blockedSeen.current === key) return;
+    blockedSeen.current = key;
+    track("challenge_enter_blocked", {
+      challenge: challengeId,
+      reason: blockedReason,
+      balance: balanceRaw ?? "",
+    });
+  }, [open, blockedReason, challengeId, balanceRaw]);
 
   // Hold the tile's place until the first answer, so Home does not jump
   // when it lands (B042 H2). No challenge: it collapses once, after that.
@@ -227,14 +340,6 @@ export function WeeklyChallenge({
   const price = formatPrize(c.token, c.entryAmount, locale);
   // Unknown (read failed) shows the one-tap copy; the hook asks for the approval if it turns out missing.
   const needsApproval = allowance !== null && allowance < BigInt(c.entryAmount);
-  // A free-track player who cannot pay the entry (balance read by the API,
-  // no prompt): the free line leads and Enter steps back to a secondary
-  // button (B060). Unknown balance, or no free track: the card as before.
-  const freeFirst =
-    !!data?.player?.free &&
-    data.player.balance !== null &&
-    data.player.balance !== undefined &&
-    BigInt(data.player.balance) < BigInt(c.entryAmount);
   const approveLabel = approveTotal
     ? formatPrize(c.token, approveTotal.toString(), locale)
     : price;
@@ -774,9 +879,48 @@ export function WeeklyChallenge({
                   : t("challenge.outOfTimeShort")}
               </p>
             </div>
+          ) : entriesOpen && address && (shortfall || state === "no-funds") ? (
+            // B095: not enough USDT. No red, no dead Enter: what they have,
+            // what is missing, and the way to add it. Unknown balance keeps
+            // Enter; a tap that then fails with no funds lands here.
+            <div className="flex flex-col items-center gap-2">
+              <p className="text-center text-sm font-semibold text-mk-text">
+                {shortfall
+                  ? t("challenge.short.have")
+                      .replace("{bal}", formatTokenAmount(c.token, shortfall.balance, locale))
+                      .replace("{gap}", formatTokenAmount(c.token, shortfall.gap, locale, "up"))
+                  : t("challenge.noFunds").replace("{amount}", price)}
+              </p>
+              <a
+                href={ADD_CASH_URL}
+                onClick={() => {
+                  afterAddCash.current = true;
+                  rememberAddCash(c.id);
+                  track("add_cash_tapped", { challenge: c.id, balance: balanceRaw ?? "" });
+                  track("challenge_add_cash_tapped", { challenge: c.id });
+                }}
+                className="mk-btn w-full px-6"
+              >
+                {t("challenge.short.deposit")}
+              </a>
+              {data?.player?.free && (
+                <p className="text-center text-xs text-mk-sub">{t("challenge.short.free")}</p>
+              )}
+            </div>
           ) : entriesOpen ? (
             <>
-              {address && !freeFirst && (
+              {backBalance !== null && (
+                <p
+                  role="status"
+                  className="rounded-xl bg-mk-guard-tint px-3 py-2 text-center text-sm font-semibold text-mk-guard-text"
+                >
+                  {t("challenge.short.back").replace(
+                    "{bal}",
+                    formatTokenAmount(c.token, backBalance, locale),
+                  )}
+                </p>
+              )}
+              {address && (
                 <p className="text-center text-xs text-mk-sub">
                   {needsApproval
                     ? t("challenge.approveWhy")
@@ -791,11 +935,7 @@ export function WeeklyChallenge({
                 disabled={
                   !address || state === "approving" || state === "entering"
                 }
-                className={
-                  freeFirst
-                    ? "mk-btn mk-btn-sm mk-btn-ghost w-full px-6 disabled:opacity-60"
-                    : "mk-btn mk-btn-reto w-full px-6 disabled:opacity-60"
-                }
+                className="mk-btn mk-btn-reto w-full px-6 disabled:opacity-60"
               >
                 {state === "approving"
                   ? t("challenge.approving")
@@ -805,33 +945,6 @@ export function WeeklyChallenge({
                       ? t("challenge.approveEnter").replace("{amount}", price)
                       : t("challenge.enter").replace("{amount}", price)}
               </button>
-              {state === "no-funds" && (
-                <div className="flex flex-col items-center gap-1">
-                  {/* With the free track the dead end becomes a way in: the
-                      missions count this week without paying (B060). */}
-                  {data?.player?.free ? (
-                    <p className="text-center text-xs font-semibold text-mk-text">
-                      {t("free.noFunds")}
-                    </p>
-                  ) : (
-                    <p className="text-center text-xs text-mk-danger">
-                      {t("challenge.noFunds").replace("{amount}", price)}
-                    </p>
-                  )}
-                  <a
-                    href={ADD_CASH_URL}
-                    onClick={() =>
-                      track("challenge_add_cash_tapped", { challenge: c.id })
-                    }
-                    className="mk-btn mk-btn-sm mk-btn-ghost px-5"
-                  >
-                    {t("challenge.addCash").replace("{amount}", price)}
-                  </a>
-                  <p className="text-center text-xs text-mk-reto-text">
-                    {t("challenge.addCashThen")}
-                  </p>
-                </div>
-              )}
               {state === "rejected" && (
                 <p className="text-center text-xs text-mk-warn-text">
                   {t("challenge.approveRejected")

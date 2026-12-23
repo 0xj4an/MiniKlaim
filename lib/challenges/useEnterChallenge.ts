@@ -222,5 +222,17 @@ export function useEnterChallenge(p: {
     );
   }, [approve, balances, p]);
 
-  return { enter, state };
+  /**
+   * Back to idle and a fresh wallet read: the player added cash in MiniPay,
+   * so a "no funds" from before must not stand (B095).
+   */
+  const refreshFunds = useCallback(() => {
+    balances.refetch();
+    setState((s) => (s === "no-funds" ? "idle" : s));
+  }, [balances]);
+
+  /** The wallet's USDT as this phone read it, for the short state. */
+  const walletUsdt = balances.USDT?.value ?? null;
+
+  return { enter, state, refreshFunds, walletUsdt };
 }
