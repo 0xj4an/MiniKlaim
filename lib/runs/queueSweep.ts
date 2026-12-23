@@ -2,7 +2,9 @@ import {
   applyHttp,
   claimPayload,
   parseQueue,
+  queueAgeMin,
   queueStorageKey,
+  serverClosedKey,
   takeBatch,
   type ClaimResultRow,
   type QueuedHex,
@@ -28,6 +30,16 @@ export const SWEEP_MAX_BATCHES = 20;
 
 export type DropReason = "late_window_closed" | "forbidden" | "ended" | "no_token";
 
+/** What the sweep knows about a dropped queue (B091). */
+export type DropInfo = {
+  /** Minutes since the oldest queued block; null for queues without stamps. */
+  ageMin: number | null;
+  /** The run page saw the server close this run (409) before the drop. */
+  serverClosed: boolean;
+  /** The server's 410 reason: "window" (too late) or "cap" (late quota used). */
+  lateReason: string | null;
+};
+
 export type SweepDeps = {
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
   token: (runId: string) => string | null;
@@ -35,7 +47,7 @@ export type SweepDeps = {
   skip: ReadonlySet<string>;
   fetchImpl: typeof fetch;
   now: () => number;
-  onDropped: (runId: string, reason: DropReason, count: number) => void;
+  onDropped: (runId: string, reason: DropReason, count: number, info: DropInfo) => void;
   onAccepted: (runId: string, count: number) => void;
 };
 
@@ -51,6 +63,20 @@ export function storedQueueRunIds(storage: SweepDeps["storage"]): string[] {
     }
   }
   return ids;
+}
+
+function serverClosed(storage: SweepDeps["storage"], runId: string): boolean {
+  try {
+    return storage.getItem(serverClosedKey(runId)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Removes a queue for good, with its server-closed mark. */
+function forget(storage: SweepDeps["storage"], runId: string) {
+  storage.removeItem(queueStorageKey(runId));
+  storage.removeItem(serverClosedKey(runId));
 }
 
 function write(storage: SweepDeps["storage"], runId: string, items: QueuedHex[]) {
@@ -79,13 +105,19 @@ export async function sweepQueues(deps: SweepDeps): Promise<SweepResult> {
       items = [];
     }
     if (items.length === 0) {
-      deps.storage.removeItem(queueStorageKey(runId));
+      forget(deps.storage, runId);
       continue;
     }
+    const info = (lateReason: string | null): DropInfo => ({
+      ageMin: queueAgeMin(items, deps.now()),
+      serverClosed: serverClosed(deps.storage, runId),
+      lateReason,
+    });
     const token = deps.token(runId);
     if (!token) {
-      deps.storage.removeItem(queueStorageKey(runId));
-      deps.onDropped(runId, "no_token", items.length);
+      const why = info(null);
+      forget(deps.storage, runId);
+      deps.onDropped(runId, "no_token", items.length, why);
       result.dropped += items.length;
       continue;
     }
@@ -108,8 +140,16 @@ export async function sweepQueues(deps: SweepDeps): Promise<SweepResult> {
       }
       const reason = dropReasonFor(res.status);
       if (reason) {
-        deps.storage.removeItem(queueStorageKey(runId));
-        deps.onDropped(runId, reason, items.length);
+        let lateReason: string | null = null;
+        if (res.status === 410) {
+          const body = (await res.json().catch(() => ({}))) as { reason?: unknown };
+          if (typeof body.reason === "string" && /^[a-z_]{1,20}$/.test(body.reason)) {
+            lateReason = body.reason;
+          }
+        }
+        const why = info(lateReason);
+        forget(deps.storage, runId);
+        deps.onDropped(runId, reason, items.length, why);
         result.dropped += items.length;
         items = [];
         break;
@@ -125,6 +165,7 @@ export async function sweepQueues(deps: SweepDeps): Promise<SweepResult> {
       const rows = Array.isArray(data.results) ? data.results : [];
       const sentIds = batch.map((item) => item.h3);
       const next = applyHttp(items, sentIds, { kind: "ok", results: rows }, 0).items;
+      if (next.length === 0) deps.storage.removeItem(serverClosedKey(runId));
       if (next.length === items.length) {
         // The server answered without taking any of these: do not spin.
         result.retryLater = true;

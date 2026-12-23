@@ -331,13 +331,23 @@ type EventMap = {
   /**
    * Queued blocks thrown away for good: the server said too late (410), this
    * phone cannot prove it played the run (403, or no token stored), or the
-   * run ended and late blocks are not taken (409). runAgeMin is null when
-   * the start time is unknown (the sweep).
+   * run ended and late blocks are not taken (409).
+   *
+   * B091: `source` says who dropped it. On the run page runAgeMin is minutes
+   * since the run started; from the sweep it is minutes since the oldest
+   * queued block (null for old queues without stamps), which splits stale
+   * queues cleared days later from fresh loss. `serverClosed` is true when
+   * the run page had seen the server close the run (409, such as an
+   * auto-close) before the queue went; `lateReason` is the 410's reason.
    */
   run_queue_dropped: {
     reason: "late_window_closed" | "forbidden" | "ended" | "no_token";
     count: number;
     runAgeMin: number | null;
+    runId?: string;
+    source?: "run" | "sweep";
+    serverClosed?: boolean;
+    lateReason?: string | null;
   };
   /** A claim got 409 mid-run: the run page stops and leaves the queue to the sweep. */
   run_queue_handed_over: { count: number; runAgeMin: number | null };
