@@ -15,8 +15,10 @@ const log = createLogger("link:redeem-limit");
  * - wrong or expired codes: 10 an hour per IP. The code is already checked
  *   by /api/link/check before the tx, so a real phone almost never gets here
  *   with a wrong one;
- * - wrong codes from everyone together: 300 an hour, against guessing spread
- *   over many addresses. Reaching it is reported to Sentry once an hour.
+ * - wrong codes from everyone together: past 300 an hour, guessing spread
+ *   over many addresses is reported to Sentry (once an hour, with the count
+ *   and the addresses that sent most). Report only: a block there would let
+ *   one script pause linking for every player (T&S on #696).
  *
  * IPv6 counts per /64 (limitKey).
  */
@@ -24,35 +26,34 @@ const requests = createSlidingWindow(60 * 1000, 30);
 const badCodes = createSlidingWindow(60 * 60 * 1000, 10);
 const HOUR_MS = 60 * 60 * 1000;
 export const GLOBAL_BAD_CODES_PER_HOUR = 300;
-const allBadCodes = createSlidingWindow(HOUR_MS, GLOBAL_BAD_CODES_PER_HOUR);
+// Counts every wrong code; never refuses anything itself.
+const allBadCodes = createSlidingWindow(HOUR_MS, Number.MAX_SAFE_INTEGER);
 const ALL = "*";
 let reportedAt = 0;
 
 export function allowLinkRedeem(ip: string, now = Date.now()): boolean {
   const key = limitKey(ip);
-  if (!allBadCodes.allowed(ALL, now)) {
-    reportCeiling(now);
-    return false;
-  }
   return badCodes.allowed(key, now) && requests.take(key, now);
 }
 
 export function noteBadLinkCode(ip: string, now = Date.now()): void {
   badCodes.hit(limitKey(ip), now);
   allBadCodes.hit(ALL, now);
+  const count = allBadCodes.top(1, now)[0]?.hits ?? 0;
+  if (count > GLOBAL_BAD_CODES_PER_HOUR) reportCeiling(count, now);
 }
 
-function reportCeiling(now: number) {
+function reportCeiling(count: number, now: number) {
   if (now - reportedAt < HOUR_MS) return;
   reportedAt = now;
-  log.warn("link redeem paused: too many wrong codes", {
-    perHour: GLOBAL_BAD_CODES_PER_HOUR,
-  });
+  const top = badCodes.top(5, now);
+  log.warn("link redeem: many wrong codes this hour", { count, top });
   void import("@sentry/nextjs")
     .then((Sentry) =>
-      Sentry.captureMessage("link redeem wrong-code ceiling reached", {
+      Sentry.captureMessage("link redeem wrong-code ceiling passed", {
         level: "warning",
         tags: { link: "redeem-ceiling" },
+        extra: { count, top },
         fingerprint: ["link-redeem-ceiling"],
       }),
     )

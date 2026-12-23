@@ -29,6 +29,14 @@ export function createSlidingWindow(windowMs: number, max: number) {
       this.hit(key, now);
       return true;
     },
+    /** The `n` keys with the most hits in the window, most first. */
+    top(n: number, now = Date.now()): Array<{ key: string; hits: number }> {
+      return [...hits.keys()]
+        .map((key) => ({ key, hits: recentOf(key, now).length }))
+        .filter((e) => e.hits > 0)
+        .sort((a, b) => b.hits - a.hits)
+        .slice(0, n);
+    },
     reset(): void {
       hits.clear();
     },

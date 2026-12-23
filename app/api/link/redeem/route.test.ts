@@ -6,6 +6,10 @@ import {
 } from "@/lib/linkRedeemRateLimit";
 
 const redeem = vi.hoisted(() => vi.fn());
+const warn = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/logger", () => ({
+  createLogger: () => ({ debug() {}, info() {}, warn, error() {} }),
+}));
 vi.mock("@/lib/players", () => ({ redeemLinkCode: redeem }));
 
 import { POST } from "./route";
@@ -66,9 +70,18 @@ describe("POST /api/link/redeem", () => {
     expect((await POST(req("2001:db8:5:6:ffff::1"))).status).toBe(429);
   });
 
-  it("pauses redeem for everyone past the hourly wrong-code ceiling", async () => {
-    for (let i = 0; i < GLOBAL_BAD_CODES_PER_HOUR; i++) noteBadLinkCode(`198.18.${i >> 8}.${i & 255}`);
-    expect((await POST(req("203.0.113.99"))).status).toBe(429);
-    expect(redeem).not.toHaveBeenCalled();
+  it("only reports, never blocks, past the hourly wrong-code ceiling", async () => {
+    warn.mockReset();
+    const at = Date.now();
+    for (let i = 0; i <= GLOBAL_BAD_CODES_PER_HOUR + 50; i++) {
+      noteBadLinkCode(`198.18.${i >> 8}.${i & 255}`, at);
+    }
+    expect((await POST(req("203.0.113.99"))).status).toBe(200);
+    // Once for the hour, however far past the ceiling it goes.
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      "link redeem: many wrong codes this hour",
+      expect.objectContaining({ count: GLOBAL_BAD_CODES_PER_HOUR + 1 }),
+    );
   });
 });
