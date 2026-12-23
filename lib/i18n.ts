@@ -1,6 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import {
+  createContext,
+  createElement,
+  type ReactNode,
+  useContext,
+  useSyncExternalStore,
+} from "react";
 import { dictionaries, type Locale, type TranslationKey } from "./i18nDict";
 
 export type { Locale, TranslationKey };
@@ -43,11 +49,24 @@ function getSnapshot(): Locale {
   return currentLocale;
 }
 
-// SSR and the very first client render always see "en" so the hydrated markup
-// matches what the server sent. The real locale is picked up in a microtask
-// after mount and broadcast via emit(), triggering a client-only re-render.
-function getServerSnapshot(): Locale {
-  return "en";
+// The locale the server rendered with (cookie, then Accept-Language; see
+// lib/i18nServer). SSR and hydration read it, so a Spanish reader's first
+// paint is already Spanish. It used to be a fixed "en": every screen opened
+// in English and switched a moment later (B098, Design).
+const ServerLocaleContext = createContext<Locale>("en");
+
+export function ServerLocaleProvider({
+  locale,
+  children,
+}: {
+  locale: Locale;
+  children: ReactNode;
+}) {
+  return createElement(
+    ServerLocaleContext.Provider,
+    { value: locale },
+    children,
+  );
 }
 
 function emit(): void {
@@ -68,9 +87,9 @@ function setLocaleShared(next: Locale): void {
 }
 
 if (typeof window !== "undefined") {
-  // One-time hydration from storage/cookie/browser preference. Deferred to a
-  // microtask so React can complete its hydration pass with the server value
-  // ("en") first; the emit() then flips subscribers to the real locale.
+  // One-time pick from storage/cookie/browser preference. Hydration reads
+  // the server's locale (ServerLocaleProvider); when this pick differs, the
+  // emit() moves subscribers to it right after.
   queueMicrotask(() => {
     if (hydrated) return;
     currentLocale = detectInitialLocale();
@@ -84,7 +103,12 @@ export function useLocale(): {
   setLocale: (next: Locale) => void;
   t: (key: TranslationKey) => string;
 } {
-  const locale = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const serverLocale = useContext(ServerLocaleContext);
+  const locale = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    () => serverLocale,
+  );
   return {
     locale,
     setLocale: setLocaleShared,

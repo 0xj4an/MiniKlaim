@@ -35,17 +35,10 @@ import { NoticeStack } from "@/app/NoticeStack";
 import { needsFirstName } from "@/lib/wallet/fetchUser";
 import { useUser } from "@/lib/wallet/useUser";
 import { type UserStats, useUserStatsState } from "@/lib/wallet/useUserStats";
-import { NAMED_COOKIE, NOTICE_COOKIE } from "@/lib/namedCookie";
+import { NAMED_COOKIE } from "@/lib/namedCookie";
 import { useWallet } from "@/lib/wallet/useWallet";
 
-export function HomeClient({
-  namedHint = false,
-  noticeHint = 0,
-}: {
-  namedHint?: boolean;
-  /** The notice slot's height on this browser's last visit (NOTICE_COOKIE). */
-  noticeHint?: number;
-}) {
+export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
   const {
     address,
     isConnected,
@@ -58,7 +51,7 @@ export function HomeClient({
   } = useWallet();
 
   const { user, status: userStatus } = useUser(isConnected ? address : null);
-  const { active: activeRun } = useActiveRun(
+  const { active: activeRun, isLoading: activeLoading } = useActiveRun(
     isConnected && !isWrongChain ? address : null,
   );
   const globalStats = useGlobalStats();
@@ -236,26 +229,23 @@ export function HomeClient({
               }
               lastRunAt={user?.lastRunAt ?? null}
               hasActiveRun={activeRun !== null}
+              activeLoading={activeLoading}
               env={env}
               connect={requestSignInAndRun}
               switchToCelo={switchToCelo}
             />
           ) : (
             <CtaWait
-              text={mounted && isConnecting ? t("home.cta.signingIn") : undefined}
+              text={
+                mounted && isConnecting ? t("home.cta.signingIn") : undefined
+              }
               nameLine={!showPlayer}
             />
           )}
         </div>
 
-        {mounted ? (
-          <NoticeStack
-            reserve={showPlayer && (!named || !statsSettled) ? noticeHint : 0}
-            onHeight={(px) => {
-              if (!named || !statsSettled || px === noticeHint) return;
-              document.cookie = `${NOTICE_COOKIE}=${px}; path=/; max-age=31536000; samesite=lax`;
-            }}
-          >
+        {mounted && (
+          <NoticeStack>
             <BadgeClaimPrompt
               address={address ?? null}
               enabled={isConnected && !isWrongChain && !!user?.username}
@@ -271,15 +261,6 @@ export function HomeClient({
               enabled={isConnected && !isWrongChain && !!user?.username}
             />
           </NoticeStack>
-        ) : (
-          showPlayer &&
-          noticeHint > 0 && (
-            <div
-              aria-hidden
-              style={{ height: noticeHint }}
-              className="bg-mk-well w-full animate-pulse rounded-2xl"
-            />
-          )
         )}
 
         {mounted ? (
@@ -578,7 +559,13 @@ function MovementModes() {
  * height, with what is happening in it when there is something to say, so
  * the button lands without moving anything (B098).
  */
-function CtaWait({ text, nameLine = false }: { text?: string; nameLine?: boolean }) {
+function CtaWait({
+  text,
+  nameLine = false,
+}: {
+  text?: string;
+  nameLine?: boolean;
+}) {
   return (
     <div className="flex w-full flex-col items-center gap-3">
       <p
@@ -698,6 +685,7 @@ function PrimaryCTA({
   reserveName,
   lastRunAt,
   hasActiveRun,
+  activeLoading,
   env,
   connect,
   switchToCelo,
@@ -721,6 +709,12 @@ function PrimaryCTA({
   reserveName: boolean;
   lastRunAt: string | null;
   hasActiveRun: boolean;
+  /**
+   * The active-run check has not answered: the button keeps its place with
+   * no text, so it reads "Capture" or "Keep capturing" once, not one then
+   * the other (B098).
+   */
+  activeLoading: boolean;
   env: WalletEnvironment;
   connect: () => void;
   switchToCelo: () => void;
@@ -813,7 +807,13 @@ function PrimaryCTA({
         {(pending) => (
           <StartLabel
             pending={pending}
-            label={hasActiveRun ? t("home.cta.continue") : t("home.cta.start")}
+            label={
+              activeLoading
+                ? "\u00a0"
+                : hasActiveRun
+                  ? t("home.cta.continue")
+                  : t("home.cta.start")
+            }
           />
         )}
       </PendingLink>

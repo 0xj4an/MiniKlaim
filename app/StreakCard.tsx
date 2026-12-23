@@ -36,8 +36,7 @@ export function StreakCard({
 }: {
   /**
    * The home's own stats, so the card lands in the same paint as the rest
-   * of the player's numbers and the slot held for it (B098), with one
-   * request instead of two.
+   * of the player's numbers (B098), with one request instead of two.
    */
   stats: UserStats | null;
   enabled: boolean;

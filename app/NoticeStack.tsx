@@ -17,21 +17,7 @@ import { useLocale } from "@/lib/i18n";
  * alone so its own toast or modal still shows. Whether a notice has content is read from the
  * DOM, so none of them had to change.
  */
-export function NoticeStack({
-  children,
-  reserve = 0,
-  onHeight,
-}: {
-  children: ReactNode;
-  /**
-   * Height in px to hold while the notices load (B098): the slot's height on
-   * the last visit. 0 holds nothing. The caller drops it once the data the
-   * notices wait on has answered.
-   */
-  reserve?: number;
-  /** The slot's settled height, reported while nothing is reserved. */
-  onHeight?: (px: number) => void;
-}) {
+export function NoticeStack({ children }: { children: ReactNode }) {
   const { t } = useLocale();
   const root = useRef<HTMLDivElement>(null);
   const [filled, setFilled] = useState<number[]>([]);
@@ -68,26 +54,8 @@ export function NoticeStack({
   const active =
     picked !== null && filled.includes(picked) ? picked : (filled[0] ?? null);
 
-  const holding = reserve > 0 && filled.length === 0;
-  const heightRef = useRef(onHeight);
-  useEffect(() => {
-    heightRef.current = onHeight;
-  });
-  useEffect(() => {
-    if (reserve > 0) return;
-    const el = root.current;
-    if (el) heightRef.current?.(Math.round(el.offsetHeight));
-  }, [reserve, filled, active]);
-
   return (
     <div ref={root} className={`flex w-full flex-col items-center`}>
-      {holding && (
-        <div
-          aria-hidden
-          style={{ height: reserve }}
-          className="bg-mk-well w-full animate-pulse rounded-2xl"
-        />
-      )}
       {items.map((child, i) => (
         <div
           key={i}
