@@ -28,12 +28,16 @@ export type SharedCacheOptions = {
   serveStaleWhileRevalidating?: boolean;
 };
 
+/** Entries added between sweeps of expired ones. */
+const SWEEP_EVERY = 256;
+
 export function createSharedCache<T>(
   ttlMs: number,
   options: SharedCacheOptions = {},
 ): SharedCache<T> {
   const cache = new Map<string, { value: T; at: number }>();
   const inflight = new Map<string, Promise<T>>();
+  let added = 0;
 
   return {
     async get(key, load) {
@@ -50,7 +54,14 @@ export function createSharedCache<T>(
 
       const started = load()
         .then((value) => {
-          cache.set(key, { value, at: Date.now() });
+          const at = Date.now();
+          cache.set(key, { value, at });
+          // Per-player caches (B090, B090b) get a key per wallet: drop the
+          // expired ones now and then so the map does not grow until the
+          // next restart. A single-key cache only meets its own fresh entry.
+          if (++added % SWEEP_EVERY === 0) {
+            for (const [k, e] of cache) if (at - e.at >= ttlMs) cache.delete(k);
+          }
           return value;
         })
         .finally(() => {
