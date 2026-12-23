@@ -601,6 +601,21 @@ export default function RunPage() {
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
   }, []);
+  // The wallet counts as still answering until it connected, or until a
+  // short while after mount passed without one. On the first render wagmi
+  // reports neither connected nor connecting, so "no wallet" read there is
+  // only "not yet" (QA on #715: a leave report fired on the dev double mount).
+  const [walletSettled, setWalletSettled] = useState(false);
+  useEffect(() => {
+    if (walletSettled) return;
+    if (isConnected) {
+      queueMicrotask(() => setWalletSettled(true));
+      return;
+    }
+    if (isConnecting) return;
+    const timer = window.setTimeout(() => setWalletSettled(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, [walletSettled, isConnected, isConnecting]);
   // Only a profile that loaded counts: one that failed to load is not a
   // first run.
   const firstRun = userStatus === "known" && !user?.lastRunAt;
@@ -3140,7 +3155,9 @@ export default function RunPage() {
         onModeChange={pickMode}
         startSpot={spot}
         firstRun={firstRun}
-        walletPending={isConnecting || (isConnected && isActiveLoading)}
+        walletPending={
+          !walletSettled || isConnecting || (isConnected && isActiveLoading)
+        }
       />
       {isActive && <CaptureBursts bursts={bursts} />}
       {!isActive && !gpsExplain && !lastFinishedRun && (
