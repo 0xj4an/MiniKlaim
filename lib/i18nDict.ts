@@ -238,7 +238,7 @@ export const dictionaries = {
     "me.link.errorWallet":
       "Your wallet could not send the verification. The code is still fine: try again in a moment, or redeem it from your other wallet.",
     "me.link.errorServer":
-      "Something went wrong on our side. Your verification is still good: try again in a moment and tap Link.",
+      "Something went wrong on our side. Your verification is still valid: wait a moment and tap Link again.",
     "me.link.errorCancelled": "The verification was cancelled. Tap Link to try again.",
     "me.link.errorExpired": "This code expired. Make a new one in the other app.",
     "me.link.errorBusy":
@@ -1429,7 +1429,7 @@ export const dictionaries = {
     "me.link.errorWallet":
       "Tu wallet no pudo enviar la verificación. El código sigue sirviendo: inténtalo de nuevo en un momento o canjéalo desde tu otra wallet.",
     "me.link.errorServer":
-      "Algo falló de nuestro lado. Tu verificación sigue sirviendo: intenta de nuevo en un momento y toca Vincular.",
+      "Algo falló de nuestro lado. Tu verificación sigue válida: espera un momento y toca Vincular otra vez.",
     "me.link.errorCancelled": "Cancelaste la verificación. Toca Vincular para intentarlo de nuevo.",
     "me.link.errorExpired": "Este código venció. Crea uno nuevo en la otra app.",
     "me.link.errorBusy":
