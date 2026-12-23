@@ -23,7 +23,7 @@ export default async function HomePage() {
           band shows depends on the wallet. The server only tells it whether
           this browser already has a named player. */}
       <HomeClient namedHint={named} leagueBuilding={leagueBuilding} />
-      <div className="mx-auto mt-3 flex w-full max-w-md flex-col items-center gap-3 px-4 text-center">
+      <div className="settle-after mx-auto mt-3 flex w-full max-w-md flex-col items-center gap-3 px-4 text-center">
         {/* Legal links surface here because MiniPay listing requires
             Privacy and Terms to be linkable from the home surface, and
             PostHog data showed 0 discovery via the /about footer. */}
