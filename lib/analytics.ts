@@ -340,6 +340,11 @@ type EventMap = {
    * the run page had seen the server close the run (409, such as an
    * auto-close) before the queue went; `lateReason` is the 410's reason.
    */
+  /**
+   * B104: the finish answer's firstCapture on a first run. `sent` is how
+   * many startCells the phone sent. No block id: granted and why only.
+   */
+  first_capture: { granted: boolean; reason: string; sent: number };
   run_queue_dropped: {
     reason: "late_window_closed" | "forbidden" | "ended" | "no_token";
     count: number;

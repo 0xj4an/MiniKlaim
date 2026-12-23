@@ -57,6 +57,8 @@ export type RunSummary = {
   captureState?: string;
   /** The run's label from the server (the player's pick when they made one). */
   moveMode?: MoveMode | null;
+  /** B104: the server granted this first run its start block. */
+  firstCapture?: boolean;
 };
 
 /**
@@ -318,9 +320,11 @@ export function RunSummaryModal({
             </span>
             <span className="mt-1 text-[15px] leading-tight text-mk-sub">
               {t(
-                summary.hexesClaimed === 1
-                  ? "run.summary.yours.one"
-                  : "run.summary.yours",
+                summary.firstCapture && summary.hexesClaimed === 1
+                  ? "run.summary.firstCapture"
+                  : summary.hexesClaimed === 1
+                    ? "run.summary.yours.one"
+                    : "run.summary.yours",
               )}
             </span>
           </div>
