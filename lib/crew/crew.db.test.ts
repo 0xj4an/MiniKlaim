@@ -27,6 +27,7 @@ async function run(address: string, ended: string, blocks: number, extra: Partia
 
 async function cleanup() {
   await client!`delete from crew_weeks where week_start >= '2030-12-01'`;
+  await client!`delete from first_capture_grants where user_address in ${client!(ALL)}`;
   await client!`delete from runs where user_address in ${client!(ALL)}`;
   const ps = await client!`select player_id from player_wallets where address in ${client!(ALL)}`;
   await client!`delete from player_wallets where address in ${client!(ALL)}`;
@@ -75,6 +76,12 @@ describe.skipIf(!url)("crew v1 (database)", () => {
     await run(M1, "2031-01-08T10:00:00Z", 5);
     await run(M1, "2031-01-05T10:00:00Z", 99); // before joining
     await run(M2, "2031-01-07T10:00:00Z", 50, { airborne: true });
+    // A clean run whose only block is the guaranteed first one (B104): it
+    // must not make M2 counted, give a day or add a block (T&S rule 3).
+    await run(M2, "2031-01-08T11:00:00Z", 1);
+    await client!`insert into first_capture_grants (run_id, user_address, h3_id, reason)
+      select id, user_address, 'x', 'start_hex' from runs
+      where user_address = ${M2} and ended_at = '2031-01-08T11:00:00Z'`;
     await run(RECRUITER, "2031-01-07T10:00:00Z", 300); // the recruiter's own blocks never count
     await run(M3, "2031-01-06T10:00:00Z", 30);
   });

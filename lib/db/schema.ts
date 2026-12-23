@@ -364,6 +364,30 @@ export const hexLosses = pgTable(
 );
 
 /**
+ * Guaranteed first capture (B104): the block a player's first run got
+ * because it captured none. One row per run. The block itself is a normal
+ * `hexes` row and counts in `runs.hexes_claimed`; crews read this table to
+ * leave it out of their score (lib/crew/read.ts cleanRunsOf).
+ */
+export const firstCaptureGrants = pgTable(
+  "first_capture_grants",
+  {
+    runId: uuid("run_id").primaryKey(),
+    userAddress: text("user_address").notNull(),
+    h3Id: text("h3_id").notNull(),
+    // start_hex or nearest_free.
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    // "a grant near this block in the last 7 days" (T&S rule hex_recent).
+    index("first_capture_grants_h3_idx").on(t.h3Id, t.createdAt),
+  ],
+);
+
+/**
  * A relayer tx for a run's blocks that was sent and has no recorded outcome
  * yet (B082). Written the moment the tx is sent, deleted once its receipt is
  * settled (mined: blocks marked and the spend recorded; reverted or dropped:

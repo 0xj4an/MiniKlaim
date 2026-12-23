@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { runs } from "@/lib/db/schema";
 import { seatAfterRun } from "@/lib/league/read";
 import { forgetPlayerStats } from "@/lib/profile/forgetStats";
+import { grantFirstCapture } from "@/lib/runs/firstCapture";
+import { parseStartCells, type StartCell } from "@/lib/runs/firstCaptureRules";
 import { createLogger } from "@/lib/logger";
 import { RUN_TOKEN_HEADER, runTokenMatches } from "@/lib/onchain/sponsorRules";
 import { declaredPending } from "@/lib/runs/lateClaims";
@@ -37,11 +39,18 @@ export async function PATCH(
   let extra = 0;
   // Blocks still queued on the phone: the most this run may take late.
   let pending: number | null = null;
+  // B104: the blocks of a first run's fixes, used once and never kept.
+  let startCells: StartCell[] | null = null;
   if (text) {
     try {
-      const body = JSON.parse(text) as { distanceMeters?: unknown; pending?: unknown };
+      const body = JSON.parse(text) as {
+        distanceMeters?: unknown;
+        pending?: unknown;
+        startCells?: unknown;
+      };
       extra = leftoverDistance(body.distanceMeters);
       pending = declaredPending(body.pending);
+      startCells = parseStartCells(body.startCells);
     } catch {
       extra = 0;
     }
@@ -95,6 +104,14 @@ export async function PATCH(
 
   const mode = await labelEndedRun(db, updated, "finish");
 
+  // A first run that captured nothing gets its start block (B104), before
+  // the answer so the phone settles it with the rest of the run.
+  const firstCapture = await grantFirstCapture(
+    { ...updated, endedAt: updated.endedAt },
+    startCells,
+  );
+  if (firstCapture?.granted) updated.hexesClaimed += 1;
+
   // The home, profile and challenge card show this run on their next read,
   // not up to a minute later (B090b keeps those stats a minute per player).
   // The wallet that ran is cleared before this answer; its linked wallets
@@ -116,5 +133,9 @@ export async function PATCH(
   // the attempt fails for a reason other than a declined signature. The
   // retry cron still mints runs left unminted.
 
-  return NextResponse.json({ ...updated, moveMode: mode });
+  return NextResponse.json({
+    ...updated,
+    moveMode: mode,
+    ...(firstCapture ? { firstCapture } : {}),
+  });
 }
