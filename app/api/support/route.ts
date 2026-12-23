@@ -128,6 +128,9 @@ export async function POST(request: Request) {
   if (autoReply && autoReply.ok === false) {
     log.warn("support auto-reply skipped by limit", { why: autoReply.why });
   }
+  // Whether the player's copy really went out, so the sent screen only
+  // says "we also emailed you" when it is true (#550 follow-up).
+  let autoReplySent = false;
   if (parsed.data.email && autoReply?.ok) {
     try {
       const reply = buildSupportAutoReply(ticketId, parsed.data.locale);
@@ -147,6 +150,8 @@ export async function POST(request: Request) {
       });
       if (!res.ok) {
         log.warn("support auto-reply rejected", { status: res.status });
+      } else {
+        autoReplySent = true;
       }
     } catch (err) {
       log.warn("support auto-reply failed", {
@@ -155,5 +160,5 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, ticket: ticketId });
+  return NextResponse.json({ ok: true, ticket: ticketId, autoReply: autoReplySent });
 }

@@ -61,6 +61,13 @@ export function useLosses(address: string | null): {
         } catch {
           // It will show again next visit, which is the safe direction.
         }
+        // The same mark on the server, so the player's other phones and
+        // linked wallets do not tell this news again (B094).
+        void fetch(`/api/users/${address.toLowerCase()}/losses/seen`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ at: askedAt }),
+        }).catch(() => {});
         setLosses(data);
         track("loss_notice_shown", {
           captured: data.captured,

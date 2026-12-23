@@ -16,7 +16,7 @@ import {
 } from "@/lib/runs/moveMode";
 import { BadgeArt } from "@/app/BadgeGroups";
 import { groupNumber } from "@/lib/formatNumber";
-import { shareTo } from "@/lib/client/share";
+import { shareSheetOrCopy, shareTo } from "@/lib/client/share";
 import { CrewInviteOffer } from "@/app/CrewPieces";
 import { badgeCopy } from "@/lib/onchain/badgeArt";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
@@ -57,7 +57,14 @@ export type RunSummary = {
   captureState?: string;
   /** The run's label from the server (the player's pick when they made one). */
   moveMode?: MoveMode | null;
+  /** B104: the server granted this first run its start block. */
+  firstCapture?: boolean;
+  /** B093: the player's first run, which closes as its own moment. */
+  firstRun?: boolean;
 };
+
+/** Badge 1, "First block": shown beside the count on a first run. */
+const FIRST_BLOCK_BADGE = 1;
 
 /**
  * Post-finish modal. Shows the blocks, and badges once they are known.
@@ -129,6 +136,12 @@ export function RunSummaryModal({
   const damaged = summary.hexesDamaged ?? 0;
   const stolen = summary.hexesStolen ?? 0;
   const previewReady = badgeIds !== null;
+  const firstRun = !!summary.firstRun;
+  const firstWithBlocks = firstRun && summary.hexesClaimed > 0;
+  // Beside the count on a first run, so the list below leaves it out.
+  const listedBadgeIds = firstWithBlocks
+    ? (badgeIds ?? []).filter((id) => id !== FIRST_BLOCK_BADGE)
+    : (badgeIds ?? []);
   // Why the run captured nothing, and what there is to share (if anything).
   const emptyReason = emptyRunReason(summary.captureState);
   const sharing = shareKind({
@@ -296,7 +309,7 @@ export function RunSummaryModal({
         {/* Title row, the run's mode at its right (left of the close). */}
         <div className="flex items-center justify-between gap-2 pr-10">
           <p className="mk-title text-[1.75rem] leading-none text-mk-text">
-            {t("run.summary.header")}
+            {t(firstRun ? "run.summary.first.title" : "run.summary.header")}
           </p>
           {mode && (
             <Icon
@@ -307,7 +320,8 @@ export function RunSummaryModal({
           )}
         </div>
         {summary.hexesClaimed > 0 && (
-          <div className="relative mt-2 flex flex-col">
+          <div className="relative mt-2 flex items-end justify-between gap-3">
+          <div className="flex flex-col">
             {phase === "done" && (
               <ClaimBurst count={summary.hexesClaimed} />
             )}
@@ -320,12 +334,33 @@ export function RunSummaryModal({
             </span>
             <span className="mt-1 text-[15px] leading-tight text-mk-sub">
               {t(
-                summary.hexesClaimed === 1
-                  ? "run.summary.yours.one"
-                  : "run.summary.yours",
+                summary.firstCapture && summary.hexesClaimed === 1
+                  ? "run.summary.firstCapture"
+                  : summary.hexesClaimed === 1
+                    ? "run.summary.yours.one"
+                    : "run.summary.yours",
               )}
+              {/* "Your first block is yours" already names it. */}
+              {firstWithBlocks &&
+                !(summary.firstCapture && summary.hexesClaimed === 1) &&
+                ` · ${badgeCopy(FIRST_BLOCK_BADGE, locale).name}`}
             </span>
           </div>
+          {firstWithBlocks && (
+            // The art only, its name sits under the count: the claim handles
+            // the mint, so nothing here promises it.
+            <BadgeArt id={FIRST_BLOCK_BADGE} unlocked size={56} />
+          )}
+          </div>
+        )}
+        {firstRun && (
+          <p className="mt-2.5 rounded-xl bg-mk-me-tint px-3 py-2.5 text-[15px] leading-snug text-mk-text">
+            {t(
+              firstWithBlocks
+                ? "run.summary.first.hook"
+                : "run.summary.first.hookEmpty",
+            )}
+          </p>
         )}
         {/* What the run did, a line per kind of thing: see RunBreakdown. */}
         <RunBreakdown
@@ -358,7 +393,7 @@ export function RunSummaryModal({
             </div>
           ))}
         </div>
-        {summary.hexesClaimed === 0 && previewReady && !hasBadges && (
+        {!firstRun && summary.hexesClaimed === 0 && previewReady && !hasBadges && (
           // A run that only reinforced, or only passed blocks already used
           // today, ends with no claim step, and players wrote in asking how
           // to claim (support, 12 Nov 2026). Say there is nothing to claim.
@@ -381,20 +416,20 @@ export function RunSummaryModal({
         />
         <ChallengeMovedNote address={address} />
         </div>
-        {hasBadges && (
+        {listedBadgeIds.length > 0 && (
           // A bare "Ultra - Run 500 km total" row did not say what it was.
           <p className="mt-3 text-sm font-semibold text-mk-orange-text">
             {t(
-              badgeIds?.length === 1
+              listedBadgeIds.length === 1
                 ? "run.summary.badgeEarned"
                 : "run.summary.badgesEarned",
             )}
           </p>
         )}
-        {hasBadges && (
+        {listedBadgeIds.length > 0 && (
           // The art at 56 with its name, three at most, then "+N".
           <ul className="mt-1.5 flex items-start gap-3">
-            {badgeIds?.slice(0, 3).map((id, index) => (
+            {listedBadgeIds.slice(0, 3).map((id, index) => (
               <li
                 key={id}
                 className={`flex w-[4.5rem] flex-col items-center gap-1 text-center ${
@@ -412,9 +447,9 @@ export function RunSummaryModal({
                 </span>
               </li>
             ))}
-            {(badgeIds?.length ?? 0) > 3 && (
+            {listedBadgeIds.length > 3 && (
               <li className="flex h-14 items-center text-[15px] font-semibold text-mk-sub">
-                +{(badgeIds?.length ?? 0) - 3}
+                +{listedBadgeIds.length - 3}
               </li>
             )}
           </ul>
@@ -625,7 +660,11 @@ export function RunSummaryModal({
         {/* A player with no name yet meets the ask here, on blocks they
             already hold, and only once the claim is settled: leaving the
             sheet mid-claim would strand it. */}
-        {askName && !username && (phase === "done" || (previewReady && !canClaim)) && (
+        {askName &&
+          !username &&
+          // A first run with no blocks has none to put a name on yet.
+          !(firstRun && summary.hexesClaimed === 0) &&
+          (phase === "done" || (previewReady && !canClaim)) && (
           <div className="mk-well mt-2.5 flex items-center justify-between gap-3 px-3 py-2">
             <p className="min-w-0 text-[13px] leading-snug text-mk-sub">
               {t("run.summary.nameless")}
@@ -638,7 +677,7 @@ export function RunSummaryModal({
             </Link>
           </div>
         )}
-        {phase === "done" && shareNote && (
+        {(phase === "done" || firstWithBlocks) && shareNote && (
           <p className="mt-2.5 text-[13px] leading-tight text-mk-sub">
             {shareNote}
           </p>
@@ -650,7 +689,7 @@ export function RunSummaryModal({
             surface="run_summary"
           />
         )}
-        {phase === "done" && caption && (
+        {phase === "done" && caption && !firstWithBlocks && (
           // The word and the three places on one line. The narrowest phones
           // drop the word: the names say what the buttons are.
           <div className="mt-2.5 flex items-center gap-2">
@@ -704,13 +743,33 @@ export function RunSummaryModal({
             >
               {phase === "pending"
                 ? t("run.summary.claiming")
-                : t("pendingClaim.cta")}
+                : firstWithBlocks
+                  ? t("run.summary.first.claim")
+                  : t("pendingClaim.cta")}
             </button>
           ) : previewReady ? (
             <button onClick={onClose} className="mk-btn w-full px-4">
-              {t("run.summary.done")}
+              {t(
+                firstRun && summary.hexesClaimed === 0
+                  ? "run.summary.first.again"
+                  : "run.summary.done",
+              )}
             </button>
           ) : null}
+          {firstWithBlocks && caption && (
+            // B093: share on the first run goes through the system sheet
+            // first, like the crew invite (B016-share), so it reaches
+            // WhatsApp. One button, before and after the claim.
+            <button
+              type="button"
+              onClick={() =>
+                void shareFirstRun(caption, username, t, setShareNote)
+              }
+              className="mk-btn mk-btn-ghost mt-2 w-full px-4"
+            >
+              {t("run.summary.first.share")}
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -804,6 +863,36 @@ function shareCaption(
       : "";
   const text = `${head}${stole}${route}`;
   return { text, kind, path: summary.id ? `/r/${summary.id}` : null };
+}
+
+async function shareFirstRun(
+  caption: ShareCaption,
+  username: string | null,
+  t: (key: TranslationKey) => string,
+  setNote: (note: string | null) => void,
+): Promise<void> {
+  const origin =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://www.miniklaim.fun";
+  const url = caption.path
+    ? `${origin}${caption.path}`
+    : username
+      ? `${origin}/p/${username}`
+      : origin;
+  // No await before the sheet: navigator.share needs the tap.
+  const pending = shareSheetOrCopy(caption.text, withRef(url, username));
+  track("share_button_pressed", {
+    surface: "run_summary_first",
+    channel: "sheet",
+    kind: caption.kind,
+  });
+  const method = await pending;
+  track("share_result", { surface: "run_summary_first", channel: "sheet", method });
+  if (method === "copied") {
+    setNote(t("me.share.copiedPaste"));
+    window.setTimeout(() => setNote(null), 3000);
+  }
 }
 
 async function shareClaim(

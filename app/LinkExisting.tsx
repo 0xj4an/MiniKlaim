@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { linkErrorKey } from "@/lib/wallet/linkRedeemStatus";
 import { useAccount } from "wagmi";
 import { useLocale } from "@/lib/i18n";
 import { useLinkRedeemOffered } from "@/lib/wallet/useLinkRedeemOffered";
@@ -75,17 +76,7 @@ export function LinkExisting() {
       )}
       {state === "error" && (
         <p className="text-mk-danger text-xs">
-          {t(
-            error === "busy"
-              ? "me.link.errorBusy"
-              : error === "same"
-                ? "me.link.errorSame"
-                : error === "cancelled"
-                  ? "me.link.errorCancelled"
-                  : error === "wallet"
-                    ? "me.link.errorWallet"
-                    : "me.link.error",
-          )}
+          {t(linkErrorKey(error))}
         </p>
       )}
     </div>

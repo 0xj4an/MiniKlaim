@@ -111,6 +111,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
   // The topic's one question. Reset when the topic changes.
   const [detail, setDetail] = useState("");
   const [ticket, setTicket] = useState<string | null>(null);
+  const [emailed, setEmailed] = useState(false);
   const pickTopic = (id: SupportTopic) => {
     if (id !== topic) setDetail("");
     setTopic(id);
@@ -160,7 +161,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
       const res = await fetch("/api/support", { method: "POST", body });
       if (res.ok) {
         saveEmail(email.trim());
-        const sent = (await res.json().catch(() => ({}))) as { ticket?: string };
+        const sent = (await res.json().catch(() => ({}))) as { ticket?: string; autoReply?: boolean };
         track("support_sent", {
           topic,
           chars: text.trim().length,
@@ -169,6 +170,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
           ticket: sent.ticket ?? "unknown",
         });
         setTicket(sent.ticket ?? null);
+        setEmailed(sent.autoReply === true);
         setStatus("sent");
         return;
       }
@@ -212,7 +214,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
             </p>
             {ticket && (
               <p className="mt-2 text-sm font-semibold text-mk-text">
-                {t("support.form.ticket").replace("{id}", ticket)}
+                {t(emailed ? "support.form.ticket" : "support.form.ticketOnly").replace("{id}", ticket)}
               </p>
             )}
             <button

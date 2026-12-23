@@ -9,7 +9,7 @@ import { Providers } from "./providers";
 import { QueueSweep } from "./QueueSweep";
 import { RefCapture } from "./RefCapture";
 import { LogoMark } from "./Logo";
-import { serverT } from "@/lib/i18nServer";
+import { serverLocale, serverT } from "@/lib/i18nServer";
 import { MAINTENANCE } from "@/lib/maintenance";
 import { THEME_COLOR, THEME_COOKIE, themeHeadScript } from "@/lib/themeShared";
 
@@ -153,16 +153,17 @@ export default async function RootLayout({
     );
   }
 
+  const locale = await serverLocale();
   return (
     <html
-        lang="en"
+        lang={locale}
         className={`${FONTS} bg-mk-bg`}
         data-theme={serverTheme}
         suppressHydrationWarning
       >
         {head}
       <body className="bg-mk-bg text-mk-text">
-        <Providers initialState={initialState}>
+        <Providers initialState={initialState} locale={locale}>
           <FarcasterReady />
           <QueueSweep />
           <RefCapture />

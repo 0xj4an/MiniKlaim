@@ -11,9 +11,13 @@ import type { CaptureStatus } from "@/lib/runs/captureStatus";
 import { screenTipShowing } from "@/lib/runs/longRun";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
-import { startBlockedReason } from "@/lib/runs/startBlocked";
+import {
+  type StartLabel,
+  startBlockedReason,
+  startLabel,
+} from "@/lib/runs/startBlocked";
 import { ElapsedBanner } from "./ElapsedBanner";
-import { FirstRunCoach } from "./FirstRunCoach";
+import { GpsWaitSheet } from "./GpsWaitSheet";
 import type { GeoStatus } from "./GeoStatusBanner";
 
 /**
@@ -42,7 +46,13 @@ export function RunControls({
   onModeChange,
   startSpot = null,
   firstRun = false,
+  walletPending = false,
 }: {
+  /**
+   * The wallet or its active-run check has not answered yet: Start says it is
+   * connecting, and a tap is not counted as "no wallet" (B099).
+   */
+  walletPending?: boolean;
   /**
    * No run yet on this wallet: tags run_mode_picked, and Start without an
    * accurate fix opens the coach first.
@@ -74,21 +84,10 @@ export function RunControls({
   onModeChange: (mode: MoveMode) => void;
 }) {
   const { t } = useLocale();
-  // Start waits for an accurate fix, but not forever: indoors it may never
-  // come, and a player who cannot start at all is worse off than one who
-  // starts vague. After the wait the button opens with a label that says
-  // what they are doing.
+  // Start no longer sits disabled while the GPS settles: a tap without an
+  // accurate fix opens the guided wait (B092), which starts the run by
+  // itself once the fix is good, and offers "Start anyway" after 20 s.
   const waitingForSignal = canStart && locationReady && !fixReady;
-  const [waitOver, setWaitOver] = useState(false);
-  useEffect(() => {
-    if (!waitingForSignal) {
-      setWaitOver(false);
-      return;
-    }
-    const id = window.setTimeout(() => setWaitOver(true), SIGNAL_WAIT_MS);
-    return () => window.clearTimeout(id);
-  }, [waitingForSignal]);
-  const holdStart = waitingForSignal && !waitOver;
   // The flight data credit opens from an (i) on the title row, so picking
   // Plane does not make the panel taller over the map controls.
   const [creditOpen, setCreditOpen] = useState(false);
@@ -101,19 +100,24 @@ export function RunControls({
     canStart,
     locationReady,
     hasMode: !!mode,
-    holdForFix: holdStart,
+    holdForFix: false,
   });
   const blockedRef = useRef(blocked);
+  const walletPendingRef = useRef(walletPending);
   const startedRef = useRef(isActive);
   const reportedRef = useRef(false);
   const openedAtRef = useRef(0);
   useEffect(() => {
     blockedRef.current = blocked;
+    walletPendingRef.current = walletPending;
     if (isActive) startedRef.current = true;
-  }, [blocked, isActive]);
+  }, [blocked, walletPending, isActive]);
   const reportBlocked = useCallback((via: "tap" | "leave") => {
     const reason = blockedRef.current;
     if (reportedRef.current || startedRef.current || !reason) return;
+    // Before the wallet has answered, "no wallet" is only "not yet": it fired
+    // on every first mount (#514 review). Wait until it is known.
+    if (reason === "no_wallet" && walletPendingRef.current) return;
     reportedRef.current = true;
     track("start_blocked_reason", {
       reason,
@@ -131,32 +135,61 @@ export function RunControls({
     };
   }, [reportBlocked]);
 
-  const [coachOpen, setCoachOpen] = useState(false);
-  const start = () => {
+  const [waitOpen, setWaitOpen] = useState(false);
+  // A tap on Start before a move mode is picked shakes the picker once, so
+  // the button's "Pick how you move" points somewhere (B099: no_mode held 22
+  // players at Start).
+  const [nudge, setNudge] = useState(0);
+  const geo: "granted" | "pending" | "off" =
+    geoStatus === "granted"
+      ? "granted"
+      : geoStatus === "denied" ||
+          geoStatus === "unavailable" ||
+          geoStatus === "timeout"
+        ? "off"
+        : "pending";
+  const label: StartLabel = startLabel({
+    canStart,
+    walletPending,
+    isBusy,
+    geo,
+    hasMode: !!mode,
+  });
+  const LABEL_KEY = {
+    connecting: "run.start.connecting",
+    signIn: "run.start.signIn",
+    starting: "run.start.starting",
+    noLocation: "run.start.noLocation",
+    pickMode: "run.mode.pick",
+    findingLocation: "run.start.findingLocation",
+    start: "run.start.button",
+  } as const;
+  const start = useCallback(() => {
     startedRef.current = true;
     onStart();
-  };
-  const coach = (action: "wait" | "start_anyway") => {
-    track("first_run_coach", { action });
-    setCoachOpen(false);
-    if (action === "start_anyway") start();
-  };
+  }, [onStart]);
+  const startFromWait = useCallback(() => {
+    setWaitOpen(false);
+    start();
+  }, [start]);
 
   if (!isActive) {
     return (
       <>
-        {coachOpen && (
-          <FirstRunCoach
+        {waitOpen && (
+          <GpsWaitSheet
+            fixReady={fixReady}
             accuracyM={accuracyM}
-            onWait={() => coach("wait")}
-            onStartAnyway={() => coach("start_anyway")}
+            firstRun={firstRun}
+            onStart={startFromWait}
+            onCancel={() => setWaitOpen(false)}
           />
         )}
         <div
           className="absolute inset-x-0 bottom-0 z-20"
           style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         >
-          <div className="mx-auto w-full max-w-md rounded-t-3xl border-t-[1.5px] border-mk-line bg-mk-surface px-4 pt-4 pb-4">
+          <div className="border-mk-line bg-mk-surface mx-auto w-full max-w-md rounded-t-3xl border-t-[1.5px] px-4 pt-4 pb-4">
             {canStart ? (
               <>
                 {/* One line, not a title and a paragraph: on a 664 px tall
@@ -164,7 +197,7 @@ export function RunControls({
                     blocks are is said in the welcome and under Help. */}
                 <div className="relative">
                   <h2
-                    className={`mk-title text-[1.375rem] text-mk-text ${showCredit ? "invisible" : ""}`}
+                    className={`mk-title text-mk-text text-[1.375rem] ${showCredit ? "invisible" : ""}`}
                   >
                     {t("run.mode.ask")}
                   </h2>
@@ -190,9 +223,10 @@ export function RunControls({
                   )}
                 </div>
                 <div
+                  key={nudge}
                   role="radiogroup"
                   aria-label={t("run.mode.ask")}
-                  className="mt-3 grid grid-cols-5 gap-1.5"
+                  className={`mt-3 grid grid-cols-5 gap-1.5 ${nudge > 0 && !mode ? "mode-nudge" : ""}`}
                 >
                   {MOVE_MODES.map((m) => {
                     const label = t(moveModeLabelKey(m));
@@ -214,14 +248,14 @@ export function RunControls({
                         }}
                         className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 ${
                           on
-                            ? "border-2 border-mk-orange bg-mk-me-tint text-mk-text"
-                            : "border-[1.5px] border-mk-line bg-mk-surface text-mk-sub"
+                            ? "border-mk-orange bg-mk-me-tint text-mk-text border-2"
+                            : "border-mk-line bg-mk-surface text-mk-sub border-[1.5px]"
                         }`}
                       >
                         <Icon name={m} className="h-6 w-6" />
                         <span
                           className={`max-w-full truncate text-[12px] leading-tight ${
-                            on ? "font-semibold text-mk-text" : "text-mk-sub"
+                            on ? "text-mk-text font-semibold" : "text-mk-sub"
                           }`}
                         >
                           {label}
@@ -232,14 +266,14 @@ export function RunControls({
                 </div>
               </>
             ) : (
-              <p className="mx-auto max-w-[17rem] text-center text-[13px] leading-snug text-mk-sub">
+              <p className="text-mk-sub mx-auto max-w-[17rem] text-center text-[13px] leading-snug">
                 {t("run.start.hint")}
               </p>
             )}
             {canStart && startSpot && (
               <p
                 role="status"
-                className="mx-auto mt-2 max-w-[18rem] rounded-md bg-mk-warn px-3 py-1.5 text-center text-xs font-medium text-mk-warn-text"
+                className="bg-mk-warn text-mk-warn-text mx-auto mt-2 max-w-[18rem] rounded-md px-3 py-1.5 text-center text-xs font-medium"
               >
                 {t(
                   startSpot === "used"
@@ -253,42 +287,31 @@ export function RunControls({
                 geoStatus={geoStatus}
                 fixReady={fixReady}
                 accuracyM={accuracyM}
-                tip={holdStart}
+                tip={waitingForSignal}
               />
             )}
             {/* A disabled button gets no click, so the tap is caught here:
                 the button lets pointer events through while disabled. */}
-            <div onClick={() => reportBlocked("tap")}>
+            <div
+              onClick={() => {
+                reportBlocked("tap");
+                if (canStart && !mode) setNudge((n) => n + 1);
+              }}
+            >
               <button
                 onClick={() => {
-                  // A first run started indoors captures nothing and reads as
-                  // the game not working: say why before it starts.
-                  if (firstRun && !fixReady) {
-                    setCoachOpen(true);
-                    track("first_run_coach", { action: "shown" });
+                  // Started without an accurate fix, a run captures nothing
+                  // and reads as the game not working: wait with the player.
+                  if (!fixReady) {
+                    setWaitOpen(true);
                     return;
                   }
                   start();
                 }}
-                disabled={
-                  !canStart || !locationReady || isBusy || !mode || holdStart
-                }
+                disabled={!canStart || !locationReady || isBusy || !mode}
                 className="mk-btn mt-3 w-full px-4 disabled:pointer-events-none"
-                aria-label={
-                  !canStart ? t("run.start.signIn") : t("run.start.button")
-                }
               >
-                {!canStart
-                  ? t("run.start.signIn")
-                  : isBusy
-                    ? t("run.start.starting")
-                    : !mode
-                      ? t("run.mode.pick")
-                      : holdStart
-                        ? t("run.start.waitingSignal")
-                        : waitingForSignal
-                          ? t("run.start.anyway")
-                          : t("run.start.button")}
+                {t(LABEL_KEY[label])}
               </button>
             </div>
           </div>
@@ -321,9 +344,6 @@ export function RunControls({
     </div>
   );
 }
-
-/** How long Start waits for an accurate fix before opening anyway. */
-const SIGNAL_WAIT_MS = 12_000;
 
 const TIP_SWAP_MS = 3_000;
 
@@ -463,12 +483,12 @@ function CaptureLine({
       aria-live="polite"
       className={`max-w-[19rem] rounded-full px-3.5 py-1.5 text-center text-[13px] leading-tight font-semibold ${
         screenTip
-          ? "truncate border-[1.5px] border-mk-line bg-mk-surface text-mk-text"
+          ? "border-mk-line bg-mk-surface text-mk-text truncate border-[1.5px]"
           : good
             ? "bg-mk-guard-chip text-white"
             : waiting
-              ? "border-[1.5px] border-mk-warn-edge bg-mk-warn text-mk-warn-text"
-              : "border-[1.5px] border-mk-line bg-mk-surface text-mk-text"
+              ? "border-mk-warn-edge bg-mk-warn text-mk-warn-text border-[1.5px]"
+              : "border-mk-line bg-mk-surface text-mk-text border-[1.5px]"
       }`}
     >
       {/* Screen readers keep hearing the capture status only: the reminder
@@ -492,7 +512,7 @@ function PlaneCredit() {
   const text = t("run.mode.planeCredit");
   const parts = text.split(/(adsb\.lol|ODbL 1\.0)/);
   return (
-    <p className="min-w-0 truncate text-[12px] text-mk-sub">
+    <p className="text-mk-sub min-w-0 truncate text-[12px]">
       {parts.map((part, i) =>
         part === ADSB_LOL ? (
           <a

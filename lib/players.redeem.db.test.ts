@@ -13,13 +13,14 @@ const W2 = "0x00000000000000000000000000000000000000f2";
 const CODE = "TESTLNK1";
 
 // The chain answer: a successful 0-value tx to the verifier from `from`.
-const chainTx = vi.hoisted(() => ({ from: "", input: "" }));
+const chainTx = vi.hoisted(() => ({ from: "", input: "", blockMs: 0 }));
 vi.mock("viem", async (orig) => {
   const real = await orig<typeof import("viem")>();
   return {
     ...real,
     createPublicClient: () => ({
-      getTransactionReceipt: async () => ({ status: "success" }),
+      getTransactionReceipt: async () => ({ status: "success", blockNumber: 1n }),
+      getBlock: async () => ({ timestamp: BigInt(Math.floor((chainTx.blockMs || Date.now()) / 1000)) }),
       getTransaction: async () => ({
         from: chainTx.from,
         to: (await import("@/lib/onchain/chains")).getChain("celo").linkVerifier,
@@ -33,7 +34,7 @@ describe.skipIf(!url)("redeemLinkCode", () => {
   let player = "";
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
-    await client!`delete from link_codes where code = ${CODE}`;
+    await client!`delete from link_codes where code in (${CODE}, 'TESTLNK2', 'TESTLNK3')`;
     await client!`delete from player_wallets where address in (${W1}, ${W2})`;
     [{ id: player }] = await client!`insert into players default values returning id`;
     await client!`insert into player_wallets (address, chain_id, player_id, is_primary)
@@ -43,7 +44,7 @@ describe.skipIf(!url)("redeemLinkCode", () => {
   });
   afterAll(async () => {
     if (client) {
-      await client`delete from link_codes where code = ${CODE}`;
+      await client`delete from link_codes where code in (${CODE}, 'TESTLNK2', 'TESTLNK3')`;
       await client`delete from player_wallets where address in (${W1}, ${W2})`;
       await client`delete from players where id = ${player}`;
       await client.end();
@@ -76,5 +77,37 @@ describe.skipIf(!url)("redeemLinkCode", () => {
     expect(res.ok).toBe(true);
     const rows = await client!`select address from player_wallets where player_id = ${player} order by address`;
     expect(rows.map((r) => r.address)).toEqual([W1, W2]);
+  });
+
+  it("takes an expired code when the tx was mined before it expired", async () => {
+    const { redeemLinkCode } = await import("./players");
+    const W3 = "0x00000000000000000000000000000000000000f3";
+    await client!`delete from player_wallets where address = ${W3}`;
+    // Made 25 minutes ago, expired 15 minutes ago; the tx landed 20 minutes
+    // ago, and the redeem only comes now (a long 429 wait).
+    await client!`insert into link_codes (code, player_id, expires_at)
+      values ('TESTLNK2', ${player}, now() - interval '15 minutes')`;
+    chainTx.from = W3;
+    chainTx.input = keccak256(toBytes("TESTLNK2"));
+    chainTx.blockMs = Date.now() - 20 * 60_000;
+    const res = await redeemLinkCode("TESTLNK2", "celo", keccak256(toBytes("tx3")));
+    expect(res.ok).toBe(true);
+    const [w] = await client!`select player_id from player_wallets where address = ${W3}`;
+    expect(w.player_id).toBe(player);
+    await client!`delete from player_wallets where address = ${W3}`;
+  });
+
+  it("answers expired, not bad-code, when the tx came after the expiry", async () => {
+    const { redeemLinkCode } = await import("./players");
+    await client!`insert into link_codes (code, player_id, expires_at)
+      values ('TESTLNK3', ${player}, now() - interval '15 minutes')`;
+    chainTx.from = "0x00000000000000000000000000000000000000f4";
+    chainTx.input = keccak256(toBytes("TESTLNK3"));
+    chainTx.blockMs = Date.now() - 5 * 60_000;
+    const res = await redeemLinkCode("TESTLNK3", "celo", keccak256(toBytes("tx4")));
+    chainTx.input = "";
+    chainTx.blockMs = 0;
+    expect(res).toEqual({ ok: false, reason: "expired" });
+    await client!`delete from link_codes where code = 'TESTLNK3'`;
   });
 });

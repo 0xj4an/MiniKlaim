@@ -17,6 +17,10 @@ import { precheckLinkCode } from "@/lib/wallet/linkPrecheck";
 import { sendWithFeeFallback } from "@/lib/wallet/sendWithFees";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import { useBalances } from "@/lib/wallet/useBalances";
+import {
+  redeemErrorFor,
+  type LinkRedeemError,
+} from "@/lib/wallet/linkRedeemStatus";
 
 const log = createLogger("wallet:linkRedeem");
 
@@ -27,13 +31,7 @@ const PENDING_DELAY_MS = 2000;
 export type LinkRedeemState =
   "idle" | "sending" | "confirming" | "linked" | "error";
 
-/**
- * Why the last redeem failed, so the screen says the right thing. Before
- * this every failure read "That code did not work", including a wallet that
- * refused the verification tx with a valid code (0xj4an, 3 Dec 2026:
- * MetaMask's Celo RPC returned an HTTP error, the code was fine).
- */
-export type LinkRedeemError = "code" | "cancelled" | "wallet" | "same" | "busy";
+export type { LinkRedeemError };
 
 /**
  * Redeem a link code from the current wallet by sending a 0-value tx to the
@@ -207,9 +205,7 @@ export function useLinkRedeem(address: `0x${string}` | null) {
           });
           // A definite answer on this tx: a retry must start over.
           if (res.status < 500) sentTx.current = null;
-          setError(
-            res.status === 409 ? "same" : res.status >= 500 ? "wallet" : "code",
-          );
+          setError(redeemErrorFor(res.status));
           setState("error");
           return false;
         }

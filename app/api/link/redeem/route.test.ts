@@ -64,6 +64,11 @@ describe("POST /api/link/redeem", () => {
     expect((await POST(req("10.9.9.9, 102.92.54.111"))).status).toBe(429);
   });
 
+  it("answers 410 for a code that expired before its tx, and does not count it as a wrong code", async () => {
+    redeem.mockResolvedValue({ ok: false, reason: "expired" });
+    for (let i = 0; i < 12; i++) expect((await POST(req("102.92.54.112"))).status).toBe(410);
+  });
+
   it("counts a whole IPv6 /64 as one address", async () => {
     redeem.mockResolvedValue({ ok: false, reason: "bad-code" });
     for (let i = 0; i < 10; i++) await POST(req(`2001:db8:5:6::${i + 1}`));

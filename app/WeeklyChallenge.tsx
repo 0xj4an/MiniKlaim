@@ -358,14 +358,7 @@ export function WeeklyChallenge({
 
   // Hold the tile's place until the first answer, so Home does not jump
   // when it lands (B042 H2). No challenge: it collapses once, after that.
-  if (!data) {
-    return (
-      <div
-        aria-hidden
-        className="h-[66px] w-full animate-pulse rounded-2xl bg-mk-well"
-      />
-    );
-  }
+  if (!data) return <ChallengeSkeleton compact={compact} />;
   if (!c) return null;
   // Paused: the whole card goes, not just its button. Entering is the only
   // thing it is for, and a challenge you cannot enter is an advert for a
@@ -1061,5 +1054,36 @@ export function WeeklyChallenge({
         />
       )}
     </>
+  );
+}
+
+/**
+ * The tile's place while the challenge loads: the same box and lines as the
+ * loaded tile with nothing in them, so it lands without moving Home (B098).
+ * A fixed 66 px block was 7 px short of the full tile and 10 px over the
+ * compact row.
+ */
+export function ChallengeSkeleton({ compact = false }: { compact?: boolean }) {
+  return (
+    <div
+      aria-hidden
+      className="mk-tile flex w-full animate-pulse items-center gap-3 px-3 py-3"
+    >
+      {compact ? (
+        <span className="-mr-1 h-7 w-7 shrink-0 rounded-lg bg-mk-well" />
+      ) : (
+        <>
+          <span className="h-7 w-[26px] shrink-0" />
+          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span className="text-base leading-tight">&nbsp;</span>
+            <span className="text-[13px] leading-none">&nbsp;</span>
+          </span>
+          <span className="flex shrink-0 flex-col items-end gap-1">
+            <span className="mk-num text-2xl leading-none">&nbsp;</span>
+            <span className="text-[13px] leading-none">&nbsp;</span>
+          </span>
+        </>
+      )}
+    </div>
   );
 }

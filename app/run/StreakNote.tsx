@@ -50,7 +50,10 @@ export function StreakNote({
       <div className="border-b border-mk-line py-2">
         <p className="text-[15px] leading-tight font-medium text-mk-text">
           <Icon name="fire" className="mr-1 inline h-4 w-4 align-[-3px] text-mk-orange-text" />
-          {t("run.streak.today").replace("{n}", String(streak))}
+          {t(streak === 1 ? "run.streak.today.one" : "run.streak.today").replace(
+            "{n}",
+            String(streak),
+          )}
         </p>
         <p className="mt-0.5 text-[13px] leading-snug text-mk-sub">
           {t("run.streak.keepAlive")}
@@ -68,7 +71,10 @@ export function StreakNote({
     <div className="border-b border-mk-line py-2">
       <p className="text-[15px] leading-tight font-medium text-mk-text">
         <Icon name="fire" className="mr-1 inline h-4 w-4 align-[-3px] text-mk-orange-text" />
-          {t("run.streak.today").replace("{n}", String(streak))}
+          {t(streak === 1 ? "run.streak.today.one" : "run.streak.today").replace(
+            "{n}",
+            String(streak),
+          )}
       </p>
       <p className="mt-0.5 text-[13px] leading-snug text-mk-sub">{next}</p>
     </div>
