@@ -6,6 +6,7 @@ import {
   shouldReportMintFailure,
   affordableCount,
   batchWithinFunds,
+  cannotPayAnyBatch,
 } from "./mintFailure";
 
 // The wallet's own words, copied from real events rather than invented, so a
@@ -127,5 +128,25 @@ describe("batchWithinFunds", () => {
   it("does not block a mint when the price or the balance is unknown", () => {
     expect(batchWithinFunds(700, null, 0)).toBe(700);
     expect(batchWithinFunds(700, 0.32, null)).toBe(700);
+  });
+});
+
+describe("cannotPayAnyBatch", () => {
+  const quotes = [
+    { count: 700, usd: 0.32 },
+    { count: 100, usd: 0.05 },
+  ];
+  it("is true when the balance is under the cheapest batch", () => {
+    expect(cannotPayAnyBatch(quotes, 0.03)).toBe(true);
+    expect(cannotPayAnyBatch(quotes, 0)).toBe(true);
+  });
+  it("is false when the balance covers at least one batch", () => {
+    expect(cannotPayAnyBatch(quotes, 0.05)).toBe(false);
+    expect(cannotPayAnyBatch(quotes, 1)).toBe(false);
+  });
+  it("is false when a figure is unknown", () => {
+    expect(cannotPayAnyBatch(quotes, null)).toBe(false);
+    expect(cannotPayAnyBatch([], 0)).toBe(false);
+    expect(cannotPayAnyBatch([{ usd: null }], 0)).toBe(false);
   });
 });

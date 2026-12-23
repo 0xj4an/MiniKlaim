@@ -15,6 +15,7 @@ import { HEXES_MINT_TOKENS_ABI } from "@/lib/onchain/hexesAbi";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import {
   affordableCount,
+  cannotPayAnyBatch,
   mintFailureFingerprint,
   mintFailureKind,
   mintFailureTitle,
@@ -319,16 +320,39 @@ export function useMintTokens(address: Address | null) {
     }
   }, [address, chainKey, mint]);
 
+  // A wallet with CELO pays the fee in CELO: the stablecoin figures below
+  // say nothing about whether it can pay (QA on #699, 23 Dec 2026: a
+  // CELO-only wallet was offered free and the server answered 402; one with
+  // CELO and $0.05 in USDT had its Mint button disabled).
+  const holdsCelo = balances.celo !== null && balances.celo > BigInt(0);
+
+  // The most the player holds in any one fee currency, in dollars: a fee
+  // is paid in one currency, so balances do not add up. Null until read,
+  // and null for a CELO holder, so no batch is capped by stablecoins.
+  const held = [balances.USDm, balances.USDC, balances.USDT];
+  const feeFunds =
+    balances.isLoading || balances.isError || holdsCelo
+      ? null
+      : held.reduce<number | null>((best, b) => {
+          const n = b ? Number(b.formatted) : 0;
+          return Number.isFinite(n) && n > (best ?? -1) ? n : best;
+        }, null);
+
   // Offer the free mint when the server has some left today and the player
-  // has nothing to pay the fee with (or the wallet just said so).
+  // cannot pay the fee: no CELO and either no fee currency or a balance
+  // under every quoted batch, or the wallet just said so. The server checks
+  // again and answers 402 to a player who can pay, which falls back to the
+  // paid mint.
   const chainForFee = getChain(chainKey);
   const cannotPay =
     state === "no_fee" ||
-    playerHasNoFeeBalance(
-      chainForFee.feeCurrencies.length,
-      heldFeeAdaptersForWallet(chainForFee.feeCurrencies, balances).length,
-      balances,
-    );
+    (!holdsCelo &&
+      (cannotPayAnyBatch(status?.quotes ?? [], feeFunds) ||
+        playerHasNoFeeBalance(
+          chainForFee.feeCurrencies.length,
+          heldFeeAdaptersForWallet(chainForFee.feeCurrencies, balances).length,
+          balances,
+        )));
   const freeToday =
     status?.sponsor?.available && cannotPay ? Math.min(status.sponsor.freeToday, status.nextBatch) : 0;
 
@@ -338,17 +362,6 @@ export function useMintTokens(address: Address | null) {
    * just captured.
    */
   const reload = useCallback(() => setRefresh((n) => n + 1), []);
-
-  // The most the player holds in any one fee currency, in dollars: a fee
-  // is paid in one currency, so balances do not add up. Null until read.
-  const held = [balances.USDm, balances.USDC, balances.USDT];
-  const feeFunds =
-    balances.isLoading || balances.isError
-      ? null
-      : held.reduce<number | null>((best, b) => {
-          const n = b ? Number(b.formatted) : 0;
-          return Number.isFinite(n) && n > (best ?? -1) ? n : best;
-        }, null);
 
   return {
     feeFunds,

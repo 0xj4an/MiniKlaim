@@ -294,6 +294,8 @@ type EventMap = {
     signatures: number;
     /** The smaller batch offered after the wallet could not pay the full one. */
     smaller?: number;
+    /** Free NFTs offered when the tap went to the relayer-paid mint (B064). */
+    free?: number;
   };
   run_summary_nft_skipped: { pending: number };
   streak_shown: { streak: number; counted: boolean };
