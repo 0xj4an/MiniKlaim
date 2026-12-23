@@ -40,6 +40,19 @@ describe("formatTokenAmount (B095)", () => {
     expect(formatTokenAmount(USDT, 1000000n, "en")).toBe("1.00");
     expect(formatTokenAmount(USDT, 0n, "es")).toBe("0,00");
   });
+  it("rounds what is held down and what is missing up", () => {
+    // 0.996 held against a 1 USDT fee: never "have 1, need 0".
+    const s = entryShortfall("996000", "1000000");
+    expect(s).toEqual({ balance: 996000n, gap: 4000n });
+    expect(formatTokenAmount(USDT, s!.balance, "es")).toBe("0,99");
+    expect(formatTokenAmount(USDT, s!.gap, "es", "up")).toBe("0,01");
+    const t = entryShortfall("999999", "1000000");
+    expect(formatTokenAmount(USDT, t!.balance, "en")).toBe("0.99");
+    expect(formatTokenAmount(USDT, t!.gap, "en", "up")).toBe("0.01");
+    expect(formatTokenAmount(USDT, 1n, "en", "up")).toBe("0.01");
+    expect(formatTokenAmount(USDT, 600000n, "en", "up")).toBe("0.60");
+    expect(formatTokenAmount(USDT, 1_509_999n, "en")).toBe("1.50");
+  });
 });
 
 describe("add-cash memory (B095)", () => {

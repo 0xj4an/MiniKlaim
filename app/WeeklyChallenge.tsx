@@ -872,7 +872,7 @@ export function WeeklyChallenge({
                 {shortfall
                   ? t("challenge.short.have")
                       .replace("{bal}", formatTokenAmount(c.token, shortfall.balance, locale))
-                      .replace("{gap}", formatTokenAmount(c.token, shortfall.gap, locale))
+                      .replace("{gap}", formatTokenAmount(c.token, shortfall.gap, locale, "up"))
                   : t("challenge.noFunds").replace("{amount}", price)}
               </p>
               <a

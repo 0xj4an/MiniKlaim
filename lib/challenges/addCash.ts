@@ -1,4 +1,3 @@
-import { formatUnits } from "viem";
 import { DROP_TOKENS, dropTokenByAddress } from "@/lib/drops/config";
 
 /**
@@ -31,15 +30,23 @@ export function entryShortfall(
   return have < need ? { balance: have, gap: need - have } : null;
 }
 
-/** "0.40" (EN) or "0,40" (ES): always two decimals, no symbol. */
+/**
+ * "0.40" (EN) or "0,40" (ES): always two decimals, no symbol. `round` says
+ * which way a third decimal goes: down for what the wallet holds, up for
+ * what is missing, so 0.996 held never reads "you have 1, you need 0" (QA on
+ * #676).
+ */
 export function formatTokenAmount(
   token: string,
   amount: bigint,
   locale: string,
+  round: "down" | "up" = "down",
 ): string {
   const sym = dropTokenByAddress(token);
   const decimals = sym ? DROP_TOKENS[sym].decimals : 6;
-  const value = Number(formatUnits(amount, decimals));
+  const unit = 10n ** BigInt(Math.max(0, decimals - 2));
+  const cents = round === "up" ? (amount + unit - 1n) / unit : amount / unit;
+  const value = Number(cents) / 100;
   return value.toLocaleString(locale === "es" ? "es-CO" : "en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
