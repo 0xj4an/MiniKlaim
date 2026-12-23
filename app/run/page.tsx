@@ -163,6 +163,11 @@ import {
   viewBoxUrl,
 } from "@/lib/map/viewBox";
 import { RunSummaryModal } from "./RunSummaryModal";
+import {
+  addSample,
+  pickStartCells,
+  type StartSample,
+} from "@/lib/runs/startCells";
 import { type LevelRange, levelRange } from "@/lib/runs/levelRange";
 import { ChallengeRunChip } from "./ChallengeRunBits";
 
@@ -242,10 +247,6 @@ function writeClaimQueue(runId: string, items: QueuedHex[]) {
 export default function RunPage() {
   const { address, isConnected, isWrongChain } = useWallet();
   const { user, status: userStatus } = useUser(isConnected ? address : null);
-  useEffect(() => {
-    // Only a profile that loaded counts: one that failed is not a first run.
-    firstRunNowRef.current = userStatus === "known" && !user?.lastRunAt;
-  }, [userStatus, user]);
   const { t } = useLocale();
 
   // Measured on mount, not where the map is built: on /me the map only
@@ -301,6 +302,12 @@ export default function RunPage() {
   const mineH3Ref = useRef<Set<string>>(new Set());
   // Hexes this run captured or stole. Painted red; older ones stay orange.
   const runH3Ref = useRef<Set<string>>(new Set());
+  // B104: on a first run, each fix's block, accuracy and time (weak ones
+  // too), for /finish if the run captures nothing. Never coordinates.
+  const startCellsRef = useRef<StartSample[]>([]);
+  // When this phone saw the run start, on its own clock (performance.now).
+  const startCellsZeroRef = useRef(0);
+  const firstRunRef = useRef(false);
   // Own blocks reinforced in this run. Painted with a green rim.
   const reinforcedH3Ref = useRef<Set<string>>(new Set());
   // Someone else's blocks attacked in this run -> the level each was left at.
@@ -572,11 +579,13 @@ export default function RunPage() {
     serverDistanceMeters: number;
     captureState: string;
     moveMode: MoveMode | null;
+    firstCapture: boolean;
     firstRun: boolean;
   } | null>(null);
-  // B093: whether the run on screen is the player's first. The profile is
-  // read once per page, so a second run here must not count as first again.
-  const firstRunNowRef = useRef(false);
+  // Whether the run on screen is the player's first, fixed at its start
+  // from firstRunRef. The profile is read once per page, so a second run
+  // here must not count as first again. The start cells (B104) and the
+  // first-run summary (B093) both read this one.
   const ranHereRef = useRef(false);
   const runIsFirstRef = useRef(false);
   // Gate any wallet-dependent UI so SSR and first-client-render emit the
@@ -587,6 +596,12 @@ export default function RunPage() {
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
   }, []);
+  // Only a profile that loaded counts: one that failed to load is not a
+  // first run.
+  const firstRun = userStatus === "known" && !user?.lastRunAt;
+  useEffect(() => {
+    firstRunRef.current = firstRun;
+  }, [firstRun]);
 
   // Hold the map until we know where the player is. Opening on a city and
   // then jumping across the planet pulls the fat low-zoom tiles. Fresh
@@ -1674,6 +1689,8 @@ export default function RunPage() {
       };
       if (data.claimToken) rememberRunToken(data.id, addr, data.claimToken);
       log.info("run started", { id: data.id });
+      startCellsRef.current = [];
+      startCellsZeroRef.current = performance.now();
       setStartedBlind(!fixReadyRef.current);
       track(
         "run_started",
@@ -1684,7 +1701,7 @@ export default function RunPage() {
         },
       );
       setRunId(data.id);
-      runIsFirstRef.current = firstRunNowRef.current && !ranHereRef.current;
+      runIsFirstRef.current = firstRunRef.current && !ranHereRef.current;
       ranHereRef.current = true;
       runH3Ref.current = new Set();
       reinforcedH3Ref.current = new Set();
@@ -1755,10 +1772,20 @@ export default function RunPage() {
       // Blocks still queued after the drain. They stay stored and the sweep
       // sends them later; the server takes this as the cap for late claims.
       const pending = claimQueueRef.current.length;
+      // B104: a first run that captured nothing sends the blocks its fixes
+      // fell in, so the server can grant the start block.
+      const startCells =
+        runIsFirstRef.current && runH3Ref.current.size === 0
+          ? pickStartCells(startCellsRef.current)
+          : [];
       const res = await fetch(`/api/runs/${id}/finish`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", ...runTokenHeaders(id) },
-        body: JSON.stringify({ distanceMeters: extra > 0 ? extra : 0, pending }),
+        body: JSON.stringify({
+          distanceMeters: extra > 0 ? extra : 0,
+          pending,
+          ...(startCells.length > 0 ? { startCells } : {}),
+        }),
       });
       if (!res.ok) {
         log.error("finish run failed", { status: res.status });
@@ -1774,7 +1801,17 @@ export default function RunPage() {
         startedAt: string;
         endedAt: string;
         moveMode?: string | null;
+        firstCapture?: { granted: boolean; h3?: string; reason: string };
       };
+      startCellsRef.current = [];
+      if (data.firstCapture) {
+        // No block id in analytics: granted and why are enough.
+        track("first_capture", {
+          granted: data.firstCapture.granted,
+          reason: data.firstCapture.reason,
+          sent: startCells.length,
+        });
+      }
       const durationMs =
         new Date(data.endedAt).getTime() - new Date(data.startedAt).getTime();
       log.info("run finished", {
@@ -1826,6 +1863,7 @@ export default function RunPage() {
         serverDistanceMeters: data.serverDistanceMeters ?? 0,
         captureState: captureStatusRef.current,
         moveMode: isMoveMode(data.moveMode) ? data.moveMode : null,
+        firstCapture: data.firstCapture?.granted === true,
         firstRun: runIsFirstRef.current,
       });
       // The block under the player has just been used.
@@ -2058,6 +2096,13 @@ export default function RunPage() {
           if (typeof accuracy === "number" && Number.isFinite(accuracy)) {
             const stepped = Math.max(5, Math.round(accuracy / 5) * 5);
             setAccuracyM((cur) => (cur === stepped ? cur : stepped));
+            if (runIdRef.current && runIsFirstRef.current) {
+              startCellsRef.current = addSample(startCellsRef.current, {
+                h3: latLngToCell(latitude, longitude, HEX_RESOLUTION),
+                accuracyM: Math.round(accuracy),
+                ms: Math.round(performance.now() - startCellsZeroRef.current),
+              });
+            }
           }
           log.debug("position", { lat: latitude, lng: longitude, accuracy });
 
@@ -3083,9 +3128,7 @@ export default function RunPage() {
         mode={declaredMode}
         onModeChange={pickMode}
         startSpot={spot}
-        // Only a profile that loaded counts: one that failed to load is not
-        // a first run.
-        firstRun={userStatus === "known" && !user?.lastRunAt}
+        firstRun={firstRun}
       />
       {isActive && <CaptureBursts bursts={bursts} />}
       {!isActive && !gpsExplain && !lastFinishedRun && (

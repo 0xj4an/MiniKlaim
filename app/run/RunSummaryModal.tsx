@@ -57,6 +57,8 @@ export type RunSummary = {
   captureState?: string;
   /** The run's label from the server (the player's pick when they made one). */
   moveMode?: MoveMode | null;
+  /** B104: the server granted this first run its start block. */
+  firstCapture?: boolean;
   /** B093: the player's first run, which closes as its own moment. */
   firstRun?: boolean;
 };
@@ -332,21 +334,22 @@ export function RunSummaryModal({
             </span>
             <span className="mt-1 text-[15px] leading-tight text-mk-sub">
               {t(
-                summary.hexesClaimed === 1
-                  ? "run.summary.yours.one"
-                  : "run.summary.yours",
+                summary.firstCapture && summary.hexesClaimed === 1
+                  ? "run.summary.firstCapture"
+                  : summary.hexesClaimed === 1
+                    ? "run.summary.yours.one"
+                    : "run.summary.yours",
               )}
+              {/* "Your first block is yours" already names it. */}
+              {firstWithBlocks &&
+                !(summary.firstCapture && summary.hexesClaimed === 1) &&
+                ` · ${badgeCopy(FIRST_BLOCK_BADGE, locale).name}`}
             </span>
           </div>
           {firstWithBlocks && (
-            // The art and its name only: the claim handles the mint, so
-            // nothing here promises it.
-            <div className="flex w-[4.5rem] shrink-0 flex-col items-center gap-1 text-center">
-              <BadgeArt id={FIRST_BLOCK_BADGE} unlocked size={56} />
-              <span className="text-[12px] leading-tight font-semibold text-mk-text">
-                {badgeCopy(FIRST_BLOCK_BADGE, locale).name}
-              </span>
-            </div>
+            // The art only, its name sits under the count: the claim handles
+            // the mint, so nothing here promises it.
+            <BadgeArt id={FIRST_BLOCK_BADGE} unlocked size={56} />
           )}
           </div>
         )}
@@ -686,7 +689,7 @@ export function RunSummaryModal({
             surface="run_summary"
           />
         )}
-        {phase === "done" && caption && (
+        {phase === "done" && caption && !firstWithBlocks && (
           // The word and the three places on one line. The narrowest phones
           // drop the word: the names say what the buttons are.
           <div className="mt-2.5 flex items-center gap-2">
@@ -753,10 +756,10 @@ export function RunSummaryModal({
               )}
             </button>
           ) : null}
-          {firstWithBlocks && caption && phase !== "done" && (
+          {firstWithBlocks && caption && (
             // B093: share on the first run goes through the system sheet
             // first, like the crew invite (B016-share), so it reaches
-            // WhatsApp. The three channels still come after the claim.
+            // WhatsApp. One button, before and after the claim.
             <button
               type="button"
               onClick={() =>

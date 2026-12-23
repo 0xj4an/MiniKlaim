@@ -104,7 +104,9 @@ async function cleanRunsOf(members: MemberRow[]): Promise<Map<string, CleanRun[]
   if (members.length === 0) return out;
   const found = await rows<{ player_id: string; ended_at: Date; blocks: number }>(sql`
     SELECT w.player_id::text AS player_id, r.ended_at,
-      greatest(0, r.hexes_claimed - r.late_after_close)::int AS blocks
+      -- A guaranteed first block (B104) never counts for a crew (T&S rule 3).
+      greatest(0, r.hexes_claimed - r.late_after_close
+        - (SELECT count(*) FROM first_capture_grants g WHERE g.run_id = r.id))::int AS blocks
     FROM players p
     JOIN player_wallets w ON w.player_id = p.id
     JOIN runs r ON r.user_address = w.address

@@ -358,11 +358,11 @@ function MeStatsRow({ stats }: { stats: UserStats }) {
     <>
       <div className="flex justify-center gap-8 text-center">
         <BigStat
-          label={t("me.stat.blocks")}
+          label={t(stats.hexesOwned === 1 ? "me.stat.block" : "me.stat.blocks")}
           value={stats.hexesOwned}
         />
         <BigStat
-          label={t("me.stat.runs")}
+          label={t(stats.totalRuns === 1 ? "me.stat.run" : "me.stat.runs")}
           value={stats.totalRuns}
         />
         <BigStat
@@ -382,7 +382,11 @@ function MeStatsRow({ stats }: { stats: UserStats }) {
               {t("me.bestRun.label")}{" "}
               <span className="font-semibold text-mk-text">
                 {groupNumber(stats.bestRunHexes, locale)}{" "}
-                {t("me.bestRun.suffix")}
+                {t(
+                  stats.bestRunHexes === 1
+                    ? "me.bestRun.suffix.one"
+                    : "me.bestRun.suffix",
+                )}
               </span>
             </span>
           )}
