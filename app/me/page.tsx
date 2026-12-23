@@ -92,7 +92,7 @@ export default function MePage() {
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
   }, []);
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   const userInfo = useUser(isConnected ? address : null);
   const { stats, settled: statsSettled } = useUserStatsState(
     isConnected && !isWrongChain ? address : null,
@@ -102,6 +102,10 @@ export default function MePage() {
   // A player with no name yet sees only the name field: zeros, an empty map
   // and 55 locked badges are noise before the one step that matters.
   const naming = isConnected && needsFirstName(userInfo.status, userInfo.user);
+  // B093: a player who already holds blocks sees them first, and the name is
+  // the next step under the map. With no blocks the name is all there is.
+  const namingWithBlocks =
+    naming && !!stats && !isWrongChain && stats.hexesOwned > 0;
   const recentRuns = useUserRuns(
     isConnected && !isWrongChain ? address : null,
     50,
@@ -149,11 +153,31 @@ export default function MePage() {
 
       {mounted && isConnected && (
         <>
-          <div className="flex flex-col items-center gap-1">
-            <UsernameBlock userInfo={userInfo} />
-          </div>
+          {/* While stats load, a nameless player waits for them, so the name
+          field does not jump down under the map once they come in. */}
+          {!(naming && (!statsReady || namingWithBlocks)) && (
+            <div className="flex flex-col items-center gap-1">
+              <UsernameBlock userInfo={userInfo} />
+            </div>
+          )}
 
-          {naming ? (
+          {naming && !namingWithBlocks && !statsReady ? (
+            <MeSkeleton />
+          ) : namingWithBlocks && stats ? (
+            <>
+              <MeStatsRow stats={stats} />
+              {address && <TerritoryMap address={address} />}
+              <section className="mk-tile flex flex-col gap-1 p-4">
+                <h2 className="mk-title text-[1.25rem] leading-tight text-mk-text">
+                  {t("me.naming.cardTitle")}
+                </h2>
+                <p className="mb-2 text-sm text-pretty text-mk-sub">
+                  {t("me.naming.cardBody")}
+                </p>
+                <UsernameBlock userInfo={userInfo} inCard />
+              </section>
+            </>
+          ) : naming ? (
             <p className="text-center text-sm text-mk-sub">
               {t("me.naming.hint")}
             </p>
@@ -161,51 +185,7 @@ export default function MePage() {
             <MeSkeleton />
           ) : (
             <>
-              {stats && !isWrongChain && (
-                <>
-                  <div className="flex justify-center gap-8 text-center">
-                    <BigStat
-                      label={t("me.stat.blocks")}
-                      value={stats.hexesOwned}
-                    />
-                    <BigStat
-                      label={t("me.stat.runs")}
-                      value={stats.totalRuns}
-                    />
-                    <BigStat
-                      label={
-                        stats.streak === 1
-                          ? t("me.stat.dayStreak")
-                          : t("me.stat.daysStreak")
-                      }
-                      value={stats.streak}
-                    />
-                  </div>
-
-                  {(stats.bestRunHexes > 0 || stats.hexesOwned > 0) && (
-                    <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs text-mk-sub">
-                      {stats.bestRunHexes > 0 && (
-                        <span>
-                          {t("me.bestRun.label")}{" "}
-                          <span className="font-semibold text-mk-text">
-                            {groupNumber(stats.bestRunHexes, locale)}{" "}
-                            {t("me.bestRun.suffix")}
-                          </span>
-                        </span>
-                      )}
-                      {stats.hexesOwned > 0 && (
-                        <span>
-                          {t("me.rank.before")}{" "}
-                          <span className="font-semibold text-mk-text">
-                            #{stats.rank}
-                          </span>{" "}
-                          {t("me.rank.after")}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
+              {stats && !isWrongChain && <MeStatsRow stats={stats} />}
 
               {stats && !isWrongChain && stats.totalRuns === 0 && (
                 <Link
@@ -371,7 +351,64 @@ function usernameIssueText(
   }
 }
 
-function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
+/** Blocks, runs and streak, with best run and rank under them. */
+function MeStatsRow({ stats }: { stats: UserStats }) {
+  const { t, locale } = useLocale();
+  return (
+    <>
+      <div className="flex justify-center gap-8 text-center">
+        <BigStat
+          label={t("me.stat.blocks")}
+          value={stats.hexesOwned}
+        />
+        <BigStat
+          label={t("me.stat.runs")}
+          value={stats.totalRuns}
+        />
+        <BigStat
+          label={
+            stats.streak === 1
+              ? t("me.stat.dayStreak")
+              : t("me.stat.daysStreak")
+          }
+          value={stats.streak}
+        />
+      </div>
+
+      {(stats.bestRunHexes > 0 || stats.hexesOwned > 0) && (
+        <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs text-mk-sub">
+          {stats.bestRunHexes > 0 && (
+            <span>
+              {t("me.bestRun.label")}{" "}
+              <span className="font-semibold text-mk-text">
+                {groupNumber(stats.bestRunHexes, locale)}{" "}
+                {t("me.bestRun.suffix")}
+              </span>
+            </span>
+          )}
+          {stats.hexesOwned > 0 && (
+            <span>
+              {t("me.rank.before")}{" "}
+              <span className="font-semibold text-mk-text">
+                #{stats.rank}
+              </span>{" "}
+              {t("me.rank.after")}
+            </span>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function UsernameBlock({
+  userInfo,
+  inCard = false,
+}: {
+  userInfo: UseUser;
+  /** B093: the name card under the map has its own title and copy. */
+  inCard?: boolean;
+}) {
   const { user, isLoading, status, retry, setUsername } = userInfo;
   const { t } = useLocale();
   const [input, setInput] = useState("");
@@ -498,12 +535,14 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
         e.preventDefault();
         void onSave();
       }}
-      className="flex flex-col items-center gap-2"
+      className={`flex flex-col gap-2 ${inCard ? "items-start" : "items-center"}`}
     >
-      <p className="text-sm text-mk-sub">
-        {user?.username ? t("me.username.change") : t("me.username.pick")}
-      </p>
-      <div className="flex items-center gap-2">
+      {!inCard && (
+        <p className="text-sm text-mk-sub">
+          {user?.username ? t("me.username.change") : t("me.username.pick")}
+        </p>
+      )}
+      <div className={`flex items-center gap-2 ${inCard ? "w-full" : ""}`}>
         <input
           type="text"
           value={input}
@@ -518,18 +557,23 @@ function UsernameBlock({ userInfo }: { userInfo: UseUser }) {
           aria-invalid={issue !== null}
           aria-describedby="username-help"
           disabled={isSaving}
-          autoFocus
+          // Under the map the keyboard must not jump the page down to it.
+          autoFocus={!inCard}
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          className="w-44 rounded-md border border-mk-line px-3 py-2 text-sm focus:border-mk-edge focus:outline-none disabled:opacity-50"
+          className={`${inCard ? "min-w-0 flex-1" : "w-44"} rounded-md border border-mk-line px-3 py-2 text-sm focus:border-mk-edge focus:outline-none disabled:opacity-50`}
         />
         <button
           type="submit"
           disabled={isSaving || !input.trim() || issue !== null}
-          className="mk-btn mk-btn-sm mk-btn-ink px-3"
+          className="mk-btn mk-btn-sm mk-btn-ink shrink-0 px-3 whitespace-nowrap"
         >
-          {isSaving ? t("me.username.saving") : t("me.username.save")}
+          {isSaving
+            ? t("me.username.saving")
+            : inCard
+              ? t("me.naming.save")
+              : t("me.username.save")}
         </button>
         {isEditing && (
           <button

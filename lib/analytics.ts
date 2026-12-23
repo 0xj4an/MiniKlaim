@@ -737,8 +737,9 @@ type EventMap = {
     to: "auto" | "light" | "dark";
   };
   share_button_pressed: {
-    surface: "run_summary" | "profile";
-    channel?: "x" | "facebook" | "instagram";
+    /** run_summary_first: the first run's own Share, before the claim (B093). */
+    surface: "run_summary" | "run_summary_first" | "profile";
+    channel?: "x" | "facebook" | "instagram" | "sheet";
     /** What the run summary's caption is about. */
     kind?: "blocks" | "badges";
   };
@@ -748,7 +749,7 @@ type EventMap = {
   start_spot_hint_shown: { kind: "used" | "owned" };
   // Which path actually worked: web intent, system sheet, clipboard, none.
   share_result: {
-    surface: "run_summary" | "profile";
+    surface: "run_summary" | "run_summary_first" | "profile";
     channel: "x" | "facebook" | "instagram" | "sheet";
     method: "intent" | "sheet" | "copied" | "none";
   };

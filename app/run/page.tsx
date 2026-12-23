@@ -242,6 +242,10 @@ function writeClaimQueue(runId: string, items: QueuedHex[]) {
 export default function RunPage() {
   const { address, isConnected, isWrongChain } = useWallet();
   const { user, status: userStatus } = useUser(isConnected ? address : null);
+  useEffect(() => {
+    // Only a profile that loaded counts: one that failed is not a first run.
+    firstRunNowRef.current = userStatus === "known" && !user?.lastRunAt;
+  }, [userStatus, user]);
   const { t } = useLocale();
 
   // Measured on mount, not where the map is built: on /me the map only
@@ -568,7 +572,13 @@ export default function RunPage() {
     serverDistanceMeters: number;
     captureState: string;
     moveMode: MoveMode | null;
+    firstRun: boolean;
   } | null>(null);
+  // B093: whether the run on screen is the player's first. The profile is
+  // read once per page, so a second run here must not count as first again.
+  const firstRunNowRef = useRef(false);
+  const ranHereRef = useRef(false);
+  const runIsFirstRef = useRef(false);
   // Gate any wallet-dependent UI so SSR and first-client-render emit the
   // same tree. Without this the wallet badge appears on SSR (cookie state)
   // but not on the first client render, shifting siblings and forcing
@@ -1674,6 +1684,8 @@ export default function RunPage() {
         },
       );
       setRunId(data.id);
+      runIsFirstRef.current = firstRunNowRef.current && !ranHereRef.current;
+      ranHereRef.current = true;
       runH3Ref.current = new Set();
       reinforcedH3Ref.current = new Set();
       attackedLeftRef.current = new Map();
@@ -1814,6 +1826,7 @@ export default function RunPage() {
         serverDistanceMeters: data.serverDistanceMeters ?? 0,
         captureState: captureStatusRef.current,
         moveMode: isMoveMode(data.moveMode) ? data.moveMode : null,
+        firstRun: runIsFirstRef.current,
       });
       // The block under the player has just been used.
       refreshSpot();
