@@ -128,7 +128,7 @@ type PublicPart = {
   prev: Challenge | null;
   live: boolean;
   prevWinners: string[];
-  spender: string | null;
+  spender: Address | null;
   body: Record<string, unknown>;
 };
 
@@ -187,15 +187,22 @@ async function buildPublic(): Promise<PublicPart | null> {
 }
 
 async function build(params: URLSearchParams, address: string | null): Promise<Record<string, unknown>> {
+  const started = Date.now();
   const pub = await publicShared.get("current", buildPublic);
   if (!pub) return { challenge: null };
   // A fresh copy per request: the player half is added to it below.
   // Paused is read per request, it is an env switch, not a DB read.
   const body: Record<string, unknown> = { ...pub.body, entriesPaused: challengeEntriesPaused() };
   if (!address) return body;
-  const player = await withDeadline(playerPart(pub, params, address), playerBudgetMs());
+  // What is left of the route budget, less a margin to send the answer, so a
+  // slow public half and a slow player half together still end in a 200.
+  const budgetMs = Math.max(
+    0,
+    Math.min(playerBudgetMs(), routeBudgetMs() - (Date.now() - started) - 250),
+  );
+  const player = await withDeadline(playerPart(pub, params, address), budgetMs);
   if (player === TIMED_OUT) {
-    log.warn("current challenge player part over budget", { budgetMs: playerBudgetMs() });
+    log.warn("current challenge player part over budget", { budgetMs });
     body.player = null;
   } else {
     body.player = player;
