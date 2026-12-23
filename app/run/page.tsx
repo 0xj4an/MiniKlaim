@@ -3102,12 +3102,15 @@ export default function RunPage() {
         found={foundTreasures}
         onClose={() => setFoundTreasures([])}
       />
-      {runId && tooFast && (
+      {runId && tooFast && declaredMode && (
         <div
           role="status"
           className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-danger shadow-md"
         >
-          {t(tooFast)}
+          {t(tooFast).replace(
+            "{mode}",
+            t(`run.move.${declaredMode}`).toLowerCase(),
+          )}
         </div>
       )}
       {runId && gpsStuck && !tooFast && !claimRefused && !claimLateClosed && (

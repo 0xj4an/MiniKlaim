@@ -388,8 +388,8 @@ export function RunSummaryModal({
           {(
             [
               [timeLabel, t("run.summary.time")],
-              [distLabel, t("stats.runs.distance")],
-              [speedLabel.replace(" km/h", ""), "km/h"],
+              [distLabel, t("run.summary.dist")],
+              [speedLabel.replace(" km/h", ""), t("run.summary.speed")],
             ] as const
           ).map(([value, label]) => (
             <div
@@ -502,7 +502,11 @@ export function RunSummaryModal({
             <div className="mk-well mt-2.5 flex items-center gap-2 py-2 pr-1 pl-3">
               <p className="min-w-0 flex-1 text-[13px] leading-tight text-mk-sub">
                 <span className="block text-sm font-semibold text-mk-text">
-                  {t("run.summary.nftTitle").replace(
+                  {t(
+                    tokenStatus.recorded === 1
+                      ? "run.summary.nftTitle.one"
+                      : "run.summary.nftTitle",
+                  ).replace(
                     "{count}",
                     groupNumber(tokenStatus.recorded, locale),
                   )}
@@ -574,7 +578,11 @@ export function RunSummaryModal({
                   : mintState === "confirming"
                     ? t("me.nfts.confirming")
                     : freeToday > 0
-                      ? t("me.nfts.mintFree").replace(
+                      ? t(
+                          freeToday === 1
+                            ? "me.nfts.mintFree.one"
+                            : "me.nfts.mintFree",
+                        ).replace(
                           "{count}",
                           groupNumber(freeToday, locale),
                         )
@@ -583,7 +591,11 @@ export function RunSummaryModal({
                             "{count}",
                             groupNumber(nftFit, locale),
                           )
-                        : t("run.summary.nftGo")}
+                        : t(
+                            tokenStatus.recorded === 1
+                              ? "run.summary.nftGo.one"
+                              : "run.summary.nftGo",
+                          )}
               </button>
               <button
                 type="button"
@@ -611,14 +623,16 @@ export function RunSummaryModal({
               </button>
             </div>
           )}
-        {/* What the tap came to. The row above went back to "Mint" after a
+        {/* What the tap came to. The row above went back to its label after a
             failure and said nothing, so a wallet that asked twice and then
             refused read as an app that did nothing (26 Nov 2026). */}
         {phase === "done" && !nftDismissed && tokenStatus?.enabled && (
           <>
             {mintState === "done" && lastMinted > 0 && (
               <p role="status" className="mt-1.5 text-[13px] leading-tight text-mk-guard-text">
-                {t("me.nfts.done").replace(
+                {t(
+                  lastMinted === 1 ? "me.nfts.done.one" : "me.nfts.done",
+                ).replace(
                   "{count}",
                   groupNumber(lastMinted, locale),
                 )}
