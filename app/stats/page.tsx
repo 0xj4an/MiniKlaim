@@ -251,7 +251,7 @@ export default function StatsPage() {
             </h3>
             <div className="flex flex-col gap-2 text-[12px]">
               <div className="flex justify-between gap-2">
-                <span className="text-mk-sub">{t("stats.card.hexesContract")}:</span>
+                <span className="shrink-0 text-mk-sub">{t("stats.card.hexesContract")}:</span>
                 <a
                   href={`https://celoscan.io/address/${data.hexesContract}`}
                   target="_blank"
@@ -262,7 +262,7 @@ export default function StatsPage() {
                 </a>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-mk-sub">{t("stats.card.badgesContract")}:</span>
+                <span className="shrink-0 text-mk-sub">{t("stats.card.badgesContract")}:</span>
                 <a
                   href={`https://celoscan.io/address/${data.badgesContract}`}
                   target="_blank"
