@@ -5,6 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const slow = { challenge: 0, stats: 0, held: 0, linked: 0 };
 let challengeReads = 0;
+// How far from now the mocked challenge closes, measured when it is read.
+let closesInMs = 86_400_000;
 const A = "0x00000000000000000000000000000000000b0841";
 
 vi.mock("@/lib/db", () => ({ db: {} }));
@@ -14,7 +16,7 @@ vi.mock("@/lib/challenges/server", () => ({
     await sleep(slow.challenge);
     return {
       id: "w52",
-      closesAt: new Date(Date.now() + 86_400_000),
+      closesAt: new Date(Date.now() + closesInMs),
       badgeIds: [3],
       token: "0x0000000000000000000000000000000000000001",
       missions: null,
@@ -69,6 +71,7 @@ vi.mock("@/lib/players", () => ({
 
 let GET: (request: Request) => Promise<Response>;
 let clearPublicPart: () => void;
+let publicStaleUsable: typeof import("./route").publicStaleUsable;
 const ask = () => GET(new Request(`http://test/api/challenges/current?address=${A}`));
 
 describe("GET /api/challenges/current, deadlines", () => {
@@ -76,7 +79,7 @@ describe("GET /api/challenges/current, deadlines", () => {
     process.env.CHALLENGE_ROUTE_BUDGET_MS = "400";
     process.env.CHALLENGE_PART_BUDGET_MS = "100";
     process.env.CHALLENGE_PLAYER_BUDGET_MS = "250";
-    ({ GET, clearPublicPart } = await import("./route"));
+    ({ GET, clearPublicPart, publicStaleUsable } = await import("./route"));
   });
   afterAll(() => {
     delete process.env.CHALLENGE_ROUTE_BUDGET_MS;
@@ -89,7 +92,9 @@ describe("GET /api/challenges/current, deadlines", () => {
     slow.held = 0;
     slow.linked = 0;
     challengeReads = 0;
+    closesInMs = 86_400_000;
     clearPublicPart();
+    vi.restoreAllMocks();
   });
 
   it("answers the player's standing when every part is in time", async () => {
@@ -141,5 +146,55 @@ describe("GET /api/challenges/current, deadlines", () => {
     expect(challengeReads).toBe(1);
     await ask();
     expect(challengeReads).toBe(1);
+  });
+
+  // Host-load spikes (p95 22 s, 23 Dec 2026): an expired public half is
+  // served at once while one rebuild runs, instead of every card waiting.
+  it("serves the expired public half while a slow rebuild runs", async () => {
+    expect((await ask()).status).toBe(200);
+    expect(challengeReads).toBe(1);
+    const t0 = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(t0 + 20_000);
+    slow.challenge = 2_000;
+    const t = performance.now();
+    const res = await ask();
+    expect(performance.now() - t).toBeLessThan(400);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.challenge.id).toBe("w52");
+    // The player half is still built for this request, not shared.
+    expect(body.player.claimable).toEqual([3]);
+    expect(challengeReads).toBe(2);
+  });
+
+  it("does not serve a stale copy across the challenge's close", async () => {
+    closesInMs = 10_000;
+    expect((await ask()).status).toBe(200);
+    const t0 = Date.now();
+    // 20 s later the copy is expired and the challenge it shows has closed.
+    vi.spyOn(Date, "now").mockReturnValue(t0 + 20_000);
+    slow.challenge = 2_000;
+    const res = await ask();
+    // Waits for the rebuild instead, which is past the budget here.
+    expect(res.status).toBe(503);
+  });
+});
+
+describe("publicStaleUsable", () => {
+  const pub = (live: boolean, closesInMs: number) =>
+    ({ live, c: { closesAt: new Date(1_000_000 + closesInMs) } }) as Parameters<
+      typeof publicStaleUsable
+    >[0];
+
+  it("serves a live challenge that is still open", () => {
+    expect(publicStaleUsable(pub(true, 60_000), 20_000, 1_000_000)).toBe(true);
+  });
+  it("never serves a missing, closed or since-closed copy", () => {
+    expect(publicStaleUsable(null, 20_000, 1_000_000)).toBe(false);
+    expect(publicStaleUsable(pub(false, -60_000), 20_000, 1_000_000)).toBe(false);
+    expect(publicStaleUsable(pub(true, -1), 20_000, 1_000_000)).toBe(false);
+  });
+  it("stops serving a copy older than the cap", () => {
+    expect(publicStaleUsable(pub(true, 600_000), 2 * 60_000 + 1, 1_000_000)).toBe(false);
   });
 });
