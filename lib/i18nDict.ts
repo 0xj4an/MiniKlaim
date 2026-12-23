@@ -593,6 +593,11 @@ export const dictionaries = {
       "You stayed on a block that is already yours. Move to capture new ones.",
     "run.summary.empty.still":
       "GPS was ready, but you did not move far enough to reach a new block.",
+    "run.summary.tooFast":
+      "{n} blocks did not count: you went too fast for {mode}.",
+    "run.summary.tooFast.one":
+      "1 block did not count: you went too fast for {mode}.",
+    "run.summary.tooFast.foot": "walking",
     "run.gps.stuck":
       "Still no accurate GPS, so no blocks are being captured. Go outside, away from buildings, and check that Location is on and set to precise for MiniPay.",
     "run.share.badge.one": "Just earned the {name} badge on @MiniKlaim.",
@@ -1780,6 +1785,11 @@ export const dictionaries = {
       "Te quedaste en una cuadra que ya es tuya. Muévete para capturar nuevas.",
     "run.summary.empty.still":
       "El GPS estaba listo, pero no te moviste lo suficiente para llegar a una cuadra nueva.",
+    "run.summary.tooFast":
+      "{n} cuadras no contaron: fuiste muy rápido para {mode}.",
+    "run.summary.tooFast.one":
+      "1 cuadra no contó: fuiste muy rápido para {mode}.",
+    "run.summary.tooFast.foot": "ir a pie",
     "run.gps.stuck":
       "Sigues sin GPS preciso, así que no se están capturando cuadras. Sal a un lugar abierto, lejos de edificios, y revisa que la Ubicación esté activa y en modo preciso para MiniPay.",
     "run.share.badge.one": "Acabo de ganar la insignia {name} en @MiniKlaim.",

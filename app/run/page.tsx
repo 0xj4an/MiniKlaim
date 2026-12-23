@@ -572,6 +572,8 @@ export default function RunPage() {
     hexesClaimed: number;
     hexesReinforced: number;
     hexesDamaged: number;
+    hexesTooFast: number;
+    declaredMode: string | null;
     hexesStolen: number;
     reinforcedLevels: LevelRange | null;
     attackedLevels: LevelRange | null;
@@ -1796,6 +1798,8 @@ export default function RunPage() {
         hexesClaimed: number;
         hexesReinforced?: number;
         hexesDamaged?: number;
+        hexesTooFast?: number;
+        declaredMode?: string | null;
         distanceMeters: number;
         serverDistanceMeters?: number;
         startedAt: string;
@@ -1852,6 +1856,8 @@ export default function RunPage() {
         hexesClaimed: data.hexesClaimed,
         hexesReinforced: data.hexesReinforced ?? 0,
         hexesDamaged: data.hexesDamaged ?? 0,
+        hexesTooFast: data.hexesTooFast ?? 0,
+        declaredMode: data.declaredMode ?? null,
         hexesStolen: stolenRef.current,
         reinforcedLevels: reinforcedLevelsRef.current,
         attackedLevels: levelRange([...attackedLeftRef.current.values()]),

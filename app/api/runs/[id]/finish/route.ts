@@ -24,6 +24,9 @@ const FINISHED_FIELDS = {
   hexesClaimed: runs.hexesClaimed,
   hexesReinforced: runs.hexesReinforced,
   hexesDamaged: runs.hexesDamaged,
+  // Blocks the speed checks refused in this run, for the summary to explain.
+  // The claim route counts them; blocks refused in the air are not in it.
+  hexesTooFast: runs.rejectedHexes,
   distanceMeters: runs.distanceMeters,
   serverDistanceMeters: runs.serverDistanceMeters,
   declaredMode: runs.declaredMode,

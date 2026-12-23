@@ -77,4 +77,17 @@ describe.skipIf(!db)("PATCH /api/runs/:id/finish (database)", () => {
     expect(after.endedAt?.getTime()).toBe(ended.endedAt?.getTime());
     expect(after.distanceMeters).toBe(500);
   });
+
+  it("says how many blocks were dropped for speed, on a repeat too", async () => {
+    await db!.update(runs).set({ rejectedHexes: 7, declaredMode: "bike" }).where(eq(runs.id, RUN));
+    for (let i = 0; i < 2; i += 1) {
+      const res = await finish({ [RUN_TOKEN_HEADER]: TOKEN });
+      expect(await res.json()).toMatchObject({ hexesTooFast: 7, declaredMode: "bike" });
+    }
+  });
+
+  it("answers zero when the speed checks dropped nothing", async () => {
+    const res = await finish({ [RUN_TOKEN_HEADER]: TOKEN });
+    expect(await res.json()).toMatchObject({ hexesTooFast: 0 });
+  });
 });

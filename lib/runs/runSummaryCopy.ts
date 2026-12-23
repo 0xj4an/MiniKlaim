@@ -1,6 +1,9 @@
 // Pure decisions behind the run summary and its share caption, safe to
 // import from client components.
 
+import type { TranslationKey } from "@/lib/i18nDict";
+import { isMoveMode } from "@/lib/runs/moveMode";
+
 /**
  * The distance a finished run shows. The phone's own figure drops distance
  * when GPS fixes are far apart, and the server measures the hex path
@@ -53,6 +56,29 @@ export function emptyRunReason(
   if (captureState === "owned") return "owned";
   if (captureState === "ready") return "still";
   return null;
+}
+
+/**
+ * The line that says how many blocks the speed checks dropped, or null when
+ * they dropped none. The mode is the one the player picked, never the run's
+ * label: finish relabels a fast walk as a car, and "too fast for car" would
+ * be wrong. An old server sends no count, which reads as none.
+ */
+export function tooFastLine(run: {
+  hexesTooFast?: number | null;
+  declaredMode?: string | null;
+}): { key: TranslationKey; count: number; modeKey: TranslationKey } | null {
+  const count = run.hexesTooFast ?? 0;
+  if (!(count > 0) || !isMoveMode(run.declaredMode)) return null;
+  return {
+    key: count === 1 ? "run.summary.tooFast.one" : "run.summary.tooFast",
+    count,
+    // "On foot" does not fit the sentence, so walking has its own words.
+    modeKey:
+      run.declaredMode === "foot"
+        ? "run.summary.tooFast.foot"
+        : `run.move.${run.declaredMode}`,
+  };
 }
 
 /**
