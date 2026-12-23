@@ -513,10 +513,10 @@ summary.mk-tile:active {
   to { transform: rotate(360deg); }
 }
 .mk-tab-pending svg {
-  animation: mk-tab-pulse 0.9s ease-in-out infinite;
+  animation: mk-tab-pulse 1s ease-in-out infinite;
 }
 @keyframes mk-tab-pulse {
-  50% { opacity: 0.45; }
+  50% { opacity: 0.6; }
 }
 
 @media (prefers-reduced-motion: reduce) {

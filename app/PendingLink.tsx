@@ -21,6 +21,14 @@ export function usePendingNav() {
   const [pending, setPending] = useState<{ href: string; from: string } | null>(
     null,
   );
+  // Drop a pending tap as soon as the path moves, so coming back to the
+  // page it started on does not bring it back (BottomNav stays mounted in
+  // the layout, Reviewer on #702). Adjusted during render, not in an effect.
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (pathname !== seenPath) {
+    setSeenPath(pathname);
+    if (pending) setPending(null);
+  }
   useEffect(() => {
     const clear = (e: PageTransitionEvent) => {
       if (e.persisted) setPending(null);
