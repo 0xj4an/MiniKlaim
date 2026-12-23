@@ -41,11 +41,13 @@ vi.mock("@/lib/challenges/missions", () => ({
 vi.mock("@/lib/freeTrack/rules", () => ({ completedWeek: () => false, countsForFreeTrack: () => false, nextFreeTier: () => null }));
 vi.mock("@/lib/freeTrack/store", () => ({ freeWeeksOf: async () => [] }));
 vi.mock("@/lib/challenges/timeZone", () => ({ playerTimeZone: async () => "UTC" }));
-vi.mock("@/lib/onchain/badgeEligibility", () => ({
-  computeBadgeStats: async () => {
+vi.mock("@/lib/onchain/displayBadgeStats", () => ({
+  displayBadgeStats: async () => {
     await sleep(slow.stats);
     return { freeWeeksCompleted: 0 };
   },
+}));
+vi.mock("@/lib/onchain/badgeEligibility", () => ({
   eligibleFromStats: () => [BigInt(3)],
   badgeProgress: () => [{ id: 3, have: 1, need: 1 }],
 }));
