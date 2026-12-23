@@ -293,8 +293,10 @@ warm() {
   t0="$(date +%s%3N)"
   curl -sS -m 30 -o /dev/null "http://$ip:3000/api/challenges/current" 2>/dev/null || true
   curl -sS -m 30 -o /dev/null "http://$ip:3000/api/challenges/current?address=0x0000000000000000000000000000000000000001" 2>/dev/null || true
+  # The profile stats read (badge stats) is the other slow first call.
+  curl -sS -m 30 -o /dev/null "http://$ip:3000/api/users/0x0000000000000000000000000000000000000001/stats" 2>/dev/null || true
   t1="$(date +%s%3N)"
-  echo "    $name challenge card warmed in $((t1 - t0)) ms"
+  echo "    $name challenge card and stats warmed in $((t1 - t0)) ms"
 }
 
 # Replace the two app containers one at a time, not both at once.
