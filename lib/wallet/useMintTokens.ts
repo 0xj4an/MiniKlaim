@@ -15,6 +15,7 @@ import { HEXES_MINT_TOKENS_ABI } from "@/lib/onchain/hexesAbi";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import {
   affordableCount,
+  cannotPayAnyBatch,
   mintFailureFingerprint,
   mintFailureKind,
   mintFailureTitle,
@@ -319,11 +320,25 @@ export function useMintTokens(address: Address | null) {
     }
   }, [address, chainKey, mint]);
 
+  // The most the player holds in any one fee currency, in dollars: a fee
+  // is paid in one currency, so balances do not add up. Null until read.
+  const held = [balances.USDm, balances.USDC, balances.USDT];
+  const feeFunds =
+    balances.isLoading || balances.isError
+      ? null
+      : held.reduce<number | null>((best, b) => {
+          const n = b ? Number(b.formatted) : 0;
+          return Number.isFinite(n) && n > (best ?? -1) ? n : best;
+        }, null);
+
   // Offer the free mint when the server has some left today and the player
-  // has nothing to pay the fee with (or the wallet just said so).
+  // cannot pay the fee: nothing to pay with, a balance under every quoted
+  // batch, or the wallet just said so. The server checks again and answers
+  // 402 to a player who can pay, which falls back to the paid mint.
   const chainForFee = getChain(chainKey);
   const cannotPay =
     state === "no_fee" ||
+    cannotPayAnyBatch(status?.quotes ?? [], feeFunds) ||
     playerHasNoFeeBalance(
       chainForFee.feeCurrencies.length,
       heldFeeAdaptersForWallet(chainForFee.feeCurrencies, balances).length,
@@ -338,17 +353,6 @@ export function useMintTokens(address: Address | null) {
    * just captured.
    */
   const reload = useCallback(() => setRefresh((n) => n + 1), []);
-
-  // The most the player holds in any one fee currency, in dollars: a fee
-  // is paid in one currency, so balances do not add up. Null until read.
-  const held = [balances.USDm, balances.USDC, balances.USDT];
-  const feeFunds =
-    balances.isLoading || balances.isError
-      ? null
-      : held.reduce<number | null>((best, b) => {
-          const n = b ? Number(b.formatted) : 0;
-          return Number.isFinite(n) && n > (best ?? -1) ? n : best;
-        }, null);
 
   return {
     feeFunds,
