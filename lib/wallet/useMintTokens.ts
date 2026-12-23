@@ -332,13 +332,16 @@ export function useMintTokens(address: Address | null) {
         }, null);
 
   // Offer the free mint when the server has some left today and the player
-  // cannot pay the fee: nothing to pay with, a balance under every quoted
-  // batch, or the wallet just said so. The server checks again and answers
+  // cannot pay the fee: nothing to pay with, no CELO and a stablecoin
+  // balance under every quoted batch, or the wallet just said so. The server checks again and answers
   // 402 to a player who can pay, which falls back to the paid mint.
   const chainForFee = getChain(chainKey);
   const cannotPay =
     state === "no_fee" ||
-    cannotPayAnyBatch(status?.quotes ?? [], feeFunds) ||
+    // Only with no CELO: a CELO holder can pay the fee in CELO, and offering
+    // free there cost a tap (free, then 402, then the paid mint).
+    (balances.celo === BigInt(0) &&
+      cannotPayAnyBatch(status?.quotes ?? [], feeFunds)) ||
     playerHasNoFeeBalance(
       chainForFee.feeCurrencies.length,
       heldFeeAdaptersForWallet(chainForFee.feeCurrencies, balances).length,
