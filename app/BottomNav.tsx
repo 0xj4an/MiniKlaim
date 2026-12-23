@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { usePendingNav } from "@/app/PendingLink";
 import { track } from "@/lib/analytics";
 import { type TranslationKey, useLocale } from "@/lib/i18n";
 
@@ -39,30 +40,39 @@ export function BottomNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { locale, setLocale, t } = useLocale();
+  // The tapped tab lights up at once, before its screen has loaded (B097).
+  const { pendingHref, start } = usePendingNav();
 
   if (pathname === "/run") return null;
 
   return (
     <nav
-      className="fixed right-0 bottom-0 left-0 z-30 border-t-[1.5px] border-mk-line bg-mk-surface"
+      className="border-mk-line bg-mk-surface fixed right-0 bottom-0 left-0 z-30 border-t-[1.5px]"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0)" }}
       aria-label="Primary"
       data-tab-order="home-you-community-stats-help"
     >
       <div className="mx-auto flex max-w-2xl items-stretch">
         {TABS.map((tab) => {
+          const pending = pendingHref === tab.href;
           const isActive =
-            pathname === tab.href ||
-            (tab.href !== "/" && pathname?.startsWith(`${tab.href}/`));
+            pendingHref !== null
+              ? pending
+              : pathname === tab.href ||
+                (tab.href !== "/" && pathname?.startsWith(`${tab.href}/`));
           const { Icon } = tab;
           return (
             <Link
               key={tab.href}
               href={tab.href}
-              className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[12px] leading-tight font-semibold tracking-tight transition-colors max-[359px]:text-[11.5px] max-[359px]:font-medium ${
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey) start(tab.href);
+              }}
+              className={`active:bg-mk-well flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[12px] leading-tight font-semibold tracking-tight transition-colors max-[359px]:text-[11.5px] max-[359px]:font-medium ${
                 isActive ? "text-mk-orange-text" : "text-mk-sub"
-              }`}
-              aria-current={isActive ? "page" : undefined}
+              } ${pending ? "mk-tab-pending" : ""}`}
+              aria-current={isActive && !pending ? "page" : undefined}
+              aria-busy={pending || undefined}
             >
               <Icon className="h-[22px] w-[22px]" />
               <span className="max-w-full truncate">{t(tab.key)}</span>
@@ -84,7 +94,7 @@ export function BottomNav() {
           aria-label={
             locale === "en" ? "Cambiar a espanol" : "Switch to English"
           }
-          className="flex w-11 shrink-0 flex-col items-center justify-center gap-0.5 border-l-[1.5px] border-mk-line py-2 text-[12px] leading-tight font-medium text-mk-sub"
+          className="border-mk-line text-mk-sub flex w-11 shrink-0 flex-col items-center justify-center gap-0.5 border-l-[1.5px] py-2 text-[12px] leading-tight font-medium"
         >
           <GlobeIcon className="h-[22px] w-[22px]" />
           {/*

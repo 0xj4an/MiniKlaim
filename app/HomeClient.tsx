@@ -19,6 +19,7 @@ import {
   useWalletEnvironment,
 } from "@/lib/wallet/environment";
 import { LinkExisting } from "@/app/LinkExisting";
+import { PendingLink, Spinner } from "@/app/PendingLink";
 import { BadgeClaimPrompt } from "@/app/BadgeClaimPrompt";
 import { WeeklyChallenge } from "@/app/WeeklyChallenge";
 import { LeagueCard } from "@/app/LeagueCard";
@@ -258,8 +259,8 @@ export function HomeClient({ namedHint = false }: { namedHint?: boolean }) {
         ) : named && !statsSettled ? (
           // Same height as the pair, so Home does not jump when it lands.
           <div aria-hidden className="grid w-full grid-cols-2 gap-3">
-            <div className="h-16 animate-pulse rounded-2xl bg-mk-well" />
-            <div className="h-16 animate-pulse rounded-2xl bg-mk-well" />
+            <div className="bg-mk-well h-16 animate-pulse rounded-2xl" />
+            <div className="bg-mk-well h-16 animate-pulse rounded-2xl" />
           </div>
         ) : null}
 
@@ -335,9 +336,7 @@ function LandCard({
     line = null;
     action = {
       href: "/run",
-      label: t(
-        losses.captured > 0 ? "home.losses.go" : "home.losses.goDefend",
-      ),
+      label: t(losses.captured > 0 ? "home.losses.go" : "home.losses.goDefend"),
       onClick: onGo,
     };
   } else if (stats && stats.hexesOwned === 0) {
@@ -348,7 +347,9 @@ function LandCard({
     title = t("home.land.title");
     line = stats
       ? [
-          stats.cityCount > 0 ? count("home.land.cities", stats.cityCount) : null,
+          stats.cityCount > 0
+            ? count("home.land.cities", stats.cityCount)
+            : null,
           stats.countryCount > 0
             ? count("home.land.countries", stats.countryCount)
             : null,
@@ -375,7 +376,7 @@ function LandCard({
         />
         {/* Blocks gone from the land, on the land they went from. */}
         {losses && losses.captured > 0 && (
-          <span className="mk-num absolute -top-1.5 -left-1.5 flex min-h-7 min-w-7 items-center justify-center rounded-full border-2 border-mk-surface bg-mk-rival px-1.5 text-[15px] leading-none text-white">
+          <span className="mk-num border-mk-surface bg-mk-rival absolute -top-1.5 -left-1.5 flex min-h-7 min-w-7 items-center justify-center rounded-full border-2 px-1.5 text-[15px] leading-none text-white">
             -{losses.captured > 999 ? "999+" : losses.captured}
           </span>
         )}
@@ -385,10 +386,10 @@ function LandCard({
           <LossLines losses={losses} />
         ) : (
           <>
-            <p className="text-[15px] leading-tight font-semibold text-mk-text">
+            <p className="text-mk-text text-[15px] leading-tight font-semibold">
               {title}
             </p>
-            <p className="mt-0.5 line-clamp-2 min-h-4 text-[13px] leading-tight text-mk-sub">
+            <p className="text-mk-sub mt-0.5 line-clamp-2 min-h-4 text-[13px] leading-tight">
               {line}
             </p>
           </>
@@ -446,19 +447,21 @@ function LossLines({ losses }: { losses: Losses }) {
       n: losses.captured,
       title: plural("home.losses.captured", losses.captured),
       by: who("captured"),
-      icon: <HexDot className="mt-[3px] h-3.5 w-3.5 shrink-0 text-mk-rival-text" />,
+      icon: (
+        <HexDot className="text-mk-rival-text mt-[3px] h-3.5 w-3.5 shrink-0" />
+      ),
     },
     {
       key: "attacked",
       n: losses.attacked,
       title: plural("home.losses.levels", losses.attacked),
       by: who("attacked"),
-      icon: <HexMinus className="mt-[3px] h-3.5 w-3.5 shrink-0 text-mk-sub" />,
+      icon: <HexMinus className="text-mk-sub mt-[3px] h-3.5 w-3.5 shrink-0" />,
     },
   ].filter((row) => row.n > 0);
   return (
     <>
-      <p className="text-[13px] leading-tight font-semibold text-mk-orange-text">
+      <p className="text-mk-orange-text text-[13px] leading-tight font-semibold">
         {t("home.losses.title")}
       </p>
       <ul className="mt-1 flex flex-col gap-1.5">
@@ -466,11 +469,11 @@ function LossLines({ losses }: { losses: Losses }) {
           <li key={row.key} className="flex items-start gap-1.5">
             {row.icon}
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] leading-tight font-semibold text-mk-text">
+              <span className="text-mk-text block text-[15px] leading-tight font-semibold">
                 {row.title}
               </span>
               {row.by && (
-                <span className="mt-0.5 block text-[13px] leading-tight text-mk-sub">
+                <span className="text-mk-sub mt-0.5 block text-[13px] leading-tight">
                   {row.by}
                 </span>
               )}
@@ -493,10 +496,10 @@ function PlayerPair({ stats }: { stats: UserStats }) {
     <div className="grid w-full grid-cols-2 gap-3 text-left">
       {cells.map(([value, label]) => (
         <div key={label} className="mk-flat px-3 py-2.5">
-          <span className="mk-num block text-2xl leading-none text-mk-text">
+          <span className="mk-num text-mk-text block text-2xl leading-none">
             {value}
           </span>
-          <span className="mt-1 block text-[13px] leading-tight text-mk-sub">
+          <span className="text-mk-sub mt-1 block text-[13px] leading-tight">
             {label}
           </span>
         </div>
@@ -509,7 +512,7 @@ function MovementModes() {
   const { t } = useLocale();
   return (
     <p
-      className="flex items-center justify-center gap-3 text-mk-sub"
+      className="text-mk-sub flex items-center justify-center gap-3"
       aria-label={t("home.modes.label")}
     >
       <Icon name="foot" className="h-6 w-6" />
@@ -523,7 +526,10 @@ function MovementModes() {
 
 function WelcomePlaceholder() {
   return (
-    <div className="h-14 w-full rounded-[0.875rem] bg-mk-well" aria-hidden="true" />
+    <div
+      className="bg-mk-well h-14 w-full rounded-[0.875rem]"
+      aria-hidden="true"
+    />
   );
 }
 
@@ -574,14 +580,14 @@ function OnboardingModal({
       onClick={() => closeWith("backdrop")}
     >
       <div
-        className="mx-6 flex w-full max-w-sm flex-col gap-5 rounded-2xl bg-mk-surface p-6 text-left shadow-2xl"
+        className="bg-mk-surface mx-6 flex w-full max-w-sm flex-col gap-5 rounded-2xl p-6 text-left shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="text-center">
-          <h2 className="mk-title text-2xl text-balance text-mk-text">
+          <h2 className="mk-title text-mk-text text-2xl text-balance">
             {t("onboarding.title")}
           </h2>
-          <p className="mt-1 text-[15px] text-mk-sub">{t("home.tagline")}</p>
+          <p className="text-mk-sub mt-1 text-[15px]">{t("home.tagline")}</p>
         </div>
         {/* One row per idea: a tile and two short lines, read top to bottom.
             The old list was centered text beside numbers in another
@@ -591,25 +597,22 @@ function OnboardingModal({
             <li key={step.title} className="flex items-start gap-3">
               <span
                 aria-hidden
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mk-me-tint text-mk-orange-text"
+                className="bg-mk-me-tint text-mk-orange-text flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
               >
                 <Icon name={step.icon} className="h-6 w-6" />
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-semibold text-mk-text">
+                <span className="text-mk-text block text-sm font-semibold">
                   {t(step.title)}
                 </span>
-                <span className="block text-[13px] leading-snug text-mk-sub">
+                <span className="text-mk-sub block text-[13px] leading-snug">
                   {t(step.body)}
                 </span>
               </span>
             </li>
           ))}
         </ol>
-        <button
-          onClick={() => closeWith("cta")}
-          className="mk-btn w-full px-6"
-        >
+        <button onClick={() => closeWith("cta")} className="mk-btn w-full px-6">
           {t("onboarding.start.capture")}
         </button>
       </div>
@@ -651,13 +654,13 @@ function PrimaryCTA({
   const showAutoSpinner =
     isConnecting && (env === "minipay" || env === "farcaster" || isMiniPay);
   if (showAutoSpinner) {
-    return <p className="text-sm text-mk-sub">{t("home.cta.signingIn")}</p>;
+    return <p className="text-mk-sub text-sm">{t("home.cta.signingIn")}</p>;
   }
 
   if (!isConnected) {
     if (isMiniPay || env === "minipay") {
       return (
-        <p className="text-sm text-mk-sub">
+        <p className="text-mk-sub text-sm">
           {t("home.env.minipay.connecting")}
         </p>
       );
@@ -670,10 +673,7 @@ function PrimaryCTA({
     }
     return (
       <div className="flex w-full flex-col items-center gap-3">
-        <button
-          onClick={connect}
-          className="mk-btn mk-btn-ink w-full px-6"
-        >
+        <button onClick={connect} className="mk-btn mk-btn-ink w-full px-6">
           {t("home.cta.signIn")}
         </button>
         <MovementModes />
@@ -683,9 +683,9 @@ function PrimaryCTA({
 
   if (isWrongChain) {
     return (
-      <div className="flex w-full flex-col gap-2 rounded-2xl border border-mk-warn-edge bg-mk-warn px-5 py-4 text-left">
-        <p className="flex items-start gap-2 text-sm text-mk-warn-text">
-          <HexAlert className="mt-0.5 h-[18px] w-5 shrink-0 text-mk-warn-text" />
+      <div className="border-mk-warn-edge bg-mk-warn flex w-full flex-col gap-2 rounded-2xl border px-5 py-4 text-left">
+        <p className="text-mk-warn-text flex items-start gap-2 text-sm">
+          <HexAlert className="text-mk-warn-text mt-0.5 h-[18px] w-5 shrink-0" />
           {isSwitchingChain
             ? t("home.cta.switching")
             : t("home.cta.wrongNetwork")}
@@ -708,15 +708,17 @@ function PrimaryCTA({
     // want a name on it, so the block comes first.
     return (
       <div className="flex w-full flex-col items-center gap-3">
-        <Link
+        <PendingLink
           href="/run"
           className="mk-btn min-h-14 w-full px-6 text-[1.375rem]"
         >
-          {t("home.cta.start")}
-        </Link>
+          {(pending) => (
+            <StartLabel pending={pending} label={t("home.cta.start")} />
+          )}
+        </PendingLink>
         <Link
           href="/me"
-          className="py-1 text-sm font-semibold text-mk-orange-text underline"
+          className="text-mk-orange-text py-1 text-sm font-semibold underline"
         >
           {t("home.cta.nameLater")}
         </Link>
@@ -727,11 +729,34 @@ function PrimaryCTA({
 
   return (
     <div className="flex w-full flex-col items-center gap-3">
-      <Link href="/run" className="mk-btn min-h-14 w-full px-6 text-[1.375rem]">
-        {hasActiveRun ? t("home.cta.continue") : t("home.cta.start")}
-      </Link>
+      <PendingLink
+        href="/run"
+        className="mk-btn min-h-14 w-full px-6 text-[1.375rem]"
+      >
+        {(pending) => (
+          <StartLabel
+            pending={pending}
+            label={hasActiveRun ? t("home.cta.continue") : t("home.cta.start")}
+          />
+        )}
+      </PendingLink>
       <ReturnNote lastRunAt={lastRunAt} hasActiveRun={hasActiveRun} />
     </div>
+  );
+}
+
+/**
+ * The start button's text, swapped for "Opening the map" with a spinner from
+ * the tap until /run arrives (B097). Same button, same height: nothing moves.
+ */
+function StartLabel({ pending, label }: { pending: boolean; label: string }) {
+  const { t } = useLocale();
+  if (!pending) return <>{label}</>;
+  return (
+    <>
+      <Spinner />
+      <span>{t("home.cta.opening")}</span>
+    </>
   );
 }
 
@@ -767,12 +792,12 @@ function TelegramBrowserBlock() {
   const { t } = useLocale();
 
   return (
-    <div className="flex w-full flex-col gap-2 rounded-2xl border border-mk-warn-edge bg-mk-warn px-5 py-4 text-left">
-      <p className="flex items-start gap-2 text-base font-semibold text-mk-warn-text">
-        <HexAlert className="mt-1 h-[18px] w-5 shrink-0 text-mk-warn-text" />
+    <div className="border-mk-warn-edge bg-mk-warn flex w-full flex-col gap-2 rounded-2xl border px-5 py-4 text-left">
+      <p className="text-mk-warn-text flex items-start gap-2 text-base font-semibold">
+        <HexAlert className="text-mk-warn-text mt-1 h-[18px] w-5 shrink-0" />
         {t("home.env.telegram.h")}
       </p>
-      <p className="text-sm text-mk-warn-text">{t("home.env.telegram.body")}</p>
+      <p className="text-mk-warn-text text-sm">{t("home.env.telegram.body")}</p>
       <CopyLinkButton />
     </div>
   );
@@ -787,18 +812,15 @@ function NoWalletBlock({ isMobile }: { isMobile: boolean }) {
   const mmDeepLink = `https://metamask.app.link/dapp/${host}`;
   return (
     <div className="flex w-full flex-col items-center gap-3 text-center">
-      <p className="text-base font-semibold text-mk-text">
+      <p className="text-mk-text text-base font-semibold">
         {t(isMobile ? "home.env.noWallet.h" : "home.env.desktop.h")}
       </p>
-      <p className="text-sm text-mk-sub">
+      <p className="text-mk-sub text-sm">
         {t(isMobile ? "home.env.noWallet.body" : "home.env.desktop.body")}
       </p>
       {!isMobile && <CopyLinkButton />}
       {isMobile && (
-        <a
-          href={mmDeepLink}
-          className="mk-btn mk-btn-sm px-6"
-        >
+        <a href={mmDeepLink} className="mk-btn mk-btn-sm px-6">
           {t("home.env.noWallet.openMm")}
         </a>
       )}
@@ -806,14 +828,12 @@ function NoWalletBlock({ isMobile }: { isMobile: boolean }) {
         href="https://metamask.io/download/"
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex min-h-11 items-center text-sm text-mk-sub underline hover:text-mk-text"
+        className="text-mk-sub hover:text-mk-text inline-flex min-h-11 items-center text-sm underline"
       >
         {t("home.env.noWallet.installMm")}
       </a>
       {isMobile && (
-        <p className="text-xs text-mk-sub">
-          {t("home.env.noWallet.minipay")}
-        </p>
+        <p className="text-mk-sub text-xs">{t("home.env.noWallet.minipay")}</p>
       )}
     </div>
   );
