@@ -16,9 +16,10 @@ const log = createLogger("link:redeem-limit");
  *   by /api/link/check before the tx, so a real phone almost never gets here
  *   with a wrong one;
  * - wrong codes from everyone together: past 300 an hour, guessing spread
- *   over many addresses is reported to Sentry (once an hour, with the count
- *   and the addresses that sent most). Report only: a block there would let
- *   one script pause linking for every player (T&S on #696).
+ *   over many addresses is reported to Sentry once an hour (the count only;
+ *   the addresses that sent most go to the log line). Report only: a block
+ *   there would let one script pause linking for every player (T&S on
+ *   #696).
  *
  * IPv6 counts per /64 (limitKey).
  */
@@ -53,7 +54,7 @@ function reportCeiling(count: number, now: number) {
       Sentry.captureMessage("link redeem wrong-code ceiling passed", {
         level: "warning",
         tags: { link: "redeem-ceiling" },
-        extra: { count, top },
+        extra: { count },
         fingerprint: ["link-redeem-ceiling"],
       }),
     )
