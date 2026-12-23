@@ -25,6 +25,11 @@ export function displayBadgeStats(
   return displayStats.get(lower, () => computeBadgeStats(lower as Address, linked));
 }
 
+/** Drop a player's kept copy after a finished run (see forgetUserStats). */
+export function forgetDisplayBadgeStats(player: string): void {
+  displayStats.clear(player.toLowerCase());
+}
+
 /** Tests only. */
 export function clearDisplayBadgeStats(): void {
   displayStats.clear();

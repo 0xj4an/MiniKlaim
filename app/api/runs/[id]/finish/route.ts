@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { runs } from "@/lib/db/schema";
 import { seatAfterRun } from "@/lib/league/read";
+import { forgetPlayerStats } from "@/lib/profile/forgetStats";
 import { createLogger } from "@/lib/logger";
 import { RUN_TOKEN_HEADER, runTokenMatches } from "@/lib/onchain/sponsorRules";
 import { declaredPending } from "@/lib/runs/lateClaims";
@@ -93,6 +94,12 @@ export async function PATCH(
   }
 
   const mode = await labelEndedRun(db, updated, "finish");
+
+  // The home, profile and challenge card show this run on their next read,
+  // not up to a minute later (B090b keeps those stats a minute per player).
+  // The wallet that ran is cleared before this answer; its linked wallets
+  // right after (forgetPlayerStats never throws).
+  void forgetPlayerStats(updated.userAddress);
 
   // Seat a first run of the week in the league without holding the answer;
   // seatAfterRun never throws.

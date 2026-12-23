@@ -37,7 +37,16 @@ export function createSharedCache<T>(
 ): SharedCache<T> {
   const cache = new Map<string, { value: T; at: number }>();
   const inflight = new Map<string, Promise<T>>();
+  // Bumped by clear(key), and `epoch` by clear(): a load that started before
+  // a clear must not write its older value back after it (QA on 684: a stats
+  // read in flight while a run finished kept the old figures another minute).
+  // Never swept: a load dropped from `inflight` by clear(key) may still be
+  // running, and a reset generation would let it write. One small number per
+  // cleared key, until the next restart.
+  const gens = new Map<string, number>();
+  let epoch = 0;
   let added = 0;
+  const genOf = (key: string) => `${epoch}:${gens.get(key) ?? 0}`;
 
   return {
     async get(key, load) {
@@ -52,8 +61,11 @@ export function createSharedCache<T>(
         return running;
       }
 
-      const started = load()
+      const gen = genOf(key);
+      const started: Promise<T> = load()
         .then((value) => {
+          // Cleared while loading: hand the value to who asked, keep nothing.
+          if (genOf(key) !== gen) return value;
           const at = Date.now();
           cache.set(key, { value, at });
           // Per-player caches (B090, B090b) get a key per wallet: drop the
@@ -66,8 +78,9 @@ export function createSharedCache<T>(
         })
         .finally(() => {
           // Always cleared, including on a rejection, so a failed load does
-          // not pin every later caller to the same error.
-          inflight.delete(key);
+          // not pin every later caller to the same error. Only its own entry:
+          // after a clear, a newer load may already hold the key.
+          if (inflight.get(key) === started) inflight.delete(key);
         });
       inflight.set(key, started);
 
@@ -84,10 +97,13 @@ export function createSharedCache<T>(
       if (key === undefined) {
         cache.clear();
         inflight.clear();
+        gens.clear();
+        epoch++;
         return;
       }
       cache.delete(key);
       inflight.delete(key);
+      gens.set(key, (gens.get(key) ?? 0) + 1);
     },
     size: () => cache.size,
   };

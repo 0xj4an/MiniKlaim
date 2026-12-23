@@ -127,6 +127,15 @@ export function userStats(address: string): Promise<UserStats> {
   return cache.get(lower, () => buildUserStats(lower));
 }
 
+/**
+ * Drop a wallet's kept copy, so the player sees a run they just finished
+ * instead of figures up to a minute old (QA on 681). Per process: the other
+ * container keeps its copy until the minute is up.
+ */
+export function forgetUserStats(address: string): void {
+  cache.clear(address.toLowerCase());
+}
+
 /** Tests only. */
 export function clearUserStats(): void {
   cache.clear();
