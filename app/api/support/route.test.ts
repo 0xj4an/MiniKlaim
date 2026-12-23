@@ -68,7 +68,8 @@ describe("POST /api/support", () => {
   it("sends the player an auto-reply with the ticket id, in their language", async () => {
     const res = await POST(form({ ...valid, locale: "es", detail: "Map loaded: no" }));
     expect(res.status).toBe(200);
-    const { ticket } = await res.json();
+    const { ticket, autoReply } = await res.json();
+    expect(autoReply).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const ticketMail = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(ticketMail.text).toContain("Detail: Map loaded: no");
@@ -101,7 +102,10 @@ describe("POST /api/support", () => {
         ),
       );
       expect(res.status).toBe(200);
-      expect((await res.json()).ok).toBe(true);
+      const body = await res.json();
+      expect(body.ok).toBe(true);
+      // One recipient (case and +tag folded): 3 copies an hour, then the limit skips it.
+      expect(body.autoReply).toBe(i < 3);
     }
     // 6 tickets to support, 3 auto-replies.
     expect(fetchMock).toHaveBeenCalledTimes(9);
@@ -118,6 +122,7 @@ describe("POST /api/support", () => {
     const body = await res.json();
     expect(body.ok).toBe(true);
     expect(body.ticket).toMatch(/^[0-9A-F]{8}$/);
+    expect(body.autoReply).toBe(false);
   });
 
   it("still answers ok when Resend refuses the auto-reply", async () => {
@@ -127,6 +132,7 @@ describe("POST /api/support", () => {
       .mockResolvedValueOnce(new Response("nope", { status: 422 }));
     const res = await POST(form(valid));
     expect(res.status).toBe(200);
+    expect((await res.json()).autoReply).toBe(false);
   });
 
   it("rejects an empty description without sending anything", async () => {

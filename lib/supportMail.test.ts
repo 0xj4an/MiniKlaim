@@ -226,4 +226,18 @@ describe("sendErrorInfo", () => {
     ).toBe("NetworkError when attempting to fetch resource.");
     expect(sendErrorInfo(new Error("Load failed")).error_message).toBe("Load failed");
   });
+
+  it("strips bare IPs with a port and hex written without 0x", () => {
+    const hex = "aeb58c1d939ad09407e2f7937eb8b4f6757b24a0";
+    expect(
+      sendErrorInfo(new Error(`connect ECONNREFUSED 10.0.0.12:443 from ${hex} or 1.2.3.4`)).error_message,
+    ).toBe("connect ECONNREFUSED <ip> from <hex> or <ip>");
+  });
+
+  it("keeps the error name only when it is a plain word", () => {
+    expect(sendErrorInfo({ name: "AbortError", message: "" }).error_name).toBe("AbortError");
+    expect(sendErrorInfo({ name: "a@b.co", message: "" }).error_name).toBe("Error");
+    expect(sendErrorInfo({ name: "Error at 0xaeb58c1d", message: "" }).error_name).toBe("Error");
+    expect(sendErrorInfo({ name: "X".repeat(41), message: "" }).error_name).toBe("Error");
+  });
 });

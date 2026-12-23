@@ -240,7 +240,8 @@ export function supportMailto(opts: {
  * answer (status 0): the error's name and a short message, so a failure on
  * the phone can be told apart (offline, aborted, body too big, CSP...). The
  * message is cut and stripped of anything that looks like an address, a
- * host or a URL, since it goes to analytics.
+ * host, an IP or a URL, since it goes to analytics. The name is kept only
+ * when it is a plain word such as TypeError; anything else becomes "Error".
  */
 export function sendErrorInfo(err: unknown): { error_name: string; error_message: string } {
   const name =
@@ -260,14 +261,19 @@ export function sendErrorInfo(err: unknown): { error_name: string; error_message
   const message = raw
     .replace(/https?:\/\/\S+/g, "<url>")
     .replace(/0x[0-9a-fA-F]{6,}/g, "<hex>")
+    // A wallet address or hash written without 0x.
+    .replace(/\b[0-9a-fA-F]{40,}\b/g, "<hex>")
     .replace(/[^\s@]+@[^\s@]+/g, "<email>")
     // Stellar account (G...) and muxed (M...) addresses: base32, 56 or 69.
     .replace(/\b[GM][A-Z2-7]{55}(?:[A-Z2-7]{13})?\b/g, "<address>")
+    // An IPv4 address, with or without a port.
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g, "<ip>")
     // A host with no scheme (www.x.com, miniklaim.fun/api/support): a dot,
     // then a letters-only top-level label, with any path after it.
     .replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:\/\S*)?/gi, "<host>")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 160);
-  return { error_name: name.slice(0, 40), error_message: message };
+  const safeName = /^[A-Za-z]{1,40}$/.test(name) ? name : "Error";
+  return { error_name: safeName, error_message: message };
 }
