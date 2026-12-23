@@ -8,6 +8,12 @@
  *   whenever it was minted.
  * - Missions (lib/challenges/missions) are counted over the same wallets.
  * - One ticket per person: linked wallets that each entered count once.
+ *
+ * The reads run a few entrants at a time (READ_CONCURRENCY). One entrant
+ * after another, each with a wallet lookup, a chain read and a runs query,
+ * took 2.3 s for five entrants on a cold cache (Sentry MINIKLAIM-3G, N+1).
+ * Who gets the ticket of a person with several entries does not depend on
+ * read order: it is still the first of them in `entrants`.
  */
 export type QualifiedDeps = {
   /** Every wallet of the player that owns `address`, itself included. */
@@ -27,28 +33,63 @@ export type QualifiedResult = {
   detail: Array<{ player: string; held: number[]; missions?: boolean }>;
 };
 
+/** Entrants read at once. Small, so the draw does not flood the RPC. */
+export const READ_CONCURRENCY = 4;
+
+/** `fn` over `items`, at most `limit` at once, results in input order. */
+export async function mapLimit<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 export async function resolveQualified(
   entrants: readonly string[],
   badgeIds: readonly number[],
   deps: QualifiedDeps,
 ): Promise<QualifiedResult> {
-  const qualified: string[] = [];
-  const detail: QualifiedResult["detail"] = [];
+  const walletsByEntrant = await mapLimit(entrants, READ_CONCURRENCY, (p) => deps.walletsOf(p));
+
+  // Pick one entrant per person, in entry order, before any chain read.
   const seenPlayers = new Set<string>();
-  for (const player of entrants) {
-    const wallets = await deps.walletsOf(player);
-    const person = [player, ...wallets].map((w) => w.toLowerCase()).sort()[0];
-    if (seenPlayers.has(person)) {
-      detail.push(deps.missionsMet ? { player, held: [], missions: false } : { player, held: [] });
-      continue;
-    }
+  const counted: boolean[] = entrants.map((player, i) => {
+    const person = [player, ...walletsByEntrant[i]].map((w) => w.toLowerCase()).sort()[0];
+    if (seenPlayers.has(person)) return false;
     seenPlayers.add(person);
+    return true;
+  });
+
+  const reads = await mapLimit(entrants.map((_, i) => i), READ_CONCURRENCY, async (i) => {
+    if (!counted[i]) return null;
+    const wallets = walletsByEntrant[i];
     const owned = new Set<number>();
     for (const w of wallets) for (const b of await deps.heldOf(w)) owned.add(b);
-    const held = badgeIds.filter((b) => owned.has(b));
     const missions = deps.missionsMet ? await deps.missionsMet(wallets) : undefined;
-    detail.push(missions === undefined ? { player, held } : { player, held, missions });
-    if (held.length === badgeIds.length && missions !== false) qualified.push(player);
-  }
+    return { owned, missions };
+  });
+
+  const qualified: string[] = [];
+  const detail: QualifiedResult["detail"] = [];
+  entrants.forEach((player, i) => {
+    const r = reads[i];
+    if (!r) {
+      detail.push(deps.missionsMet ? { player, held: [], missions: false } : { player, held: [] });
+      return;
+    }
+    const held = badgeIds.filter((b) => r.owned.has(b));
+    detail.push(r.missions === undefined ? { player, held } : { player, held, missions: r.missions });
+    if (held.length === badgeIds.length && r.missions !== false) qualified.push(player);
+  });
   return { qualified, detail };
 }

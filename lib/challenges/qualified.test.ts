@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveQualified } from "./qualified";
+import { mapLimit, READ_CONCURRENCY, resolveQualified } from "./qualified";
 
 const deps = (wallets: Record<string, string[]>, held: Record<string, number[]>) => ({
   walletsOf: async (a: string) => wallets[a] ?? [a],
@@ -35,7 +35,9 @@ describe("resolveQualified", () => {
       { player: "0xa", held: [1], missions: true },
       { player: "0xb", held: [1], missions: false },
     ]);
-    expect(seen).toEqual([["0xa", "0xz"], ["0xb"]]);
+    // Entrants are read a few at a time, so the call order is not fixed.
+    expect(seen).toHaveLength(2);
+    expect(seen).toEqual(expect.arrayContaining([["0xa", "0xz"], ["0xb"]]));
   });
 
   it("adds up the badges across a player's linked wallets", async () => {
@@ -60,5 +62,50 @@ describe("resolveQualified", () => {
 
   it("qualifies nobody when there is nobody", async () => {
     expect((await resolveQualified([], [1], deps({}, {}))).qualified).toEqual([]);
+  });
+  it("reads a few entrants at once and keeps entry order in the result", async () => {
+    let inFlight = 0;
+    let most = 0;
+    const entrants = Array.from({ length: 10 }, (_, i) => `0x${i}`);
+    const out = await resolveQualified(entrants, [1], {
+      walletsOf: async (a) => {
+        inFlight++;
+        most = Math.max(most, inFlight);
+        // The first entrant answers last.
+        await new Promise((r) => setTimeout(r, a === "0x0" ? 20 : 1));
+        inFlight--;
+        return [a];
+      },
+      heldOf: async (w) => (w === "0x3" ? [] : [1]),
+    });
+    expect(most).toBe(READ_CONCURRENCY);
+    expect(out.detail.map((d) => d.player)).toEqual(entrants);
+    expect(out.qualified).toEqual(entrants.filter((e) => e !== "0x3"));
+  });
+
+  it("keeps the ticket on the first entry of a person whatever answers first", async () => {
+    const linked = { "0xa": ["0xa", "0xb"], "0xb": ["0xa", "0xb"] };
+    const out = await resolveQualified(["0xb", "0xa"], [1], {
+      walletsOf: async (a) => {
+        await new Promise((r) => setTimeout(r, a === "0xb" ? 20 : 1));
+        return linked[a as "0xa" | "0xb"];
+      },
+      heldOf: async () => [1],
+    });
+    expect(out.qualified).toEqual(["0xb"]);
+  });
+});
+
+describe("mapLimit", () => {
+  it("returns results in input order", async () => {
+    const out = await mapLimit([30, 1, 10], 2, async (ms) => {
+      await new Promise((r) => setTimeout(r, ms));
+      return ms;
+    });
+    expect(out).toEqual([30, 1, 10]);
+  });
+
+  it("handles an empty list", async () => {
+    expect(await mapLimit([], 4, async (x) => x)).toEqual([]);
   });
 });
