@@ -70,4 +70,45 @@ describe("createSharedCache", () => {
       vi.useRealTimers();
     }
   });
+
+  // QA on 684: a read in flight when a run finished wrote its older figures
+  // back after the clear, and they stayed another minute.
+  it("does not keep a load that started before clear(key)", async () => {
+    const cache = createSharedCache<string>(60_000);
+    let release: (v: string) => void = () => {};
+    const old = cache.get("k", () => new Promise<string>((r) => (release = r)));
+    cache.clear("k");
+    const fresh = cache.get("k", async () => "new");
+    release("old");
+    expect(await old).toBe("old");
+    expect(await fresh).toBe("new");
+    expect(await cache.get("k", async () => "again")).toBe("new");
+  });
+
+  it("does not keep a load that started before clear()", async () => {
+    const cache = createSharedCache<string>(60_000);
+    let release: (v: string) => void = () => {};
+    const old = cache.get("k", () => new Promise<string>((r) => (release = r)));
+    cache.clear();
+    release("old");
+    await old;
+    expect(await cache.get("k", async () => "new")).toBe("new");
+  });
+
+  it("an older load ending does not drop a newer load in flight", async () => {
+    const cache = createSharedCache<string>(60_000);
+    let releaseOld: (v: string) => void = () => {};
+    let releaseNew: (v: string) => void = () => {};
+    const old = cache.get("k", () => new Promise<string>((r) => (releaseOld = r)));
+    cache.clear("k");
+    const fresh = cache.get("k", () => new Promise<string>((r) => (releaseNew = r)));
+    releaseOld("old");
+    await old;
+    const load = vi.fn(async () => "third");
+    const joined = cache.get("k", load);
+    releaseNew("new");
+    expect(await fresh).toBe("new");
+    expect(await joined).toBe("new");
+    expect(load).not.toHaveBeenCalled();
+  });
 });
