@@ -69,7 +69,11 @@ export async function GET(request: Request) {
     if (result === TIMED_OUT) {
       // Not cached: the next poll asks again once the reads are fast.
       log.warn("heat timed out", { ms: HEAT_DEADLINE_MS });
-      return NextResponse.json(NONE, { headers: { "Cache-Control": "no-store" } });
+      // `stale` tells the chip to keep its last level instead of clearing it.
+      return NextResponse.json(
+        { level: 0, stale: true },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
     if (result === null) return NextResponse.json(NONE);
     const body = result;

@@ -66,7 +66,7 @@ describe("GET /api/drops/heat", () => {
     runRead.mockReturnValue(new Promise(() => {}));
     const t0 = Date.now();
     const res = await get();
-    expect(await res.json()).toEqual({ level: 0 });
+    expect(await res.json()).toEqual({ level: 0, stale: true });
     expect(Date.now() - t0).toBeLessThan(1_000);
   });
 
@@ -76,7 +76,10 @@ describe("GET /api/drops/heat", () => {
     const id = "00000000-0000-4000-8000-ffffffffffff";
     const { GET } = await import("./route");
     const url = `https://x/api/drops/heat?runId=${id}`;
-    expect(await (await GET(new Request(url))).json()).toEqual({ level: 0 });
+    expect(await (await GET(new Request(url))).json()).toEqual({
+      level: 0,
+      stale: true,
+    });
     runRead.mockResolvedValue([{ lastH3: CELL, endedAt: null }]);
     const body = (await (await GET(new Request(url))).json()) as {
       level: number;
