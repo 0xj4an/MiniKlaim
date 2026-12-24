@@ -33,7 +33,9 @@ const SLOW_API_MS = 3_000;
 /** A player who switches apps all day does not send one event per switch. */
 const VISITS_PER_SESSION = 60;
 /** Reported by their own call sites, which can also read the Via header. */
-const REPORTED_ELSEWHERE = new Set(["/api/hexes", "/api/runs/[id]/claim"]);
+// These callers read the response's Via header and report themselves, so a
+// 5xx made by a proxy between the phone and Caddy can be told from ours.
+const REPORTED_ELSEWHERE = new Set(["/api/hexes", "/api/runs/[id]/claim", "/api/drops/heat"]);
 
 let visit: ScreenVisit | null = null;
 let screen = "";
