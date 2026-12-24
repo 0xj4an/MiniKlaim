@@ -8,6 +8,7 @@ const {
   blockArtPng,
   createByteLru,
   createGate,
+  hexArtStoreStats,
   hexRow,
   resetHexArtCache,
 } = await import("@/lib/onchain/hexArtCache");
@@ -196,6 +197,33 @@ describe("blockArtPng", () => {
     }
     await new Promise((r) => setTimeout(r, 0));
     expect(calls.saves).toHaveLength(HEX_ART_PRUNE_EVERY);
+  });
+
+  it("counts why each fresh render was or was not stored (B106c)", async () => {
+    // Release's check on 12-24: settled blocks (minted_at) with a city but no
+    // ERC-721 token (token_at null) rendered and left no row, and nothing in
+    // the logs said why.
+    const settled = fakeDeps({ ...LAGOS, token: false });
+    await blockArtPng("settled", async () => bytes(1), settled.deps);
+    const pending = fakeDeps({ city: null, country: null, token: true });
+    await blockArtPng("pending", async () => bytes(1), pending.deps);
+    const minted = fakeDeps(LAGOS);
+    await blockArtPng("minted", async () => bytes(1), minted.deps);
+    const broken = fakeDeps(LAGOS);
+    broken.deps.saveStored = async () => Promise.reject(new Error("db down"));
+    await blockArtPng("broken", async () => bytes(1), broken.deps);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(hexArtStoreStats()).toEqual({
+      stored: 1,
+      noToken: 1,
+      noCity: 1,
+      writeFailed: 1,
+      pruneFailed: 0,
+      lastError: "write: db down",
+      lastSkipped: "broken",
+    });
+    expect(settled.calls.saves).toEqual([]);
+    expect(minted.calls.saves).toEqual(["minted"]);
   });
 
   it("a stored card for another place is not served", async () => {
