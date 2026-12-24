@@ -2,9 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({ db: {} }));
 
-const { createByteLru, createGate, hexArt, hexRow, resetHexArtCache } = await import(
-  "@/lib/onchain/hexArtCache"
-);
+const {
+  HEX_ART_MAX_ROWS,
+  HEX_ART_PRUNE_EVERY,
+  blockArtPng,
+  createByteLru,
+  createGate,
+  hexRow,
+  resetHexArtCache,
+} = await import("@/lib/onchain/hexArtCache");
+type Deps = import("@/lib/onchain/hexArtCache").ArtDeps;
+type Place = import("@/lib/onchain/hexArtCache").HexRow;
 
 const bytes = (n: number) => new Uint8Array(n);
 
@@ -41,7 +49,9 @@ describe("createGate", () => {
       now--;
       return 1;
     };
-    const out = await Promise.all(Array.from({ length: 20 }, () => gate.run(task)));
+    const out = await Promise.all(
+      Array.from({ length: 20 }, () => gate.run(task)),
+    );
     expect(out).toHaveLength(20);
     expect(peak).toBe(2);
     expect(gate.active()).toBe(0);
@@ -65,7 +75,8 @@ describe("createGate", () => {
     const late: Promise<void>[] = [];
     for (let i = 0; i < 20; i++) {
       await Promise.resolve();
-      if (gate.queued() === 0 && late.length === 0) late.push(gate.run(tracked(Promise.resolve())));
+      if (gate.queued() === 0 && late.length === 0)
+        late.push(gate.run(tracked(Promise.resolve())));
     }
     await Promise.all([a, b, ...late]);
     expect(late).toHaveLength(1);
@@ -75,31 +86,163 @@ describe("createGate", () => {
 
   it("frees its slot when a task throws", async () => {
     const gate = createGate(1);
-    await expect(gate.run(async () => Promise.reject(new Error("x")))).rejects.toThrow("x");
+    await expect(
+      gate.run(async () => Promise.reject(new Error("x"))),
+    ).rejects.toThrow("x");
     expect(await gate.run(async () => 2)).toBe(2);
   });
 });
 
-describe("hexArt", () => {
-  it("renders a key once, shares an in-flight render, and keeps it", async () => {
+/** Fake store and row source, counting what was read and written. */
+function fakeDeps(
+  place: Place | null,
+  stored: Map<string, Uint8Array> = new Map(),
+) {
+  const calls = {
+    rows: 0,
+    storeReads: 0,
+    saves: [] as string[],
+    prunes: [] as number[],
+  };
+  const deps: Deps = {
+    version: 2,
+    readRow: async () => {
+      calls.rows++;
+      return place;
+    },
+    readStored: async (h3, v, p) => {
+      calls.storeReads++;
+      return stored.get(`${h3}|${v}|${p.city}|${p.country}`) ?? null;
+    },
+    saveStored: async (h3, v, p, png) => {
+      calls.saves.push(h3);
+      stored.set(`${h3}|${v}|${p.city}|${p.country}`, png);
+    },
+    pruneStored: async (max) => {
+      calls.prunes.push(max);
+    },
+  };
+  return { deps, calls, stored };
+}
+
+const LAGOS = { city: "Lagos", country: "Nigeria", token: true };
+
+describe("blockArtPng", () => {
+  it("renders once, stores it, and serves memory after without the database", async () => {
+    const { deps, calls } = fakeDeps(LAGOS);
     const render = vi.fn(async () => bytes(3));
-    const [a, b] = await Promise.all([hexArt("k", render), hexArt("k", render)]);
+    const [a, b] = await Promise.all([
+      blockArtPng("h", render, deps),
+      blockArtPng("h", render, deps),
+    ]);
     expect(a).toBe(b);
-    await hexArt("k", render);
+    expect((await blockArtPng("h", render, deps))?.png).toHaveLength(3);
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(calls.rows).toBe(1);
+    expect(calls.storeReads).toBe(1);
+    await Promise.resolve();
+    expect(calls.saves).toEqual(["h"]);
+  });
+
+  it("a new process reads the stored card instead of rendering (a deploy starts warm)", async () => {
+    const first = fakeDeps(LAGOS);
+    await blockArtPng("h", async () => bytes(5), first.deps);
+    await Promise.resolve();
+    resetHexArtCache(); // the next process
+    const second = fakeDeps(LAGOS, first.stored);
+    const render = vi.fn(async () => bytes(9));
+    expect((await blockArtPng("h", render, second.deps))?.png).toHaveLength(5);
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it("does not store a card without a city, and renders again once the city is known", async () => {
+    const pending = fakeDeps({ city: null, country: null, token: true });
+    const render = vi.fn(async () => bytes(2));
+    expect((await blockArtPng("h", render, pending.deps))?.city).toBeNull();
+    expect(pending.calls.saves).toEqual([]);
+    expect(pending.calls.storeReads).toBe(0);
+    resetHexArtCache(); // the row cache expires after its TTL in production
+    const known = fakeDeps(LAGOS);
+    expect((await blockArtPng("h", render, known.deps))?.city).toBe("Lagos");
+    expect(render).toHaveBeenCalledTimes(2);
+  });
+
+  it("a block that is not minted is kept in memory only, never stored", async () => {
+    const { deps, calls } = fakeDeps({ ...LAGOS, token: false });
+    const render = vi.fn(async () => bytes(2));
+    expect((await blockArtPng("h", render, deps))?.city).toBe("Lagos");
+    await Promise.resolve();
+    expect(calls.storeReads).toBe(0);
+    expect(calls.saves).toEqual([]);
+    expect((await blockArtPng("h", render, deps))?.png).toHaveLength(2);
     expect(render).toHaveBeenCalledTimes(1);
   });
 
-  it("does not cache a failed render", async () => {
-    await expect(hexArt("k", async () => Promise.reject(new Error("boom")))).rejects.toThrow();
-    expect(await hexArt("k", async () => bytes(2))).toHaveLength(2);
+  it("cuts the table back to HEX_ART_MAX_ROWS every HEX_ART_PRUNE_EVERY writes", async () => {
+    const { deps, calls } = fakeDeps(LAGOS);
+    for (let i = 0; i < HEX_ART_PRUNE_EVERY * 2 + 1; i++) {
+      await blockArtPng(`h${i}`, async () => bytes(1), deps);
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.saves).toHaveLength(HEX_ART_PRUNE_EVERY * 2 + 1);
+    expect(calls.prunes).toEqual([HEX_ART_MAX_ROWS, HEX_ART_MAX_ROWS]);
+  });
+
+  it("a failed prune is only logged", async () => {
+    const { deps, calls } = fakeDeps(LAGOS);
+    deps.pruneStored = async () => Promise.reject(new Error("db down"));
+    for (let i = 0; i < HEX_ART_PRUNE_EVERY; i++) {
+      await blockArtPng(`h${i}`, async () => bytes(1), deps);
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.saves).toHaveLength(HEX_ART_PRUNE_EVERY);
+  });
+
+  it("a stored card for another place is not served", async () => {
+    const old = new Map([["h|2|Ikeja|Nigeria", bytes(7)]]);
+    const { deps } = fakeDeps(LAGOS, old);
+    expect(
+      (await blockArtPng("h", async () => bytes(4), deps))?.png,
+    ).toHaveLength(4);
+  });
+
+  it("is null for a block never recorded, and a failed render is not kept", async () => {
+    expect(
+      await blockArtPng("nope", async () => bytes(1), fakeDeps(null).deps),
+    ).toBeNull();
+    const { deps } = fakeDeps(LAGOS);
+    await expect(
+      blockArtPng("h", async () => Promise.reject(new Error("boom")), deps),
+    ).rejects.toThrow();
+    expect(
+      (await blockArtPng("h", async () => bytes(2), deps))?.png,
+    ).toHaveLength(2);
+  });
+
+  it("a failed store write still answers with the card", async () => {
+    const { deps } = fakeDeps(LAGOS);
+    deps.saveStored = async () => Promise.reject(new Error("db down"));
+    expect(
+      (await blockArtPng("h", async () => bytes(2), deps))?.png,
+    ).toHaveLength(2);
   });
 });
 
 describe("hexRow", () => {
   it("reuses a read, including a block that is not recorded", async () => {
-    const read = vi.fn(async (h3: string) => (h3 === "known" ? { city: "Lagos", country: "NG" } : null));
-    expect(await hexRow("known", read)).toEqual({ city: "Lagos", country: "NG" });
-    expect(await hexRow("known", read)).toEqual({ city: "Lagos", country: "NG" });
+    const read = vi.fn(async (h3: string) =>
+      h3 === "known" ? { city: "Lagos", country: "NG", token: true } : null,
+    );
+    expect(await hexRow("known", read)).toEqual({
+      city: "Lagos",
+      country: "NG",
+      token: true,
+    });
+    expect(await hexRow("known", read)).toEqual({
+      city: "Lagos",
+      country: "NG",
+      token: true,
+    });
     expect(await hexRow("nope", read)).toBeNull();
     expect(await hexRow("nope", read)).toBeNull();
     expect(read).toHaveBeenCalledTimes(2);

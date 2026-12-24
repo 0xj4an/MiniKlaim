@@ -6,7 +6,7 @@ import {
   zeroAddress,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const HEXES = "0x9945dDEAa9C52c3C4e667B71B698c4e4551F242B" as Address;
 const PLAYER = "0x2bba6b6077304dd0719b1f6348da8f9719a8a4c8" as Address;
@@ -26,8 +26,13 @@ const TRANSFER = [
   },
 ] as const;
 
-function transferLog(address: Address, from: Address, to: Address, h3: string): Log {
-  return ({
+function transferLog(
+  address: Address,
+  from: Address,
+  to: Address,
+  h3: string,
+): Log {
+  return {
     address,
     topics: encodeEventTopics({
       abi: TRANSFER,
@@ -41,23 +46,28 @@ function transferLog(address: Address, from: Address, to: Address, h3: string): 
     transactionHash: null,
     transactionIndex: null,
     removed: false,
-  }) as unknown as Log;
+  } as unknown as Log;
 }
 
-beforeEach(() => {
-  vi.resetModules();
+let mod: typeof import("./mintTokens");
+
+// One import for the file (B011): every test uses the same env, and a fresh
+// import per test (viem, chain config) could pass the 5 s test timeout on a
+// loaded CI runner. The import runs in a hook, which has its own timeout.
+beforeAll(async () => {
   vi.stubEnv("NEXT_PUBLIC_CELO_HEXES_ADDRESS", HEXES);
   vi.stubEnv("NEXT_PUBLIC_CELO_BADGES_ADDRESS", HEXES);
   vi.stubEnv("SERVER_SIGNER_PRIVATE_KEY", PK);
-});
+  mod = await import("./mintTokens");
+}, 30_000);
 
-afterEach(() => {
+afterAll(() => {
   vi.unstubAllEnvs();
 });
 
 describe("tokenIdToH3", () => {
   it("round-trips an H3 cell, keeping the leading zero padding", async () => {
-    const { tokenIdToH3 } = await import("./mintTokens");
+    const { tokenIdToH3 } = mod;
     expect(tokenIdToH3(BigInt(`0x${H3}`))).toBe(H3);
     expect(tokenIdToH3(0xabcn)).toBe("000000000000abc");
   });
@@ -65,7 +75,7 @@ describe("tokenIdToH3", () => {
 
 describe("mintedTo", () => {
   it("keeps only mints from the Hexes contract to the player", async () => {
-    const { mintedTo } = await import("./mintTokens");
+    const { mintedTo } = mod;
     const logs = [
       transferLog(HEXES, zeroAddress, PLAYER, H3),
       // A recapture transfer, not a mint.
@@ -81,7 +91,7 @@ describe("mintedTo", () => {
 
 describe("signMintTokensVoucher", () => {
   it("signs the MintTokens struct the contract verifies", async () => {
-    const { signMintTokensVoucher, MINT_VOUCHER_TTL_SEC } = await import("./mintTokens");
+    const { signMintTokensVoucher, MINT_VOUCHER_TTL_SEC } = mod;
     const now = 1_792_000_000_000;
     const v = await signMintTokensVoucher(PLAYER, [H3], "celo", now);
     expect(v).not.toBeNull();
@@ -116,14 +126,14 @@ describe("signMintTokensVoucher", () => {
   });
 
   it("uses a fresh nonce each time", async () => {
-    const { signMintTokensVoucher } = await import("./mintTokens");
+    const { signMintTokensVoucher } = mod;
     const a = await signMintTokensVoucher(PLAYER, [H3], "celo");
     const b = await signMintTokensVoucher(PLAYER, [H3], "celo");
     expect(a?.nonce).not.toBe(b?.nonce);
   });
 
   it("signs nothing for an empty list", async () => {
-    const { signMintTokensVoucher } = await import("./mintTokens");
+    const { signMintTokensVoucher } = mod;
     expect(await signMintTokensVoucher(PLAYER, [], "celo")).toBeNull();
   });
 });

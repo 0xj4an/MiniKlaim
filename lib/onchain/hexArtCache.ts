@@ -1,7 +1,11 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { hexes } from "@/lib/db/schema";
+import { hexArt as hexArtTable, hexes } from "@/lib/db/schema";
+import { createLogger } from "@/lib/logger";
+import { HEX_ART_VERSION } from "@/lib/onchain/blockArt";
 import { createSharedCache, type SharedCache } from "@/lib/sharedCache";
+
+const log = createLogger("onchain:hexArt");
 
 /**
  * Caches for the block NFT routes (B106): /api/onchain/hexes/<id> and its
@@ -9,11 +13,24 @@ import { createSharedCache, type SharedCache } from "@/lib/sharedCache";
  * 547 requests), and each image was a fresh satori render plus
  * a font read, so a burst queued every other request behind it.
  *
+ * Cold images (B106b) of blocks that exist as an NFT (the indexer case) are
+ * also kept in the hex_art table once the block has its city, so a deploy or
+ * a restart reads them back instead of rendering every one again. Any other
+ * block stays in memory only, and the table is capped at HEX_ART_MAX_ROWS,
+ * oldest first out, so it cannot grow into a copy of hexes. A cold fetch, store read and render included, goes
+ * through small gates (database reads, renders): a burst of new ids then
+ * holds a few database connections and a little CPU, not all of them.
+ *
  * Held on globalThis because the server bundle can load this module once per
  * route (same reason as lib/map/worldList). Per process.
  */
 
-export type HexRow = { country: string | null; city: string | null };
+export type HexRow = {
+  country: string | null;
+  city: string | null;
+  /** The block exists as an ERC-721 token (hexes.token_at is set). */
+  token: boolean;
+};
 
 /**
  * How long a block's row is reused. The city can still change (resolution
@@ -24,15 +41,34 @@ export const HEX_ROW_TTL_MS = 60_000;
 /** Bytes of rendered PNGs kept, least recently used dropped first. */
 export const ART_CACHE_MAX_BYTES = 32 * 1024 * 1024;
 
+/**
+ * Rows kept in hex_art, newest first. About 28.6 KB a card, so about 0.6 GB
+ * at the cap. Prod held about 307k tokens on 2026-12-24 and mints about 96k
+ * a month, so the cap holds roughly the last week of mints, the ones
+ * indexers fetch after a deploy.
+ */
+export const HEX_ART_MAX_ROWS = 20_000;
+
+/** Stored writes per process between two prunes of hex_art. */
+export const HEX_ART_PRUNE_EVERY = 200;
+
 /** Cold renders at once. The rest wait their turn instead of starving the app. */
 export const ART_RENDER_CONCURRENCY = 2;
 
+/**
+ * Cold database reads at once (the block's row and its stored card). Below
+ * the pool of 10, so a burst of new ids leaves connections for the rest.
+ */
+export const ART_DB_CONCURRENCY = 4;
+
 /** A map that keeps at most `maxBytes` of values, dropping the least recently used. */
-export function createByteLru(maxBytes: number) {
-  const map = new Map<string, Uint8Array>();
+export function createByteLru<V extends { byteLength: number } = Uint8Array>(
+  maxBytes: number,
+) {
+  const map = new Map<string, V>();
   let bytes = 0;
   return {
-    get(key: string): Uint8Array | undefined {
+    get(key: string): V | undefined {
       const v = map.get(key);
       if (v) {
         // Map keeps insertion order: re-insert to mark it most recent.
@@ -41,7 +77,7 @@ export function createByteLru(maxBytes: number) {
       }
       return v;
     },
-    set(key: string, value: Uint8Array): void {
+    set(key: string, value: V): void {
       if (value.byteLength > maxBytes) return;
       const old = map.get(key);
       if (old) {
@@ -95,11 +131,22 @@ export function createGate(limit: number) {
   };
 }
 
+/** A rendered card and the place it shows. */
+export type ArtEntry = {
+  png: Uint8Array;
+  city: string | null;
+  country: string | null;
+  byteLength: number;
+};
+
 type Holder = {
   rows: SharedCache<HexRow | null>;
-  art: ReturnType<typeof createByteLru>;
-  inflight: Map<string, Promise<Uint8Array>>;
+  art: ReturnType<typeof createByteLru<ArtEntry>>;
+  inflight: Map<string, Promise<ArtEntry | null>>;
   gate: ReturnType<typeof createGate>;
+  dbGate: ReturnType<typeof createGate>;
+  /** Stored writes so far, to space out the prunes. */
+  saves: number;
 };
 
 const KEY = Symbol.for("miniklaim.hexArtCache");
@@ -108,46 +155,212 @@ const g = globalThis as unknown as Record<symbol, Holder | undefined>;
 function holder(): Holder {
   return (g[KEY] ??= {
     rows: createSharedCache<HexRow | null>(HEX_ROW_TTL_MS),
-    art: createByteLru(ART_CACHE_MAX_BYTES),
+    art: createByteLru<ArtEntry>(ART_CACHE_MAX_BYTES),
     inflight: new Map(),
     gate: createGate(ART_RENDER_CONCURRENCY),
+    dbGate: createGate(ART_DB_CONCURRENCY),
+    saves: 0,
   });
 }
 
 async function readRow(h3: string): Promise<HexRow | null> {
   const [row] = await db
-    .select({ country: hexes.country, city: hexes.city })
+    .select({
+      country: hexes.country,
+      city: hexes.city,
+      tokenAt: hexes.tokenAt,
+    })
     .from(hexes)
     .where(eq(hexes.h3Id, h3))
     .limit(1);
-  return row ?? null;
+  return row
+    ? { country: row.country, city: row.city, token: row.tokenAt !== null }
+    : null;
 }
 
 /** The block's row, or null for a block never recorded. Reused for HEX_ROW_TTL_MS. */
-export function hexRow(h3: string, read: (h3: string) => Promise<HexRow | null> = readRow) {
+export function hexRow(
+  h3: string,
+  read: (h3: string) => Promise<HexRow | null> = readRow,
+) {
   return holder().rows.get(h3, () => read(h3));
 }
 
+/** The stored card for this block, version and place, if any. */
+async function readStored(
+  h3: string,
+  version: number,
+  place: HexRow,
+): Promise<Uint8Array | null> {
+  const [row] = await db
+    .select({ png: hexArtTable.png })
+    .from(hexArtTable)
+    .where(
+      and(
+        eq(hexArtTable.h3Id, h3),
+        eq(hexArtTable.version, version),
+        place.city === null
+          ? isNull(hexArtTable.city)
+          : eq(hexArtTable.city, place.city),
+        place.country === null
+          ? isNull(hexArtTable.country)
+          : eq(hexArtTable.country, place.country),
+      ),
+    )
+    .limit(1);
+  return row ? new Uint8Array(row.png) : null;
+}
+
+async function saveStored(
+  h3: string,
+  version: number,
+  place: HexRow,
+  png: Uint8Array,
+): Promise<void> {
+  await db
+    .insert(hexArtTable)
+    .values({
+      h3Id: h3,
+      version,
+      city: place.city,
+      country: place.country,
+      png,
+    })
+    .onConflictDoUpdate({
+      target: [hexArtTable.h3Id, hexArtTable.version],
+      set: {
+        city: place.city,
+        country: place.country,
+        png,
+        createdAt: new Date(),
+      },
+    });
+}
+
+/** Drops all but the newest `max` stored cards. */
+export async function pruneStored(max: number): Promise<void> {
+  await db.execute(sql`
+    delete from hex_art
+    where created_at <= (
+      select created_at from hex_art
+      order by created_at desc
+      offset ${max} limit 1
+    )
+  `);
+}
+
+export type ArtDeps = {
+  readRow: (h3: string) => Promise<HexRow | null>;
+  readStored: (
+    h3: string,
+    version: number,
+    place: HexRow,
+  ) => Promise<Uint8Array | null>;
+  saveStored: (
+    h3: string,
+    version: number,
+    place: HexRow,
+    png: Uint8Array,
+  ) => Promise<void>;
+  pruneStored: (max: number) => Promise<void>;
+  version: number;
+};
+
+const defaultDeps: ArtDeps = {
+  readRow,
+  readStored,
+  saveStored,
+  pruneStored,
+  version: HEX_ART_VERSION,
+};
+
 /**
- * The PNG for `key`, rendered at most once at a time per key and at most
- * ART_RENDER_CONCURRENCY keys at once. The key must change whenever the art
- * would (art version, city, country).
+ * The card for a block, or null for a block never recorded. In order: memory
+ * (no database at all once the block has its city, the card never changes
+ * after that), then the hex_art table, then a render that is stored for the
+ * next process. Only a minted block with its city is stored: before the
+ * city the card is the provisional one and is rendered again once it is
+ * known, and a block without a token is not what indexers fetch.
  */
-export async function hexArt(key: string, render: () => Promise<Uint8Array>): Promise<Uint8Array> {
+export async function blockArtPng(
+  h3: string,
+  render: (place: HexRow) => Promise<Uint8Array>,
+  deps: ArtDeps = defaultDeps,
+): Promise<ArtEntry | null> {
   const h = holder();
-  const hit = h.art.get(key);
-  if (hit) return hit;
+  const key = `${h3}|${deps.version}`;
+  const mem = h.art.get(key);
+  if (mem?.city) return mem;
   const running = h.inflight.get(key);
   if (running) return running;
-  const p = h.gate
-    .run(render)
-    .then((png) => {
-      h.art.set(key, png);
-      return png;
-    })
-    .finally(() => h.inflight.delete(key));
+
+  const p = (async (): Promise<ArtEntry | null> => {
+    const read = await h.dbGate.run(async () => {
+      const place = await hexRow(h3, deps.readRow);
+      const stored =
+        place &&
+        storable(place) &&
+        !(mem && mem.city === place.city && mem.country === place.country)
+          ? await deps.readStored(h3, deps.version, place)
+          : null;
+      return { place, stored };
+    });
+    const { place } = read;
+    if (!place) return null;
+    if (mem && mem.city === place.city && mem.country === place.country)
+      return mem;
+    let png = read.stored;
+    if (!png) {
+      png = await h.gate.run(() => render(place));
+      if (storable(place)) save(h, h3, place, png, deps);
+    }
+    const entry: ArtEntry = {
+      png,
+      city: place.city,
+      country: place.country,
+      byteLength: png.byteLength,
+    };
+    h.art.set(key, entry);
+    return entry;
+  })().finally(() => {
+    if (h.inflight.get(key) === p) h.inflight.delete(key);
+  });
   h.inflight.set(key, p);
   return p;
+}
+
+function storable(place: HexRow): boolean {
+  return place.token && place.city !== null;
+}
+
+const errorText = (e: unknown) =>
+  (e instanceof Error ? e.message : String(e)).slice(0, 200);
+
+/**
+ * Best effort: a failed write only means the next process renders it again.
+ * Every HEX_ART_PRUNE_EVERY writes the table is cut back to HEX_ART_MAX_ROWS.
+ */
+function save(
+  h: Holder,
+  h3: string,
+  place: HexRow,
+  png: Uint8Array,
+  deps: ArtDeps,
+): void {
+  deps
+    .saveStored(h3, deps.version, place, png)
+    .then(() => {
+      h.saves++;
+      if (h.saves % HEX_ART_PRUNE_EVERY !== 0) return;
+      return deps
+        .pruneStored(HEX_ART_MAX_ROWS)
+        .catch((e) =>
+          log.warn("hex art prune failed", { error: errorText(e) }),
+        );
+    })
+    .catch((e) =>
+      log.warn("hex art store write failed", { error: errorText(e) }),
+    );
 }
 
 /** Tests only. */

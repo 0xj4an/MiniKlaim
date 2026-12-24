@@ -241,7 +241,7 @@ export const dictionaries = {
     "me.link.errorBusy":
       "Too many tries at once. Your verification was sent: try again in a moment and tap Link. You will not pay again.",
     "me.link.errorSame":
-      "This code was made in this same wallet, so there is nothing to link here. Open MiniKlaim in your other wallet and enter the code there.",
+      "This wallet is already part of the account that made this code. Open MiniKlaim in a wallet that is not linked yet and enter the code there.",
     "link.haveAccount": "Already play on another wallet? Link it",
     "link.steps":
       'On your other wallet, open Profile and tap "Link another wallet" to get a code. Then paste it here:',
@@ -1447,7 +1447,7 @@ export const dictionaries = {
     "me.link.errorBusy":
       "Hay demasiados intentos en este momento. Tu verificación ya se envió: intenta de nuevo en un momento y toca Vincular. No vas a pagar de nuevo.",
     "me.link.errorSame":
-      "Este código lo generaste en esta misma wallet, así que aquí no hay nada que vincular. Abre MiniKlaim en tu otra wallet y escribe el código allí.",
+      "Esta wallet ya es parte de la cuenta que generó este código. Abre MiniKlaim en una wallet que aún no esté vinculada y escribe el código allí.",
     "link.haveAccount": "¿Ya juegas en otra wallet? Vincula esta",
     "link.steps":
       'En tu otra wallet, ve a Perfil y toca "Vincular otra wallet" para obtener un código. Después pégalo acá:',
