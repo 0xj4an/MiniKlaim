@@ -31,11 +31,11 @@ export default async function HomePage() {
           aria-label={t("home.legal.aria")}
           className="mt-2 flex items-center gap-4 text-xs text-mk-sub"
         >
-          <Link href="/privacy" className="py-2 hover:underline">
+          <Link href="/privacy" prefetch={false} className="py-2 hover:underline">
             {t("about.footer.privacy")}
           </Link>
           <span aria-hidden>·</span>
-          <Link href="/terms" className="py-2 hover:underline">
+          <Link href="/terms" prefetch={false} className="py-2 hover:underline">
             {t("about.footer.terms")}
           </Link>
         </nav>

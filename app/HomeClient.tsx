@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@/app/Icon";
-import Link from "next/link";
+import { QuietLink } from "@/app/QuietLink";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
@@ -167,12 +167,12 @@ export function HomeClient({
           >
             <LogoWordmark height={20} tone="white" />
             {named && user?.username && (
-              <Link
+              <QuietLink
                 href="/me"
                 className="inline-flex min-h-11 min-w-0 items-center truncate text-sm font-semibold text-white"
               >
                 @{user.username}
-              </Link>
+              </QuietLink>
             )}
           </div>
           {showPlayer ? (
@@ -353,14 +353,14 @@ function PlayerNumbers({ stats }: { stats: UserStats | null }) {
     ],
   ];
   return (
-    <Link href="/me" className="mt-4 flex gap-5 text-left text-white">
+    <QuietLink href="/me" className="mt-4 flex gap-5 text-left text-white">
       {cells.map(([value, label]) => (
         <span key={label} className="flex min-w-0 flex-col">
           <span className="mk-num text-[2.5rem] leading-[0.95]">{value}</span>
           <span className="mt-0.5 text-[13px] leading-tight">{label}</span>
         </span>
       ))}
-    </Link>
+    </QuietLink>
   );
 }
 
@@ -425,7 +425,7 @@ function LandCard({
       role={losses ? "status" : undefined}
       className={`mk-tile flex w-full items-center gap-3 p-2 pr-3 text-left ${losses ? "mk-tile-alert" : ""}`}
     >
-      <Link
+      <QuietLink
         href="/me"
         aria-label={t("home.land.title")}
         className="relative shrink-0"
@@ -440,7 +440,7 @@ function LandCard({
             -{losses.captured > 999 ? "999+" : losses.captured}
           </span>
         )}
-      </Link>
+      </QuietLink>
       <div className="min-w-0 flex-1">
         {losses ? (
           <LossLines losses={losses} />
@@ -455,13 +455,13 @@ function LandCard({
           </>
         )}
         {action && (
-          <Link
+          <QuietLink
             href={action.href}
             onClick={action.onClick}
             className="mk-btn mk-btn-sm mk-btn-ghost mt-2 px-4"
           >
             {action.label}
-          </Link>
+          </QuietLink>
         )}
       </div>
     </div>
@@ -820,12 +820,12 @@ function PrimaryCTA({
             <StartLabel pending={pending} label={t("home.cta.start")} />
           )}
         </PendingLink>
-        <Link
+        <QuietLink
           href="/me"
           className="text-mk-orange-text py-1 text-sm font-semibold underline"
         >
           {t("home.cta.nameLater")}
-        </Link>
+        </QuietLink>
         {/* Not before the first run (B103): that session is for the map.
             The code path stays on the profile, under "More". */}
         {offerLink && <LinkExisting />}

@@ -6,6 +6,7 @@ import {
   queuedFetch,
   resetApiQueueForTests,
   whenOpenSettled,
+  whenReadsIdle,
 } from "@/lib/client/apiQueue";
 
 type Pending = { url: string; resolve: (r: Response) => void };
@@ -164,6 +165,37 @@ describe("apiQueue after a write (B108)", () => {
     void queuedFetch("/api/s", undefined, { priority: "first" });
     await flush();
     expect(urls().filter((u) => u === "/api/s")).toHaveLength(1);
+  });
+});
+
+describe("whenReadsIdle (B108 prefetch)", () => {
+  it("waits for the page to settle and the line to empty", async () => {
+    let idle = false;
+    void whenReadsIdle().then(() => {
+      idle = true;
+    });
+    void queuedFetch("/api/a", undefined, { priority: "first" });
+    void queuedFetch("/api/b", undefined, { priority: "later", rank: 1 });
+    await whenOpenSettledAfter();
+    expect(idle).toBe(false);
+    pending[0].resolve(ok({}));
+    await flush();
+    expect(idle).toBe(false);
+    pending[1].resolve(ok({}));
+    await flush();
+    expect(idle).toBe(true);
+  });
+
+  it("gives up waiting after the cap", async () => {
+    let idle = false;
+    void queuedFetch("/api/slow", undefined, { priority: "first" });
+    void whenReadsIdle(2_000).then(() => {
+      idle = true;
+    });
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(idle).toBe(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(idle).toBe(true);
   });
 });
 

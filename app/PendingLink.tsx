@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { QuietLink } from "@/app/QuietLink";
 import { usePathname } from "next/navigation";
 import { type ComponentProps, useEffect, useState } from "react";
 
@@ -59,7 +60,7 @@ export function PendingLink({
   const { pendingHref, start } = usePendingNav();
   const pending = pendingHref === href;
   return (
-    <Link
+    <QuietLink
       href={href}
       aria-busy={pending || undefined}
       onClick={(e) => {
@@ -69,7 +70,7 @@ export function PendingLink({
       {...rest}
     >
       {children(pending)}
-    </Link>
+    </QuietLink>
   );
 }
 
