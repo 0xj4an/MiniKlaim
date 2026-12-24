@@ -212,7 +212,7 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
       )
     : null;
   if (late && late.ok === false) {
-    log.info("late batch refused", { runId: id, player: run.userAddress, reason: late.reason, hexes: items.length });
+    log.info("late batch refused", { runId: id, reason: late.reason, hexes: items.length });
     return NextResponse.json({ error: "late window closed", reason: late.reason }, { status: 410 });
   }
   // Late blocks are judged one by one: those crossed outside the run come
@@ -237,7 +237,6 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
         .where(eq(runs.id, id));
       log.warn("late blocks crossed outside the run", {
         runId: id,
-        player: run.userAddress,
         refused: lateMisses.length,
         taken: inside.length,
         limitAt: late.limitAt.toISOString(),
@@ -308,7 +307,6 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
   if (queuedSec >= 60) {
     log.warn("late batch: timed at when it was crossed", {
       runId: id,
-      player: run.userAddress,
       hexes: ordered.length,
       queuedSec,
     });
@@ -347,7 +345,6 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
     ) {
       log.warn("movement guard: run starts out of reach of previous run", {
         runId: id,
-        player: run.userAddress,
         prevH3: prev.lastH3,
         firstH3: chain.accepted[0],
       });
@@ -373,7 +370,6 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
   if (!pathFits) {
     log.info("movement guard: path longer than reported (not enforced)", {
       runId: id,
-      player: run.userAddress,
       serverMeters: Math.round(run.serverDistanceMeters + chain.meters),
       reportedMeters: Math.round(run.distanceMeters + reportedInBatch),
     });
@@ -451,7 +447,6 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
       `declared flight: ${flightCaptures ? "proved" : "discarded"} by ${decision?.by ?? "none"}`,
       {
         runId: id,
-        player: run.userAddress,
         hexes: chain.accepted.length,
         reason: decision?.reason ?? "error",
         hex: decision?.proof?.hex ?? null,
@@ -477,7 +472,6 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
   if (airborne && !declaredFlight) {
     log.warn("fast travel: airborne batch not captured", {
       runId: id,
-      player: run.userAddress,
       hexes: inFlight.size,
       kmh: air?.kmh === null || air?.kmh === undefined ? "held" : Math.round(air.kmh),
       early: air?.early === true,
@@ -692,7 +686,6 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
   if (rejectedByGuard > 0) {
     log.warn("movement guard rejected hexes", {
       runId: id,
-      player: run.userAddress,
       reason: blockedReason,
       rejected: rejectedByGuard,
       submitted: items.length,
@@ -704,7 +697,6 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
     log.warn("movement guard: too fast for the declared mode", {
       declared: run.declaredMode ?? "none",
       runId: id,
-      player: run.userAddress,
       rejected: rejectedOnFoot,
       submitted: items.length,
       kmh:
@@ -800,7 +792,6 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
     }
     log.info("run_queue_late_accepted", {
       runId: id,
-      player: run.userAddress,
       count: taken,
       landed,
       refusedOverCap: overCap.length,
