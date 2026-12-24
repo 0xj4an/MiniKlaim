@@ -29,7 +29,7 @@
     "league:review": "tsx scripts/league-review.ts",
     "crew:week": "tsx scripts/crew-week.ts",
     "crew:review": "tsx scripts/crew-review.ts",
-    "challenges:settle": "tsx scripts/challenges.ts settle --execute",
+    "challenges:settle": "node scripts/settle-busy-minute.mjs || tsx scripts/challenges.ts settle --execute",
     "free-track": "tsx scripts/free-track.ts",
     "db:backfill-cities": "tsx scripts/backfill-cities.ts"
   },
