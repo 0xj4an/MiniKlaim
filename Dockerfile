@@ -144,6 +144,12 @@ RUN --mount=type=secret,id=sentry,required=false \
 # If this ever does prune something production needs, the failure is contained:
 # ops/deploy.sh replaces the standby first and waits for it to serve, so a
 # container that cannot boot aborts the deploy with the primary still up.
+# Bundle the settle script (scripts/build-scripts.mjs): the settle loop then
+# starts each pass in about a second instead of 15-50 s of tsx compiling at
+# up to 1.8 cores, which competed with the web containers (24 Dec 2026).
+# package.json challenges:settle runs dist/ when it is there, tsx otherwise.
+RUN node scripts/build-scripts.mjs
+
 RUN npm prune --omit=dev
 
 FROM node:22-alpine AS runner
@@ -175,6 +181,8 @@ COPY --from=builder /app/drizzle.config.ts ./drizzle.config.ts
 # is nowhere left to run them. tsx and drizzle-kit are already present as
 # non-dev dependencies.
 COPY --from=builder /app/scripts ./scripts
+# The bundled settle script, built above.
+COPY --from=builder /app/dist ./dist
 # tsx resolves the `@/...` imports through tsconfig paths, and the files
 # under lib/ import each other that way. Without it `runs:settle-backlog`
 # dies in resolveTsPathsSync while `runs:finalize-orphans`, which only
