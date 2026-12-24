@@ -11,7 +11,9 @@
  *   button, the league card) go straight into that line;
  * - "later" reads wait until the page has painted and gone idle once, then
  *   queue in the order of their `rank`, lowest first;
- * - the same GET already on its way is shared, not asked twice.
+ * - the same GET already on its way is shared, not asked twice, unless a
+ *   write (any non-GET fetch from the app) started or ended since: a read
+ *   asked for after a claim or a finish must not get the answer from before.
  *
  * After the first open the gate stays open, so moving between screens only
  * keeps the in-flight limit.
@@ -124,6 +126,68 @@ export function inLine<T>(
   });
 }
 
+/** Forgets the shared reads: the next GET of each goes out fresh. */
+export function forgetSharedReads(): void {
+  shared.clear();
+}
+
+function methodOf(input: RequestInfo | URL, init?: RequestInit): string {
+  if (init?.method) return init.method.toUpperCase();
+  if (typeof Request !== "undefined" && input instanceof Request) {
+    return input.method.toUpperCase();
+  }
+  return "GET";
+}
+
+/** Our own API only: wallet RPC calls are POSTs too, and change none of it. */
+function isOwnApi(input: RequestInfo | URL): boolean {
+  try {
+    const raw =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+    const u = new URL(raw, window.location.href);
+    return (
+      u.origin === window.location.origin && u.pathname.startsWith("/api/")
+    );
+  } catch {
+    return false;
+  }
+}
+
+let watching: { original: typeof fetch } | null = null;
+
+/**
+ * Sees every fetch the page makes, so a write anywhere (claim, finish, name,
+ * link; most of them call fetch directly) forgets the shared reads when it
+ * starts and again when it ends. A read already on its way when the write
+ * starts may carry old data, and one started during the write too, so the
+ * end clears them as well.
+ */
+function watchWrites(): void {
+  if (
+    watching ||
+    typeof window === "undefined" ||
+    typeof window.fetch !== "function"
+  )
+    return;
+  // Bound: window.fetch throws "Illegal invocation" when called off window.
+  const original = window.fetch.bind(window);
+  watching = { original };
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    const method = methodOf(input, init);
+    if (method === "GET" || method === "HEAD" || !isOwnApi(input)) {
+      return original(input, init);
+    }
+    forgetSharedReads();
+    const p = original(input, init);
+    p.then(forgetSharedReads, forgetSharedReads);
+    return p;
+  };
+}
+
 /**
  * `fetch` for the app's own reads. `later` waits for the first paint; `rank`
  * orders the reads that wait (lower goes first). Each caller gets its own
@@ -134,6 +198,7 @@ export function queuedFetch(
   init: RequestInit | undefined,
   opts: { priority: ReadPriority; rank?: number },
 ): Promise<Response> {
+  watchWrites();
   const method = (init?.method ?? "GET").toUpperCase();
   const key = method === "GET" && !init?.body ? url : null;
   const existing = key ? shared.get(key) : undefined;
@@ -171,6 +236,7 @@ export function resetApiQueueForTests(): void {
   shared.clear();
   gate = null;
   gateOpen = false;
+  watching = null;
 }
 
 /** For tests: how many reads run right now. */

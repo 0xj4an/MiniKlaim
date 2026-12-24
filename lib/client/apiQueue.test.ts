@@ -18,6 +18,7 @@ beforeEach(() => {
   pending = [];
   // Node test run: the queue only needs timers and frames from window.
   vi.stubGlobal("window", globalThis);
+  vi.stubGlobal("location", new URL("https://miniklaim.test/"));
   vi.stubGlobal("requestAnimationFrame", (cb: () => void) =>
     setTimeout(cb, 16),
   );
@@ -107,6 +108,62 @@ describe("apiQueue (B108)", () => {
     pending[0].resolve(ok({}));
     await flush();
     expect(inFlightForTests()).toBeLessThanOrEqual(MAX_IN_FLIGHT);
+  });
+});
+
+describe("apiQueue after a write (B108)", () => {
+  it("does not join a GET that was on its way when a write started", async () => {
+    const before = queuedFetch("/api/stats-x", undefined, {
+      priority: "first",
+    });
+    await flush();
+    // A claim, sent with plain fetch as the app does.
+    void window.fetch("/api/claim", { method: "POST" });
+    const after = queuedFetch("/api/stats-x", undefined, { priority: "first" });
+    await flush();
+    expect(urls()).toEqual(["/api/stats-x", "/api/claim", "/api/stats-x"]);
+    pending[0].resolve(ok({ n: "old" }));
+    pending[2].resolve(ok({ n: "new" }));
+    expect(await (await before).json()).toEqual({ n: "old" });
+    expect(await (await after).json()).toEqual({ n: "new" });
+  });
+
+  it("does not join a GET started during the write once the write ended", async () => {
+    // The write goes out first and is still running.
+    void queuedFetch("/api/warm", undefined, { priority: "first" });
+    await flush();
+    void window.fetch("/api/finish", { method: "POST" });
+    const during = queuedFetch("/api/pending-x", undefined, {
+      priority: "first",
+    });
+    await flush();
+    expect(urls()).toEqual(["/api/warm", "/api/finish", "/api/pending-x"]);
+    // The write answers while that read is still on its way.
+    pending[1].resolve(ok({}));
+    await flush();
+    void queuedFetch("/api/pending-x", undefined, { priority: "first" });
+    await flush();
+    pending[0].resolve(ok({}));
+    await flush();
+    expect(urls().filter((u) => u === "/api/pending-x")).toHaveLength(2);
+    pending[2].resolve(ok({}));
+    await during;
+  });
+
+  it("keeps sharing across a wallet RPC POST to another host", async () => {
+    void queuedFetch("/api/r", undefined, { priority: "first" });
+    void window.fetch("https://forno.celo.org/", { method: "POST" });
+    void queuedFetch("/api/r", undefined, { priority: "first" });
+    await flush();
+    expect(urls().filter((u) => u === "/api/r")).toHaveLength(1);
+  });
+
+  it("still shares GETs when nothing was written", async () => {
+    void window.fetch("/api/read-only");
+    void queuedFetch("/api/s", undefined, { priority: "first" });
+    void queuedFetch("/api/s", undefined, { priority: "first" });
+    await flush();
+    expect(urls().filter((u) => u === "/api/s")).toHaveLength(1);
   });
 });
 
