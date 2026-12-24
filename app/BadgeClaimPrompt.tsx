@@ -15,6 +15,12 @@ import {
   markBadgeClaimSubmitted,
 } from "@/lib/wallet/claimInFlight";
 import {
+  failureHidesClaim,
+  isLater,
+  laterStorageKey,
+  markLater,
+} from "@/lib/wallet/badgeLater";
+import {
   type BadgeClaimFailure,
   useClaimBadges,
 } from "@/lib/wallet/useClaimBadges";
@@ -34,7 +40,8 @@ const log = createLogger("ui:badgeClaim");
  * `variant="card"` renders the same claim inline instead of as a modal: the
  * home screen uses it so a player who opens the app sees the badges they
  * still have to mint, without a pop-up stacking on the pending-run prompt.
- * "Later" hides it for the rest of the browser session.
+ * "Later" hides it for the rest of the browser session. A claim refused by
+ * the player's daily limit hides both variants for the session (B107).
  */
 export function BadgeClaimPrompt({
   address,
@@ -114,7 +121,7 @@ export function BadgeClaimPrompt({
           .filter((id) => !heldSet.has(id) && !isBadgeClaimPending(id));
         if (!cancelled && fresh.length > 0) {
           const laterKey = laterStorageKey(address, fresh);
-          if (variant === "card" && readLater(laterKey)) {
+          if (isLater(laterKey, variant)) {
             setClaimable([]);
             return;
           }
@@ -192,6 +199,11 @@ export function BadgeClaimPrompt({
         surface,
         reason: outcome.why,
       });
+      // The day's limit for this player: no tap can claim before tomorrow,
+      // so stop offering it this session (B107).
+      if (address && failureHidesClaim(outcome.why)) {
+        markLater(laterStorageKey(address, claimable), "cap");
+      }
       setFailure(outcome.why);
       setState("error");
     }
@@ -220,7 +232,7 @@ export function BadgeClaimPrompt({
   if (variant === "card") {
     const later = () => {
       if (state === "pending" || !address) return;
-      writeLater(laterStorageKey(address, claimable));
+      markLater(laterStorageKey(address, claimable), "later");
       track("badge_claim_later", { count: claimable.length, surface });
       setDismissed(true);
     };
@@ -384,24 +396,3 @@ function BadgeRow({
 
 /** Badges listed on the home card before collapsing into "+N". */
 const CARD_PREVIEW = 6;
-
-/** Session key for "Later" on the home card; a new badge shows the card again. */
-function laterStorageKey(address: string, ids: number[]): string {
-  return `mk:badgeLater:${address.toLowerCase()}:${[...ids].sort((a, b) => a - b).join(",")}`;
-}
-
-function readLater(key: string): boolean {
-  try {
-    return window.sessionStorage.getItem(key) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeLater(key: string): void {
-  try {
-    window.sessionStorage.setItem(key, "1");
-  } catch {
-    // Private mode or storage blocked: the card just comes back on reload.
-  }
-}
