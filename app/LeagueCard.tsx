@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { QuietLink } from "@/app/QuietLink";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/app/Icon";
 import { LeagueResultSheet } from "@/app/LeagueResultSheet";
@@ -82,7 +82,7 @@ export function LeagueCard({
       )}
       {building && !hidden && <LeagueBuildingLine />}
       {show && data && (
-        <Link
+        <QuietLink
           href="/league?from=card"
           className="mk-tile block w-full overflow-hidden text-left"
         >
@@ -117,7 +117,7 @@ export function LeagueCard({
             <Icon name="cup" className="h-5 w-5 text-mk-text" />
             {duelLine(t, data)}
           </p>
-        </Link>
+        </QuietLink>
       )}
     </>
   );
