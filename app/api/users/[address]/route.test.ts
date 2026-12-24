@@ -22,6 +22,7 @@ vi.mock("@/lib/players", () => ({
 
 type Handler = (request: Request, ctx: { params: Promise<{ address: string }> }) => Promise<Response>;
 let GET: Handler;
+let forgetAllUserReads: () => void;
 const ask = () =>
   GET(new Request(`http://test/api/users/${A}?chain=celo`), { params: Promise.resolve({ address: A }) });
 
@@ -29,6 +30,7 @@ describe("GET /api/users/:address, deadline", () => {
   beforeAll(async () => {
     process.env.USER_ROUTE_BUDGET_MS = "200";
     ({ GET } = await import("./route"));
+    ({ forgetAllUserReads } = await import("@/lib/profile/userReadCache"));
   });
   afterAll(() => {
     delete process.env.USER_ROUTE_BUDGET_MS;
@@ -36,6 +38,7 @@ describe("GET /api/users/:address, deadline", () => {
   beforeEach(() => {
     slow.name = 0;
     rows.value = [];
+    forgetAllUserReads();
   });
 
   it("answers the player when in time", async () => {
@@ -55,5 +58,21 @@ describe("GET /api/users/:address, deadline", () => {
     expect(res.headers.get("Retry-After")).toBe("3");
     const body = await res.json();
     expect("user" in body).toBe(false);
+  });
+
+  it("answers the kept copy at once when a rebuild is slow", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      expect((await ask()).status).toBe(200);
+      vi.setSystemTime(Date.now() + 61_000);
+      slow.name = 2_000;
+      const t = performance.now();
+      const res = await ask();
+      expect(performance.now() - t).toBeLessThan(150);
+      expect(res.status).toBe(200);
+      expect((await res.json()).user.username).toBe("runner");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

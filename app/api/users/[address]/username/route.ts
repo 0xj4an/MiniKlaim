@@ -1,3 +1,4 @@
+import { forgetUserRead } from "@/lib/profile/userReadCache";
 import { NextResponse } from "next/server";
 import { eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -105,6 +106,7 @@ export async function POST(
     await ensurePlayer(lower, chainId);
 
     log.info("username set", { address: lower, username });
+    await forgetUserRead(lower);
     return NextResponse.json({ user });
   } catch (e) {
     // postgres-js sometimes nests the underlying error in .cause and the
