@@ -11,6 +11,8 @@ vi.mock("@/lib/logger", () => ({
   createLogger: () => ({ debug() {}, info() {}, warn, error() {} }),
 }));
 vi.mock("@/lib/players", () => ({ redeemLinkCode: redeem }));
+const forgetStats = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/onchain/displayBadgeStats", () => ({ forgetAllDisplayBadgeStats: forgetStats }));
 
 import { POST } from "./route";
 
@@ -28,12 +30,15 @@ describe("POST /api/link/redeem", () => {
   beforeEach(() => {
     resetLinkRedeemRateLimit();
     redeem.mockReset().mockResolvedValue({ ok: true });
+    forgetStats.mockReset();
   });
 
   it("links with a good code", async () => {
     const res = await POST(req());
     expect(res.status).toBe(200);
     expect(redeem).toHaveBeenCalledWith("ABCD1234", "celo", TX);
+    // The card's badge stats count every linked wallet: dropped at once.
+    expect(forgetStats).toHaveBeenCalledTimes(1);
   });
 
   it("stops guessing after 10 wrong codes from one address (B018)", async () => {

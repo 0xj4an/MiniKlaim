@@ -187,4 +187,44 @@ describe("createSharedCache", () => {
       }
     });
   });
+
+  describe("sweep (QA on 783)", () => {
+    const fill = async (cache: ReturnType<typeof createSharedCache<number>>) => {
+      // 256 builds trigger one sweep.
+      for (let i = 0; i < 256; i++) await cache.get(`k${i}`, async () => i);
+    };
+
+    it("drops expired entries without a stale window", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const cache = createSharedCache<number>(60_000);
+        await cache.get("old", async () => 1);
+        vi.setSystemTime(Date.now() + 2 * 60_000);
+        await fill(cache);
+        expect(cache.size()).toBe(256);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps copies that may still be served stale", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const cache = createSharedCache<number>(60_000, {
+          serveStaleWhileRevalidating: true,
+          keepStaleMs: 60 * 60_000,
+        });
+        await cache.get("old", async () => 1);
+        vi.setSystemTime(Date.now() + 30 * 60_000);
+        await fill(cache);
+        expect(cache.size()).toBe(257);
+        // Still answered from the copy, rebuilt behind.
+        const load = vi.fn(async () => 2);
+        expect(await cache.get("old", load)).toBe(1);
+        expect(load).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

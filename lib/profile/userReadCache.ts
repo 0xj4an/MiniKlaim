@@ -29,6 +29,7 @@ const { cache, chainIds } = processShared("userRead", () => ({
   cache: createSharedCache<Answer>(TTL_MS, {
     serveStaleWhileRevalidating: true,
     canServeStale: (_value, ageMs) => ageMs < STALE_MS,
+    keepStaleMs: STALE_MS,
   }),
   /** Chain ids seen, so a wallet's copy can be dropped on every chain. */
   chainIds: new Set<number>(),

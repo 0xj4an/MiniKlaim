@@ -16,6 +16,13 @@ import { createLogger } from "@/lib/logger";
  *   nothing but Postgres and the network.
  * - `loopP99Ms` / `loopMaxMs`: how late this process ran its timers.
  *
+ * - `lockWaitersMax` / `lockWaitMaxMs` / `lockProbes`: backends of this
+ *   database waiting on a lock (pg_stat_activity, wait_event_type 'Lock'),
+ *   read on the probe's own connection: the most at once, the longest
+ *   running query among them, and how many probes saw any. If retried claim
+ *   batches fight over the same blocks' row locks (applyStrengthBatch's
+ *   FOR UPDATE), it shows here; read-only, counts and durations only.
+ *
  * Pool wait is poolMs minus directMs. A slow minute with a high pool wait
  * and a quiet loop points at the pool. A late loop with no pool wait points
  * at the host.
@@ -39,9 +46,18 @@ export type ProbeMinute = {
   failed: number;
   loopP99Ms: number;
   loopMaxMs: number;
+  lockWaitersMax: number;
+  lockWaitMaxMs: number;
+  lockProbes: number;
 };
 
-type Sample = { pool: number; direct: number; failed?: boolean };
+type Sample = {
+  pool: number;
+  direct: number;
+  failed?: boolean;
+  /** Backends waiting on a lock, and the longest running query among them. */
+  lock?: { waiters: number; maxMs: number };
+};
 
 function pct(values: number[], p: number): number {
   if (values.length === 0) return 0;
@@ -70,6 +86,9 @@ export function summarizeMinute(
     failed: samples.length - good.length,
     loopP99Ms: ms(loopNs.p99),
     loopMaxMs: ms(loopNs.max),
+    lockWaitersMax: Math.max(0, ...samples.map((s) => s.lock?.waiters ?? 0)),
+    lockWaitMaxMs: Math.max(0, ...samples.map((s) => Math.round(s.lock?.maxMs ?? 0))),
+    lockProbes: samples.filter((s) => (s.lock?.waiters ?? 0) > 0).length,
   };
 }
 
@@ -99,6 +118,22 @@ export async function timed(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Backends of this database waiting on a lock right now, and the longest
+ * running query among them (ms since its start: the wait itself is not
+ * timed by Postgres, so this is an upper bound).
+ */
+async function lockWaits(
+  own: (strings: TemplateStringsArray) => PromiseLike<Array<Record<string, unknown>>>,
+): Promise<{ waiters: number; maxMs: number }> {
+  const [row] = await own`
+    select count(*)::int as waiters,
+      coalesce(max(extract(epoch from now() - query_start) * 1000), 0)::int as max_ms
+    from pg_stat_activity
+    where datname = current_database() and wait_event_type = 'Lock'`;
+  return { waiters: Number(row?.waiters ?? 0), maxMs: Number(row?.max_ms ?? 0) };
 }
 
 let started = false;
@@ -133,14 +168,17 @@ export async function startLoadProbe(): Promise<void> {
       const pool = await timed(poolQuery);
       const ownQuery = own`select 1`.execute();
       const direct = await timed(ownQuery);
-      samples.push({
+      const sample: Sample = {
         pool: pool.ms,
         direct: direct.ms,
         failed: pool.failed || direct.failed,
-      });
+      };
+      samples.push(sample);
       // A capped query is still queued: no new probe until it settles, so a
       // starved pool does not collect one more select every 10 s.
       await Promise.allSettled([poolQuery, ownQuery]);
+      // Then the lock count, on the probe's own connection, now free.
+      sample.lock = await lockWaits(own).catch(() => undefined);
     })().finally(() => {
       busy = false;
     });

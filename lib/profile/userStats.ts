@@ -184,6 +184,7 @@ const cache = processShared("userStats", () =>
   createSharedCache<UserStats>(USER_STATS_TTL_MS, {
     serveStaleWhileRevalidating: true,
     canServeStale: (_value, ageMs) => ageMs < USER_STATS_STALE_MS,
+    keepStaleMs: USER_STATS_STALE_MS,
   }),
 );
 
