@@ -2,6 +2,7 @@ import { msFromEnv } from "@/lib/deadline";
 import type { ChainKey } from "@/lib/onchain/chains";
 import { badgeIdsHeldByPlayer } from "@/lib/onchain/playerHeldBadges";
 import { addressesForPlayer } from "@/lib/players";
+import { processShared } from "@/lib/processShared";
 import { createSharedCache } from "@/lib/sharedCache";
 
 /**
@@ -25,11 +26,16 @@ const HELD_STALE_MS = msFromEnv("HELD_BADGES_STALE_MS", 30 * 60_000);
  */
 const FRESH_AFTER_CLAIM_MS = 5 * 60_000;
 
-const cache = createSharedCache<number[]>(HELD_TTL_MS, {
-  serveStaleWhileRevalidating: true,
-  canServeStale: (_value, ageMs) => ageMs < HELD_STALE_MS,
-});
-const freshUntil = new Map<string, number>();
+// On globalThis: the voucher and sponsor-mint routes write it and the badges
+// route reads it, from different copies of this module in a production build
+// (QA on PR 762; lib/processShared).
+const { cache, freshUntil } = processShared("heldBadges", () => ({
+  cache: createSharedCache<number[]>(HELD_TTL_MS, {
+    serveStaleWhileRevalidating: true,
+    canServeStale: (_value, ageMs) => ageMs < HELD_STALE_MS,
+  }),
+  freshUntil: new Map<string, number>(),
+}));
 
 const keyOf = (wallet: string, chainKey: ChainKey) =>
   `${chainKey}:${wallet.toLowerCase()}`;
@@ -59,7 +65,10 @@ export function heldBadgeIds(
  * process, like the stats copy. Never throws.
  */
 export async function expectBadgeClaim(wallet: string): Promise<void> {
-  const until = Date.now() + FRESH_AFTER_CLAIM_MS;
+  const now = Date.now();
+  // Drop windows that ended, so the map holds only players claiming now.
+  for (const [w, end] of freshUntil) if (end <= now) freshUntil.delete(w);
+  const until = now + FRESH_AFTER_CLAIM_MS;
   freshUntil.set(wallet.toLowerCase(), until);
   try {
     for (const w of await addressesForPlayer(wallet))
