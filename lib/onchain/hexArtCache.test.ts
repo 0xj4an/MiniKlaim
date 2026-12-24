@@ -47,6 +47,32 @@ describe("createGate", () => {
     expect(gate.active()).toBe(0);
   });
 
+  it("hands a freed slot straight to the next waiter, so no later caller slips in", async () => {
+    const gate = createGate(1);
+    let now = 0;
+    let peak = 0;
+    const tracked = (wait: Promise<void>) => async () => {
+      peak = Math.max(peak, ++now);
+      await wait;
+      now--;
+    };
+    let finishA!: () => void;
+    const a = gate.run(tracked(new Promise<void>((r) => (finishA = r))));
+    const b = gate.run(tracked(Promise.resolve()));
+    finishA();
+    // Probe every microtask while the slot moves from A to B: a caller that
+    // arrives then must queue behind B, never run beside it.
+    const late: Promise<void>[] = [];
+    for (let i = 0; i < 20; i++) {
+      await Promise.resolve();
+      if (gate.queued() === 0 && late.length === 0) late.push(gate.run(tracked(Promise.resolve())));
+    }
+    await Promise.all([a, b, ...late]);
+    expect(late).toHaveLength(1);
+    expect(peak).toBe(1);
+    expect(gate.active()).toBe(0);
+  });
+
   it("frees its slot when a task throws", async () => {
     const gate = createGate(1);
     await expect(gate.run(async () => Promise.reject(new Error("x")))).rejects.toThrow("x");

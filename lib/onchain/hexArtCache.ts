@@ -65,19 +65,29 @@ export function createByteLru(maxBytes: number) {
   };
 }
 
-/** Runs at most `limit` tasks at once; later ones wait in order. */
+/**
+ * Runs at most `limit` tasks at once; later ones wait in order. A finished
+ * task hands its slot straight to the next waiter, without freeing it first:
+ * freed and taken back, a caller arriving in the microtasks between the two
+ * found a free slot and ran beside the waiter, one past the limit.
+ */
 export function createGate(limit: number) {
   let running = 0;
   const waiting: (() => void)[] = [];
   return {
     async run<T>(task: () => Promise<T>): Promise<T> {
-      if (running >= limit) await new Promise<void>((r) => waiting.push(r));
-      running++;
+      if (running >= limit) {
+        // The slot is already counted for us by whoever wakes us.
+        await new Promise<void>((r) => waiting.push(r));
+      } else {
+        running++;
+      }
       try {
         return await task();
       } finally {
-        running--;
-        waiting.shift()?.();
+        const next = waiting.shift();
+        if (next) next();
+        else running--;
       }
     },
     active: () => running,
