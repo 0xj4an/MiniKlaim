@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import {
   createPublicClient,
   http,
@@ -106,6 +106,44 @@ export async function addressesForPlayer(address: string): Promise<string[]> {
   const set = new Set(rows.map((r) => r.address.toLowerCase()));
   set.add(lower);
   return Array.from(set);
+}
+
+/**
+ * addressesForPlayer for many wallets at once: two queries in all instead of
+ * two per wallet. For lists such as a challenge's entrants, where one lookup
+ * per entrant showed up as an N+1 on every rebuild of the card (Sentry
+ * MINIKLAIM-3G, 3P, 3Q). Keyed by the lowercased address asked for; every
+ * value includes that address itself, as addressesForPlayer does.
+ */
+export async function addressesForPlayers(
+  addresses: readonly string[],
+): Promise<Map<string, string[]>> {
+  const asked = [...new Set(addresses.map((a) => a.toLowerCase()))];
+  const out = new Map<string, string[]>(asked.map((a) => [a, [a]]));
+  if (asked.length === 0) return out;
+  const own = await db
+    .select({ address: playerWallets.address, playerId: playerWallets.playerId })
+    .from(playerWallets)
+    .where(inArray(playerWallets.address, asked));
+  const ids = [...new Set(own.map((r) => r.playerId))];
+  if (ids.length === 0) return out;
+  const all = await db
+    .select({ address: playerWallets.address, playerId: playerWallets.playerId })
+    .from(playerWallets)
+    .where(inArray(playerWallets.playerId, ids));
+  const byPlayer = new Map<string, Set<string>>();
+  for (const r of all) {
+    const set = byPlayer.get(r.playerId) ?? new Set<string>();
+    set.add(r.address.toLowerCase());
+    byPlayer.set(r.playerId, set);
+  }
+  for (const r of own) {
+    const a = r.address.toLowerCase();
+    const set = new Set(byPlayer.get(r.playerId) ?? []);
+    set.add(a);
+    out.set(a, Array.from(set));
+  }
+  return out;
 }
 
 /**

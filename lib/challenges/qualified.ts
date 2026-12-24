@@ -18,6 +18,12 @@
 export type QualifiedDeps = {
   /** Every wallet of the player that owns `address`, itself included. */
   walletsOf: (address: string) => Promise<string[]>;
+  /**
+   * The same for every entrant in one go (lib/players addressesForPlayers).
+   * Used instead of walletsOf when given: one lookup per entrant was the
+   * N+1 Sentry kept flagging on the card (MINIKLAIM-3G, 3P, 3Q).
+   */
+  walletsOfAll?: (addresses: readonly string[]) => Promise<Map<string, string[]>>;
   /** Badge ids `wallet` holds onchain. */
   heldOf: (wallet: string) => Promise<number[]>;
   /**
@@ -59,7 +65,11 @@ export async function resolveQualified(
   badgeIds: readonly number[],
   deps: QualifiedDeps,
 ): Promise<QualifiedResult> {
-  const walletsByEntrant = await mapLimit(entrants, READ_CONCURRENCY, (p) => deps.walletsOf(p));
+  const walletsByEntrant = deps.walletsOfAll
+    ? await deps.walletsOfAll(entrants).then((m) =>
+        entrants.map((p) => m.get(p.toLowerCase()) ?? [p.toLowerCase()]),
+      )
+    : await mapLimit(entrants, READ_CONCURRENCY, (p) => deps.walletsOf(p));
 
   // Pick one entrant per person, in entry order, before any chain read.
   const seenPlayers = new Set<string>();

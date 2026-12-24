@@ -96,6 +96,31 @@ describe("resolveQualified", () => {
   });
 });
 
+describe("resolveQualified with walletsOfAll", () => {
+  it("looks every entrant up in one call and never per entrant", async () => {
+    const calls: (readonly string[])[] = [];
+    const out = await resolveQualified(["0xB", "0xa", "0xc"], [1], {
+      walletsOf: async () => {
+        throw new Error("per-entrant lookup");
+      },
+      walletsOfAll: async (all) => {
+        calls.push(all);
+        return new Map([
+          ["0xb", ["0xa", "0xb"]],
+          ["0xa", ["0xa", "0xb"]],
+        ]);
+      },
+      heldOf: async (w) => (w === "0xa" ? [1] : []),
+    });
+    expect(calls).toEqual([["0xB", "0xa", "0xc"]]);
+    // 0xB and 0xa are one person: the first entry keeps the ticket, and it
+    // holds the badge through its linked wallet. 0xc, missing from the map,
+    // stands for itself.
+    expect(out.qualified).toEqual(["0xB"]);
+    expect(out.detail.map((d) => d.held)).toEqual([[1], [], []]);
+  });
+});
+
 describe("mapLimit", () => {
   it("returns results in input order", async () => {
     const out = await mapLimit([30, 1, 10], 2, async (ms) => {

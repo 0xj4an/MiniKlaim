@@ -7,7 +7,7 @@ import { resolveQualified } from "@/lib/challenges/qualified";
 import { challengeEntries, type Challenge } from "@/lib/db/schema";
 import { createLogger } from "@/lib/logger";
 import { onchainBadgeIdsHeld } from "@/lib/onchain/badges";
-import { addressesForPlayer } from "@/lib/players";
+import { addressesForPlayer, addressesForPlayers } from "@/lib/players";
 import { createSharedCache } from "@/lib/sharedCache";
 
 const log = createLogger("challenges:qualified");
@@ -77,6 +77,7 @@ async function compute(database: Db, c: Challenge): Promise<number | null> {
       c.badgeIds,
       {
         walletsOf: (a) => addressesForPlayer(a),
+        walletsOfAll: (all) => addressesForPlayers(all),
         ...(missions.length > 0
           ? {
               missionsMet: async (wallets: string[]) =>
