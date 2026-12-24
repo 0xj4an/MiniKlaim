@@ -271,13 +271,15 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
   // Prefetch existing rows in a single query. Avoids N sequential SELECTs when
   // a plane-speed ping submits 30+ hexes at once.
   const h3Ids = Array.from(new Set(items.map((h) => h.h3).filter(Boolean)));
-  // The three reads that need only the run go together: on 12-24 the
-  // prefetch was a third of the time of slow claim batches, each round trip
-  // waiting out the same host stall one after another. The linked wallets
-  // are read fresh, never from a copy: the owner check below must see a
-  // wallet the player linked a second ago.
+  // The two reads that need only the run go together: on 12-24 the prefetch
+  // was a third of the time of slow claim batches, each round trip waiting
+  // out the same host stall one after another. At most two at once per
+  // batch, so the claim gate (4) times two stays under the pool of 10
+  // (Reviewer on 784; the starvation 771 stops). The linked wallets are
+  // read fresh, never from a copy: the owner check below must see a wallet
+  // the player linked a second ago.
   const strengthOnForGuard = isHexStrengthEnabled();
-  const [existingRows, linkedWallets, actorZone] = await Promise.all([
+  const [existingRows, linkedWallets] = await Promise.all([
     h3Ids.length > 0
       ? db
           .select({
@@ -289,16 +291,18 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
           .where(inArray(hexes.h3Id, h3Ids))
       : Promise.resolve([]),
     addressesForPlayer(run.userAddress),
-    // The day a reinforce or attack counts for (applyStrengthBatch).
-    strengthOnForGuard && h3Ids.length > 0
-      ? db
-          .select({ timeZone: users.timeZone })
-          .from(users)
-          .where(eq(users.address, run.userAddress))
-          .limit(1)
-          .then((rows) => rows[0]?.timeZone ?? null)
-      : Promise.resolve(null),
   ]);
+  // The day a reinforce or attack counts for (applyStrengthBatch).
+  const actorZone =
+    strengthOnForGuard && h3Ids.length > 0
+      ? ((
+          await db
+            .select({ timeZone: users.timeZone })
+            .from(users)
+            .where(eq(users.address, run.userAddress))
+            .limit(1)
+        )[0]?.timeZone ?? null)
+      : null;
   const existingByH3 = new Map(existingRows.map((r) => [r.h3Id, r]));
   const playerAddresses = new Set(linkedWallets.map((address) => address.toLowerCase()));
 
