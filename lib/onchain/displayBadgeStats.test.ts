@@ -91,6 +91,13 @@ describe("displayBadgeStats", () => {
     expect((await displayBadgeStats(A, [a], W51)).totalRuns).toBe(2);
   });
 
+  it("never answers a copy built before the close, even inside its fresh minute", async () => {
+    vi.setSystemTime(new Date(W51.closesAt.getTime() - 10_000));
+    await displayBadgeStats(A, [a], W51);
+    vi.setSystemTime(new Date(W51.closesAt.getTime() + 5_000));
+    expect((await displayBadgeStats(A, [a], W51)).totalRuns).toBe(2);
+  });
+
   it("never uses a copy built for another challenge", async () => {
     await displayBadgeStats(A, [a], W51);
     expect((await displayBadgeStats(A, [a], W52)).totalRuns).toBe(2);

@@ -66,6 +66,12 @@ export function displayStaleUsable(
   return true;
 }
 
+/** A copy of this challenge, not built before a close that has passed. */
+function usableFor(kept: KeptStats, challengeId: string | null, now = Date.now()): boolean {
+  if (kept.challengeId !== challengeId) return false;
+  return !(kept.closesAt !== null && kept.builtAt < kept.closesAt && now >= kept.closesAt);
+}
+
 // On globalThis: the finish and claim routes clear it and the card reads it,
 // from different copies of this module in a production build
 // (lib/processShared).
@@ -73,6 +79,8 @@ const displayStats = processShared("displayBadgeStats", () =>
   createSharedCache<KeptStats>(DISPLAY_STATS_TTL_MS, {
     serveStaleWhileRevalidating: true,
     canServeStale: (kept, ageMs) => displayStaleUsable(kept, ageMs),
+    // The sweep keeps copies for their whole stale window.
+    keepStaleMs: DISPLAY_STATS_STALE_MS,
   }),
 );
 
@@ -95,8 +103,9 @@ export async function displayBadgeStats(
   };
   const lifetime = (async () => {
     const kept = await displayStats.get(lower, load);
-    if (kept.challengeId === want) return kept;
-    // A copy from another challenge is never used: drop it and build.
+    if (usableFor(kept, want)) return kept;
+    // A copy from another challenge, or built before the close and read
+    // after it, is never used, also inside its fresh minute: drop it, build.
     displayStats.clear(lower);
     return displayStats.get(lower, load);
   })();
