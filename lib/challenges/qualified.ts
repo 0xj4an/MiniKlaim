@@ -31,6 +31,12 @@ export type QualifiedDeps = {
    * Left out for a challenge that has none.
    */
   missionsMet?: (wallets: string[]) => Promise<boolean>;
+  /**
+   * The same for every counted entrant in one go, in the order given. Used
+   * instead of missionsMet when given: one runs query per entrant was the
+   * next N+1 on the card after the wallet lookups (B090c).
+   */
+  missionsMetAll?: (walletLists: string[][]) => Promise<boolean[]>;
 };
 
 export type QualifiedResult = {
@@ -80,12 +86,23 @@ export async function resolveQualified(
     return true;
   });
 
+  const hasMissions = !!(deps.missionsMetAll || deps.missionsMet);
+  const countedIdx = entrants.map((_, i) => i).filter((i) => counted[i]);
+  const metAll = deps.missionsMetAll
+    ? await deps.missionsMetAll(countedIdx.map((i) => walletsByEntrant[i]))
+    : null;
+  const metOf = new Map(countedIdx.map((i, k) => [i, metAll?.[k] ?? false]));
+
   const reads = await mapLimit(entrants.map((_, i) => i), READ_CONCURRENCY, async (i) => {
     if (!counted[i]) return null;
     const wallets = walletsByEntrant[i];
     const owned = new Set<number>();
     for (const w of wallets) for (const b of await deps.heldOf(w)) owned.add(b);
-    const missions = deps.missionsMet ? await deps.missionsMet(wallets) : undefined;
+    const missions = metAll
+      ? metOf.get(i)
+      : deps.missionsMet
+        ? await deps.missionsMet(wallets)
+        : undefined;
     return { owned, missions };
   });
 
@@ -94,7 +111,7 @@ export async function resolveQualified(
   entrants.forEach((player, i) => {
     const r = reads[i];
     if (!r) {
-      detail.push(deps.missionsMet ? { player, held: [], missions: false } : { player, held: [] });
+      detail.push(hasMissions ? { player, held: [], missions: false } : { player, held: [] });
       return;
     }
     const held = badgeIds.filter((b) => r.owned.has(b));

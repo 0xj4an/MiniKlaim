@@ -1,7 +1,7 @@
 import { count, eq } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { Address } from "viem";
-import { missionRunsOf, missionsOf } from "@/lib/challenges/missionRuns";
+import { missionRunsByWallet, missionsOf } from "@/lib/challenges/missionRuns";
 import { missionsDone } from "@/lib/challenges/missions";
 import { resolveQualified } from "@/lib/challenges/qualified";
 import { challengeEntries, type Challenge } from "@/lib/db/schema";
@@ -80,8 +80,18 @@ async function compute(database: Db, c: Challenge): Promise<number | null> {
         walletsOfAll: (all) => addressesForPlayers(all),
         ...(missions.length > 0
           ? {
-              missionsMet: async (wallets: string[]) =>
-                missionsDone(missions, await missionRunsOf(database, wallets, c)),
+              // One runs query for every entrant (B090c), split per player.
+              missionsMetAll: async (lists: string[][]) => {
+                const byWallet = await missionRunsByWallet(database, lists.flat(), c);
+                return lists.map((wallets) =>
+                  missionsDone(
+                    missions,
+                    [...new Set(wallets.map((w) => w.toLowerCase()))].flatMap(
+                      (w) => byWallet.get(w) ?? [],
+                    ),
+                  ),
+                );
+              },
             }
           : {}),
         heldOf: async (w) => {

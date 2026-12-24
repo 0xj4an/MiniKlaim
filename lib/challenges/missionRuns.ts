@@ -26,9 +26,26 @@ export async function missionRunsOf(
   wallets: readonly string[],
   c: Pick<Challenge, "opensAt" | "closesAt">,
 ): Promise<MissionRun[]> {
-  if (wallets.length === 0) return [];
+  const byWallet = await missionRunsByWallet(database, wallets, c);
+  return [...byWallet.values()].flat();
+}
+
+/**
+ * missionRunsOf for many wallets in one query, by lowercased wallet. For the
+ * qualified count, which asked once per entrant (B090c). A wallet with no
+ * run that counts is absent.
+ */
+export async function missionRunsByWallet(
+  database: Db,
+  wallets: readonly string[],
+  c: Pick<Challenge, "opensAt" | "closesAt">,
+): Promise<Map<string, MissionRun[]>> {
+  const out = new Map<string, MissionRun[]>();
+  const lower = [...new Set(wallets.map((w) => w.toLowerCase()))];
+  if (lower.length === 0) return out;
   const rows = await database
     .select({
+      wallet: runs.userAddress,
       endedAt: runs.endedAt,
       timeZone: runs.timeZone,
       claimed: runs.hexesClaimed,
@@ -38,20 +55,23 @@ export async function missionRunsOf(
     .from(runs)
     .where(
       and(
-        inArray(
-          runs.userAddress,
-          wallets.map((w) => w.toLowerCase()),
-        ),
+        inArray(runs.userAddress, lower),
         isNotNull(runs.endedAt),
         gte(runs.startedAt, c.opensAt),
         lte(runs.endedAt, c.closesAt),
       ),
     );
-  return rows.map((r) => ({
-    endedAt: r.endedAt as Date,
-    timeZone: r.timeZone,
-    // Blocks that landed late, after a challenge this run counts for had
-    // closed, never change it (lib/runs/lateClaims.ts).
-    blocks: Math.max(0, r.claimed + r.reinforced - r.lateAfterClose),
-  }));
+  for (const r of rows) {
+    const key = r.wallet.toLowerCase();
+    const list = out.get(key) ?? [];
+    list.push({
+      endedAt: r.endedAt as Date,
+      timeZone: r.timeZone,
+      // Blocks that landed late, after a challenge this run counts for had
+      // closed, never change it (lib/runs/lateClaims.ts).
+      blocks: Math.max(0, r.claimed + r.reinforced - r.lateAfterClose),
+    });
+    out.set(key, list);
+  }
+  return out;
 }
