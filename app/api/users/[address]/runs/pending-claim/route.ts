@@ -6,6 +6,7 @@ import { BACKLOG_MIN_AGE_HOURS } from "@/lib/onchain/settleBacklog";
 import { hexAllowanceFreesAt, sponsoredLast24h } from "@/lib/onchain/sponsor";
 import { remainingHexAllowance } from "@/lib/onchain/sponsorRules";
 import { addressesForPlayer } from "@/lib/players";
+import { withServerTiming } from "@/lib/server/serverTiming";
 
 const log = createLogger("api:runs:pendingClaim");
 
@@ -24,7 +25,7 @@ export const dynamic = "force-dynamic";
  * client can show `autoMintAt` (the backlog pass, a day after the run ended)
  * instead of the claim button.
  */
-export async function GET(
+async function getPendingClaim(
   _request: Request,
   { params }: { params: Promise<{ address: string }> },
 ) {
@@ -75,3 +76,6 @@ export async function GET(
     freesAt: freesAt?.toISOString() ?? null,
   });
 }
+
+// Server time for the phone's slow-call split (lib/server/serverTiming).
+export const GET = withServerTiming(getPendingClaim);
