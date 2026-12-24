@@ -121,6 +121,27 @@ describe("resolveQualified with walletsOfAll", () => {
   });
 });
 
+describe("resolveQualified with missionsMetAll", () => {
+  it("checks every counted entrant's missions in one call, in entry order", async () => {
+    const calls: string[][][] = [];
+    const out = await resolveQualified(["0xa", "0xb", "0xc", "0xd"], [1], {
+      walletsOf: async (a) => (a === "0xd" ? ["0xa", "0xd"] : [a]),
+      missionsMet: async () => {
+        throw new Error("per-entrant mission check");
+      },
+      missionsMetAll: async (lists) => {
+        calls.push(lists);
+        return lists.map((w) => !w.includes("0xb"));
+      },
+      heldOf: async () => [1],
+    });
+    // 0xd is 0xa's second wallet and entered later: not counted, not asked.
+    expect(calls).toEqual([[["0xa"], ["0xb"], ["0xc"]]]);
+    expect(out.qualified).toEqual(["0xa", "0xc"]);
+    expect(out.detail.map((d) => d.missions)).toEqual([true, false, true, false]);
+  });
+});
+
 describe("mapLimit", () => {
   it("returns results in input order", async () => {
     const out = await mapLimit([30, 1, 10], 2, async (ms) => {
