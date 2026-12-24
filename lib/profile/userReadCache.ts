@@ -1,5 +1,6 @@
 import { msFromEnv } from "@/lib/deadline";
 import { addressesForPlayer } from "@/lib/players";
+import { processShared } from "@/lib/processShared";
 import { createSharedCache } from "@/lib/sharedCache";
 
 /**
@@ -21,12 +22,17 @@ const STALE_MS = msFromEnv("USER_READ_STALE_MS", 30 * 60_000);
 
 type Answer = { user: unknown };
 
-const cache = createSharedCache<Answer>(TTL_MS, {
-  serveStaleWhileRevalidating: true,
-  canServeStale: (_value, ageMs) => ageMs < STALE_MS,
-});
-/** Chain ids seen, so a wallet's copy can be dropped on every chain. */
-const chainIds = new Set<number>();
+// On globalThis: the username, runs and link routes clear it and the user
+// route reads it, from different copies of this module in a production build
+// (QA on PR 762; lib/processShared).
+const { cache, chainIds } = processShared("userRead", () => ({
+  cache: createSharedCache<Answer>(TTL_MS, {
+    serveStaleWhileRevalidating: true,
+    canServeStale: (_value, ageMs) => ageMs < STALE_MS,
+  }),
+  /** Chain ids seen, so a wallet's copy can be dropped on every chain. */
+  chainIds: new Set<number>(),
+}));
 
 const keyOf = (wallet: string, chainId: number) =>
   `${chainId}:${wallet.toLowerCase()}`;
