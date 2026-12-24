@@ -2,8 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({ db: {} }));
 
-const { blockArtPng, createByteLru, createGate, hexRow, resetHexArtCache } =
-  await import("@/lib/onchain/hexArtCache");
+const {
+  HEX_ART_MAX_ROWS,
+  HEX_ART_PRUNE_EVERY,
+  blockArtPng,
+  createByteLru,
+  createGate,
+  hexRow,
+  resetHexArtCache,
+} = await import("@/lib/onchain/hexArtCache");
 type Deps = import("@/lib/onchain/hexArtCache").ArtDeps;
 type Place = import("@/lib/onchain/hexArtCache").HexRow;
 
@@ -91,7 +98,12 @@ function fakeDeps(
   place: Place | null,
   stored: Map<string, Uint8Array> = new Map(),
 ) {
-  const calls = { rows: 0, storeReads: 0, saves: [] as string[] };
+  const calls = {
+    rows: 0,
+    storeReads: 0,
+    saves: [] as string[],
+    prunes: [] as number[],
+  };
   const deps: Deps = {
     version: 2,
     readRow: async () => {
@@ -106,11 +118,14 @@ function fakeDeps(
       calls.saves.push(h3);
       stored.set(`${h3}|${v}|${p.city}|${p.country}`, png);
     },
+    pruneStored: async (max) => {
+      calls.prunes.push(max);
+    },
   };
   return { deps, calls, stored };
 }
 
-const LAGOS = { city: "Lagos", country: "Nigeria" };
+const LAGOS = { city: "Lagos", country: "Nigeria", token: true };
 
 describe("blockArtPng", () => {
   it("renders once, stores it, and serves memory after without the database", async () => {
@@ -141,7 +156,7 @@ describe("blockArtPng", () => {
   });
 
   it("does not store a card without a city, and renders again once the city is known", async () => {
-    const pending = fakeDeps({ city: null, country: null });
+    const pending = fakeDeps({ city: null, country: null, token: true });
     const render = vi.fn(async () => bytes(2));
     expect((await blockArtPng("h", render, pending.deps))?.city).toBeNull();
     expect(pending.calls.saves).toEqual([]);
@@ -150,6 +165,37 @@ describe("blockArtPng", () => {
     const known = fakeDeps(LAGOS);
     expect((await blockArtPng("h", render, known.deps))?.city).toBe("Lagos");
     expect(render).toHaveBeenCalledTimes(2);
+  });
+
+  it("a block that is not minted is kept in memory only, never stored", async () => {
+    const { deps, calls } = fakeDeps({ ...LAGOS, token: false });
+    const render = vi.fn(async () => bytes(2));
+    expect((await blockArtPng("h", render, deps))?.city).toBe("Lagos");
+    await Promise.resolve();
+    expect(calls.storeReads).toBe(0);
+    expect(calls.saves).toEqual([]);
+    expect((await blockArtPng("h", render, deps))?.png).toHaveLength(2);
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it("cuts the table back to HEX_ART_MAX_ROWS every HEX_ART_PRUNE_EVERY writes", async () => {
+    const { deps, calls } = fakeDeps(LAGOS);
+    for (let i = 0; i < HEX_ART_PRUNE_EVERY * 2 + 1; i++) {
+      await blockArtPng(`h${i}`, async () => bytes(1), deps);
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.saves).toHaveLength(HEX_ART_PRUNE_EVERY * 2 + 1);
+    expect(calls.prunes).toEqual([HEX_ART_MAX_ROWS, HEX_ART_MAX_ROWS]);
+  });
+
+  it("a failed prune is only logged", async () => {
+    const { deps, calls } = fakeDeps(LAGOS);
+    deps.pruneStored = async () => Promise.reject(new Error("db down"));
+    for (let i = 0; i < HEX_ART_PRUNE_EVERY; i++) {
+      await blockArtPng(`h${i}`, async () => bytes(1), deps);
+    }
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.saves).toHaveLength(HEX_ART_PRUNE_EVERY);
   });
 
   it("a stored card for another place is not served", async () => {
@@ -185,15 +231,17 @@ describe("blockArtPng", () => {
 describe("hexRow", () => {
   it("reuses a read, including a block that is not recorded", async () => {
     const read = vi.fn(async (h3: string) =>
-      h3 === "known" ? { city: "Lagos", country: "NG" } : null,
+      h3 === "known" ? { city: "Lagos", country: "NG", token: true } : null,
     );
     expect(await hexRow("known", read)).toEqual({
       city: "Lagos",
       country: "NG",
+      token: true,
     });
     expect(await hexRow("known", read)).toEqual({
       city: "Lagos",
       country: "NG",
+      token: true,
     });
     expect(await hexRow("nope", read)).toBeNull();
     expect(await hexRow("nope", read)).toBeNull();

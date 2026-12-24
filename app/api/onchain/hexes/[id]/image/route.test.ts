@@ -69,7 +69,9 @@ beforeEach(() => {
   resetHexArtCache();
   dbReads
     .mockReset()
-    .mockResolvedValue([{ city: "Lagos", country: "Nigeria" }]);
+    .mockResolvedValue([
+      { city: "Lagos", country: "Nigeria", tokenAt: new Date() },
+    ]);
   renders.mockReset();
   saves.mockReset();
   stored.clear();
@@ -98,11 +100,15 @@ describe("block image route", () => {
   });
 
   it("renders again once the city is known, with the short cache before", async () => {
-    dbReads.mockResolvedValue([{ city: null, country: null }]);
+    dbReads.mockResolvedValue([
+      { city: null, country: null, tokenAt: new Date() },
+    ]);
     const before = await call(GET, cells[1]);
     expect(before.headers.get("cache-control")).toBe("public, max-age=3600");
     resetHexArtCache(); // the row cache expires after its TTL in production
-    dbReads.mockResolvedValue([{ city: "Lagos", country: "Nigeria" }]);
+    dbReads.mockResolvedValue([
+      { city: "Lagos", country: "Nigeria", tokenAt: new Date() },
+    ]);
     await call(GET, cells[1]);
     expect(renders).toHaveBeenCalledTimes(2);
   });
