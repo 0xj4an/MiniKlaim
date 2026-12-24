@@ -23,8 +23,22 @@ const BG = "#f5f7f9";
 const GRID = "#d5dce4";
 const MUTED = "#566074";
 
-/** Barlow 600 and Barlow Condensed 800 as TTF (satori reads no woff2). OFL, see lib/onchain/fonts/OFL.txt. */
-export async function blockArtFonts() {
+let fonts: ReturnType<typeof readFonts> | null = null;
+
+/**
+ * Barlow 600 and Barlow Condensed 800 as TTF (satori reads no woff2). OFL, see
+ * lib/onchain/fonts/OFL.txt. Read once per process: the files never change
+ * while it runs, and a burst of image requests read them on every render.
+ */
+export function blockArtFonts() {
+  fonts ??= readFonts().catch((e) => {
+    fonts = null;
+    throw e;
+  });
+  return fonts;
+}
+
+async function readFonts() {
   const dir = join(process.cwd(), "lib/onchain/fonts");
   const [barlow, condensed] = await Promise.all([
     readFile(join(dir, "Barlow-SemiBold.ttf")),
