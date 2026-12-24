@@ -9,6 +9,7 @@
     "prebuild": "npx tsx scripts/extract-top-cities.ts",
     "build": "next build",
     "build:analyze": "ANALYZE=true next build",
+    "//start": "Keep in step with the Dockerfile CMD, which runs next directly with these same flags so SIGTERM reaches next-server.",
     "start": "next start --keepAliveTimeout 125000",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
