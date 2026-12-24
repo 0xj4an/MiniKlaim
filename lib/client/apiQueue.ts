@@ -82,12 +82,50 @@ export function whenOpenSettled(): Promise<void> {
   return gate;
 }
 
+/** Waiting for the line to empty once the page settled. */
+let idleWaiters: Array<() => void> = [];
+let readsIdled = false;
+
+function checkIdle(): void {
+  if (!gateOpen || inFlight > 0 || waiting.length > 0) return;
+  readsIdled = true;
+  const ws = idleWaiters;
+  idleWaiters = [];
+  for (const w of ws) w();
+}
+
+/**
+ * Resolves once the page settled and the read line has emptied, or after
+ * `capMs`. Link prefetches wait for it (B108): Next's router fetches go
+ * around the line, and on open they were half of what was in flight.
+ */
+export function whenReadsIdle(capMs = 6_000): Promise<void> {
+  if (readsIdled) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      readsIdled = true;
+      resolve();
+    };
+    idleWaiters.push(finish);
+    if (typeof window !== "undefined") window.setTimeout(finish, capMs);
+    void whenOpenSettled().then(checkIdle);
+  });
+}
+
+/** True once `whenReadsIdle` resolved in this page. */
+export function readsHaveIdled(): boolean {
+  return readsIdled;
+}
+
 function next(): void {
   while (inFlight < MAX_IN_FLIGHT) {
     waiting.sort((a, b) => a.rank - b.rank || a.seq - b.seq);
     // Later reads stay parked, in rank order, until the page settled.
     const i = waiting.findIndex((w) => gateOpen || !w.later);
-    if (i < 0) return;
+    if (i < 0) return checkIdle();
     const [w] = waiting.splice(i, 1);
     inFlight += 1;
     w.start();
@@ -237,6 +275,8 @@ export function resetApiQueueForTests(): void {
   gate = null;
   gateOpen = false;
   watching = null;
+  idleWaiters = [];
+  readsIdled = false;
 }
 
 /** For tests: how many reads run right now. */

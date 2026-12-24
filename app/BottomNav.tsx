@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { QuietLink } from "@/app/QuietLink";
 import { usePathname, useRouter } from "next/navigation";
 import { usePendingNav } from "@/app/PendingLink";
 import { track } from "@/lib/analytics";
@@ -62,7 +62,7 @@ export function BottomNav() {
                 (tab.href !== "/" && pathname?.startsWith(`${tab.href}/`));
           const { Icon } = tab;
           return (
-            <Link
+            <QuietLink
               key={tab.href}
               href={tab.href}
               onClick={(e) => {
@@ -76,7 +76,7 @@ export function BottomNav() {
             >
               <Icon className="h-[22px] w-[22px]" />
               <span className="max-w-full truncate">{t(tab.key)}</span>
-            </Link>
+            </QuietLink>
           );
         })}
         <button
