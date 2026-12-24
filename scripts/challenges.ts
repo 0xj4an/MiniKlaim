@@ -10,6 +10,7 @@ import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { type Address, encodeFunctionData, type Hex, keccak256, parseAbi, parseUnits, toBytes } from "viem";
+import { pg as appPool } from "../lib/db";
 import { type Challenge, challengeEntries, challenges, dropFinds, drops } from "../lib/db/schema";
 import { blockAfter, drawWinners, prizePerWinner } from "../lib/challenges/math";
 import { missionRunsOf, missionsOf } from "../lib/challenges/missionRuns";
@@ -734,4 +735,10 @@ main()
     console.error(e instanceof Error ? e.message : e);
     process.exitCode = 1;
   })
-  .finally(() => client.end());
+  // Both pools, or the process never exits. The lib/ helpers this script
+  // calls (addressesForPlayer and friends) use lib/db's own pool, whose idle
+  // connections stay open forever: a dry draw of w50 on 24 Dec 2026 printed
+  // its result and then sat on four open Postgres sockets until killed. The
+  // settle loop is `settle; sleep 300`, so a pass that never exits stops
+  // every later pass until the container restarts.
+  .finally(() => Promise.all([client.end(), appPool.end()]));
