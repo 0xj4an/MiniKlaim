@@ -332,7 +332,10 @@ warm() {
 # the ones in flight finish before `docker compose up` sends SIGTERM. Without
 # that Caddy setting this only costs DRAIN_WAIT seconds per container. The new
 # container starts without the flag, so it is ready as soon as it answers.
-DRAIN_WAIT="${DRAIN_WAIT:-5}"
+# 15 s, was 5. Preventive: the claim route has no server deadline and the
+# phone waits up to 45 s for it, so a claim still running when the flag drops
+# needs more than 5 s of drain to finish before SIGTERM.
+DRAIN_WAIT="${DRAIN_WAIT:-15}"
 drain() {
   local name="$1"
   if docker exec "$name" sh -c 'touch /tmp/miniklaim-draining' 2>/dev/null; then
