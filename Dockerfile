@@ -182,4 +182,12 @@ COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
 
 EXPOSE 3000
-CMD ["npm", "start"]
+# Start Next directly, not through npm. With "npm start" npm is PID 1: on
+# SIGTERM it exits in about 0.5 s and next-server dies with it, cutting every
+# open request (QA, 24 Dec 2026: a 20 s request was cut at 2.5 s). Sent to
+# next-server itself, SIGTERM lets open requests finish (the same request
+# ended 200 at 20 s). Keep these flags the same as the "start" script in
+# package.json; the two must not drift. The cron containers built from this
+# image all set their own command in docker-compose, so this only changes
+# miniklaim and miniklaim-standby.
+CMD ["node", "node_modules/next/dist/bin/next", "start", "--keepAliveTimeout", "125000"]
