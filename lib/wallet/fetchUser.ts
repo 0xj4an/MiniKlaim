@@ -1,3 +1,4 @@
+import { queuedFetch } from "@/lib/client/apiQueue";
 import type { User } from "@/lib/wallet/useUser";
 
 /**
@@ -31,7 +32,10 @@ export async function fetchUser(
     cancelled?: () => boolean;
   } = {},
 ): Promise<FetchUserResult> {
-  const doFetch = deps.fetchImpl ?? ((input, init) => fetch(input, init));
+  // The first screen needs the player: straight into the read line (B108).
+  const doFetch =
+    deps.fetchImpl ??
+    ((input, init) => queuedFetch(String(input), init, { priority: "first" }));
   const sleep = deps.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const url = `/api/users/${address.toLowerCase()}?chain=${chainKey}`;
   try {

@@ -1,5 +1,6 @@
 import type { Address } from "viem";
 import { type BadgeStats, computeBadgeStats } from "@/lib/onchain/badgeEligibility";
+import { processShared } from "@/lib/processShared";
 import { createSharedCache } from "@/lib/sharedCache";
 
 /**
@@ -15,7 +16,11 @@ import { createSharedCache } from "@/lib/sharedCache";
  * (computeEligibleBadgeIds), which reads fresh every time.
  */
 const DISPLAY_STATS_TTL_MS = 60_000;
-const displayStats = createSharedCache<BadgeStats>(DISPLAY_STATS_TTL_MS);
+// On globalThis: the finish route clears it and the card reads it, from
+// different copies of this module in a production build (lib/processShared).
+const displayStats = processShared("displayBadgeStats", () =>
+  createSharedCache<BadgeStats>(DISPLAY_STATS_TTL_MS),
+);
 
 export function displayBadgeStats(
   player: Address,

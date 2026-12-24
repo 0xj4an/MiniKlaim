@@ -1,5 +1,6 @@
 "use client";
 
+import { LATER_RANK, queuedFetch } from "@/lib/client/apiQueue";
 import { useCallback, useEffect, useState } from "react";
 import { createLogger } from "@/lib/logger";
 
@@ -48,8 +49,11 @@ export function usePendingClaim(
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch(
+        // After the first paint, but first in that line (B108).
+        const res = await queuedFetch(
           `/api/users/${address.toLowerCase()}/runs/pending-claim`,
+          undefined,
+          { priority: "later", rank: LATER_RANK.pendingClaim },
         );
         if (!res.ok) {
           log.warn("pending claim fetch bad status", { status: res.status });

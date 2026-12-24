@@ -46,8 +46,7 @@ export async function labelEndedRun(
     });
     if (mismatch) {
       log.warn("declared move mode does not fit the speed", {
-        id: run.id,
-        player: run.userAddress,
+        runId: run.id,
         source,
         declared: run.declaredMode,
         labelled: mode,
@@ -66,7 +65,7 @@ export async function labelEndedRun(
     }
     return mode;
   } catch (err) {
-    log.error("labelling an ended run failed", { id: run.id, source, err: String(err) });
+    log.error("labelling an ended run failed", { runId: run.id, source, err: String(err) });
     return null;
   }
 }
@@ -102,8 +101,9 @@ async function watchFastTravel(
         ),
       );
     const flagged = week.days >= FAST_DAYS_FLAG || week.runs >= FAST_RUNS_FLAG;
+    // runId only: the wallet is one join away (runs.user_address), and wallets
+    // stay out of logs (B109).
     log.warn(flagged ? "fast travel: frequent, review player" : "fast travel run", {
-      player,
       runId,
       mode,
       hexes,
@@ -112,6 +112,6 @@ async function watchFastTravel(
       blocks7d: week.blocks,
     });
   } catch (err) {
-    log.error("fast travel watch failed", { player, runId, err: String(err) });
+    log.error("fast travel watch failed", { runId, err: String(err) });
   }
 }

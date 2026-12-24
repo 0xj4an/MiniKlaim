@@ -63,4 +63,22 @@ describe("ScreenVisit", () => {
       slowest_api_ms: 2_500,
     });
   });
+
+  it("counts the calls of the opening and the most at once (B108)", () => {
+    const v = new ScreenVisit("/", 1_000);
+    // Before the stay: another screen's call.
+    v.api("/api/x", 100, 200, { start: 900, end: 1_200 });
+    v.api("/api/a", 500, 200, { start: 1_100, end: 1_600 });
+    v.api("/api/b", 500, 200, { start: 1_200, end: 1_700 });
+    v.api("/api/c", 500, 200, { start: 1_300, end: 1_800 });
+    // Starts as /api/a ends: the slot is free again.
+    v.api("/api/d", 500, 200, { start: 1_600, end: 2_100 });
+    // Past the first 5 s of the stay.
+    v.api("/api/e", 100, 200, { start: 6_500, end: 6_600 });
+    expect(v.summary(8_000)).toMatchObject({ api_open_calls: 4, api_open_peak: 3 });
+  });
+
+  it("says nothing about the opening when no call was seen", () => {
+    expect(new ScreenVisit("/", 0).summary(4_000)).not.toHaveProperty("api_open_calls");
+  });
 });

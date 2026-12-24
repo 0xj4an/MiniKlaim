@@ -168,7 +168,7 @@ export async function detectDrops(database: Db, params: DetectParams): Promise<F
         .update(dropFinds)
         .set({ review: verdict.review, reviewReason: verdict.reason })
         .where(eq(dropFinds.id, row.id));
-      log.warn("treasure find held", { dropId: drop.id, runId, player, review: verdict.review, reason: verdict.reason });
+      log.warn("treasure find held", { dropId: drop.id, runId, review: verdict.review, reason: verdict.reason });
       continue;
     }
 
@@ -176,7 +176,7 @@ export async function detectDrops(database: Db, params: DetectParams): Promise<F
     if (won) {
       found.push({ dropId: drop.id, label: drop.label, token: drop.token, amount: drop.amount });
       indexCache.clear();
-      log.warn("treasure found", { dropId: drop.id, runId, player });
+      log.warn("treasure found", { dropId: drop.id, runId });
     }
   }
   return found;

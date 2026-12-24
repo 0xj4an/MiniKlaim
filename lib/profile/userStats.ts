@@ -16,6 +16,7 @@ import { addressesForPlayer } from "@/lib/players";
 import { streakDays, streaksFrom } from "@/lib/runs/streak";
 import { msFromEnv } from "@/lib/deadline";
 import { createLogger } from "@/lib/logger";
+import { processShared } from "@/lib/processShared";
 import { createSharedCache } from "@/lib/sharedCache";
 import { inBatches, STATS_PARALLEL } from "@/lib/stats/limit";
 import { runsSummaryOf } from "@/lib/stats/runsSummary";
@@ -177,10 +178,14 @@ const USER_STATS_TTL_MS = 60_000;
  * run shows at once; what lags is land taken by others, by at most this long.
  */
 const USER_STATS_STALE_MS = msFromEnv("USER_STATS_STALE_MS", 30 * 60_000);
-const cache = createSharedCache<UserStats>(USER_STATS_TTL_MS, {
-  serveStaleWhileRevalidating: true,
-  canServeStale: (_value, ageMs) => ageMs < USER_STATS_STALE_MS,
-});
+// On globalThis: the finish route clears it and the stats route reads it, and
+// a production build gives each route its own copy of this module.
+const cache = processShared("userStats", () =>
+  createSharedCache<UserStats>(USER_STATS_TTL_MS, {
+    serveStaleWhileRevalidating: true,
+    canServeStale: (_value, ageMs) => ageMs < USER_STATS_STALE_MS,
+  }),
+);
 
 export function userStats(address: string): Promise<UserStats> {
   const lower = address.toLowerCase();

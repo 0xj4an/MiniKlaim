@@ -1,3 +1,4 @@
+import { forgetUserRead } from "@/lib/profile/userReadCache";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { runs, users } from "@/lib/db/schema";
@@ -54,5 +55,9 @@ export async function POST(request: Request) {
 
   log.info("run started", { id: run.id, address });
 
+  // Home's "last run" note reads the kept user answer (lib/profile/userReadCache).
+  // The wallet's own copy is dropped before the first await; linked ones
+  // follow off the run-start path (forgetUserRead never throws).
+  void forgetUserRead(address);
   return NextResponse.json({ ...run, claimToken });
 }

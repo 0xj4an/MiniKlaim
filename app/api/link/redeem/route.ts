@@ -1,3 +1,4 @@
+import { forgetAllUserReads } from "@/lib/profile/userReadCache";
 import { NextResponse } from "next/server";
 import type { Hex } from "viem";
 import { allowLinkRedeem, noteBadLinkCode } from "@/lib/linkRedeemRateLimit";
@@ -31,6 +32,8 @@ export async function POST(request: Request) {
   const chainKey = parseChainKey(new URL(request.url).searchParams.get("chain"));
   const result = await redeemLinkCode(code, chainKey, txHash);
   if (result.ok) {
+    // A link changes which name the linked wallets show.
+    forgetAllUserReads();
     return NextResponse.json({ ok: true });
   }
   const reason = result.reason ?? "error";

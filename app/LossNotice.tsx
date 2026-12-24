@@ -1,5 +1,6 @@
 "use client";
 
+import { LATER_RANK, queuedFetch } from "@/lib/client/apiQueue";
 import { useEffect, useState } from "react";
 import { track } from "@/lib/analytics";
 
@@ -49,8 +50,10 @@ export function useLosses(address: string | null): {
       // No storage: the server's default window applies.
     }
     const askedAt = Date.now();
-    void fetch(
+    void queuedFetch(
       `/api/users/${address.toLowerCase()}/losses${since ? `?since=${since}` : ""}`,
+      undefined,
+      { priority: "later", rank: LATER_RANK.losses },
     )
       .then((res) => (res.ok ? res.json() : null))
       .then((data: Losses | null) => {

@@ -5,10 +5,8 @@ import { withoutHeld } from "@/lib/onchain/badgeSet";
 import { badgesContractAddress } from "@/lib/onchain/badges";
 import { parseChainKey } from "@/lib/onchain/chains";
 import { BadgeHoldingsUnavailable } from "@/lib/onchain/badgeHoldings";
-import {
-  badgeIdsHeldByPlayer,
-  badgeIdsHeldByPlayerAnyChain,
-} from "@/lib/onchain/playerHeldBadges";
+import { heldBadgeIds } from "@/lib/onchain/heldBadgesCache";
+import { badgeIdsHeldByPlayerAnyChain } from "@/lib/onchain/playerHeldBadges";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +29,9 @@ export async function GET(
 
   // Union across linked wallets. The finish card used to subtract only the
   // connected address, so badges already held on another wallet came back
-  // as claimable after MiniPay cleared its cache.
-  const heldIds = await badgeIdsHeldByPlayer(lower, chainKey);
+  // as claimable after MiniPay cleared its cache. Kept copy, display only
+  // (lib/onchain/heldBadgesCache.ts); claimable below reads the chain.
+  const heldIds = await heldBadgeIds(lower, chainKey);
 
   let claimableIds: number[] | undefined;
   if (url.searchParams.get("claimable") === "1") {
