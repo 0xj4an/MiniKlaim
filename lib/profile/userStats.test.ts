@@ -46,6 +46,35 @@ describe("userStats cache (B090b)", () => {
     }
   });
 
+  it("after the minute, answers the old copy at once and builds a new one behind it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const first = await userStats(A);
+      vi.setSystemTime(Date.now() + 61_000);
+      const second = await userStats(A);
+      expect(second).toBe(first);
+      expect(builds).toBe(2);
+      await Promise.resolve();
+      await new Promise((r) => setImmediate(r));
+      const third = await userStats(A);
+      expect(third.totalRuns).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("waits for a new build once the copy is over 30 minutes old", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      await userStats(A);
+      vi.setSystemTime(Date.now() + 30 * 60_000);
+      const late = await userStats(A);
+      expect(late.totalRuns).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("builds again right after forgetUserStats, for that wallet only", async () => {
     const other = "0x00000000000000000000000000000000000000b2";
     await userStats(A);

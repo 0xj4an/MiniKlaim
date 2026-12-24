@@ -13,8 +13,9 @@ function forget(wallet: string) {
 /**
  * After a finished run, drop the kept stats (B090b) of the wallet that ran
  * at once, then of the player's other linked wallets, whose figures count
- * the run too. Never throws: the run is saved either way, and a copy left
- * behind is at most a minute old.
+ * the run too. Never throws: the run is saved either way. A copy left
+ * behind (on failure, or in the other container) can be answered for up to
+ * USER_STATS_STALE_MS (lib/profile/userStats.ts) while a fresh one builds.
  */
 export async function forgetPlayerStats(wallet: string): Promise<void> {
   forget(wallet);
