@@ -1,5 +1,6 @@
 "use client";
 
+import { LATER_RANK, queuedFetch } from "@/lib/client/apiQueue";
 import { Icon } from "@/app/Icon";
 import { fetchRetrying503 } from "@/lib/http/fetchRetry";
 import Link from "next/link";
@@ -134,7 +135,7 @@ export function WeeklyChallenge({
   compact?: boolean;
 } = {}) {
   const { t, locale } = useLocale();
-  const { address } = useWallet();
+  const { address, isConnecting } = useWallet();
   const [data, setData] = useState<Payload | null>(null);
   const [refresh, setRefresh] = useState(0);
   // Ticks once a minute so the countdown moves and the card flips to
@@ -154,6 +155,10 @@ export function WeeklyChallenge({
   // Set by the B101 re-read: that read is not a new view of the card.
   const rereadRef = useRef(false);
   useEffect(() => {
+    // Still reconnecting the wallet: the address is a moment away, and the
+    // read without it would be thrown away (it went out twice on every Home
+    // open, B108).
+    if (isConnecting && !address) return;
     let cancelled = false;
     const reread = rereadRef.current;
     rereadRef.current = false;
@@ -164,6 +169,12 @@ export function WeeklyChallenge({
     // A deploy's switchover answers 503 for a moment: ask again (MINIKLAIM-3F).
     void fetchRetrying503(`/api/challenges/current${q}`, {
       init: { cache: "no-store" },
+      // Below the fold on Home: after the first paint (B108).
+      fetchImpl: (u, i) =>
+        queuedFetch(String(u), i, {
+          priority: "later",
+          rank: LATER_RANK.challenge,
+        }),
       cancelled: () => cancelled,
     })
       .then((r) => (r.ok ? (r.json() as Promise<Payload>) : null))
@@ -199,7 +210,7 @@ export function WeeklyChallenge({
     return () => {
       cancelled = true;
     };
-  }, [address, refresh]);
+  }, [address, isConnecting, refresh]);
 
   const c = data?.challenge ?? null;
   const allowance = data?.player?.allowance

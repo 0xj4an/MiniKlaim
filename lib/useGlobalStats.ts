@@ -1,5 +1,6 @@
 "use client";
 
+import { LATER_RANK, queuedFetch } from "@/lib/client/apiQueue";
 import { useEffect, useState } from "react";
 import { createLogger } from "@/lib/logger";
 
@@ -18,7 +19,10 @@ export function useGlobalStats(): GlobalStats | null {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch("/api/stats");
+        const res = await queuedFetch("/api/stats", undefined, {
+          priority: "later",
+          rank: LATER_RANK.globalStats,
+        });
         const data = (await res.json()) as GlobalStats;
         if (!cancelled) setStats(data);
       } catch (e) {

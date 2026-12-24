@@ -46,13 +46,14 @@ export function LeagueResultSheet({
       try {
         const { result: r } = await getJson<{
           result: LeagueResultData | null;
-        }>(`/api/league/result?address=${address}`);
+        }>(`/api/league/result?address=${address}`, "later");
         if (!live || !r || r.rank === null || !leagueVisible(r.group, preview))
           return;
         const key = resultSeenKey(address, r.week);
         if (window.localStorage.getItem(key)) return;
         const board = await getJson<LeagueBoard>(
           `/api/league/${r.group.id}?address=${address}`,
+          "later",
         );
         if (!live) return;
         window.localStorage.setItem(key, "1");

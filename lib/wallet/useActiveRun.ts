@@ -1,5 +1,6 @@
 "use client";
 
+import { queuedFetch } from "@/lib/client/apiQueue";
 import { useEffect, useState } from "react";
 import { createLogger } from "@/lib/logger";
 
@@ -37,8 +38,11 @@ export function useActiveRun(address: string | null): UseActiveRun {
       }
       setIsLoading(true);
       try {
-        const res = await fetch(
+        // Decides the start button, so it is a first-screen read (B108).
+        const res = await queuedFetch(
           `/api/users/${address.toLowerCase()}/runs/active`,
+          undefined,
+          { priority: "first" },
         );
         const data = (await res.json()) as { active: ActiveRun | null };
         if (!cancelled) {

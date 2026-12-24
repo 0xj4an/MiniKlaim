@@ -715,6 +715,9 @@ type EventMap = {
     api_errors?: number;
     slowest_api?: string;
     slowest_api_ms?: number;
+    /** Own API calls started in the first 5 s, and most at once (B108). */
+    api_open_calls?: number;
+    api_open_peak?: number;
   };
   ui_rage_tap: { screen: string; control: string; capped?: boolean };
   ui_dead_tap: {
