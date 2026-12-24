@@ -17,6 +17,7 @@ import { isMoveMode, tooFastForMode } from "@/lib/runs/moveMode";
 import { applyStrengthBatch } from "@/lib/runs/strengthClaim";
 import { addressesForPlayer } from "@/lib/players";
 import { RUN_TOKEN_HEADER, runTokenMatches } from "@/lib/onchain/sponsorRules";
+import { claimGate } from "@/lib/runs/claimGate";
 import { validateClaim } from "@/lib/runs/validation";
 import {
   airborneStep,
@@ -69,7 +70,19 @@ export async function POST(
   );
   const lateLedger: LateLedger = { granted: 0, kept: 0 };
   try {
-    return await claimBatch(request, id, timing, lateLedger);
+    // At most CLAIM_BATCH_CONCURRENCY batches per container hold DB
+    // connections at once; a burst waits here instead (lib/runs/claimGate.ts).
+    return await claimGate().run(
+      () => {
+        timing.mark("queue");
+        return claimBatch(request, id, timing, lateLedger);
+      },
+      (waitedMs, forced) => {
+        if (waitedMs >= 2_000 || forced) {
+          log.warn("claim batch waited", { runId: id, waitedMs, forced });
+        }
+      },
+    );
   } finally {
     stopWatch();
     // Late blocks reserved for this batch that did not land go back to the
