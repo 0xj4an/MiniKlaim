@@ -13,6 +13,8 @@ const SLOWEST_FROM_MS = 1_000;
 /** CLS session window, as web.dev defines it. */
 const SHIFT_GAP_MS = 1_000;
 const SHIFT_WINDOW_MS = 5_000;
+/** The opening of a screen, for counting the reads it fires (B108). */
+export const OPEN_WINDOW_MS = 5_000;
 
 export type VisitSummary = {
   screen: string;
@@ -29,6 +31,10 @@ export type VisitSummary = {
   api_errors?: number;
   slowest_api?: string;
   slowest_api_ms?: number;
+  /** Own API calls that started in the first 5 s of the stay (B108). */
+  api_open_calls?: number;
+  /** Most of those running at the same moment. */
+  api_open_peak?: number;
 };
 
 export class ScreenVisit {
@@ -41,6 +47,7 @@ export class ScreenVisit {
   private scrollPct = 0;
   private apiErrors = 0;
   private slowest: { route: string; ms: number } | null = null;
+  private readonly openSpans: Array<[number, number]> = [];
   private burst: { name: string; x: number; y: number; at: number; n: number } | null = null;
   private window = { value: 0, start: 0, last: 0, biggest: null as Shift | null };
   private worst = { value: 0, element: null as string | null };
@@ -79,8 +86,20 @@ export class ScreenVisit {
     this.scrollPct = Math.max(this.scrollPct, Math.min(100, Math.round(pct)));
   }
 
-  api(route: string, ms: number, status: number): void {
+  api(
+    route: string,
+    ms: number,
+    status: number,
+    span?: { start: number; end: number },
+  ): void {
     if (status >= 500) this.apiErrors += 1;
+    if (
+      span &&
+      span.start >= this.startedAt &&
+      span.start - this.startedAt < OPEN_WINDOW_MS
+    ) {
+      this.openSpans.push([span.start, Math.max(span.end, span.start)]);
+    }
     if (ms >= SLOWEST_FROM_MS && ms > (this.slowest?.ms ?? 0)) {
       this.slowest = { route, ms: Math.round(ms) };
     }
@@ -124,7 +143,25 @@ export class ScreenVisit {
       ...(this.slowest
         ? { slowest_api: this.slowest.route, slowest_api_ms: this.slowest.ms }
         : {}),
+      ...(this.openSpans.length > 0
+        ? { api_open_calls: this.openSpans.length, api_open_peak: this.openPeak() }
+        : {}),
     };
+  }
+
+  /** Most open-window calls in flight at once. */
+  private openPeak(): number {
+    const edges: Array<[number, number]> = [];
+    for (const [start, end] of this.openSpans) edges.push([start, 1], [end, -1]);
+    // An end at the same moment as a start frees its slot first.
+    edges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    let now = 0;
+    let peak = 0;
+    for (const [, d] of edges) {
+      now += d;
+      peak = Math.max(peak, now);
+    }
+    return peak;
   }
 
   private topTaps(): Record<string, number> {

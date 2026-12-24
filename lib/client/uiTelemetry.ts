@@ -235,7 +235,10 @@ function onResource(entry: PerformanceEntry): void {
   const status = res.responseStatus ?? 0;
   noteRequest(path, route, res.responseStatus ?? null, res.responseEnd || res.startTime);
   const foreground = res.startTime >= shownSince && document.visibilityState === "visible";
-  visit?.api(route, foreground ? res.duration : 0, status);
+  visit?.api(route, foreground ? res.duration : 0, status, {
+    start: res.startTime,
+    end: res.responseEnd || res.startTime + res.duration,
+  });
   if (status >= 500 && !REPORTED_ELSEWHERE.has(route)) {
     reportServerError(route, status, "not-read");
   }

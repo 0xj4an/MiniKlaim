@@ -1,5 +1,6 @@
 "use client";
 
+import { LATER_RANK, type ReadPriority, queuedFetch } from "@/lib/client/apiQueue";
 import { useEffect, useState } from "react";
 import { groupNumber } from "@/lib/formatNumber";
 import { type TranslationKey, useLocale } from "@/lib/i18n";
@@ -172,8 +173,15 @@ class HttpError extends Error {
   }
 }
 
-async function getJson<D>(url: string): Promise<D> {
-  const res = await fetch(url, { cache: "no-store" });
+async function getJson<D>(
+  url: string,
+  priority: ReadPriority = "first",
+): Promise<D> {
+  const res = await queuedFetch(
+    url,
+    { cache: "no-store" },
+    { priority, rank: LATER_RANK.leagueResult },
+  );
   if (!res.ok) throw new HttpError(url, res.status);
   return (await res.json()) as D;
 }

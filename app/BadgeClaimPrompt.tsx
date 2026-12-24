@@ -1,5 +1,6 @@
 "use client";
 
+import { LATER_RANK, queuedFetch } from "@/lib/client/apiQueue";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
@@ -86,17 +87,22 @@ export function BadgeClaimPrompt({
     let cancelled = false;
     void (async () => {
       try {
-        const heldRes = await fetch(
+        // Not on the first screen: after the first paint (B108).
+        const later = { priority: "later", rank: LATER_RANK.badges } as const;
+        const heldRes = await queuedFetch(
           `/api/users/${address.toLowerCase()}/badges?chain=${chainKey}`,
+          undefined,
+          later,
         );
         const held = (await heldRes.json()) as {
           contract: string | null;
           heldIds: number[];
         };
         if (!held.contract) return;
-        const vRes = await fetch(
+        const vRes = await queuedFetch(
           `/api/users/${address.toLowerCase()}/badges/voucher?chain=${chainKey}`,
           { method: "POST" },
+          later,
         );
         if (vRes.status === 409) {
           if (!cancelled) setClaimable([]);

@@ -1,5 +1,6 @@
 "use client";
 
+import { LATER_RANK, queuedFetch } from "@/lib/client/apiQueue";
 import { useEffect, useState } from "react";
 import { createLogger } from "@/lib/logger";
 
@@ -66,7 +67,10 @@ export function useUserStatsState(address: string | null): {
       }
       const key = address.toLowerCase();
       try {
-        const res = await fetch(`/api/users/${key}/stats`);
+        const res = await queuedFetch(`/api/users/${key}/stats`, undefined, {
+          priority: "later",
+          rank: LATER_RANK.playerStats,
+        });
         if (!res.ok) throw new Error(`status ${res.status}`);
         const data = (await res.json()) as UserStats;
         if (!cancelled) setState({ key, stats: data });
