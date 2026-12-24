@@ -97,46 +97,49 @@ export async function bestWeekBigRunDaysOf(linked: string[]): Promise<number> {
   return bestWeekDays(days);
 }
 
+/** The badge stats that read the blocks a player holds right now. */
+export type OwnedBlockStats = Pick<BadgeStats, "hexesOwned" | "cityCount" | "countryCount">;
+
+/** Every other badge stat: what the player did, not what they hold now. */
+export type LifetimeBadgeStats = Omit<BadgeStats, keyof OwnedBlockStats>;
+
 /**
- * `linked`: the player's wallets when the caller already read them
- * (addressesForPlayer), so they are not looked up a second time.
+ * The two reads of the blocks the player owns now. Another player's capture
+ * changes them without this player doing anything, so the display copy
+ * (lib/onchain/displayBadgeStats.ts) reads them fresh on every call.
  */
-export async function computeBadgeStats(
-  player: Address,
-  linked?: string[],
-): Promise<BadgeStats> {
-  const lower = player.toLowerCase();
-
-  linked ??= await addressesForPlayer(lower);
-  const wallets = linked;
-
-  // At most STATS_PARALLEL queries in flight for one build (B090c): started
-  // all at once they took most of the pool of 10 for one player.
-  const [
-    ownedHexes,
-    runTotals,
-    conquests,
-    countryRows,
-    streaks,
-    bestWeek,
-    checked,
-    captureLog,
-    podiums,
-    freeWeeks,
-    crew,
-  ] = await inBatches(STATS_PARALLEL, [
+function ownedTasks(wallets: string[]) {
+  return [
     () =>
       db
         .select({ h3Id: hexes.h3Id })
         .from(hexes)
         .where(inArray(hexes.ownerAddress, wallets)),
-    () => runsSummaryOf(wallets),
-    () => conquestsOf(wallets),
     () =>
       db
         .selectDistinct({ country: hexes.country })
         .from(hexes)
         .where(and(inArray(hexes.ownerAddress, wallets), isNotNull(hexes.country))),
+  ] as const;
+}
+
+function ownedFrom(
+  ownedHexes: readonly { h3Id: string }[],
+  countryRows: readonly unknown[],
+): OwnedBlockStats {
+  return {
+    hexesOwned: ownedHexes.length,
+    cityCount: new Set(
+      ownedHexes.map((h) => cellToParent(h.h3Id, CITY_RESOLUTION)),
+    ).size,
+    countryCount: countryRows.length,
+  };
+}
+
+function lifetimeTasks(lower: string, wallets: string[]) {
+  return [
+    () => runsSummaryOf(wallets),
+    () => conquestsOf(wallets),
     // The wallets are already known: no second addressesForPlayer.
     async () => streaksFrom(await streakDays(wallets)),
     () => bestWeekBigRunDaysOf(wallets),
@@ -145,24 +148,36 @@ export async function computeBadgeStats(
     () => leaguePodiums(lower),
     () => freeWeeksOf(db, wallets, true),
     () => crewStatsFor(lower),
-  ] as const);
+  ] as const;
+}
 
-  const stats: BadgeStats = {
+type Settled<T extends readonly (() => Promise<unknown>)[]> = {
+  [K in keyof T]: Awaited<ReturnType<T[K]>>;
+};
+type LifetimeResults = Settled<ReturnType<typeof lifetimeTasks>>;
+
+function lifetimeFrom([
+  runTotals,
+  conquests,
+  streaks,
+  bestWeek,
+  checked,
+  captureLog,
+  podiums,
+  freeWeeks,
+  crew,
+]: LifetimeResults): LifetimeBadgeStats {
+  return {
     totalRuns: runTotals.totalRuns,
-    hexesOwned: ownedHexes.length,
     bestRunHexes: runTotals.bestRunHexes,
     bestRunDistance: runTotals.bestRunDistance,
     lifetimeDistance: runTotals.lifetimeDistance,
-    cityCount: new Set(
-      ownedHexes.map((h) => cellToParent(h.h3Id, CITY_RESOLUTION)),
-    ).size,
     conquests,
     fairConquests: fairConquests(
       conquests,
       captureLog.logged,
       captureLog.companion,
     ),
-    countryCount: countryRows.length,
     // Streaks: consecutive days with at least one captured block. The best
     // streak ever counts, so a player who reached it but did not claim while it
     // was alive still gets the badge on their next claim.
@@ -174,5 +189,40 @@ export async function computeBadgeStats(
     freeWeeksCompleted: freeWeeks,
     ...crew,
   };
-  return stats;
+}
+
+/**
+ * `linked`: the player's wallets when the caller already read them
+ * (addressesForPlayer), so they are not looked up a second time.
+ */
+export async function computeBadgeStats(
+  player: Address,
+  linked?: string[],
+): Promise<BadgeStats> {
+  const lower = player.toLowerCase();
+  const wallets = linked ?? (await addressesForPlayer(lower));
+
+  // At most STATS_PARALLEL queries in flight for one build (B090c): started
+  // all at once they took most of the pool of 10 for one player.
+  const [ownedHexes, countryRows, ...rest] = await inBatches(STATS_PARALLEL, [
+    ...ownedTasks(wallets),
+    ...lifetimeTasks(lower, wallets),
+  ] as const);
+  return { ...ownedFrom(ownedHexes, countryRows), ...lifetimeFrom(rest) };
+}
+
+/** The owned-block stats alone, both reads at once. */
+export async function ownedBlockStats(wallets: string[]): Promise<OwnedBlockStats> {
+  const [ownedHexes, countryRows] = await inBatches(2, ownedTasks(wallets));
+  return ownedFrom(ownedHexes, countryRows);
+}
+
+/** Every stat but the owned-block ones, capped like computeBadgeStats. */
+export async function lifetimeBadgeStats(
+  player: string,
+  wallets: string[],
+): Promise<LifetimeBadgeStats> {
+  return lifetimeFrom(
+    await inBatches(STATS_PARALLEL, lifetimeTasks(player.toLowerCase(), wallets)),
+  );
 }
