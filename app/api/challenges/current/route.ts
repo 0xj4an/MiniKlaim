@@ -35,6 +35,8 @@ import { ownerNameMap } from "@/lib/ownerNames";
 import { addressesForPlayer } from "@/lib/players";
 import { displayBadgeStats } from "@/lib/onchain/displayBadgeStats";
 import { publicCardCache } from "@/lib/challenges/publicCard";
+import { processShared } from "@/lib/processShared";
+import { createPartTimings } from "@/lib/server/partTimings";
 import { createSharedCache } from "@/lib/sharedCache";
 
 type Result = { winners?: string[]; perWinner?: string } | null;
@@ -56,6 +58,16 @@ async function prizeState(
 }
 
 const log = createLogger("api:challenges:current");
+
+/**
+ * How long each part of the card takes, as one line a minute per container
+ * (count, p50, p95, max in ms). Each part is timed until it settles, also
+ * past its budget, so the line shows the real cost and not the cut. Warn
+ * level, the lowest one production prints. Durations only.
+ */
+const parts = processShared("challengeCardParts", () =>
+  createPartTimings((summary) => log.warn("current challenge parts", summary)),
+);
 
 export const dynamic = "force-dynamic";
 
@@ -224,7 +236,7 @@ async function buildPublic(): Promise<PublicPart | null> {
 
 async function build(params: URLSearchParams, address: string | null): Promise<Record<string, unknown>> {
   const started = Date.now();
-  const pub = await publicShared.get("current", buildPublic);
+  const pub = await parts.time("public", publicShared.get("current", buildPublic));
   if (!pub) return { challenge: null };
   // A fresh copy per request: the player half is added to it below.
   // Paused is read per request, it is an env switch, not a DB read.
@@ -236,7 +248,7 @@ async function build(params: URLSearchParams, address: string | null): Promise<R
     0,
     Math.min(playerBudgetMs(), routeBudgetMs() - (Date.now() - started) - 250),
   );
-  const player = await withDeadline(playerPart(pub, params, address), budgetMs);
+  const player = await withDeadline(parts.time("player", playerPart(pub, params, address)), budgetMs);
   if (player === TIMED_OUT) {
     log.warn("current challenge player part over budget", { budgetMs });
     body.player = null;
@@ -253,7 +265,7 @@ async function playerPart(
 ): Promise<Record<string, unknown>> {
   const { c, prev, live, prevWinners, spender } = pub;
   const now = new Date();
-  const linked = await addressesForPlayer(address);
+  const linked = await parts.time("linked", addressesForPlayer(address));
   const missions = parseMissions(c.missions) ?? [];
   const wonPrev = !!prev && linked.some((w) => prevWinners.includes(w.toLowerCase()));
   // A closed challenge shows its own result. The claim pays the wallet
@@ -281,21 +293,32 @@ async function playerPart(
     // nothing about being in or out of the draw, instead of telling a
     // player who holds every badge that they are missing all of them.
     orNull(
-      Promise.all(linked.map((w) => onchainBadgeIdsHeldOrThrow(w as Address))).then((lists) =>
-        Array.from(new Set(lists.flat())),
+      parts.time(
+        "held",
+        Promise.all(linked.map((w) => onchainBadgeIdsHeldOrThrow(w as Address))).then((lists) =>
+          Array.from(new Set(lists.flat())),
+        ),
       ),
       "held",
     ),
-    orNull(displayBadgeStats(address as Address, linked), "stats"),
+    orNull(
+      parts.time(
+        "stats",
+        displayBadgeStats(address as Address, linked, { challengeId: c.id, closesAt: c.closesAt }),
+      ),
+      "stats",
+    ),
     spender
-      ? orNull(readEntryFunds(c.token as Address, address as Address, spender), "funds")
+      ? orNull(parts.time("funds", readEntryFunds(c.token as Address, address as Address, spender)), "funds")
       : Promise.resolve(null),
     prev ? hasEntered(db, prev.id, linked) : Promise.resolve(false),
     prev && wonPrev ? prizeState(prev.dropId, linked) : Promise.resolve(null),
     // Missions are counted from the runs of the week. Null when the read
     // failed: the card then says nothing, instead of showing zero progress.
-    missions.length > 0 ? orNull(missionRunsOf(db, linked, c), "missionRuns") : Promise.resolve([]),
-    hasEntered(db, c.id, linked),
+    missions.length > 0
+      ? orNull(parts.time("missionRuns", missionRunsOf(db, linked, c)), "missionRuns")
+      : Promise.resolve([]),
+    parts.time("entered", hasEntered(db, c.id, linked)),
     enteredAnyOther(db, c.id, linked),
     wonHere ? prizeState(c.dropId, [address]) : Promise.resolve(null),
     countsForFreeTrack(c) ? freeWeeksOf(db, linked, false).catch(() => null) : Promise.resolve(null),

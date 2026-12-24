@@ -34,6 +34,14 @@ export type SharedCacheOptions<T = unknown> = {
    * rebuild fails.
    */
   canServeStale?: (value: T, ageMs: number) => boolean;
+  /**
+   * With serveStaleWhileRevalidating: how long an entry is kept after it
+   * expires, so the periodic sweep does not drop copies that may still be
+   * served stale. Without it the sweep removes every expired entry, and
+   * with many keys most stale copies went before their window (QA on 783:
+   * the sweep runs every 256 builds). Should match the canServeStale limit.
+   */
+  keepStaleMs?: number;
 };
 
 /** Entries added between sweeps of expired ones. */
@@ -87,7 +95,9 @@ export function createSharedCache<T>(
           // expired ones now and then so the map does not grow until the
           // next restart. A single-key cache only meets its own fresh entry.
           if (++added % SWEEP_EVERY === 0) {
-            for (const [k, e] of cache) if (at - e.at >= ttlMs) cache.delete(k);
+            const keep =
+              ttlMs + (options.serveStaleWhileRevalidating ? (options.keepStaleMs ?? 0) : 0);
+            for (const [k, e] of cache) if (at - e.at >= keep) cache.delete(k);
           }
           return value;
         })

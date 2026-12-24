@@ -16,6 +16,7 @@ import { isHexStrengthEnabled, playerKey } from "@/lib/runs/hexStrength";
 import { isMoveMode, tooFastForMode } from "@/lib/runs/moveMode";
 import { applyStrengthBatch } from "@/lib/runs/strengthClaim";
 import { addressesForPlayer } from "@/lib/players";
+import { forgetDisplayBadgeStats } from "@/lib/onchain/displayBadgeStats";
 import { RUN_TOKEN_HEADER, runTokenMatches } from "@/lib/onchain/sponsorRules";
 import { claimGate } from "@/lib/runs/claimGate";
 import { validateClaim } from "@/lib/runs/validation";
@@ -815,6 +816,11 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
   }
 
   timing.mark("write");
+
+  // The challenge card keeps the player's lifetime badge stats up to an hour
+  // (lib/onchain/displayBadgeStats.ts): conquests and runs move with this
+  // batch, so drop the copy of every linked wallet. In-memory, no query.
+  for (const w of playerAddresses) forgetDisplayBadgeStats(w);
 
   // Treasures: found on any accepted pass (capture, reinforce, attack or
   // repeat), independent of territory. A failure here never fails the claim.
