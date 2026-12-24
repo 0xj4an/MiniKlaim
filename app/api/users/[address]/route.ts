@@ -6,8 +6,13 @@ import { msFromEnv, TIMED_OUT, withDeadline } from "@/lib/deadline";
 import { createLogger } from "@/lib/logger";
 import { getChain, parseChainKey } from "@/lib/onchain/chains";
 import { addressesForPlayer, usernameForAddress } from "@/lib/players";
+import { userRead } from "@/lib/profile/userReadCache";
 
 const log = createLogger("api:users:address");
+
+type UserAnswer = {
+  user: { address: string; username: string | null; createdAt: unknown; lastRunAt: string | null } | null;
+};
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +32,7 @@ export async function GET(
   const chainId = getChain(
     parseChainKey(new URL(request.url).searchParams.get("chain")),
   ).chainId;
-  const answer = await withDeadline(build(lower, chainId), routeBudgetMs());
+  const answer = await withDeadline(userRead(lower, chainId, build), routeBudgetMs());
   if (answer === TIMED_OUT) {
     log.warn("user read over budget", { budgetMs: routeBudgetMs() });
     return NextResponse.json(
@@ -38,7 +43,7 @@ export async function GET(
   return NextResponse.json(answer);
 }
 
-async function build(lower: string, chainId: number) {
+async function build(lower: string, chainId: number): Promise<UserAnswer> {
   const [u] = await db
     .select({ username: users.username, createdAt: users.createdAt })
     .from(users)
