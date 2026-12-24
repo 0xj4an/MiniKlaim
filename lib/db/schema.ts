@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   doublePrecision,
   index,
@@ -747,4 +748,27 @@ export const crewWeekly = pgTable(
     primaryKey({ columns: [t.weekStart, t.recruiterPlayer] }),
     index("crew_weekly_week_score_idx").on(t.weekStart, t.score),
   ],
+);
+
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+});
+
+// Rendered block NFT images (B106b), so a deploy or a restart does not start
+// every indexer fetch cold. One row per block and art version, written only
+// once the block has its city (the card is immutable from then on). No
+// foreign key to hexes: nothing here must lock or wait on that table.
+export const hexArt = pgTable(
+  "hex_art",
+  {
+    h3Id: text("h3_id").notNull(),
+    version: integer("version").notNull(),
+    // The place the PNG shows, so a card rendered before a place changed is
+    // not served for the new one.
+    city: text("city"),
+    country: text("country"),
+    png: bytea("png").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.h3Id, t.version] })],
 );

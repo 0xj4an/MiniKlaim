@@ -309,6 +309,13 @@
       "when": 1798050005083,
       "tag": "0043_loss_notice_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798116388513,
+      "tag": "0044_hex_art",
+      "breakpoints": true
     }
   ]
 }
