@@ -104,6 +104,22 @@ describe.skipIf(!db)("applyStrengthBatch (database)", () => {
     expect(row.reinforcedAt.getTime()).toBe(T0.getTime() + 11 * DAY);
   });
 
+  it("reinforces blocks at different levels in one batch", async () => {
+    await pass(A, RUN_A, [H1, H2], T0);
+    // H1 one level ahead of H2.
+    await pass(A, RUN_A, [H1], new Date(T0.getTime() + DAY));
+    const at = new Date(T0.getTime() + 2 * DAY);
+    const r = await pass(A, RUN_A, [H1, H2], at);
+    expect(r.reinforced).toBe(2);
+    expect(r.byH3.get(H1)?.strength).toBe(3);
+    expect(r.byH3.get(H2)?.strength).toBe(2);
+    const [h1, h2] = [await hex(H1), await hex(H2)];
+    expect([h1.baseStrength, h2.baseStrength]).toEqual([3, 2]);
+    expect([h1.damage, h2.damage]).toEqual([0, 0]);
+    expect(h1.reinforcedAt.getTime()).toBe(at.getTime());
+    expect(h2.reinforcedAt.getTime()).toBe(at.getTime());
+  });
+
   it("attack keeps owner, run and settlement; level 1 attack captures", async () => {
     await pass(A, RUN_A, [H1], T0);
     await pass(A, RUN_A, [H1], new Date(T0.getTime() + DAY));

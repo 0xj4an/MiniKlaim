@@ -21,7 +21,26 @@ describe("summarizeMinute", () => {
       failed: 0,
       loopP99Ms: 40,
       loopMaxMs: 120,
+      lockWaitersMax: 0,
+      lockWaitMaxMs: 0,
+      lockProbes: 0,
     });
+  });
+
+  it("reports backends waiting on a lock: most at once, longest, probes that saw any", () => {
+    const line = summarizeMinute(
+      [
+        { pool: 3, direct: 2, lock: { waiters: 0, maxMs: 0 } },
+        { pool: 3, direct: 2, lock: { waiters: 3, maxMs: 4200.4 } },
+        { pool: 3, direct: 2, lock: { waiters: 1, maxMs: 900 } },
+        // Lock read failed or not done yet.
+        { pool: 3, direct: 2 },
+      ],
+      { p99: 0, max: 0 },
+    );
+    expect(line.lockWaitersMax).toBe(3);
+    expect(line.lockWaitMaxMs).toBe(4200);
+    expect(line.lockProbes).toBe(2);
   });
 
   it("gives zeros for a minute with no probe", () => {
