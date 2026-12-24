@@ -28,3 +28,42 @@ export function withServerTiming<A extends unknown[]>(
     return res;
   };
 }
+
+/**
+ * Server-Timing names for the claim route's phases (lib/runs/claimTiming),
+ * fixed so nothing from the request reaches the header. A phase not listed
+ * here is left out.
+ */
+const PHASE_NAMES: Record<string, string> = {
+  queue: "gate",
+  "body+run": "run",
+  prefetch: "prefetch",
+  guard: "guard",
+  strength: "strength",
+  write: "write",
+  drops: "drops",
+};
+
+/**
+ * Adds one `Server-Timing` entry per phase, `<name>;dur=<ms>`, next to the
+ * `app` entry: how long the batch waited at the claim gate, read the body
+ * and run, prefetched, ran the guards, applied strength, wrote and looked
+ * for treasures. Durations only, like `app`.
+ */
+export function appendPhaseTiming(
+  res: Response,
+  phases: Readonly<Record<string, number>>,
+): Response {
+  const parts: string[] = [];
+  for (const [phase, ms] of Object.entries(phases)) {
+    const name = PHASE_NAMES[phase];
+    if (name && Number.isFinite(ms)) parts.push(`${name};dur=${Math.max(0, Math.round(ms))}`);
+  }
+  if (parts.length === 0) return res;
+  try {
+    res.headers.append("Server-Timing", parts.join(", "));
+  } catch {
+    // Immutable headers: answer without it.
+  }
+  return res;
+}

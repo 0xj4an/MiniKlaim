@@ -28,3 +28,27 @@ describe("withServerTiming", () => {
     expect(res.headers.get("Server-Timing")).toMatch(/^app;dur=\d+$/);
   });
 });
+
+describe("appendPhaseTiming", () => {
+  it("adds one entry per known phase, under fixed names", async () => {
+    const { appendPhaseTiming } = await import("./serverTiming");
+    const res = appendPhaseTiming(new Response("ok"), {
+      queue: 12,
+      "body+run": 3.4,
+      prefetch: 250,
+      guard: 0,
+      strength: 4100,
+      write: 700,
+      drops: 5,
+      "0xabc-not-a-phase": 9,
+    });
+    expect(res.headers.get("Server-Timing")).toBe(
+      "gate;dur=12, run;dur=3, prefetch;dur=250, guard;dur=0, strength;dur=4100, write;dur=700, drops;dur=5",
+    );
+  });
+
+  it("leaves the header alone with no known phase", async () => {
+    const { appendPhaseTiming } = await import("./serverTiming");
+    expect(appendPhaseTiming(new Response("ok"), {}).headers.get("Server-Timing")).toBeNull();
+  });
+});

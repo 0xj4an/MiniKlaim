@@ -32,7 +32,7 @@ import {
   watchClaim,
   type PhaseTimer,
 } from "@/lib/runs/claimTiming";
-import { withServerTiming } from "@/lib/server/serverTiming";
+import { appendPhaseTiming, withServerTiming } from "@/lib/server/serverTiming";
 
 const log = createLogger("api:runs:claim");
 
@@ -74,7 +74,7 @@ async function claimRun(
   try {
     // At most CLAIM_BATCH_CONCURRENCY batches per container hold DB
     // connections at once; a burst waits here instead (lib/runs/claimGate.ts).
-    return await claimGate().run(
+    const res = await claimGate().run(
       () => {
         timing.mark("queue");
         return claimBatch(request, id, timing, lateLedger);
@@ -85,6 +85,8 @@ async function claimRun(
         }
       },
     );
+    // Each phase in Server-Timing, for the phone's slow-call split.
+    return appendPhaseTiming(res, timing.phases());
   } finally {
     stopWatch();
     // Late blocks reserved for this batch that did not land go back to the
@@ -270,9 +272,17 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
   // Prefetch existing rows in a single query. Avoids N sequential SELECTs when
   // a plane-speed ping submits 30+ hexes at once.
   const h3Ids = Array.from(new Set(items.map((h) => h.h3).filter(Boolean)));
-  const existingRows =
+  // The two reads that need only the run go together: on 12-24 the prefetch
+  // was a third of the time of slow claim batches, each round trip waiting
+  // out the same host stall one after another. At most two at once per
+  // batch, so the claim gate (4) times two stays under the pool of 10
+  // (Reviewer on 784; the starvation 771 stops). The linked wallets are
+  // read fresh, never from a copy: the owner check below must see a wallet
+  // the player linked a second ago.
+  const strengthOnForGuard = isHexStrengthEnabled();
+  const [existingRows, linkedWallets] = await Promise.all([
     h3Ids.length > 0
-      ? await db
+      ? db
           .select({
             h3Id: hexes.h3Id,
             ownerAddress: hexes.ownerAddress,
@@ -280,11 +290,22 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
           })
           .from(hexes)
           .where(inArray(hexes.h3Id, h3Ids))
-      : [];
+      : Promise.resolve([]),
+    addressesForPlayer(run.userAddress),
+  ]);
+  // The day a reinforce or attack counts for (applyStrengthBatch).
+  const actorZone =
+    strengthOnForGuard && h3Ids.length > 0
+      ? ((
+          await db
+            .select({ timeZone: users.timeZone })
+            .from(users)
+            .where(eq(users.address, run.userAddress))
+            .limit(1)
+        )[0]?.timeZone ?? null)
+      : null;
   const existingByH3 = new Map(existingRows.map((r) => [r.h3Id, r]));
-  const playerAddresses = new Set(
-    (await addressesForPlayer(run.userAddress)).map((address) => address.toLowerCase()),
-  );
+  const playerAddresses = new Set(linkedWallets.map((address) => address.toLowerCase()));
 
   // Movement guard: the batch must be a path the phone could travel since
   // the run's last capture, and the hex path must roughly match the distance
@@ -295,7 +316,6 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
   // the run's position behind the player and failed most of the batch as
   // "too fast", along with the fresh blocks that followed. They are no
   // movement: they skip the guard and get their "repeat" below.
-  const strengthOnForGuard = isHexStrengthEnabled();
   const doneThisRun = new Set<string>();
   if (strengthOnForGuard && h3Ids.length > 0) {
     const done = await db
@@ -633,16 +653,11 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
 
   timing.mark("guard");
   if (strengthRows.length > 0) {
-    const [actor] = await db
-      .select({ timeZone: users.timeZone })
-      .from(users)
-      .where(eq(users.address, run.userAddress))
-      .limit(1);
     const applied = await applyStrengthBatch(db, {
       runId: id,
       actor: run.userAddress,
       playerAddresses,
-      timeZone: actor?.timeZone ?? null,
+      timeZone: actorZone,
       h3Ids: strengthRows.map((r) => r.h3),
       geo: (h3) => {
         const country = countryForHex(h3);

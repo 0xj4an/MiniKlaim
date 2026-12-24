@@ -93,16 +93,20 @@ export async function walletsForAddress(
  */
 export async function addressesForPlayer(address: string): Promise<string[]> {
   const lower = address.toLowerCase();
-  const [w] = await db
+  // One round trip: the player's id is looked up inside the query. It ran
+  // as two queries one after the other, and the claim route pays every round
+  // trip twice over when the host stalls (12-24: prefetch was 33% of the
+  // time of slow claim batches). Always read fresh: the claim's owner check
+  // must see a wallet linked a second ago.
+  const owner = db
     .select({ playerId: playerWallets.playerId })
     .from(playerWallets)
     .where(eq(playerWallets.address, lower))
     .limit(1);
-  if (!w) return [lower];
   const rows = await db
     .select({ address: playerWallets.address })
     .from(playerWallets)
-    .where(eq(playerWallets.playerId, w.playerId));
+    .where(inArray(playerWallets.playerId, owner));
   const set = new Set(rows.map((r) => r.address.toLowerCase()));
   set.add(lower);
   return Array.from(set);
