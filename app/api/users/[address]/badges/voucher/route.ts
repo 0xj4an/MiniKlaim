@@ -1,3 +1,4 @@
+import { expectBadgeClaim } from "@/lib/onchain/heldBadgesCache";
 import { NextResponse } from "next/server";
 import type { Address } from "viem";
 import { createLogger } from "@/lib/logger";
@@ -56,6 +57,8 @@ export async function POST(
   }
 
   const result = await signBadgeVoucher(lower as Address, badgeIds, chainKey);
+  // The player is about to mint: their held list must show it once it lands.
+  if (result.ok === true) void expectBadgeClaim(lower);
   if (result.ok !== true) {
     log.warn("badge voucher not issued", { player: lower, reason: result.reason });
     return NextResponse.json(

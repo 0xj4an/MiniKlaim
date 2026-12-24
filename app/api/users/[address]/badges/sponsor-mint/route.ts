@@ -1,3 +1,4 @@
+import { expectBadgeClaim } from "@/lib/onchain/heldBadgesCache";
 import {
   FEE_NATIVE_ONLY_HEADER,
   FEE_SHORTFALL_HEADER,
@@ -237,6 +238,7 @@ export async function POST(
     });
   }
   void checkRelayerBalance(chainKey);
+  void expectBadgeClaim(lower);
   return NextResponse.json({
     txHash: result.txHash,
     minted: result.minted.map((b) => b.toString()),
