@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "@/app/Icon";
 import { track } from "@/lib/analytics";
+import { reportServerError } from "@/lib/client/sentryReport";
 import { isTreasuresEnabled } from "@/lib/drops/config";
 import { useLocale } from "@/lib/i18n";
 
@@ -44,6 +45,11 @@ export function TreasureHeat({
           `/api/drops/heat?runId=${runId}${cell ? `&at=${cell}` : ""}`,
           { cache: "no-store" },
         );
+        if (!res.ok) {
+          // Via tells a proxy-made 504 (no "Caddy") from one of ours.
+          reportServerError("/api/drops/heat", res.status, res.headers.get("via"));
+          return;
+        }
         const body = (await res.json()) as Heat;
         if (cancelled) return;
         setHeat(body);
