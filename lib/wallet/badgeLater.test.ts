@@ -35,6 +35,14 @@ describe("badge later mark (B107)", () => {
     expect(isLater(KEY, "modal", s)).toBe(true);
   });
 
+  it("keeps the cap when Later is tapped on the cap error", () => {
+    const s = memory();
+    markLater(KEY, "cap", s);
+    markLater(KEY, "later", s);
+    expect(isLater(KEY, "modal", s)).toBe(true);
+    expect(isLater(KEY, "card", s)).toBe(true);
+  });
+
   it("shows both when nothing is marked or storage is missing", () => {
     expect(isLater(KEY, "card", memory())).toBe(false);
     expect(isLater(KEY, "modal", null)).toBe(false);

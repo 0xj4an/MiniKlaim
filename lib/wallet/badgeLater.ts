@@ -47,6 +47,9 @@ export function markLater(
   s: SessionStore | null = store(),
 ): void {
   try {
+    // A daily cap outranks the player's own Later: tapping Later on the cap
+    // error must not bring the pop-up back for a claim that cannot succeed.
+    if (mark === "later" && s?.getItem(key) === "cap") return;
     s?.setItem(key, mark === "cap" ? "cap" : "1");
   } catch {
     // Private mode or storage blocked: the prompt just comes back on reload.
