@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { inBusyWindow } from "../../scripts/settle-busy-minute.mjs";
+import { inBusyWindow } from "../../scripts/settle-busy-window.mjs";
 
 const at = (hms: string) => new Date(`2026-12-24T${hms}Z`);
 
@@ -55,5 +55,24 @@ describe("settle busy-minute gate", () => {
       code = (e as { status: number }).status;
     }
     expect(code).toBe(1);
+  });
+});
+
+describe("settle busy-minute gate, real process", () => {
+  const run = (fakeNow?: string) => {
+    try {
+      execFileSync(process.execPath, ["scripts/settle-busy-minute.mjs"], {
+        env: { ...process.env, SETTLE_SKIP_BUSY: fakeNow ? "1" : "0" },
+        stdio: "ignore",
+      });
+      return 0;
+    } catch (e) {
+      return (e as { status: number }).status;
+    }
+  };
+
+  it("exits 1 (run) unless it is a busy minute right now", () => {
+    const busy = inBusyWindow(new Date());
+    expect(run("now")).toBe(busy ? 0 : 1);
   });
 });

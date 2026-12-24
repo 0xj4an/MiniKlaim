@@ -12,26 +12,16 @@
 // `node scripts/settle-busy-minute.mjs || tsx scripts/challenges.ts settle`).
 // SETTLE_SKIP_BUSY=0 turns the gate off.
 
-/** Seconds before :00 / :30 from which a start is skipped: startup runs into the busy minute. */
-export const LEAD_S = 60;
-/** Busy minutes after :00 / :30. */
-export const BUSY_S = 4 * 60;
+import { inBusyWindow } from "./settle-busy-window.mjs";
 
-/** True when a settle pass starting at `now` should be skipped. */
-export function inBusyWindow(now) {
-  const s = (now.getUTCMinutes() % 30) * 60 + now.getUTCSeconds();
-  return s < BUSY_S || s >= 30 * 60 - LEAD_S;
+// Runs unconditionally: no "am I the main module" check that could fall
+// through to a silent skip of every pass.
+const now = new Date();
+if (process.env.SETTLE_SKIP_BUSY !== "0" && inBusyWindow(now)) {
+  console.log(
+    now.toISOString(),
+    "settle pass skipped: busy minute on the host",
+  );
+  process.exit(0);
 }
-
-const isMain = import.meta.url === `file://${process.argv[1]}`;
-if (isMain) {
-  const now = new Date();
-  if (process.env.SETTLE_SKIP_BUSY !== "0" && inBusyWindow(now)) {
-    console.log(
-      now.toISOString(),
-      "settle pass skipped: busy minute on the host",
-    );
-    process.exit(0);
-  }
-  process.exit(1);
-}
+process.exit(1);
