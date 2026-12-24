@@ -727,8 +727,22 @@ type EventMap = {
     kind: "disabled" | "no_response" | "not_control";
     capped?: boolean;
   };
-  /** One of our API calls took over 3 s with the app on screen. */
-  ui_api_slow: { screen: string; route: string; ms: number; status: number; capped?: boolean };
+  /**
+   * One of our API calls took over 3 s with the app on screen. The split
+   * (lib/client/uiTelemetry slowCallSplit) says where the time went;
+   * server_ms comes from the Server-Timing header, only on routes that send it.
+   */
+  ui_api_slow: {
+    screen: string;
+    route: string;
+    ms: number;
+    status: number;
+    wait_ms?: number;
+    ttfb_ms?: number;
+    server_ms?: number;
+    download_ms?: number;
+    capped?: boolean;
+  };
   /** A link to the run map, from whichever screen it was on. */
   run_cta_tapped: { screen: string; control: string };
   /**

@@ -228,6 +228,31 @@ function onShift(entry: PerformanceEntry): void {
   });
 }
 
+/**
+ * Where a slow call's time went: before the request left (queue, DNS,
+ * connect), until the first byte back (upload, network, server), the server's
+ * own part (Server-Timing app, lib/server/serverTiming) and the download.
+ * Fields the WebView does not give are left out, never sent as 0.
+ */
+export function slowCallSplit(res: PerformanceResourceTiming): {
+  wait_ms?: number;
+  ttfb_ms?: number;
+  server_ms?: number;
+  download_ms?: number;
+} {
+  const out: { wait_ms?: number; ttfb_ms?: number; server_ms?: number; download_ms?: number } = {};
+  if (res.requestStart > 0) {
+    out.wait_ms = Math.round(res.requestStart - res.startTime);
+    if (res.responseStart >= res.requestStart) out.ttfb_ms = Math.round(res.responseStart - res.requestStart);
+  }
+  if (res.responseStart > 0 && res.responseEnd >= res.responseStart) {
+    out.download_ms = Math.round(res.responseEnd - res.responseStart);
+  }
+  const app = (res.serverTiming ?? []).find((t) => t.name === "app");
+  if (app) out.server_ms = Math.round(app.duration);
+  return out;
+}
+
 function onResource(entry: PerformanceEntry): void {
   const res = entry as PerformanceResourceTiming & { responseStatus?: number };
   if (!res.name.startsWith(`${location.origin}/api/`)) return;
@@ -252,6 +277,7 @@ function onResource(entry: PerformanceEntry): void {
       route,
       ms: Math.round(res.duration),
       status,
+      ...slowCallSplit(res),
       ...(slot.capped ? { capped: true } : {}),
     });
   }

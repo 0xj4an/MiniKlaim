@@ -30,6 +30,7 @@ import {
   watchClaim,
   type PhaseTimer,
 } from "@/lib/runs/claimTiming";
+import { withServerTiming } from "@/lib/server/serverTiming";
 
 const log = createLogger("api:runs:claim");
 
@@ -53,7 +54,7 @@ const SLOW_CLAIM_MS = 5_000;
  * new | capture | reinforce | attack | repeat, and the level after the pass.
  * Response for legacy: preserved as { ok: true, alreadyOwned }.
  */
-export async function POST(
+async function claimRun(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -863,3 +864,6 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
     ...(foundDrops.length > 0 ? { drops: foundDrops } : {}),
   });
 }
+
+// Server time for the phone's slow-call split (lib/server/serverTiming).
+export const POST = withServerTiming(claimRun);
