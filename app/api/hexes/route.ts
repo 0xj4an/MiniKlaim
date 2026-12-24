@@ -17,6 +17,7 @@ import {
   type WorldShape,
 } from "@/lib/map/worldList";
 import { parseViewBox } from "@/lib/map/viewBox";
+import { withServerTiming } from "@/lib/server/serverTiming";
 
 const log = createLogger("api:hexes");
 
@@ -54,7 +55,7 @@ const MAX_DISK = 60;
 const WORLD_CACHE = "public, max-age=300";
 const SCOPED_CACHE = "private, no-cache";
 
-export async function GET(request: Request) {
+async function getHexes(request: Request) {
   try {
     return await read(request);
   } catch (err) {
@@ -173,3 +174,6 @@ async function read(request: Request) {
   log.info("hexes fetched", { count: rows.length, scoped: "near", k });
   return jsonBody(request, packJson({ hexes: rows }), SCOPED_CACHE);
 }
+
+// Server time for the phone's slow-call split (lib/server/serverTiming).
+export const GET = withServerTiming(getHexes);
