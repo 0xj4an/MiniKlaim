@@ -2,13 +2,32 @@ import { latLngToCell } from "h3-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const dbReads = vi.fn();
-vi.mock("@/lib/db", () => ({
-  db: {
-    select: () => ({
-      from: () => ({ where: () => ({ limit: async () => dbReads() }) }),
-    }),
-  },
-}));
+const stored = new Map<string, Uint8Array>();
+const saves = vi.fn();
+vi.mock("@/lib/db", async () => {
+  const { getTableName } = await import("drizzle-orm");
+  return {
+    db: {
+      select: () => ({
+        from: (t: Parameters<typeof getTableName>[0]) => ({
+          where: () => ({
+            limit: async () =>
+              getTableName(t) === "hex_art"
+                ? [...stored.values()].slice(0, 1).map((png) => ({ png }))
+                : dbReads(),
+          }),
+        }),
+      }),
+      insert: () => ({
+        values: (v: { h3Id: string; png: Uint8Array }) => ({
+          onConflictDoUpdate: async () => {
+            saves(v.h3Id);
+          },
+        }),
+      }),
+    },
+  };
+});
 
 let rendering = 0;
 let peak = 0;
@@ -33,18 +52,27 @@ vi.mock("@/lib/onchain/blockArt", () => ({
 
 const { GET } = await import("./route");
 const { GET: META } = await import("../route");
-const { resetHexArtCache, ART_RENDER_CONCURRENCY } = await import("@/lib/onchain/hexArtCache");
+const { resetHexArtCache, ART_RENDER_CONCURRENCY } =
+  await import("@/lib/onchain/hexArtCache");
 const { h3ToTokenId } = await import("@/lib/onchain/hexes");
 
 const call = (route: typeof GET, h3: string) =>
-  route(new Request("http://x"), { params: Promise.resolve({ id: h3ToTokenId(h3).toString() }) });
+  route(new Request("http://x"), {
+    params: Promise.resolve({ id: h3ToTokenId(h3).toString() }),
+  });
 
-const cells = Array.from({ length: 60 }, (_, i) => latLngToCell(6.5 + i * 0.001, 3.4, 12));
+const cells = Array.from({ length: 60 }, (_, i) =>
+  latLngToCell(6.5 + i * 0.001, 3.4, 12),
+);
 
 beforeEach(() => {
   resetHexArtCache();
-  dbReads.mockReset().mockResolvedValue([{ city: "Lagos", country: "Nigeria" }]);
+  dbReads
+    .mockReset()
+    .mockResolvedValue([{ city: "Lagos", country: "Nigeria" }]);
   renders.mockReset();
+  saves.mockReset();
+  stored.clear();
   rendering = 0;
   peak = 0;
 });
@@ -55,7 +83,9 @@ describe("block image route", () => {
     const b = await call(GET, cells[0]);
     expect(a.status).toBe(200);
     expect(b.headers.get("content-type")).toBe("image/png");
-    expect(b.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(b.headers.get("cache-control")).toBe(
+      "public, max-age=31536000, immutable",
+    );
     expect(renders).toHaveBeenCalledTimes(1);
     expect(dbReads).toHaveBeenCalledTimes(1);
   });
@@ -75,6 +105,17 @@ describe("block image route", () => {
     dbReads.mockResolvedValue([{ city: "Lagos", country: "Nigeria" }]);
     await call(GET, cells[1]);
     expect(renders).toHaveBeenCalledTimes(2);
+  });
+
+  it("stores a card with a city and a restart serves it without rendering", async () => {
+    await call(GET, cells[4]);
+    await Promise.resolve();
+    expect(saves).toHaveBeenCalledWith(cells[4]);
+    stored.set(cells[4], new Uint8Array([137, 80, 78, 71, 1]));
+    resetHexArtCache(); // a new process
+    const res = await call(GET, cells[4]);
+    expect(new Uint8Array(await res.arrayBuffer())).toHaveLength(5);
+    expect(renders).toHaveBeenCalledTimes(1);
   });
 
   it("is a 404 for a block never recorded", async () => {
