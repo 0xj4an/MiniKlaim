@@ -45,6 +45,16 @@ export async function register() {
         message: e instanceof Error ? e.message : String(e),
       });
     }
+    // One line a minute: pool wait against Postgres's own time, and how
+    // late the event loop ran. Says which shared cause a slow minute had.
+    try {
+      const { startLoadProbe } = await import("./lib/loadProbe");
+      await startLoadProbe();
+    } catch (e) {
+      createLogger("server:load").warn("load probe could not start", {
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
     // The world list takes 2.60 s to build, and a route module is only
     // evaluated on its first request, so after every deploy one player paid
     // that 2.6 s on an endpoint whose rebuild blocks the process. Build it

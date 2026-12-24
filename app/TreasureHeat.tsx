@@ -3,10 +3,17 @@
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "@/app/Icon";
 import { track } from "@/lib/analytics";
+import { reportServerError } from "@/lib/client/sentryReport";
 import { isTreasuresEnabled } from "@/lib/drops/config";
 import { useLocale } from "@/lib/i18n";
 
-type Heat = { level: 0 | 1 | 2 | 3; label?: string | null; clue?: string | null };
+type Heat = {
+  level: 0 | 1 | 2 | 3;
+  label?: string | null;
+  clue?: string | null;
+  /** The server ran out of time: keep the last level. */
+  stale?: boolean;
+};
 
 const POLL_MS = 15_000;
 const STYLE: Record<1 | 2 | 3, string> = {
@@ -44,8 +51,13 @@ export function TreasureHeat({
           `/api/drops/heat?runId=${runId}${cell ? `&at=${cell}` : ""}`,
           { cache: "no-store" },
         );
+        if (!res.ok) {
+          // Via tells a proxy-made 504 (no "Caddy") from one of ours.
+          reportServerError("/api/drops/heat", res.status, res.headers.get("via"));
+          return;
+        }
         const body = (await res.json()) as Heat;
-        if (cancelled) return;
+        if (cancelled || body.stale) return;
         setHeat(body);
         if (body.level > last) track("drop_heat", { level: body.level });
         last = body.level;
