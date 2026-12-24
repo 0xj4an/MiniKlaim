@@ -161,7 +161,7 @@ a container at the moment it closed its socket: about one 502 per deploy
 does not retry. So the app has a second route, `/api/ready`, that touches no
 database, is exempt from the rate limit and from maintenance mode, and
 answers 503 only while `/tmp/miniklaim-draining` exists in its container.
-`ops/deploy.sh` creates that file and waits `DRAIN_WAIT` (5 s) before
+`ops/deploy.sh` creates that file and waits `DRAIN_WAIT` (15 s) before
 replacing each container, and the block above gained (VPS admin, 26 Nov):
 
 ```
