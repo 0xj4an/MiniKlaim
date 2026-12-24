@@ -147,7 +147,43 @@ type Holder = {
   dbGate: ReturnType<typeof createGate>;
   /** Stored writes so far, to space out the prunes. */
   saves: number;
+  /** What happened to each fresh render, since the last summary line. */
+  stats: StoreStats;
+  /** The same counts since the process started. */
+  totals: StoreStats;
+  /** When the last summary line was written (ms epoch, 0 = never). */
+  loggedAt: number;
+  /** A summary line already due at the end of the current window. */
+  flush: ReturnType<typeof setTimeout> | null;
 };
+
+/** Why a fresh render was or was not kept in hex_art. */
+export type StoreStats = {
+  stored: number;
+  noToken: number;
+  noCity: number;
+  writeFailed: number;
+  pruneFailed: number;
+  lastError: string | null;
+  /** One block of the last skip, so a check can look it up. */
+  lastSkipped: string | null;
+};
+
+const emptyStats = (): StoreStats => ({
+  stored: 0,
+  noToken: 0,
+  noCity: 0,
+  writeFailed: 0,
+  pruneFailed: 0,
+  lastError: null,
+  lastSkipped: null,
+});
+
+/**
+ * At most one summary line per process per this long, whatever the traffic:
+ * a burst of 200 new ids writes one line, not 200.
+ */
+export const ART_STORE_LOG_EVERY_MS = 60_000;
 
 const KEY = Symbol.for("miniklaim.hexArtCache");
 const g = globalThis as unknown as Record<symbol, Holder | undefined>;
@@ -160,6 +196,10 @@ function holder(): Holder {
     gate: createGate(ART_RENDER_CONCURRENCY),
     dbGate: createGate(ART_DB_CONCURRENCY),
     saves: 0,
+    stats: emptyStats(),
+    totals: emptyStats(),
+    loggedAt: 0,
+    flush: null,
   });
 }
 
@@ -313,6 +353,7 @@ export async function blockArtPng(
     if (!png) {
       png = await h.gate.run(() => render(place));
       if (storable(place)) save(h, h3, place, png, deps);
+      else count(h, place.token ? "noCity" : "noToken", { lastSkipped: h3 });
     }
     const entry: ArtEntry = {
       png,
@@ -336,6 +377,50 @@ function storable(place: HexRow): boolean {
 const errorText = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).slice(0, 200);
 
+type Counted = "stored" | "noToken" | "noCity" | "writeFailed" | "pruneFailed";
+
+function count(
+  h: Holder,
+  what: Counted,
+  last: Partial<Pick<StoreStats, "lastError" | "lastSkipped">> = {},
+): void {
+  for (const st of [h.stats, h.totals]) {
+    st[what]++;
+    Object.assign(st, last);
+  }
+  note(h);
+}
+
+/**
+ * Writes the counts since the last line, at most once per
+ * ART_STORE_LOG_EVERY_MS (B106c: production showed renders and almost no
+ * rows, and nothing in the logs said why). The first event writes at once;
+ * later ones are summed into one line at the end of the window. Warn level,
+ * the lowest one production prints.
+ */
+function note(h: Holder, now = Date.now()): void {
+  const wait = h.loggedAt + ART_STORE_LOG_EVERY_MS - now;
+  if (h.loggedAt === 0 || wait <= 0) {
+    if (h.flush) clearTimeout(h.flush);
+    h.flush = null;
+    h.loggedAt = now;
+    log.warn("hex art store", { ...h.stats });
+    h.stats = emptyStats();
+    return;
+  }
+  if (h.flush) return;
+  h.flush = setTimeout(() => {
+    h.flush = null;
+    note(h);
+  }, wait);
+  h.flush.unref?.();
+}
+
+/** Counts since the process started. Tests and checks only. */
+export function hexArtStoreStats(): StoreStats {
+  return { ...holder().totals };
+}
+
 /**
  * Best effort: a failed write only means the next process renders it again.
  * Every HEX_ART_PRUNE_EVERY writes the table is cut back to HEX_ART_MAX_ROWS.
@@ -347,23 +432,28 @@ function save(
   png: Uint8Array,
   deps: ArtDeps,
 ): void {
-  deps
-    .saveStored(h3, deps.version, place, png)
-    .then(() => {
+  deps.saveStored(h3, deps.version, place, png).then(
+    () => {
       h.saves++;
+      count(h, "stored");
       if (h.saves % HEX_ART_PRUNE_EVERY !== 0) return;
       return deps
         .pruneStored(HEX_ART_MAX_ROWS)
         .catch((e) =>
-          log.warn("hex art prune failed", { error: errorText(e) }),
+          count(h, "pruneFailed", { lastError: `prune: ${errorText(e)}` }),
         );
-    })
-    .catch((e) =>
-      log.warn("hex art store write failed", { error: errorText(e) }),
-    );
+    },
+    (e) =>
+      count(h, "writeFailed", {
+        lastError: `write: ${errorText(e)}`,
+        lastSkipped: h3,
+      }),
+  );
 }
 
 /** Tests only. */
 export function resetHexArtCache(): void {
+  const h = g[KEY];
+  if (h?.flush) clearTimeout(h.flush);
   delete g[KEY];
 }
