@@ -18,6 +18,7 @@ describe("summarizeMinute", () => {
       directP50Ms: 3,
       directMaxMs: 4,
       waitMaxMs: 2397,
+      failed: 0,
       loopP99Ms: 40,
       loopMaxMs: 120,
     });
@@ -32,16 +33,32 @@ describe("summarizeMinute", () => {
   });
 });
 
-describe("timed", () => {
-  it("measures a query that fails instead of throwing", async () => {
-    let t = 0;
-    const ms = await timed(
-      async () => {
-        t += 7;
-        throw new Error("down");
-      },
-      () => t,
+describe("summarizeMinute with failures", () => {
+  it("counts failed probes and keeps them out of the timings", () => {
+    const line = summarizeMinute(
+      [
+        { pool: 1, direct: 1, failed: true },
+        { pool: 40, direct: 2 },
+      ],
+      { p99: 0, max: 0 },
     );
-    expect(ms).toBe(7);
+    expect(line.failed).toBe(1);
+    expect(line.poolMaxMs).toBe(40);
+    expect(line.waitMaxMs).toBe(38);
+  });
+});
+
+describe("timed", () => {
+  it("reports a failed query instead of throwing", async () => {
+    const clock = [0, 7];
+    const work = Promise.reject(new Error("down"));
+    expect(await timed(work, () => clock.shift() ?? 7)).toEqual({
+      ms: 7,
+      failed: true,
+    });
+  });
+
+  it("times a query that answers", async () => {
+    expect((await timed(Promise.resolve(1))).failed).toBe(false);
   });
 });

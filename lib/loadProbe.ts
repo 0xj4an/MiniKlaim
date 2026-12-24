@@ -35,11 +35,13 @@ export type ProbeMinute = {
   directP50Ms: number;
   directMaxMs: number;
   waitMaxMs: number;
+  /** Probes whose query failed; their time is not a real round trip. */
+  failed: number;
   loopP99Ms: number;
   loopMaxMs: number;
 };
 
-type Sample = { pool: number; direct: number };
+type Sample = { pool: number; direct: number; failed?: boolean };
 
 function pct(values: number[], p: number): number {
   if (values.length === 0) return 0;
@@ -55,39 +57,48 @@ export function summarizeMinute(
   loopNs: { p99: number; max: number },
 ): ProbeMinute {
   const ms = (v: number) => (Number.isFinite(v) ? Math.round(v / 1e6) : 0);
-  const pool = samples.map((s) => s.pool);
-  const direct = samples.map((s) => s.direct);
+  const good = samples.filter((s) => !s.failed);
+  const pool = good.map((s) => s.pool);
+  const direct = good.map((s) => s.direct);
   return {
     probes: samples.length,
     poolP50Ms: pct(pool, 0.5),
     poolMaxMs: pct(pool, 1),
     directP50Ms: pct(direct, 0.5),
     directMaxMs: pct(direct, 1),
-    waitMaxMs: Math.max(
-      0,
-      ...samples.map((s) => Math.round(s.pool - s.direct)),
-    ),
+    waitMaxMs: Math.max(0, ...good.map((s) => Math.round(s.pool - s.direct))),
+    failed: samples.length - good.length,
     loopP99Ms: ms(loopNs.p99),
     loopMaxMs: ms(loopNs.max),
   };
 }
 
-/** How long `run` took, capped at PROBE_TIMEOUT_MS. Never throws. */
+/**
+ * How long `work` took, capped at PROBE_TIMEOUT_MS, and whether it failed.
+ * Never throws. A capped query keeps running: `work` is the caller's, so it
+ * can wait for it to settle before probing again.
+ */
 export async function timed(
-  run: () => Promise<unknown>,
+  work: Promise<unknown>,
   now = () => performance.now(),
-) {
+): Promise<{ ms: number; failed: boolean }> {
   const t0 = now();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const cap = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, PROBE_TIMEOUT_MS);
+  const cap = new Promise<"capped">((resolve) => {
+    timer = setTimeout(() => resolve("capped"), PROBE_TIMEOUT_MS);
   });
   try {
-    await Promise.race([run().catch(() => {}), cap]);
+    const out = await Promise.race([
+      work.then(
+        () => "ok" as const,
+        () => "failed" as const,
+      ),
+      cap,
+    ]);
+    return { ms: now() - t0, failed: out === "failed" };
   } finally {
     clearTimeout(timer);
   }
-  return now() - t0;
 }
 
 let started = false;
@@ -118,9 +129,18 @@ export async function startLoadProbe(): Promise<void> {
     if (busy) return;
     busy = true;
     void (async () => {
-      const pool = await timed(() => pg`select 1`);
-      const direct = await timed(() => own`select 1`);
-      samples.push({ pool, direct });
+      const poolQuery = pg`select 1`.execute();
+      const pool = await timed(poolQuery);
+      const ownQuery = own`select 1`.execute();
+      const direct = await timed(ownQuery);
+      samples.push({
+        pool: pool.ms,
+        direct: direct.ms,
+        failed: pool.failed || direct.failed,
+      });
+      // A capped query is still queued: no new probe until it settles, so a
+      // starved pool does not collect one more select every 10 s.
+      await Promise.allSettled([poolQuery, ownQuery]);
     })().finally(() => {
       busy = false;
     });
