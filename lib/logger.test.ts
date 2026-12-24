@@ -62,6 +62,22 @@ describe("redactWallets", () => {
     expect(e.stack).not.toContain(W.toLowerCase());
   });
 
+  it("keeps an error's cause and own fields, redacted", () => {
+    const cause = new Error(`inner ${W}`);
+    const e = Object.assign(new Error("outer", { cause }), {
+      code: "23505",
+      shortMessage: `from ${W}`,
+    });
+    const out = redactWallets(e) as Record<string, unknown>;
+    expect(out.code).toBe("23505");
+    expect(out.shortMessage).toBe("from [wallet]");
+    expect((out.cause as { message: string }).message).toBe("inner [wallet]");
+  });
+
+  it("matches an address glued to a word character", () => {
+    expect(redactWallets(`x_${W}`)).toBe("x_[wallet]");
+  });
+
   it("keeps tx hashes, numbers and dates", () => {
     const d = new Date(0);
     expect(redactWallets({ txHash: TX, n: 5, at: d })).toEqual({

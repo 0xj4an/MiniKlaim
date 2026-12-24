@@ -36,7 +36,7 @@ export type Logger = Record<Level, LogFn>;
 const noop: LogFn = () => {};
 
 /** An EVM address: 0x and exactly 40 hex digits (a 64-digit tx hash does not match). */
-const WALLET = /\b0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g;
+const WALLET = /(?<![0-9a-fA-F])0x[0-9a-fA-F]{40}(?![0-9a-fA-F])/g;
 export const WALLET_MARK = "[wallet]";
 
 /**
@@ -49,11 +49,17 @@ export function redactWallets(value: unknown, depth = 0): unknown {
   if (typeof value === "string") return value.replace(WALLET, WALLET_MARK);
   if (value === null || typeof value !== "object" || depth > 6) return value;
   if (value instanceof Error) {
+    // Keep what we debug with: cause and the error's own fields (postgres
+    // code/detail, viem shortMessage/details), each redacted too.
     const out: Record<string, unknown> = {
       name: value.name,
       message: redactWallets(value.message, depth + 1),
     };
     if (value.stack) out.stack = redactWallets(value.stack, depth + 1);
+    for (const [k, v] of Object.entries(value))
+      out[k] = redactWallets(v, depth + 1);
+    if (value.cause !== undefined)
+      out.cause = redactWallets(value.cause, depth + 1);
     return out;
   }
   if (Array.isArray(value))
