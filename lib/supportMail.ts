@@ -61,6 +61,27 @@ export function isEmailValid(email: string): boolean {
   return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
 }
 
+/** A form field that keeps the support form from sending. */
+export type SupportMissing = "topic" | "description" | "email" | "screenshot";
+
+/**
+ * What the player still has to fix before the form can send, in the order
+ * the fields appear on screen. Empty means it can send.
+ */
+export function supportFormMissing(form: {
+  topic: SupportTopic | null;
+  text: string;
+  email: string;
+  screenshotTooBig: boolean;
+}): SupportMissing[] {
+  const missing: SupportMissing[] = [];
+  if (form.topic === null) missing.push("topic");
+  if (!isDescriptionValid(form.text)) missing.push("description");
+  if (!isEmailValid(form.email)) missing.push("email");
+  if (form.screenshotTooBig) missing.push("screenshot");
+  return missing;
+}
+
 export function isSupportTopic(value: unknown): value is SupportTopic {
   return typeof value === "string" && (SUPPORT_TOPICS as readonly string[]).includes(value);
 }

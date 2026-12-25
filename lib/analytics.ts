@@ -489,10 +489,14 @@ type EventMap = {
   };
   /**
    * The support form could not send. `status` 0: no answer at all, and then
-   * `error_name` / `error_message` say what threw (B032).
+   * `error_name` / `error_message` say what threw (B032). `status` -1 with
+   * `reason` "incomplete": the player tapped Send with fields still to fix,
+   * listed in `missing` (comma separated, form order).
    */
   support_failed: {
     status: number;
+    reason?: "incomplete";
+    missing?: string;
     screenshot: boolean;
     screenshot_kb?: number;
     online?: boolean;
