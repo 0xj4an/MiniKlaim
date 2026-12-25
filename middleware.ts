@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { MAINTENANCE } from "@/lib/maintenance";
+import { limitPath } from "@/lib/net/apiRoute";
+import { clientIp, limitKey } from "@/lib/net/clientIp";
 import { hasBadRunId } from "@/lib/runs/runId";
 
 const rateLimits = new Map<
@@ -48,21 +50,16 @@ export function middleware(request: NextRequest) {
     return NextResponse.json({ error: "maintenance" }, { status: 503 });
   }
 
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    request.headers.get("x-real-ip") ??
-    "unknown";
-
-  const key = `${ip}:${pathname}`;
-  const now = Date.now();
-  const limit = rateLimits.get(key);
-
   const isWrite =
     (pathname.includes("/claim") ||
       pathname.includes("/finish") ||
       pathname.includes("/voucher") ||
       pathname === "/api/runs") &&
     request.method !== "GET";
+
+  const key = `${limitKey(clientIp(request))}:${limitPath(pathname, isWrite)}`;
+  const now = Date.now();
+  const limit = rateLimits.get(key);
 
   const maxRequests = isWrite ? 30 : 60;
   const windowMs = 60000;
