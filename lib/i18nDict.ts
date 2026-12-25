@@ -863,6 +863,7 @@ export const dictionaries = {
       "The image is too big. Use one under 5 MB.",
     "support.form.note":
       "We add your wallet, phone model, app version, last run and recent errors for you. We usually reply within 24 hours.",
+    "support.form.incomplete": "Fix what is marked in red above, then tap Send.",
     "support.form.send": "Send",
     "support.form.sending": "Sending...",
     "support.form.sentTitle": "Message sent",
@@ -2074,6 +2075,7 @@ export const dictionaries = {
       "La imagen es muy pesada. Usa una de menos de 5 MB.",
     "support.form.note":
       "Agregamos por ti tu wallet, el modelo del teléfono, la versión de la app, tu última ruta y los errores recientes. Solemos responder en menos de 24 horas.",
+    "support.form.incomplete": "Corrige lo que está en rojo arriba y toca Enviar.",
     "support.form.send": "Enviar",
     "support.form.sending": "Enviando...",
     "support.form.sentTitle": "Mensaje enviado",

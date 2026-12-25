@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sendErrorInfo, supportMailto } from "@/lib/supportMail";
+import { sendErrorInfo, supportFormMissing, supportMailto } from "@/lib/supportMail";
 
 describe("supportMailto", () => {
   it("fills subject and a body with wallet, device and version", () => {
@@ -248,5 +248,26 @@ describe("sendErrorInfo", () => {
       ).error_message,
     ).toBe("connect to <ip> or <ip> or <ip> at 12:30:45");
     expect(sendErrorInfo(new Error("from ::ffff:10.0.0.1 down")).error_message).toBe("from <ip> down");
+  });
+});
+
+describe("supportFormMissing", () => {
+  const ok = { topic: "start" as const, text: "The map stayed white after Start", email: "a@b.co", screenshotTooBig: false };
+
+  it("is empty when the form can send", () => {
+    expect(supportFormMissing(ok)).toEqual([]);
+  });
+
+  it("lists every field to fix, in screen order", () => {
+    expect(supportFormMissing({ topic: null, text: "short", email: "nope", screenshotTooBig: true })).toEqual([
+      "topic",
+      "description",
+      "email",
+      "screenshot",
+    ]);
+  });
+
+  it("names the missing topic on its own", () => {
+    expect(supportFormMissing({ ...ok, topic: null })).toEqual(["topic"]);
   });
 });

@@ -18,12 +18,21 @@ import {
   type SupportTopic,
   sendErrorInfo,
   supportMailto,
+  supportFormMissing,
+  type SupportMissing,
 } from "@/lib/supportMail";
 import { useWallet } from "@/lib/wallet/useWallet";
 import { BADGE_IDS_WITH_ART, badgeCopy } from "@/lib/onchain/badgeArt";
 
 /** Topics where a picture of the screen usually settles it. */
 const SCREENSHOT_TOPICS: readonly SupportTopic[] = ["start", "badges", "other"];
+/** Where each field that can block a send sits, to bring it into view. */
+const FIELD_IDS: Record<SupportMissing, string> = {
+  topic: "support-topic",
+  description: "support-text",
+  email: "support-email",
+  screenshot: "support-shot",
+};
 /** Topics answered by the FAQ more often than by a person. */
 const FAQ_TOPICS: readonly SupportTopic[] = ["howto", "challenge"];
 
@@ -125,8 +134,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
 
   const screenshotTooBig =
     showShot && screenshot !== null && screenshot.size > SUPPORT_SCREENSHOT_MAX_BYTES;
-  const valid =
-    topic !== null && isDescriptionValid(text) && isEmailValid(email) && !screenshotTooBig;
+  const missing = supportFormMissing({ topic, text, email, screenshotTooBig });
 
   const topicLabel = topic ? t(`support.topic.${topic}` as TranslationKey) : undefined;
   const fallbackHref = supportMailto({
@@ -142,8 +150,25 @@ function SupportForm({ onClose }: { onClose: () => void }) {
   });
 
   async function send() {
+    if (status === "sending") return;
     setTouched(true);
-    if (!valid || !topic || status === "sending") return;
+    if (missing.length > 0 || !topic) {
+      // The button stays tappable so a tap always answers: mark the fields
+      // and bring the first one into view (#562 hid them behind a disabled
+      // button, and tickets stopped arriving with no event to show why).
+      track("support_failed", {
+        status: -1,
+        reason: "incomplete",
+        missing: missing.join(","),
+        screenshot: showShot && screenshot !== null,
+      });
+      const first = document.getElementById(FIELD_IDS[missing[0] ?? "topic"]);
+      first?.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (first instanceof HTMLTextAreaElement || first instanceof HTMLInputElement) {
+        first.focus({ preventScroll: true });
+      }
+      return;
+    }
     setStatus("sending");
     const body = new FormData();
     body.set("topic", topic);
@@ -228,7 +253,12 @@ function SupportForm({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <p className="mt-4 text-sm font-medium text-mk-sub">{t("support.form.topic")}</p>
-            <div role="radiogroup" className="mt-2 flex flex-wrap gap-2">
+            <div
+              id={FIELD_IDS.topic}
+              role="radiogroup"
+              aria-invalid={touched && topic === null}
+              className="mt-2 flex flex-wrap gap-2"
+            >
               {SUPPORT_TOPICS.map((id) => (
                 <button
                   key={id}
@@ -339,7 +369,8 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               {t("support.form.describe")}
             </label>
             <textarea
-              id="support-text"
+              id={FIELD_IDS.description}
+              aria-invalid={touched && !isDescriptionValid(text)}
               value={text}
               onChange={(e) => setText(e.target.value)}
               onBlur={() => setTouched(true)}
@@ -357,7 +388,8 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               {t("support.form.email")}
             </label>
             <input
-              id="support-email"
+              id={FIELD_IDS.email}
+              aria-invalid={touched && !isEmailValid(email)}
               type="email"
               inputMode="email"
               autoComplete="email"
@@ -377,7 +409,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               {t("support.form.screenshot")}
             </p>
             <input
-              id="support-shot"
+              id={FIELD_IDS.screenshot}
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={(e) => setScreenshot(e.target.files?.[0] ?? null)}
@@ -430,10 +462,19 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               <p className="mt-3 text-xs text-mk-danger">{t("support.form.rateLimited")}</p>
             )}
 
+            {touched && missing.length > 0 && (
+              <p role="alert" className="mt-3 text-xs text-mk-danger">
+                {t("support.form.incomplete")}
+              </p>
+            )}
+
             <button
               type="button"
               onClick={send}
-              disabled={!valid || status === "sending"}
+              // Keep focus where it is: a blur here would show the field hints
+              // mid-tap, push the button down and lose the click.
+              onMouseDown={(e) => e.preventDefault()}
+              disabled={status === "sending"}
               className="mk-btn mt-4 w-full px-6 disabled:opacity-40"
             >
               {status === "sending" ? t("support.form.sending") : t("support.form.send")}
