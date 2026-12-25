@@ -931,6 +931,11 @@ export default function RunPage() {
           return;
         }
       }
+      // This download covers any ask still waiting, so drop it.
+      if (mapFetchTrail.current !== null) {
+        window.clearTimeout(mapFetchTrail.current.timer);
+        mapFetchTrail.current = null;
+      }
       const map = mapRef.current;
       // The grid tier has no map object, so the view comes from the canvas
       // instead. Without this the fetch returned early and the phones that
