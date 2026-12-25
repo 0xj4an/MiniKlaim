@@ -1,8 +1,9 @@
 import { cellToLatLng } from "h3-js";
 import { NextResponse } from "next/server";
 import { HEX_ART_VERSION } from "@/lib/onchain/blockArt";
-import { hexRow } from "@/lib/onchain/hexArtCache";
+import { blockMeta, keptMeta, missingKind, nftRow } from "@/lib/onchain/hexArtCache";
 import { tokenIdToH3 } from "@/lib/onchain/hexes";
+import { nftRateLimited } from "@/lib/onchain/nftRateLimit";
 
 /**
  * ERC-721 metadata for a block. `MiniKlaimHexes.tokenURI(id)` returns
@@ -14,28 +15,51 @@ import { tokenIdToH3 } from "@/lib/onchain/hexes";
  * name or a place in any wallet or marketplace.
  *
  * One read by primary key, reused for a minute (B106: indexers ask in
- * bursts). A block we have never recorded is a 404, so the route cannot be
- * walked for ids that do not exist.
+ * bursts). A block we have never recorded, or one with no ERC-721 token
+ * (`tokenURI` reverts for it), is a 404, remembered for a minute (no token
+ * yet) or ten (never recorded) so a repeat ask does not reach the database
+ * (B106d). The JSON of a block with
+ * its city is kept in memory and cached like its image. Callers are limited
+ * per IP (lib/onchain/nftRateLimit).
  */
+/**
+ * A block with no token yet can be minted any minute, and an indexer that
+ * kept the 404 would show nothing for the new NFT: a minute. A block never
+ * recorded: an hour.
+ */
+function notFound(h3: string | null) {
+  const soon = h3 !== null && missingKind(h3) === "noToken";
+  return NextResponse.json(
+    { error: "unknown block" },
+    { status: 404, headers: { "Cache-Control": soon ? "public, max-age=60" : "public, max-age=3600" } },
+  );
+}
+// Same as the image: fixed once the block has its city.
+const FIXED_HEADERS = {
+  "Content-Type": "application/json",
+  "Cache-Control": "public, max-age=31536000, immutable",
+};
+
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const limited = nftRateLimited(request);
+  if (limited) return limited;
   const { id } = await params;
   const h3 = tokenIdToH3(id);
-  if (!h3) {
-    return NextResponse.json({ error: "unknown block" }, { status: 404 });
+  const kept = h3 ? keptMeta(h3) : undefined;
+  if (kept) {
+    return new Response(kept.body, { headers: FIXED_HEADERS });
   }
-  const row = await hexRow(h3);
-  if (!row) {
-    return NextResponse.json({ error: "unknown block" }, { status: 404 });
-  }
+  const row = h3 ? await nftRow(h3) : null;
+  if (!h3 || !row) return notFound(h3);
 
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.miniklaim.fun";
-  const [lat, lng] = cellToLatLng(h3);
-  const place = [row.city, row.country].filter(Boolean).join(", ");
-  return NextResponse.json(
-    {
+  const meta = blockMeta(h3, row, () => {
+    const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.miniklaim.fun";
+    const [lat, lng] = cellToLatLng(h3);
+    const place = [row.city, row.country].filter(Boolean).join(", ");
+    return JSON.stringify({
       name: `MiniKlaim block ${h3}`,
       description: place
         ? `A block in ${place}, captured by moving through it in MiniKlaim, the territory game on Celo.`
@@ -48,7 +72,11 @@ export async function GET(
         { trait_type: "Latitude", value: lat.toFixed(5) },
         { trait_type: "Longitude", value: lng.toFixed(5) },
       ],
-    },
-    { headers: { "Cache-Control": "public, max-age=3600" } },
-  );
+    });
+  });
+  return new Response(meta.body, {
+    headers: row.city
+      ? FIXED_HEADERS
+      : { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
+  });
 }
