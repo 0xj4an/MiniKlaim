@@ -20,9 +20,10 @@ const log = createLogger("onchain:hexArt");
  * HEX_ART_MAX_ROWS, oldest first out, so it cannot grow into a copy of
  * hexes. A block with no token is neither rendered nor read again for a
  * minute (B106d), and its metadata is a 404 too. Metadata JSON is kept in
- * memory like the cards. A cold fetch, store read and render included, goes
- * through small gates (database reads, renders): a burst of new ids then
- * holds a few database connections and a little CPU, not all of them.
+ * memory like the cards. A cold fetch's database reads go through a small
+ * gate, so a burst of new ids holds a few connections, not all of them.
+ * Renders queue in the caller's render (the image route renders in a worker
+ * thread with its own short queue, lib/onchain/artRenderPool, B106e).
  *
  * Held on globalThis because the server bundle can load this module once per
  * route (same reason as lib/map/worldList). Per process.
@@ -78,9 +79,6 @@ export const HEX_ART_MAX_ROWS = 20_000;
 
 /** Stored writes per process between two prunes of hex_art. */
 export const HEX_ART_PRUNE_EVERY = 200;
-
-/** Cold renders at once. The rest wait their turn instead of starving the app. */
-export const ART_RENDER_CONCURRENCY = 2;
 
 /**
  * Cold database reads at once (the block's row and its stored card). Below
@@ -176,7 +174,6 @@ type Holder = {
   meta: ReturnType<typeof createByteLru<MetaEntry>>;
   art: ReturnType<typeof createByteLru<ArtEntry>>;
   inflight: Map<string, Promise<ArtEntry | null>>;
-  gate: ReturnType<typeof createGate>;
   dbGate: ReturnType<typeof createGate>;
   /** Stored writes so far, to space out the prunes. */
   saves: number;
@@ -228,7 +225,6 @@ function holder(): Holder {
     meta: createByteLru<MetaEntry>(META_CACHE_MAX_BYTES),
     art: createByteLru<ArtEntry>(ART_CACHE_MAX_BYTES),
     inflight: new Map(),
-    gate: createGate(ART_RENDER_CONCURRENCY),
     dbGate: createGate(ART_DB_CONCURRENCY),
     saves: 0,
     stats: emptyStats(),
@@ -299,7 +295,7 @@ export function missingKind(h3: string): Missing {
  * The row of a block that exists as an ERC-721 token, or null for a block
  * with no token (remembered NO_TOKEN_TTL_MS) or never recorded (remembered
  * UNKNOWN_TTL_MS), so a repeat ask does not reach the database. The read
- * goes through the same small gate as the image's.
+ * goes through the same database gate as the image's.
  */
 export async function nftRow(
   h3: string,
@@ -472,7 +468,7 @@ export async function blockArtPng(
       return mem;
     let png = read.stored;
     if (!png) {
-      png = await h.gate.run(() => render(place));
+      png = await render(place);
       if (storable(place)) save(h, h3, place, png, deps);
       else count(h, "noCity", { lastSkipped: h3 });
     }

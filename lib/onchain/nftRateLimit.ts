@@ -19,13 +19,38 @@ import { processShared } from "@/lib/processShared";
 export const NFT_RATE_PER_S = 2;
 export const NFT_BURST = 10;
 
+/**
+ * The /image route also takes from a second, slower bucket (B106e): a cold
+ * card costs a render, and on 12-25 15:54Z an indexer at the shared limit
+ * asked for 16 cards in 15 s.
+ */
+export const NFT_IMAGE_RATE_PER_S = 0.5;
+export const NFT_IMAGE_BURST = 4;
+
 const bucket = processShared("nftRateLimit", () =>
   createTokenBucket(NFT_RATE_PER_S, NFT_BURST),
 );
 
+const imageBucket = processShared("nftImageRateLimit", () =>
+  createTokenBucket(NFT_IMAGE_RATE_PER_S, NFT_IMAGE_BURST),
+);
+
 /** A 429 when this caller is over the limit, otherwise null. */
 export function nftRateLimited(request: Request, now = Date.now()): Response | null {
-  const { ok, retryAfterMs } = bucket.take(limitKey(clientIp(request)), now);
+  return limited(bucket, request, now);
+}
+
+/** The shared limit, then the image one. */
+export function nftImageRateLimited(request: Request, now = Date.now()): Response | null {
+  return limited(bucket, request, now) ?? limited(imageBucket, request, now);
+}
+
+function limited(
+  b: ReturnType<typeof createTokenBucket>,
+  request: Request,
+  now: number,
+): Response | null {
+  const { ok, retryAfterMs } = b.take(limitKey(clientIp(request)), now);
   if (ok) return null;
   const retryAfter = String(Math.max(1, Math.ceil(retryAfterMs / 1000)));
   return NextResponse.json(
@@ -37,4 +62,5 @@ export function nftRateLimited(request: Request, now = Date.now()): Response | n
 /** Tests only. */
 export function resetNftRateLimit(): void {
   bucket.reset();
+  imageBucket.reset();
 }
