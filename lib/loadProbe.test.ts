@@ -83,19 +83,49 @@ describe("timed", () => {
 });
 
 describe("summarizeMemory", () => {
-  it("adds up the minute's GC pauses and reports memory in MB", () => {
+  const MB = 1024 * 1024;
+  it("splits the minute's GC by kind and the heap by space", () => {
     expect(
-      summarizeMemory([1.4, 20.6, 3], { heapUsed: 300 * 1024 * 1024, rss: 512.4 * 1024 * 1024 }),
-    ).toEqual({ heapUsedMb: 300, rssMb: 512, gcMs: 25, gcCount: 3, gcMaxMs: 21 });
+      summarizeMemory(
+        [
+          { ms: 1.4, kind: 1 },
+          { ms: 20.6, kind: 4 },
+          { ms: 3, kind: 1 },
+          { ms: 5, kind: 8 },
+        ],
+        { heapUsed: 300 * MB, rss: 512.4 * MB },
+        [
+          { space_name: "new_space", space_used_size: 12 * MB },
+          { space_name: "old_space", space_used_size: 250 * MB },
+          { space_name: "large_object_space", space_used_size: 30 * MB },
+          { space_name: "code_space", space_used_size: 8 * MB },
+        ],
+        1_160_000,
+      ),
+    ).toEqual({
+      heapUsedMb: 300,
+      rssMb: 512,
+      gcMs: 30,
+      gcCount: 4,
+      gcMaxMs: 21,
+      gcMinorMs: 4,
+      gcMajorMs: 21,
+      gcMajorCount: 1,
+      newSpaceMb: 12,
+      oldSpaceMb: 250,
+      largeSpaceMb: 30,
+      worldBlocks: 1_160_000,
+    });
   });
 
-  it("is zero for a minute with no GC", () => {
-    expect(summarizeMemory([], { heapUsed: 0, rss: 0 })).toEqual({
-      heapUsedMb: 0,
-      rssMb: 0,
+  it("is zero for a minute with no GC and no spaces", () => {
+    expect(summarizeMemory([], { heapUsed: 0, rss: 0 })).toMatchObject({
       gcMs: 0,
       gcCount: 0,
       gcMaxMs: 0,
+      gcMajorCount: 0,
+      oldSpaceMb: 0,
+      worldBlocks: 0,
     });
   });
 });
