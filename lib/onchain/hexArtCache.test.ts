@@ -10,6 +10,11 @@ const {
   createGate,
   hexArtStoreStats,
   hexRow,
+  nftRow,
+  blockMeta,
+  NO_TOKEN_TTL_MS,
+  UNKNOWN_TTL_MS,
+  missingKind,
   resetHexArtCache,
 } = await import("@/lib/onchain/hexArtCache");
 type Deps = import("@/lib/onchain/hexArtCache").ArtDeps;
@@ -168,15 +173,16 @@ describe("blockArtPng", () => {
     expect(render).toHaveBeenCalledTimes(2);
   });
 
-  it("a block that is not minted is kept in memory only, never stored", async () => {
+  it("a block with no token is not rendered, and a repeat ask skips the database (B106d)", async () => {
     const { deps, calls } = fakeDeps({ ...LAGOS, token: false });
     const render = vi.fn(async () => bytes(2));
-    expect((await blockArtPng("h", render, deps))?.city).toBe("Lagos");
+    expect(await blockArtPng("h", render, deps)).toBeNull();
+    expect(await blockArtPng("h", render, deps)).toBeNull();
     await Promise.resolve();
+    expect(render).not.toHaveBeenCalled();
+    expect(calls.rows).toBe(1);
     expect(calls.storeReads).toBe(0);
     expect(calls.saves).toEqual([]);
-    expect((await blockArtPng("h", render, deps))?.png).toHaveLength(2);
-    expect(render).toHaveBeenCalledTimes(1);
   });
 
   it("cuts the table back to HEX_ART_MAX_ROWS every HEX_ART_PRUNE_EVERY writes", async () => {
@@ -215,7 +221,7 @@ describe("blockArtPng", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(hexArtStoreStats()).toEqual({
       stored: 1,
-      noToken: 1,
+      noToken: 1, // skipped, not rendered (B106d)
       noCity: 1,
       writeFailed: 1,
       pruneFailed: 0,
@@ -274,5 +280,66 @@ describe("hexRow", () => {
     expect(await hexRow("nope", read)).toBeNull();
     expect(await hexRow("nope", read)).toBeNull();
     expect(read).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("nftRow", () => {
+  it("remembers a block never recorded for UNKNOWN_TTL_MS, and one with no token for a minute", async () => {
+    vi.useFakeTimers();
+    try {
+      const read = vi.fn(async (h3: string) =>
+        h3 === "minted"
+          ? { city: "Lagos", country: "NG", token: true }
+          : h3 === "recorded"
+            ? { city: "Lagos", country: "NG", token: false }
+            : null,
+      );
+      expect(await nftRow("minted", read)).toEqual({ city: "Lagos", country: "NG", token: true });
+      expect(await nftRow("recorded", read)).toBeNull();
+      expect(missingKind("recorded")).toBe("noToken");
+      expect(await nftRow("nope", read)).toBeNull();
+      expect(missingKind("nope")).toBe("unknown");
+      vi.advanceTimersByTime(30_000);
+      expect(await nftRow("recorded", read)).toBeNull();
+      expect(await nftRow("nope", read)).toBeNull();
+      expect(read).toHaveBeenCalledTimes(3);
+      // Past the minute: the block with no token is read again; the unknown one is not.
+      vi.advanceTimersByTime(NO_TOKEN_TTL_MS);
+      expect(await nftRow("recorded", read)).toBeNull();
+      expect(await nftRow("nope", read)).toBeNull();
+      expect(read).toHaveBeenCalledTimes(4);
+      vi.advanceTimersByTime(UNKNOWN_TTL_MS);
+      expect(await nftRow("nope", read)).toBeNull();
+      expect(read).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a block minted meanwhile answers within NO_TOKEN_TTL_MS, also through the minute-long row cache", async () => {
+    vi.useFakeTimers();
+    try {
+      let token = false;
+      const read = vi.fn(async () => ({ city: "Lagos", country: "NG", token }));
+      // The row is read, cached, and the block is marked absent at the same ask.
+      expect(await nftRow("h", read)).toBeNull();
+      token = true; // minted, possibly in the other container
+      vi.advanceTimersByTime(NO_TOKEN_TTL_MS);
+      expect(await nftRow("h", read)).toEqual({ city: "Lagos", country: "NG", token: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("blockMeta", () => {
+  it("builds once for a block with its city, every time before it", () => {
+    const build = vi.fn(() => "{}");
+    blockMeta("a", { city: "Lagos", country: "NG", token: true }, build);
+    blockMeta("a", { city: "Lagos", country: "NG", token: true }, build);
+    expect(build).toHaveBeenCalledTimes(1);
+    blockMeta("b", { city: null, country: null, token: true }, build);
+    blockMeta("b", { city: null, country: null, token: true }, build);
+    expect(build).toHaveBeenCalledTimes(3);
   });
 });
