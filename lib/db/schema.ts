@@ -772,3 +772,16 @@ export const hexArt = pgTable(
   },
   (t) => [primaryKey({ columns: [t.h3Id, t.version] })],
 );
+
+/**
+ * Blocks held per ranking group (a player's linked wallets, or a lone
+ * wallet), rebuilt whole by the settle loop on each pass (lib/rankSnapshot).
+ * The profile's rank reads it with one small query instead of aggregating
+ * every block in the game on the request (1.3 s idle at 1.16M blocks,
+ * 3 s under load on 12-24). Only groups that hold a block.
+ */
+export const rankSnapshot = pgTable("rank_snapshot", {
+  groupKey: text("group_key").primaryKey(),
+  hexCount: integer("hex_count").notNull(),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull(),
+});

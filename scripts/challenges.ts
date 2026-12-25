@@ -628,6 +628,14 @@ async function buildLeagueWeek(now: Date) {
   if (built) await report("league_week_built", { week, ms: Date.now() - started });
 }
 
+/** Rebuild the rank snapshot the profile reads (counts and time only). */
+async function buildRanks() {
+  const { buildRankSnapshot } = await import("../lib/rankSnapshot");
+  const started = Date.now();
+  const groups = await buildRankSnapshot(db);
+  console.log("rank snapshot built", JSON.stringify({ groups, ms: Date.now() - started }));
+}
+
 async function settle() {
   Sentry.init({ dsn: process.env.NEXT_PUBLIC_SENTRY_DSN, enabled: Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN) && execute });
   const pending = await db
@@ -665,6 +673,15 @@ async function settle() {
       console.log("fee recipient failed", e instanceof Error ? e.message : e);
       Sentry.captureException(e, { tags: { area: "challenge-settle", step: "fee-recipient" } });
     });
+    // The profile's rank reads this snapshot (lib/rankSnapshot). Not on a
+    // pass that draws or pays: those go first, and the next pass builds it.
+    // Never fatal: a snapshot past its age makes the profile rank live.
+    if (!pending.some((c) => c.status !== "open" || now >= c.closesAt)) {
+      await buildRanks().catch((e) => {
+        console.log("rank snapshot failed", e instanceof Error ? e.message : e);
+        Sentry.captureException(e, { tags: { area: "challenge-settle", step: "rank-snapshot" } });
+      });
+    }
   }
   const due = pending.filter((c) => c.status !== "open" || now >= c.closesAt);
   if (due.length === 0) return;

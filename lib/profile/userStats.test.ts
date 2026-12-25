@@ -11,9 +11,10 @@ vi.mock("@/lib/players", () => ({
 vi.mock("@/lib/stats/limit", () => ({
   STATS_PARALLEL: 4,
   inBatches: vi.fn(async () => [[], { totalRuns: builds, bestRunHexes: 0, bestRunDistance: 0, lifetimeDistance: 0 },
-    { groupOf: new Map() }, { days: [], timeZone: "UTC" }, 0, [], 0, { hexes: 0, distance: 0 }, 0, 0,
+    { days: [], timeZone: "UTC" }, 0, [], 0, { hexes: 0, distance: 0 }, 0, 0,
     { countedRecruits: 0, crewBlocks: 0, crewMember: 0 }, null]),
 }));
+vi.mock("@/lib/rankSnapshot", () => ({ rankFromSnapshot: async () => 1 }));
 vi.mock("@/lib/leaderboardRanking", () => ({ getRanking: vi.fn(), rankForCount: () => null }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 

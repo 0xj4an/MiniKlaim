@@ -6,6 +6,7 @@ import { companionCaptures, fairConquestsFrom } from "@/lib/fairConquests";
 import { freeWeeksOf } from "@/lib/freeTrack/store";
 import { leaguePodiums } from "@/lib/league/read";
 import { getRanking, rankForCount } from "@/lib/leaderboardRanking";
+import { rankFromSnapshot } from "@/lib/rankSnapshot";
 import { territoryMini } from "@/lib/map/territoryMini";
 import { bestWeekBigRunDaysOf } from "@/lib/onchain/badgeEligibility";
 import { bestCheckedRunsOf } from "@/lib/onchain/checkedRuns";
@@ -29,7 +30,6 @@ const SLOW_BUILD_MS = msFromEnv("USER_STATS_SLOW_MS", 3_000);
 const PARTS = [
   "owned",
   "runTotals",
-  "ranking",
   "runDays",
   "conquests",
   "countries",
@@ -76,7 +76,6 @@ async function buildUserStats(lower: string) {
   const [
     owned,
     runTotals,
-    ranking,
     runDays,
     conquests,
     countryRows,
@@ -93,7 +92,6 @@ async function buildUserStats(lower: string) {
         .from(hexes)
         .where(inArray(hexes.ownerAddress, linked)),
     () => runsSummaryOf(linked),
-    () => getRanking(),
     () => streakDays(linked),
     () => conquestsOf(linked),
     () =>
@@ -115,6 +113,18 @@ async function buildUserStats(lower: string) {
     () => companionCaptures(linked).catch(() => null),
   ] as const));
 
+  // Live own count against the snapshot the settle loop builds
+  // (lib/rankSnapshot): one small query. Only when it is missing or too old,
+  // the leaderboard ranking, which aggregates every block (3 s of a 3.2 s
+  // build under load on 12-24).
+  const rankStarted = Date.now();
+  const snapshotRank = await rankFromSnapshot(db, lower, owned.length).catch(() => null);
+  const fromSnapshot = snapshotRank !== null;
+  const rank =
+    snapshotRank ??
+    (await getRanking().then((ranking) => rankForCount(ranking, ranking.groupOf.get(lower), owned.length)));
+  const rankMs = Date.now() - rankStarted;
+
   const totalMs = Date.now() - startedAt;
   if (totalMs >= SLOW_BUILD_MS) {
     // Which part to fix next (B090 follow-up): per-part time, no wallet.
@@ -122,12 +132,12 @@ async function buildUserStats(lower: string) {
       totalMs,
       linkedMs,
       wallets: linked.length,
+      rankMs,
+      rankFromSnapshot: fromSnapshot,
       ...Object.fromEntries(PARTS.map((name, i) => [`${name}Ms`, partMs[i] ?? -1])),
     });
   }
 
-  // Live own count against the shared leaderboard snapshot (rankForCount).
-  const rank = rankForCount(ranking, ranking.groupOf.get(lower), owned.length);
   const { current: streak, best: bestStreak, restDays, restDaysCovering } = streaksFrom(runDays);
   const ids = owned.map((h) => h.h3Id);
 

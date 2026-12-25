@@ -23,6 +23,11 @@ import { createLogger } from "@/lib/logger";
  *   batches fight over the same blocks' row locks (applyStrengthBatch's
  *   FOR UPDATE), it shows here; read-only, counts and durations only.
  *
+ * - `heapUsedMb` / `rssMb`: memory at the end of the minute, and `gcMs` /
+ *   `gcCount` / `gcMaxMs`: garbage collection pauses in it (perf_hooks
+ *   "gc" entries). The primary logged 1.6 s of GC in one minute after the
+ *   12-24 deploy; this shows whether the in-process caches push memory up.
+ *
  * Pool wait is poolMs minus directMs. A slow minute with a high pool wait
  * and a quiet loop points at the pool. A late loop with no pool wait points
  * at the host.
@@ -92,6 +97,29 @@ export function summarizeMinute(
   };
 }
 
+export type MemoryMinute = {
+  heapUsedMb: number;
+  rssMb: number;
+  gcMs: number;
+  gcCount: number;
+  gcMaxMs: number;
+};
+
+/** The minute's memory fields from its GC pauses (ms) and process.memoryUsage(). */
+export function summarizeMemory(
+  gcPausesMs: number[],
+  mem: { heapUsed: number; rss: number },
+): MemoryMinute {
+  const mb = (v: number) => Math.round(v / (1024 * 1024));
+  return {
+    heapUsedMb: mb(mem.heapUsed),
+    rssMb: mb(mem.rss),
+    gcMs: Math.round(gcPausesMs.reduce((a, b) => a + b, 0)),
+    gcCount: gcPausesMs.length,
+    gcMaxMs: Math.round(Math.max(0, ...gcPausesMs)),
+  };
+}
+
 /**
  * How long `work` took, capped at PROBE_TIMEOUT_MS, and whether it failed.
  * Never throws. A capped query keeps running: `work` is the caller's, so it
@@ -143,7 +171,7 @@ export async function startLoadProbe(): Promise<void> {
   if (started || process.env.LOAD_PROBE === "off" || !process.env.DATABASE_URL)
     return;
   started = true;
-  const [{ monitorEventLoopDelay }, { default: postgres }, { pg }] =
+  const [{ monitorEventLoopDelay, PerformanceObserver }, { default: postgres }, { pg }] =
     await Promise.all([
       import("node:perf_hooks"),
       import("postgres"),
@@ -159,6 +187,16 @@ export async function startLoadProbe(): Promise<void> {
   delay.enable();
   let samples: Sample[] = [];
   let busy = false;
+  // GC pauses of the current minute. Capped so a GC storm cannot grow it.
+  let gcPauses: number[] = [];
+  const gc = new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) if (gcPauses.length < 10_000) gcPauses.push(entry.duration);
+  });
+  try {
+    gc.observe({ entryTypes: ["gc"] });
+  } catch {
+    // No gc entries on this runtime: the fields stay at zero.
+  }
 
   const probe = setInterval(() => {
     if (busy) return;
@@ -190,9 +228,11 @@ export async function startLoadProbe(): Promise<void> {
       p99: delay.percentile(99),
       max: delay.max,
     });
+    const memory = summarizeMemory(gcPauses, process.memoryUsage());
     samples = [];
+    gcPauses = [];
     delay.reset();
-    log.warn("load minute", line);
+    log.warn("load minute", { ...line, ...memory });
   }, REPORT_EVERY_MS);
   report.unref();
 }
