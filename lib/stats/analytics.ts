@@ -426,47 +426,18 @@ export function getAnalytics(): Promise<Analytics> {
   return analyticsCache.get("all", build);
 }
 
-/** How long a caller with no copy at all waits for the build before giving up. */
-export const FIRST_BUILD_WAIT_MS = 2_500;
-
-/**
- * The copy for a request, never a long wait. A fresh or stale copy is
- * answered at once (as getAnalytics). With no copy at all, the one shared
- * build starts, and the caller waits at most `waitMs` for it: null means
- * "still building, ask again". The build goes on in the background either
- * way, single flight, and a failure is logged, not thrown at a later caller.
- *
- * This replaces the boot warm (Engineering Lead 2026-12-25): the warm ran
- * the 22 aggregates on the app's pool 2 to 3 minutes after every start,
- * 23.8 s on 12-24, while the new container took its first traffic. Now only
- * a /stats visit builds, and nobody waits more than a few seconds for it.
- */
-export async function analyticsForRequest(waitMs = FIRST_BUILD_WAIT_MS): Promise<Analytics | null> {
-  const building = getAnalytics();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), waitMs);
-    (timer as { unref?: () => void }).unref?.();
-  });
-  try {
-    return await Promise.race([building, late]);
-  } finally {
-    clearTimeout(timer);
-    // Left running past the wait: keep its failure from going unhandled.
-    building.catch((e) => {
-      log.warn("analytics build failed", { message: e instanceof Error ? e.message : String(e) });
-    });
-  }
-}
-
 const log = createLogger("stats:analytics");
 
 /**
- * Wait before the boot warm: about 2 min after ready plus up to 1 min of
- * jitter, so the two containers of a switchover do not build at the same
- * moment, and not while the new container takes its first traffic.
+ * Wait before the boot warm: 10 min after ready plus up to 1 min of jitter.
+ * It was 2 min, which put its 22 aggregates on the app's pool right as a new
+ * container took its first traffic (23.8 s on 12-24, with GC stalls and the
+ * player calls of that minute all slow). Ten minutes is after the
+ * switchover and the first wave (Engineering Lead 2026-12-25). A /stats
+ * call before it builds the copy itself and waits for it, as it always did:
+ * the public stats endpoint answers late rather than with an error.
  */
-export const WARM_DELAY_MS = 2 * 60_000;
+export const WARM_DELAY_MS = 10 * 60_000;
 export const WARM_JITTER_MS = 60_000;
 
 /**

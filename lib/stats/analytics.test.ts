@@ -98,7 +98,7 @@ describe("limitConcurrency (B023)", () => {
 });
 
 describe("warmAnalytics (B023)", () => {
-  it("waits 2 to 3 minutes before it builds", async () => {
+  it("waits 10 to 11 minutes before it builds", async () => {
     const { warmAnalytics } = await fresh();
     const waits: number[] = [];
     let builtBeforeWait = false;
@@ -110,42 +110,8 @@ describe("warmAnalytics (B023)", () => {
     });
     expect(builtBeforeWait).toBe(false);
     expect(waits).toHaveLength(1);
-    expect(waits[0]).toBeGreaterThanOrEqual(120_000);
-    expect(waits[0]).toBeLessThan(180_000);
+    expect(waits[0]).toBeGreaterThanOrEqual(600_000);
+    expect(waits[0]).toBeLessThan(660_000);
     expect(execute.mock.calls.length).toBeGreaterThan(0);
-  });
-});
-
-describe("analyticsForRequest", () => {
-  it("answers null within the wait while the first build runs, then the copy", async () => {
-    let release: () => void = () => {};
-    const gate = new Promise<void>((r) => (release = r));
-    execute.mockImplementation(async () => {
-      await gate;
-      return [];
-    });
-    try {
-      const { analyticsForRequest } = await fresh();
-      const t0 = Date.now();
-      expect(await analyticsForRequest(50)).toBeNull();
-      expect(Date.now() - t0).toBeLessThan(1_000);
-      // A second caller during the same build does not start another one.
-      const calls = execute.mock.calls.length;
-      expect(await analyticsForRequest(20)).toBeNull();
-      expect(execute.mock.calls.length).toBe(calls);
-      release();
-      await new Promise((r) => setTimeout(r, 20));
-      const copy = await analyticsForRequest(50);
-      expect(copy).not.toBeNull();
-      expect(Number.isNaN(Date.parse(copy!.computedAt))).toBe(false);
-    } finally {
-      execute.mockImplementation(async () => []);
-    }
-  });
-
-  it("answers an existing copy at once", async () => {
-    const { analyticsForRequest, getAnalytics } = await fresh();
-    const a = await getAnalytics();
-    expect(await analyticsForRequest(1)).toBe(a);
   });
 });

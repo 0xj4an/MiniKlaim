@@ -103,7 +103,11 @@ export type MemoryMinute = {
   gcMs: number;
   gcCount: number;
   gcMaxMs: number;
-  /** Scavenges (young generation) and mark-compacts, by count and time. */
+  /**
+   * Scavenges (young generation, kind 1) and mark-compacts (kind 4) by time,
+   * and how many mark-compacts. Incremental marking and weak callbacks
+   * count in gcMs only.
+   */
   gcMinorMs: number;
   gcMajorMs: number;
   gcMajorCount: number;
@@ -115,10 +119,11 @@ export type MemoryMinute = {
   worldBlocks: number;
 };
 
-/** One GC pause: its length, and whether it was a mark-compact. */
-export type GcPause = { ms: number; major: boolean };
+/** One GC pause: its length and its perf_hooks kind (detail.kind). */
+export type GcPause = { ms: number; kind: number };
 
-/** perf_hooks gc entry kinds (detail.kind): minor is 1, major is 4. */
+/** perf_hooks gc entry kinds: NODE_PERFORMANCE_GC_MINOR and _MAJOR. */
+export const GC_KIND_MINOR = 1;
 export const GC_KIND_MAJOR = 4;
 
 /**
@@ -134,14 +139,14 @@ export function summarizeMemory(
   const mb = (v: number) => Math.round(v / (1024 * 1024));
   const sum = (list: readonly GcPause[]) => Math.round(list.reduce((a, p) => a + p.ms, 0));
   const used = (name: string) => mb(spaces.find((sp) => sp.space_name === name)?.space_used_size ?? 0);
-  const major = pauses.filter((p) => p.major);
+  const major = pauses.filter((p) => p.kind === GC_KIND_MAJOR);
   return {
     heapUsedMb: mb(mem.heapUsed),
     rssMb: mb(mem.rss),
     gcMs: sum(pauses),
     gcCount: pauses.length,
     gcMaxMs: Math.round(Math.max(0, ...pauses.map((p) => p.ms))),
-    gcMinorMs: sum(pauses.filter((p) => !p.major)),
+    gcMinorMs: sum(pauses.filter((p) => p.kind === GC_KIND_MINOR)),
     gcMajorMs: sum(major),
     gcMajorCount: major.length,
     newSpaceMb: used("new_space"),
@@ -233,7 +238,7 @@ export async function startLoadProbe(): Promise<void> {
     for (const entry of list.getEntries()) {
       if (gcPauses.length >= 10_000) break;
       const kind = (entry as unknown as { detail?: { kind?: number } | null }).detail?.kind;
-      gcPauses.push({ ms: entry.duration, major: kind === GC_KIND_MAJOR });
+      gcPauses.push({ ms: entry.duration, kind: kind ?? 0 });
     }
   });
   try {

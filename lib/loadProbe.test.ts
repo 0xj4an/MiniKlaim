@@ -88,9 +88,10 @@ describe("summarizeMemory", () => {
     expect(
       summarizeMemory(
         [
-          { ms: 1.4, major: false },
-          { ms: 20.6, major: true },
-          { ms: 3, major: false },
+          { ms: 1.4, kind: 1 },
+          { ms: 20.6, kind: 4 },
+          { ms: 3, kind: 1 },
+          { ms: 5, kind: 8 },
         ],
         { heapUsed: 300 * MB, rss: 512.4 * MB },
         [
@@ -104,8 +105,8 @@ describe("summarizeMemory", () => {
     ).toEqual({
       heapUsedMb: 300,
       rssMb: 512,
-      gcMs: 25,
-      gcCount: 3,
+      gcMs: 30,
+      gcCount: 4,
       gcMaxMs: 21,
       gcMinorMs: 4,
       gcMajorMs: 21,

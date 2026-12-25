@@ -74,10 +74,19 @@ export async function register() {
         message: e instanceof Error ? e.message : String(e),
       });
     }
-    // /stats analytics is no longer built at boot (it ran 22 aggregates on
-    // the app's pool right as a new container took traffic, 23.8 s on
-    // 12-24). The first /stats visit builds it in the background and waits
-    // a few seconds at most (lib/stats/analytics analyticsForRequest).
+    // /stats analytics takes 4 to 10 s to build: build it shortly after
+    // boot too, so the first visitor after a deploy gets a copy at once
+    // (B023). It waits 10 to 11 minutes first (after the switchover and the
+    // first traffic) and runs 2 queries at a time,
+    // so a switchover does not load the database. Not awaited.
+    try {
+      const { warmAnalytics } = await import("./lib/stats/analytics");
+      void warmAnalytics();
+    } catch (e) {
+      createLogger("stats:analytics").warn("analytics warm could not start", {
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
   }
   if (process.env.NEXT_RUNTIME === "edge") {
     await import("./sentry.edge.config");
