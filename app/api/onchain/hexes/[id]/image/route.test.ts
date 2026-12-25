@@ -54,10 +54,11 @@ const { GET } = await import("./route");
 const { GET: META } = await import("../route");
 const { resetHexArtCache, ART_RENDER_CONCURRENCY } =
   await import("@/lib/onchain/hexArtCache");
+const { resetNftRateLimit, NFT_BURST } = await import("@/lib/onchain/nftRateLimit");
 const { h3ToTokenId } = await import("@/lib/onchain/hexes");
 
-const call = (route: typeof GET, h3: string) =>
-  route(new Request("http://x"), {
+const call = (route: typeof GET, h3: string, ip = "203.0.113.7") =>
+  route(new Request("http://x", { headers: { "x-forwarded-for": ip } }), {
     params: Promise.resolve({ id: h3ToTokenId(h3).toString() }),
   });
 
@@ -67,6 +68,7 @@ const cells = Array.from({ length: 60 }, (_, i) =>
 
 beforeEach(() => {
   resetHexArtCache();
+  resetNftRateLimit();
   dbReads
     .mockReset()
     .mockResolvedValue([
@@ -93,7 +95,8 @@ describe("block image route", () => {
   });
 
   it("a burst of distinct blocks all answer 200 with at most the cap rendering at once", async () => {
-    const res = await Promise.all(cells.map((h3) => call(GET, h3)));
+    // One caller each: the per-IP limit is tested on its own below.
+    const res = await Promise.all(cells.map((h3, i) => call(GET, h3, `198.51.100.${i}`)));
     expect(res.every((r) => r.status === 200)).toBe(true);
     expect(renders).toHaveBeenCalledTimes(cells.length);
     expect(peak).toBe(ART_RENDER_CONCURRENCY);
@@ -128,6 +131,40 @@ describe("block image route", () => {
     dbReads.mockResolvedValue([]);
     expect((await call(GET, cells[2])).status).toBe(404);
   });
+
+  it("a block with no token is a cached 404, not rendered, and asked again skips the database", async () => {
+    dbReads.mockResolvedValue([{ city: "Lagos", country: "Nigeria", tokenAt: null }]);
+    const a = await call(GET, cells[5]);
+    const b = await call(META, cells[5]);
+    expect(a.status).toBe(404);
+    expect(b.status).toBe(404);
+    expect(a.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(renders).not.toHaveBeenCalled();
+    expect(dbReads).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("per-IP limit (B106d)", () => {
+  it("answers 429 with Retry-After past the burst, per caller, on both routes", async () => {
+    const res: Response[] = [];
+    for (let i = 0; i < NFT_BURST; i++) {
+      res.push(await call(i % 2 ? META : GET, cells[10 + i]));
+    }
+    expect(res.every((r) => r.status === 200)).toBe(true);
+    const over = await call(META, cells[30]);
+    expect(over.status).toBe(429);
+    expect(Number(over.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+    expect(over.headers.get("cache-control")).toBe("no-store");
+    // Another caller is not affected.
+    expect((await call(META, cells[30], "203.0.113.8")).status).toBe(200);
+  });
+
+  it("counts the address Caddy wrote, not one the caller put first", async () => {
+    for (let i = 0; i < NFT_BURST; i++) {
+      await call(META, cells[i], `10.0.0.${i}, 203.0.113.9`);
+    }
+    expect((await call(META, cells[40], "10.9.9.9, 203.0.113.9")).status).toBe(429);
+  });
 });
 
 describe("block metadata route", () => {
@@ -135,7 +172,22 @@ describe("block metadata route", () => {
     const meta = await call(META, cells[3]);
     const body = await meta.json();
     expect(body.image).toMatch(/\/image\?v=2$/);
+    expect(meta.headers.get("content-type")).toBe("application/json");
+    expect(meta.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     await call(GET, cells[3]);
     expect(dbReads).toHaveBeenCalledTimes(1);
+  });
+
+  it("serves the same JSON from memory after the row cache expires", async () => {
+    vi.useFakeTimers();
+    try {
+      const first = await (await call(META, cells[6])).text();
+      vi.advanceTimersByTime(2 * 60_000);
+      const again = await (await call(META, cells[6])).text();
+      expect(again).toBe(first);
+      expect(dbReads).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

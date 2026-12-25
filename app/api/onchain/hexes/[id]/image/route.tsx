@@ -8,11 +8,13 @@ import {
 } from "@/lib/onchain/blockArt";
 import { blockArtPng } from "@/lib/onchain/hexArtCache";
 import { tokenIdToH3 } from "@/lib/onchain/hexes";
+import { nftRateLimited } from "@/lib/onchain/nftRateLimit";
 
 /**
  * The block NFT image (B074 step 6). The metadata route points here with
  * `?v=<HEX_ART_VERSION>`. Same lookup as the metadata: a block we have never
- * recorded is a 404.
+ * recorded, or one with no ERC-721 token, is a 404 and is not rendered
+ * (B106d). Callers are limited per IP (lib/onchain/nftRateLimit).
  *
  * Immutable only once the block has its city: city resolution can still be
  * pending at capture, and an immutable "MiniKlaim block" card would then stay
@@ -24,14 +26,21 @@ import { tokenIdToH3 } from "@/lib/onchain/hexes";
  * burst waits its turn instead of starving every other request
  * (lib/onchain/hexArtCache).
  */
+const NOT_FOUND_HEADERS = { "Cache-Control": "public, max-age=3600" };
+
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const limited = nftRateLimited(request);
+  if (limited) return limited;
   const { id } = await params;
   const h3 = tokenIdToH3(id);
   if (!h3) {
-    return NextResponse.json({ error: "unknown block" }, { status: 404 });
+    return NextResponse.json(
+      { error: "unknown block" },
+      { status: 404, headers: NOT_FOUND_HEADERS },
+    );
   }
   const art = await blockArtPng(h3, async (place) => {
     const [lat, lng] = cellToLatLng(h3);
@@ -42,7 +51,10 @@ export async function GET(
     return new Uint8Array(await res.arrayBuffer());
   });
   if (!art) {
-    return NextResponse.json({ error: "unknown block" }, { status: 404 });
+    return NextResponse.json(
+      { error: "unknown block" },
+      { status: 404, headers: NOT_FOUND_HEADERS },
+    );
   }
 
   return new Response(art.png as BodyInit, {

@@ -15,9 +15,12 @@ const log = createLogger("onchain:hexArt");
  *
  * Cold images (B106b) of blocks that exist as an NFT (the indexer case) are
  * also kept in the hex_art table once the block has its city, so a deploy or
- * a restart reads them back instead of rendering every one again. Any other
- * block stays in memory only, and the table is capped at HEX_ART_MAX_ROWS,
- * oldest first out, so it cannot grow into a copy of hexes. A cold fetch, store read and render included, goes
+ * a restart reads them back instead of rendering every one again. A block
+ * without its city stays in memory only, and the table is capped at
+ * HEX_ART_MAX_ROWS, oldest first out, so it cannot grow into a copy of
+ * hexes. A block with no token is neither rendered nor read again for a
+ * while (B106d), and its metadata is a 404 too. Metadata JSON is kept in
+ * memory like the cards. A cold fetch, store read and render included, goes
  * through small gates (database reads, renders): a burst of new ids then
  * holds a few database connections and a little CPU, not all of them.
  *
@@ -37,6 +40,22 @@ export type HexRow = {
  * can be pending at capture), so short; a minute is enough to absorb a burst.
  */
 export const HEX_ROW_TTL_MS = 60_000;
+
+/**
+ * How long a block with no ERC-721 token (or never recorded) is remembered
+ * as such (B106d). Both routes then answer 404 without the database. On
+ * 12-24/25, 1,146 of the 2,525 blocks indexers asked about had no token:
+ * `tokenURI` reverts for them, so the ids come from somewhere else (the
+ * HexesRecorded events), and each one was a database read and a render.
+ * Ten minutes: a block minted since is seen by the next ask after that.
+ */
+export const NO_TOKEN_TTL_MS = 10 * 60_000;
+
+/** Blocks remembered as having no token, at most. */
+export const NO_TOKEN_MAX = 100_000;
+
+/** Bytes of metadata JSON kept, least recently used dropped first. */
+export const META_CACHE_MAX_BYTES = 8 * 1024 * 1024;
 
 /** Bytes of rendered PNGs kept, least recently used dropped first. */
 export const ART_CACHE_MAX_BYTES = 32 * 1024 * 1024;
@@ -139,8 +158,14 @@ export type ArtEntry = {
   byteLength: number;
 };
 
+/** Metadata JSON of one block, as sent. */
+export type MetaEntry = { body: string; byteLength: number };
+
 type Holder = {
   rows: SharedCache<HexRow | null>;
+  /** Block -> when it stops counting as "no token" (ms epoch). */
+  absent: Map<string, number>;
+  meta: ReturnType<typeof createByteLru<MetaEntry>>;
   art: ReturnType<typeof createByteLru<ArtEntry>>;
   inflight: Map<string, Promise<ArtEntry | null>>;
   gate: ReturnType<typeof createGate>;
@@ -191,6 +216,8 @@ const g = globalThis as unknown as Record<symbol, Holder | undefined>;
 function holder(): Holder {
   return (g[KEY] ??= {
     rows: createSharedCache<HexRow | null>(HEX_ROW_TTL_MS),
+    absent: new Map(),
+    meta: createByteLru<MetaEntry>(META_CACHE_MAX_BYTES),
     art: createByteLru<ArtEntry>(ART_CACHE_MAX_BYTES),
     inflight: new Map(),
     gate: createGate(ART_RENDER_CONCURRENCY),
@@ -224,6 +251,71 @@ export function hexRow(
   read: (h3: string) => Promise<HexRow | null> = readRow,
 ) {
   return holder().rows.get(h3, () => read(h3));
+}
+
+function isAbsent(h: Holder, h3: string, now = Date.now()): boolean {
+  const until = h.absent.get(h3);
+  if (until === undefined) return false;
+  if (until > now) return true;
+  h.absent.delete(h3);
+  return false;
+}
+
+function markAbsent(h: Holder, h3: string, now = Date.now()): void {
+  h.absent.set(h3, now + NO_TOKEN_TTL_MS);
+  if (h.absent.size <= NO_TOKEN_MAX) return;
+  for (const [k, until] of h.absent) if (until <= now) h.absent.delete(k);
+  // Still full of live entries: drop the oldest (Map keeps insertion order).
+  for (const k of h.absent.keys()) {
+    if (h.absent.size <= NO_TOKEN_MAX) break;
+    h.absent.delete(k);
+  }
+}
+
+/**
+ * The row of a block that exists as an ERC-721 token, or null for a block
+ * with no token or never recorded. Either null is remembered for
+ * NO_TOKEN_TTL_MS, so a repeat ask never reaches the database. The read goes
+ * through the same small gate as the image's.
+ */
+export async function nftRow(
+  h3: string,
+  read: (h3: string) => Promise<HexRow | null> = readRow,
+): Promise<HexRow | null> {
+  const h = holder();
+  if (isAbsent(h, h3)) return null;
+  const row = await h.dbGate.run(() => hexRow(h3, read));
+  if (!row || !row.token) {
+    markAbsent(h, h3);
+    return null;
+  }
+  return row;
+}
+
+const metaKey = (h3: string) => `${h3}|${HEX_ART_VERSION}`;
+
+/**
+ * The kept metadata JSON of a block that has its city, if any: answered
+ * without the database at all.
+ */
+export function keptMeta(h3: string): MetaEntry | undefined {
+  return holder().meta.get(metaKey(h3));
+}
+
+/**
+ * The metadata JSON of a block, built once and kept in memory once the block
+ * has its city (it never changes after that, as for the image). Before the
+ * city it is built each time from the minute-long row cache.
+ */
+export function blockMeta(h3: string, row: HexRow, build: () => string): MetaEntry {
+  const h = holder();
+  const key = metaKey(h3);
+  const kept = h.meta.get(key);
+  if (kept) return kept;
+  const body = build();
+  const entry = { body, byteLength: Buffer.byteLength(body) };
+  if (row.city !== null) h.meta.set(key, entry);
+  return entry;
 }
 
 /** The stored card for this block, version and place, if any. */
@@ -315,12 +407,12 @@ const defaultDeps: ArtDeps = {
 };
 
 /**
- * The card for a block, or null for a block never recorded. In order: memory
+ * The card for a block, or null for a block never recorded or with no
+ * ERC-721 token (B106d: not rendered at all, remembered NO_TOKEN_TTL_MS). In order: memory
  * (no database at all once the block has its city, the card never changes
  * after that), then the hex_art table, then a render that is stored for the
- * next process. Only a minted block with its city is stored: before the
- * city the card is the provisional one and is rendered again once it is
- * known, and a block without a token is not what indexers fetch.
+ * next process. Only a block with its city is stored: before the city the
+ * card is the provisional one and is rendered again once it is known.
  */
 export async function blockArtPng(
   h3: string,
@@ -328,6 +420,7 @@ export async function blockArtPng(
   deps: ArtDeps = defaultDeps,
 ): Promise<ArtEntry | null> {
   const h = holder();
+  if (isAbsent(h, h3)) return null;
   const key = `${h3}|${deps.version}`;
   const mem = h.art.get(key);
   if (mem?.city) return mem;
@@ -346,14 +439,19 @@ export async function blockArtPng(
       return { place, stored };
     });
     const { place } = read;
-    if (!place) return null;
+    if (!place || !place.token) {
+      // No token: nothing for an indexer to show, so no render (B106d).
+      if (place) count(h, "noToken", { lastSkipped: h3 });
+      markAbsent(h, h3);
+      return null;
+    }
     if (mem && mem.city === place.city && mem.country === place.country)
       return mem;
     let png = read.stored;
     if (!png) {
       png = await h.gate.run(() => render(place));
       if (storable(place)) save(h, h3, place, png, deps);
-      else count(h, place.token ? "noCity" : "noToken", { lastSkipped: h3 });
+      else count(h, "noCity", { lastSkipped: h3 });
     }
     const entry: ArtEntry = {
       png,
