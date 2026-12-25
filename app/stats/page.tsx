@@ -73,7 +73,15 @@ export default function StatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch("/api/stats/analytics");
+        let res = await fetch("/api/stats/analytics");
+        // 503 while the first copy is still building: ask again after its
+        // Retry-After, a few times, with the spinner still up.
+        for (let tries = 0; res.status === 503 && tries < 6 && !cancelled; tries += 1) {
+          const wait = Math.min(15, Number(res.headers.get("retry-after")) || 10);
+          await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+          if (cancelled) return;
+          res = await fetch("/api/stats/analytics");
+        }
         if (!res.ok) throw new Error(`status ${res.status}`);
         const json = (await res.json()) as Analytics;
         if (!cancelled) setData(json);

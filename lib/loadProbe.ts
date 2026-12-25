@@ -103,21 +103,60 @@ export type MemoryMinute = {
   gcMs: number;
   gcCount: number;
   gcMaxMs: number;
+  /** Scavenges (young generation) and mark-compacts, by count and time. */
+  gcMinorMs: number;
+  gcMajorMs: number;
+  gcMajorCount: number;
+  /** Used MB per V8 heap space: young, old, and large objects. */
+  newSpaceMb: number;
+  oldSpaceMb: number;
+  largeSpaceMb: number;
+  /** Blocks held by the world map's in-memory state (lib/map/worldState). */
+  worldBlocks: number;
 };
 
-/** The minute's memory fields from its GC pauses (ms) and process.memoryUsage(). */
+/** One GC pause: its length, and whether it was a mark-compact. */
+export type GcPause = { ms: number; major: boolean };
+
+/** perf_hooks gc entry kinds (detail.kind): minor is 1, major is 4. */
+export const GC_KIND_MAJOR = 4;
+
+/**
+ * The minute's memory fields from its GC pauses, process.memoryUsage(),
+ * v8.getHeapSpaceStatistics() and the world state's block count.
+ */
 export function summarizeMemory(
-  gcPausesMs: number[],
+  pauses: readonly GcPause[],
   mem: { heapUsed: number; rss: number },
+  spaces: ReadonlyArray<{ space_name: string; space_used_size: number }> = [],
+  worldBlocks = 0,
 ): MemoryMinute {
   const mb = (v: number) => Math.round(v / (1024 * 1024));
+  const sum = (list: readonly GcPause[]) => Math.round(list.reduce((a, p) => a + p.ms, 0));
+  const used = (name: string) => mb(spaces.find((sp) => sp.space_name === name)?.space_used_size ?? 0);
+  const major = pauses.filter((p) => p.major);
   return {
     heapUsedMb: mb(mem.heapUsed),
     rssMb: mb(mem.rss),
-    gcMs: Math.round(gcPausesMs.reduce((a, b) => a + b, 0)),
-    gcCount: gcPausesMs.length,
-    gcMaxMs: Math.round(Math.max(0, ...gcPausesMs)),
+    gcMs: sum(pauses),
+    gcCount: pauses.length,
+    gcMaxMs: Math.round(Math.max(0, ...pauses.map((p) => p.ms))),
+    gcMinorMs: sum(pauses.filter((p) => !p.major)),
+    gcMajorMs: sum(major),
+    gcMajorCount: major.length,
+    newSpaceMb: used("new_space"),
+    oldSpaceMb: used("old_space"),
+    largeSpaceMb: used("large_object_space"),
+    worldBlocks,
   };
+}
+
+/** The world map state's block count, read from where lib/map/worldList keeps it. */
+function worldBlocksNow(): number {
+  const shared = (globalThis as unknown as Record<symbol, { live?: { state?: { size?: number } } | null } | undefined>)[
+    Symbol.for("miniklaim.worldList")
+  ];
+  return shared?.live?.state?.size ?? 0;
 }
 
 /**
@@ -171,9 +210,10 @@ export async function startLoadProbe(): Promise<void> {
   if (started || process.env.LOAD_PROBE === "off" || !process.env.DATABASE_URL)
     return;
   started = true;
-  const [{ monitorEventLoopDelay, PerformanceObserver }, { default: postgres }, { pg }] =
+  const [{ monitorEventLoopDelay, PerformanceObserver }, { getHeapSpaceStatistics }, { default: postgres }, { pg }] =
     await Promise.all([
       import("node:perf_hooks"),
+      import("node:v8"),
       import("postgres"),
       import("@/lib/db"),
     ]);
@@ -188,9 +228,13 @@ export async function startLoadProbe(): Promise<void> {
   let samples: Sample[] = [];
   let busy = false;
   // GC pauses of the current minute. Capped so a GC storm cannot grow it.
-  let gcPauses: number[] = [];
+  let gcPauses: GcPause[] = [];
   const gc = new PerformanceObserver((list) => {
-    for (const entry of list.getEntries()) if (gcPauses.length < 10_000) gcPauses.push(entry.duration);
+    for (const entry of list.getEntries()) {
+      if (gcPauses.length >= 10_000) break;
+      const kind = (entry as unknown as { detail?: { kind?: number } | null }).detail?.kind;
+      gcPauses.push({ ms: entry.duration, major: kind === GC_KIND_MAJOR });
+    }
   });
   try {
     gc.observe({ entryTypes: ["gc"] });
@@ -228,7 +272,12 @@ export async function startLoadProbe(): Promise<void> {
       p99: delay.percentile(99),
       max: delay.max,
     });
-    const memory = summarizeMemory(gcPauses, process.memoryUsage());
+    const memory = summarizeMemory(
+      gcPauses,
+      process.memoryUsage(),
+      getHeapSpaceStatistics(),
+      worldBlocksNow(),
+    );
     samples = [];
     gcPauses = [];
     delay.reset();
