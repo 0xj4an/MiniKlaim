@@ -1,7 +1,7 @@
 import { cellToLatLng } from "h3-js";
 import { NextResponse } from "next/server";
 import { HEX_ART_VERSION } from "@/lib/onchain/blockArt";
-import { blockMeta, keptMeta, nftRow } from "@/lib/onchain/hexArtCache";
+import { blockMeta, keptMeta, missingKind, nftRow } from "@/lib/onchain/hexArtCache";
 import { tokenIdToH3 } from "@/lib/onchain/hexes";
 import { nftRateLimited } from "@/lib/onchain/nftRateLimit";
 
@@ -16,12 +16,24 @@ import { nftRateLimited } from "@/lib/onchain/nftRateLimit";
  *
  * One read by primary key, reused for a minute (B106: indexers ask in
  * bursts). A block we have never recorded, or one with no ERC-721 token
- * (`tokenURI` reverts for it), is a 404, remembered for ten minutes so a
- * repeat ask does not reach the database (B106d). The JSON of a block with
+ * (`tokenURI` reverts for it), is a 404, remembered for a minute (no token
+ * yet) or ten (never recorded) so a repeat ask does not reach the database
+ * (B106d). The JSON of a block with
  * its city is kept in memory and cached like its image. Callers are limited
  * per IP (lib/onchain/nftRateLimit).
  */
-const NOT_FOUND_HEADERS = { "Cache-Control": "public, max-age=3600" };
+/**
+ * A block with no token yet can be minted any minute, and an indexer that
+ * kept the 404 would show nothing for the new NFT: a minute. A block never
+ * recorded: an hour.
+ */
+function notFound(h3: string | null) {
+  const soon = h3 !== null && missingKind(h3) === "noToken";
+  return NextResponse.json(
+    { error: "unknown block" },
+    { status: 404, headers: { "Cache-Control": soon ? "public, max-age=60" : "public, max-age=3600" } },
+  );
+}
 // Same as the image: fixed once the block has its city.
 const FIXED_HEADERS = {
   "Content-Type": "application/json",
@@ -41,12 +53,7 @@ export async function GET(
     return new Response(kept.body, { headers: FIXED_HEADERS });
   }
   const row = h3 ? await nftRow(h3) : null;
-  if (!h3 || !row) {
-    return NextResponse.json(
-      { error: "unknown block" },
-      { status: 404, headers: NOT_FOUND_HEADERS },
-    );
-  }
+  if (!h3 || !row) return notFound(h3);
 
   const meta = blockMeta(h3, row, () => {
     const base = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.miniklaim.fun";

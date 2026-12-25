@@ -6,7 +6,7 @@ import {
   blockArtCard,
   blockArtFonts,
 } from "@/lib/onchain/blockArt";
-import { blockArtPng } from "@/lib/onchain/hexArtCache";
+import { blockArtPng, missingKind } from "@/lib/onchain/hexArtCache";
 import { tokenIdToH3 } from "@/lib/onchain/hexes";
 import { nftRateLimited } from "@/lib/onchain/nftRateLimit";
 
@@ -26,7 +26,18 @@ import { nftRateLimited } from "@/lib/onchain/nftRateLimit";
  * burst waits its turn instead of starving every other request
  * (lib/onchain/hexArtCache).
  */
-const NOT_FOUND_HEADERS = { "Cache-Control": "public, max-age=3600" };
+/**
+ * A block with no token yet can be minted any minute, and an indexer that
+ * kept the 404 would show nothing for the new NFT: a minute. A block never
+ * recorded: an hour.
+ */
+function notFound(h3: string | null) {
+  const soon = h3 !== null && missingKind(h3) === "noToken";
+  return NextResponse.json(
+    { error: "unknown block" },
+    { status: 404, headers: { "Cache-Control": soon ? "public, max-age=60" : "public, max-age=3600" } },
+  );
+}
 
 export async function GET(
   request: Request,
@@ -36,12 +47,7 @@ export async function GET(
   if (limited) return limited;
   const { id } = await params;
   const h3 = tokenIdToH3(id);
-  if (!h3) {
-    return NextResponse.json(
-      { error: "unknown block" },
-      { status: 404, headers: NOT_FOUND_HEADERS },
-    );
-  }
+  if (!h3) return notFound(null);
   const art = await blockArtPng(h3, async (place) => {
     const [lat, lng] = cellToLatLng(h3);
     const res = new ImageResponse(
@@ -50,12 +56,7 @@ export async function GET(
     );
     return new Uint8Array(await res.arrayBuffer());
   });
-  if (!art) {
-    return NextResponse.json(
-      { error: "unknown block" },
-      { status: 404, headers: NOT_FOUND_HEADERS },
-    );
-  }
+  if (!art) return notFound(h3);
 
   return new Response(art.png as BodyInit, {
     headers: {

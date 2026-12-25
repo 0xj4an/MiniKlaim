@@ -13,6 +13,8 @@ const {
   nftRow,
   blockMeta,
   NO_TOKEN_TTL_MS,
+  UNKNOWN_TTL_MS,
+  missingKind,
   resetHexArtCache,
 } = await import("@/lib/onchain/hexArtCache");
 type Deps = import("@/lib/onchain/hexArtCache").ArtDeps;
@@ -282,7 +284,7 @@ describe("hexRow", () => {
 });
 
 describe("nftRow", () => {
-  it("remembers a block with no token or never recorded, and forgets it after NO_TOKEN_TTL_MS", async () => {
+  it("remembers a block never recorded for UNKNOWN_TTL_MS, and one with no token for a minute", async () => {
     vi.useFakeTimers();
     try {
       const read = vi.fn(async (h3: string) =>
@@ -294,15 +296,36 @@ describe("nftRow", () => {
       );
       expect(await nftRow("minted", read)).toEqual({ city: "Lagos", country: "NG", token: true });
       expect(await nftRow("recorded", read)).toBeNull();
+      expect(missingKind("recorded")).toBe("noToken");
       expect(await nftRow("nope", read)).toBeNull();
-      // Past the row cache's minute, inside the ten minutes: no new read.
-      vi.advanceTimersByTime(5 * 60_000);
+      expect(missingKind("nope")).toBe("unknown");
+      vi.advanceTimersByTime(30_000);
       expect(await nftRow("recorded", read)).toBeNull();
       expect(await nftRow("nope", read)).toBeNull();
       expect(read).toHaveBeenCalledTimes(3);
+      // Past the minute: the block with no token is read again; the unknown one is not.
       vi.advanceTimersByTime(NO_TOKEN_TTL_MS);
       expect(await nftRow("recorded", read)).toBeNull();
+      expect(await nftRow("nope", read)).toBeNull();
       expect(read).toHaveBeenCalledTimes(4);
+      vi.advanceTimersByTime(UNKNOWN_TTL_MS);
+      expect(await nftRow("nope", read)).toBeNull();
+      expect(read).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a block minted meanwhile answers within NO_TOKEN_TTL_MS, also through the minute-long row cache", async () => {
+    vi.useFakeTimers();
+    try {
+      let token = false;
+      const read = vi.fn(async () => ({ city: "Lagos", country: "NG", token }));
+      // The row is read, cached, and the block is marked absent at the same ask.
+      expect(await nftRow("h", read)).toBeNull();
+      token = true; // minted, possibly in the other container
+      vi.advanceTimersByTime(NO_TOKEN_TTL_MS);
+      expect(await nftRow("h", read)).toEqual({ city: "Lagos", country: "NG", token: true });
     } finally {
       vi.useRealTimers();
     }

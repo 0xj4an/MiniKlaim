@@ -127,20 +127,39 @@ describe("block image route", () => {
     expect(renders).toHaveBeenCalledTimes(1);
   });
 
-  it("is a 404 for a block never recorded", async () => {
+  it("is a 404 for a block never recorded, kept an hour", async () => {
     dbReads.mockResolvedValue([]);
-    expect((await call(GET, cells[2])).status).toBe(404);
+    const res = await call(GET, cells[2]);
+    expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
   });
 
-  it("a block with no token is a cached 404, not rendered, and asked again skips the database", async () => {
+  it("a block with no token is a 404 kept a minute, not rendered, and asked again skips the database", async () => {
     dbReads.mockResolvedValue([{ city: "Lagos", country: "Nigeria", tokenAt: null }]);
     const a = await call(GET, cells[5]);
     const b = await call(META, cells[5]);
     expect(a.status).toBe(404);
     expect(b.status).toBe(404);
-    expect(a.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(a.headers.get("cache-control")).toBe("public, max-age=60");
+    expect(b.headers.get("cache-control")).toBe("public, max-age=60");
     expect(renders).not.toHaveBeenCalled();
     expect(dbReads).toHaveBeenCalledTimes(1);
+  });
+
+  it("a block minted after a 404 answers 200 on both routes within about a minute (Reviewer on 794)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); // the render mock waits on a real timer
+    try {
+      dbReads.mockResolvedValue([{ city: "Lagos", country: "Nigeria", tokenAt: null }]);
+      expect((await call(META, cells[7])).status).toBe(404);
+      dbReads.mockResolvedValue([{ city: "Lagos", country: "Nigeria", tokenAt: new Date() }]);
+      vi.advanceTimersByTime(30_000);
+      expect((await call(META, cells[7])).status).toBe(404);
+      vi.advanceTimersByTime(31_000);
+      expect((await call(META, cells[7])).status).toBe(200);
+      expect((await call(GET, cells[7])).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
