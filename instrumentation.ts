@@ -76,7 +76,8 @@ export async function register() {
     }
     // /stats analytics takes 4 to 10 s to build: build it shortly after
     // boot too, so the first visitor after a deploy gets a copy at once
-    // (B023). It waits 2 to 3 minutes first and runs 2 queries at a time,
+    // (B023). It waits 10 to 11 minutes first (after the switchover and the
+    // first traffic) and runs 2 queries at a time,
     // so a switchover does not load the database. Not awaited.
     try {
       const { warmAnalytics } = await import("./lib/stats/analytics");

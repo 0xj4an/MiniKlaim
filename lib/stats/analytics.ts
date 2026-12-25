@@ -429,11 +429,15 @@ export function getAnalytics(): Promise<Analytics> {
 const log = createLogger("stats:analytics");
 
 /**
- * Wait before the boot warm: about 2 min after ready plus up to 1 min of
- * jitter, so the two containers of a switchover do not build at the same
- * moment, and not while the new container takes its first traffic.
+ * Wait before the boot warm: 10 min after ready plus up to 1 min of jitter.
+ * It was 2 min, which put its 22 aggregates on the app's pool right as a new
+ * container took its first traffic (23.8 s on 12-24, with GC stalls and the
+ * player calls of that minute all slow). Ten minutes is after the
+ * switchover and the first wave (Engineering Lead 2026-12-25). A /stats
+ * call before it builds the copy itself and waits for it, as it always did:
+ * the public stats endpoint answers late rather than with an error.
  */
-export const WARM_DELAY_MS = 2 * 60_000;
+export const WARM_DELAY_MS = 10 * 60_000;
 export const WARM_JITTER_MS = 60_000;
 
 /**
