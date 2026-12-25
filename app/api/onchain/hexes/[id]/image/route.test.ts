@@ -32,17 +32,20 @@ vi.mock("@/lib/db", async () => {
 let rendering = 0;
 let peak = 0;
 const renders = vi.fn();
-vi.mock("next/og", () => ({
-  ImageResponse: class {
-    async arrayBuffer() {
+let busy = false;
+vi.mock("@/lib/onchain/blockArtRender", async () => {
+  const { RenderBusyError } = await import("@/lib/onchain/artRenderPool");
+  return {
+    renderBlockArt: async () => {
+      if (busy) throw new RenderBusyError();
       renders();
       peak = Math.max(peak, ++rendering);
       await new Promise((r) => setTimeout(r, 2));
       rendering--;
-      return new Uint8Array([137, 80, 78, 71]).buffer;
-    }
-  },
-}));
+      return new Uint8Array([137, 80, 78, 71]);
+    },
+  };
+});
 vi.mock("@/lib/onchain/blockArt", () => ({
   BLOCK_ART_SIZE: { width: 512, height: 512 },
   HEX_ART_VERSION: 2,
@@ -52,9 +55,10 @@ vi.mock("@/lib/onchain/blockArt", () => ({
 
 const { GET } = await import("./route");
 const { GET: META } = await import("../route");
-const { resetHexArtCache, ART_RENDER_CONCURRENCY } =
-  await import("@/lib/onchain/hexArtCache");
-const { resetNftRateLimit, NFT_BURST } = await import("@/lib/onchain/nftRateLimit");
+const { resetHexArtCache } = await import("@/lib/onchain/hexArtCache");
+const { resetNftRateLimit, NFT_BURST, NFT_IMAGE_BURST } = await import(
+  "@/lib/onchain/nftRateLimit"
+);
 const { h3ToTokenId } = await import("@/lib/onchain/hexes");
 
 const call = (route: typeof GET, h3: string, ip = "203.0.113.7") =>
@@ -79,6 +83,7 @@ beforeEach(() => {
   stored.clear();
   rendering = 0;
   peak = 0;
+  busy = false;
 });
 
 describe("block image route", () => {
@@ -94,12 +99,23 @@ describe("block image route", () => {
     expect(dbReads).toHaveBeenCalledTimes(1);
   });
 
-  it("a burst of distinct blocks all answer 200 with at most the cap rendering at once", async () => {
-    // One caller each: the per-IP limit is tested on its own below.
+  it("a burst of distinct blocks all answer 200, each rendered once", async () => {
+    // One caller each: the per-IP limits are tested on their own below.
     const res = await Promise.all(cells.map((h3, i) => call(GET, h3, `198.51.100.${i}`)));
     expect(res.every((r) => r.status === 200)).toBe(true);
     expect(renders).toHaveBeenCalledTimes(cells.length);
-    expect(peak).toBe(ART_RENDER_CONCURRENCY);
+  });
+
+  it("a full render queue answers 503 with Retry-After, and a later ask renders (B106e)", async () => {
+    busy = true;
+    const res = await call(GET, cells[2]);
+    expect(res.status).toBe(503);
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    busy = false;
+    const again = await call(GET, cells[2]);
+    expect(again.status).toBe(200);
+    expect(renders).toHaveBeenCalledTimes(1);
   });
 
   it("renders again once the city is known, with the short cache before", async () => {
@@ -166,8 +182,9 @@ describe("block image route", () => {
 describe("per-IP limit (B106d)", () => {
   it("answers 429 with Retry-After past the burst, per caller, on both routes", async () => {
     const res: Response[] = [];
+    // At most NFT_IMAGE_BURST images, so only the shared limit is hit.
     for (let i = 0; i < NFT_BURST; i++) {
-      res.push(await call(i % 2 ? META : GET, cells[10 + i]));
+      res.push(await call(i % 3 ? META : GET, cells[10 + i]));
     }
     expect(res.every((r) => r.status === 200)).toBe(true);
     const over = await call(META, cells[30]);
@@ -183,6 +200,19 @@ describe("per-IP limit (B106d)", () => {
       await call(META, cells[i], `10.0.0.${i}, 203.0.113.9`);
     }
     expect((await call(META, cells[40], "10.9.9.9, 203.0.113.9")).status).toBe(429);
+  });
+});
+
+describe("image limit per IP (B106e)", () => {
+  it("answers 429 on the image past its own burst while metadata still answers", async () => {
+    for (let i = 0; i < NFT_IMAGE_BURST; i++) {
+      expect((await call(GET, cells[20 + i])).status).toBe(200);
+    }
+    const over = await call(GET, cells[30]);
+    expect(over.status).toBe(429);
+    expect(Number(over.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+    expect((await call(META, cells[30])).status).toBe(200);
+    expect((await call(GET, cells[30], "203.0.113.8")).status).toBe(200);
   });
 });
 
