@@ -316,6 +316,13 @@
       "when": 1798116388513,
       "tag": "0044_hex_art",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798156512949,
+      "tag": "0045_rank_snapshot",
+      "breakpoints": true
     }
   ]
 }
