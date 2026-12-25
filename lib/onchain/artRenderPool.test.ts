@@ -152,6 +152,40 @@ describe("block art render pool (B106e)", () => {
     await p.close();
   });
 
+  it("a worker that never says ready fails the card at the timeout, and the next card gets a new worker (Reviewer on 805)", async () => {
+    const spawned: Fake[] = [];
+    const spawn = () => {
+      const w = new Fake((x, m) => x.reply(m.id));
+      if (spawned.length > 0) queueMicrotask(() => w.emit("message", { ready: true }));
+      spawned.push(w);
+      return w;
+    };
+    const p = pool(spawn, 20);
+    takeArtRenderStats();
+    const a = p.render("a", size);
+    const b = p.render("b", size);
+    await expect(a).rejects.toThrow(/timed out/);
+    await expect(b).resolves.toBeInstanceOf(Uint8Array);
+    expect(spawned).toHaveLength(2);
+    expect(spawned[0].terminated).toBe(true);
+    expect(spawned[0].got).toHaveLength(0);
+    expect(takeArtRenderStats().timeouts).toBe(1);
+    await p.close();
+  });
+
+  it("fonts that never load fail the card at the timeout and do not hold the slot", async () => {
+    let calls = 0;
+    const p = createRenderPool({
+      fonts: () => (calls++ === 0 ? new Promise<never>(() => {}) : Promise.resolve([])),
+      spawn: fakeWorkers().spawn,
+      timeoutMs: 20,
+      queueMax: 4,
+    });
+    await expect(p.render("a", size)).rejects.toThrow(/timed out/);
+    await expect(p.render("b", size)).resolves.toBeInstanceOf(Uint8Array);
+    await p.close();
+  });
+
   it("ignores a late answer from a worker it already ended", async () => {
     let first: Fake | null = null;
     let firstId = 0;

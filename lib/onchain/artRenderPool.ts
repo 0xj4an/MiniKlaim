@@ -16,7 +16,8 @@ import { processShared } from "@/lib/processShared";
  *
  * One worker, one card at a time, at most RENDER_QUEUE_MAX waiting; past that
  * RenderBusyError, which the route answers with 503 and Retry-After. A card
- * that takes longer than RENDER_TIMEOUT_MS ends the worker; the next card
+ * that takes longer than RENDER_TIMEOUT_MS, the worker's start included,
+ * ends the worker; the next card
  * starts a new one. So does a crash, including running out of its heap
  * (WORKER_HEAP_MB). The worker gets the card as a plain tree and the fonts;
  * it never holds a database connection.
@@ -83,6 +84,8 @@ export function createRenderPool(deps: PoolDeps) {
   let worker: WorkerLike | null = null;
   let ready: Promise<WorkerLike> | null = null;
   let nextId = 1;
+  /** Bumped whenever the worker is dropped, so a start still on its way is discarded. */
+  let gen = 0;
 
   const publish = () => {
     artRenderStats.running = current ? 1 : 0;
@@ -94,6 +97,7 @@ export function createRenderPool(deps: PoolDeps) {
     if (worker !== w) return;
     worker = null;
     ready = null;
+    gen += 1;
     void w.terminate().catch(() => {});
     artRenderStats[counted] += 1;
     if (timer) clearTimeout(timer);
@@ -104,10 +108,34 @@ export function createRenderPool(deps: PoolDeps) {
     pump();
   };
 
+  /**
+   * The card in hand took too long, starting the worker included (Reviewer
+   * on 805: a worker that never says ready would otherwise hold the slot for
+   * good). Ends whatever worker there is, ready or not.
+   */
+  const timedOut = (job: Job) => {
+    if (current !== job) return;
+    const w = worker;
+    worker = null;
+    ready = null;
+    gen += 1;
+    if (w) void w.terminate().catch(() => {});
+    artRenderStats.timeouts += 1;
+    timer = null;
+    current = null;
+    job.reject(new Error("block art render timed out"));
+    pump();
+  };
+
   const start = (): Promise<WorkerLike> => {
+    const mine = gen;
     ready ??= deps.fonts().then(
       (fonts) =>
         new Promise<WorkerLike>((resolve, reject) => {
+          if (mine !== gen) {
+            reject(new Error("block art worker start abandoned"));
+            return;
+          }
           const w = deps.spawn(fonts);
           w.unref?.();
           worker = w;
@@ -160,17 +188,17 @@ export function createRenderPool(deps: PoolDeps) {
     const job = queue.shift()!;
     current = job;
     publish();
+    // Covers the worker's start as well as the render.
+    timer = setTimeout(() => timedOut(job), deps.timeoutMs);
     start().then(
       (w) => {
         if (current !== job) return;
-        timer = setTimeout(
-          () => drop(w, new Error("block art render timed out"), "timeouts"),
-          deps.timeoutMs,
-        );
         w.postMessage({ id: job.id, tree: job.tree, width: job.width, height: job.height });
       },
       (e: unknown) => {
         if (current !== job) return;
+        if (timer) clearTimeout(timer);
+        timer = null;
         current = null;
         artRenderStats.crashes += 1;
         job.reject(e instanceof Error ? e : new Error(String(e)));
@@ -195,6 +223,7 @@ export function createRenderPool(deps: PoolDeps) {
       const w = worker;
       worker = null;
       ready = null;
+      gen += 1;
       if (timer) clearTimeout(timer);
       timer = null;
       const pending = [...(current ? [current] : []), ...queue.splice(0)];
