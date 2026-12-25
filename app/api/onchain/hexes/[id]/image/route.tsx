@@ -1,14 +1,10 @@
 import { cellToLatLng } from "h3-js";
-import { ImageResponse } from "next/og";
 import { NextResponse } from "next/server";
-import {
-  BLOCK_ART_SIZE,
-  blockArtCard,
-  blockArtFonts,
-} from "@/lib/onchain/blockArt";
+import { BUSY_RETRY_AFTER_S, RenderBusyError } from "@/lib/onchain/artRenderPool";
+import { renderBlockArt } from "@/lib/onchain/blockArtRender";
 import { blockArtPng, missingKind } from "@/lib/onchain/hexArtCache";
 import { tokenIdToH3 } from "@/lib/onchain/hexes";
-import { nftRateLimited } from "@/lib/onchain/nftRateLimit";
+import { nftImageRateLimited } from "@/lib/onchain/nftRateLimit";
 
 /**
  * The block NFT image (B074 step 6). The metadata route points here with
@@ -22,9 +18,10 @@ import { nftRateLimited } from "@/lib/onchain/nftRateLimit";
  *
  * The PNG is rendered once per block, art version and place, kept in memory
  * (B106) and, once the block has its city, in the hex_art table (B106b), so
- * a deploy does not start cold. Cold fetches go through a small gate, so a
- * burst waits its turn instead of starving every other request
- * (lib/onchain/hexArtCache).
+ * a deploy does not start cold. Cold renders run in a worker thread, one at
+ * a time with a short queue, and a full queue answers 503 with Retry-After
+ * (lib/onchain/artRenderPool, B106e). Callers also take from a slower image
+ * bucket on top of the shared NFT one.
  */
 /**
  * A block with no token yet can be minted any minute, and an indexer that
@@ -43,19 +40,25 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const limited = nftRateLimited(request);
+  const limited = nftImageRateLimited(request);
   if (limited) return limited;
   const { id } = await params;
   const h3 = tokenIdToH3(id);
   if (!h3) return notFound(null);
-  const art = await blockArtPng(h3, async (place) => {
-    const [lat, lng] = cellToLatLng(h3);
-    const res = new ImageResponse(
-      blockArtCard({ city: place.city, country: place.country, lat, lng }),
-      { ...BLOCK_ART_SIZE, fonts: await blockArtFonts() },
+  let art;
+  try {
+    art = await blockArtPng(h3, (place) => {
+      const [lat, lng] = cellToLatLng(h3);
+      return renderBlockArt({ city: place.city, country: place.country, lat, lng });
+    });
+  } catch (e) {
+    if (!(e instanceof RenderBusyError)) throw e;
+    const retryAfter = String(BUSY_RETRY_AFTER_S);
+    return NextResponse.json(
+      { error: "busy", retryAfter: BUSY_RETRY_AFTER_S },
+      { status: 503, headers: { "Retry-After": retryAfter, "Cache-Control": "no-store" } },
     );
-    return new Uint8Array(await res.arrayBuffer());
-  });
+  }
   if (!art) return notFound(h3);
 
   return new Response(art.png as BodyInit, {

@@ -1,4 +1,5 @@
 import { createLogger } from "@/lib/logger";
+import { artRenderStats } from "@/lib/onchain/artRenderStats";
 
 /**
  * Says when this process stopped answering.
@@ -119,6 +120,10 @@ export async function watchEventLoop(): Promise<void> {
         gcCount: collected.count,
         heapMB: Math.round(mem.heapUsed / 1e6),
         rssMB: Math.round(mem.rss / 1e6),
+        // Block NFT cards render in a worker (B106e), so a stall seen while
+        // one runs is not that render; this names it so it can be ruled out.
+        artRendering: artRenderStats.running,
+        artQueued: artRenderStats.queued,
       });
     }
   }, CHECK_EVERY_MS);
