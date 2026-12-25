@@ -128,8 +128,9 @@ export function createRenderPool(deps: PoolDeps) {
   };
 
   const start = (): Promise<WorkerLike> => {
+    if (ready) return ready;
     const mine = gen;
-    ready ??= deps.fonts().then(
+    const p: Promise<WorkerLike> = deps.fonts().then(
       (fonts) =>
         new Promise<WorkerLike>((resolve, reject) => {
           if (mine !== gen) {
@@ -175,11 +176,14 @@ export function createRenderPool(deps: PoolDeps) {
           w.on("exit", (code) => fail(new Error(`block art worker exited (${code})`)));
         }),
     );
-    // A start that failed must not stick: the next card tries again.
-    ready.catch(() => {
-      ready = null;
+    ready = p;
+    // A start that failed must not stick: the next card tries again. Only
+    // this start: a late failure of an old one must not clear a newer one
+    // (Reviewer on 805: that spawned a third worker and leaked the second).
+    p.catch(() => {
+      if (ready === p) ready = null;
     });
-    return ready;
+    return p;
   };
 
   function pump(): void {

@@ -173,6 +173,37 @@ describe("block art render pool (B106e)", () => {
     await p.close();
   });
 
+  it("a late exit of a timed-out worker does not start a third worker (Reviewer on 805)", async () => {
+    const spawned: Fake[] = [];
+    const spawn = () => {
+      const w = new Fake((x, m) => x.reply(m.id));
+      if (spawned.length > 0) queueMicrotask(() => w.emit("message", { ready: true }));
+      spawned.push(w);
+      return w;
+    };
+    // The never-ready worker's exit comes late, not right at terminate.
+    const p = pool(() => {
+      const w = spawn();
+      if (spawned.length === 1) {
+        (w as Fake).terminate = async () => {
+          (w as Fake).terminated = true;
+          return 1;
+        };
+      }
+      return w;
+    }, 20);
+    await expect(p.render("a", size)).rejects.toThrow(/timed out/);
+    await expect(p.render("b", size)).resolves.toBeInstanceOf(Uint8Array);
+    spawned[0].emit("exit", 1);
+    await new Promise((r) => setTimeout(r, 0));
+    await expect(p.render("c", size)).resolves.toBeInstanceOf(Uint8Array);
+    await expect(p.render("d", size)).resolves.toBeInstanceOf(Uint8Array);
+    expect(spawned).toHaveLength(2);
+    expect(spawned.filter((w) => w.terminated)).toHaveLength(1);
+    expect(spawned[1].got.map((m) => m.tree)).toEqual(["b", "c", "d"]);
+    await p.close();
+  });
+
   it("fonts that never load fail the card at the timeout and do not hold the slot", async () => {
     let calls = 0;
     const p = createRenderPool({
