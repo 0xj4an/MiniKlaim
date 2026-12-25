@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarizeMinute, timed } from "@/lib/loadProbe";
+import { summarizeMemory, summarizeMinute, timed } from "@/lib/loadProbe";
 
 describe("summarizeMinute", () => {
   it("splits pool wait from the database's own time", () => {
@@ -79,5 +79,23 @@ describe("timed", () => {
 
   it("times a query that answers", async () => {
     expect((await timed(Promise.resolve(1))).failed).toBe(false);
+  });
+});
+
+describe("summarizeMemory", () => {
+  it("adds up the minute's GC pauses and reports memory in MB", () => {
+    expect(
+      summarizeMemory([1.4, 20.6, 3], { heapUsed: 300 * 1024 * 1024, rss: 512.4 * 1024 * 1024 }),
+    ).toEqual({ heapUsedMb: 300, rssMb: 512, gcMs: 25, gcCount: 3, gcMaxMs: 21 });
+  });
+
+  it("is zero for a minute with no GC", () => {
+    expect(summarizeMemory([], { heapUsed: 0, rss: 0 })).toEqual({
+      heapUsedMb: 0,
+      rssMb: 0,
+      gcMs: 0,
+      gcCount: 0,
+      gcMaxMs: 0,
+    });
   });
 });
