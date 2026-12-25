@@ -430,7 +430,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
             </>
             )}
 
-            <p className="mt-4 text-[13px] text-mk-sub">
+            <p className="mt-4 text-[13px] wrap-anywhere text-mk-sub">
               {address
                 ? t("support.form.wallet").replace("{address}", address)
                 : t("support.form.noWallet")}
