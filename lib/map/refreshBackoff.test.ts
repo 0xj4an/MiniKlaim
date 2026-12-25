@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAP_FETCH_MIN_GAP_MS,
+  mapFetchWait,
   BACKOFF_DEFAULT_S,
   backoffSeconds,
   mapRunProps,
@@ -61,5 +63,33 @@ describe("map run stats", () => {
     const props = mapRunProps(stats);
     expect(props.map_min_zoom).toBe(9.3);
     expect(props.map_slowest_paint_ms).toBe(42);
+  });
+});
+
+describe("mapFetchWait", () => {
+  it("lets a download start once the gap has passed", () => {
+    expect(mapFetchWait(10_000, 10_000 - MAP_FETCH_MIN_GAP_MS, false)).toBe(0);
+    expect(mapFetchWait(10_000, 0, false)).toBe(0);
+  });
+
+  it("waits out the rest of the gap after the last start", () => {
+    expect(mapFetchWait(10_000, 9_000, false)).toBe(MAP_FETCH_MIN_GAP_MS - 1_000);
+  });
+
+  it("counts a download still on its way as just started", () => {
+    expect(mapFetchWait(10_000, 0, true)).toBe(MAP_FETCH_MIN_GAP_MS);
+  });
+
+  it("caps one phone at about 24 downloads a minute", () => {
+    // The trigger pattern seen on 12-21: an ask every half second.
+    let started = 0;
+    let last = -Infinity;
+    for (let t = 0; t < 60_000; t += 500) {
+      if (mapFetchWait(t, last, false) === 0) {
+        started += 1;
+        last = t;
+      }
+    }
+    expect(started).toBeLessThanOrEqual(Math.ceil(60_000 / MAP_FETCH_MIN_GAP_MS));
   });
 });

@@ -47,6 +47,7 @@ import { RUN_DOT_ZOOM, thinForDots, toPointCollection } from "@/lib/map/runDots"
 import {
   backoffSeconds,
   CLAIMED_REFRESH_MIN_MS,
+  mapFetchWait,
   mapRunProps,
   newMapRunStats,
   noteZoom,
@@ -399,6 +400,12 @@ export default function RunPage() {
   // near disk was last downloaded. See lib/map/refreshBackoff.
   const serverBackoffUntil = useRef(0);
   const lastDiskFetchAt = useRef(0);
+  // The map download gap (MAP_FETCH_MIN_GAP_MS): when the last one started,
+  // whether one is on its way, and the ask waiting for the gap to end.
+  const mapFetchStartedAt = useRef(0);
+  const mapFetchInFlight = useRef(false);
+  const mapFetchTrail = useRef<{ timer: number; reason: RefreshReason } | null>(null);
+  const refreshClaimedRef = useRef<(reason?: RefreshReason) => Promise<void>>(async () => {});
   // What the map did since the run started; sent with run_finished.
   const mapStatsRef = useRef(newMapRunStats());
   // Whether the camera keeps the player in the middle. A drag turns it off,
@@ -891,12 +898,39 @@ export default function RunPage() {
         window.clearTimeout(moveRefreshTimer.current);
         moveRefreshTimer.current = null;
       }
+      if (mapFetchTrail.current !== null) {
+        window.clearTimeout(mapFetchTrail.current.timer);
+        mapFetchTrail.current = null;
+      }
     },
     [],
   );
 
   const refreshClaimed = useCallback(
     async (reason: RefreshReason = "fresh") => {
+      // A new screen asks at once. Anything else waits out the gap, and
+      // the latest such ask runs when it ends; asking now would also throw
+      // away the answer still on its way (paintGen below).
+      if (reason !== "fresh") {
+        const wait = mapFetchWait(Date.now(), mapFetchStartedAt.current, mapFetchInFlight.current);
+        if (wait > 0) {
+          const trail = mapFetchTrail.current;
+          if (trail) {
+            trail.reason = reason;
+          } else {
+            const next = {
+              reason,
+              timer: window.setTimeout(() => {
+                mapFetchTrail.current = null;
+                void refreshClaimedRef.current(next.reason);
+              }, wait),
+            };
+            mapFetchTrail.current = next;
+          }
+          mapStatsRef.current.skipped += 1;
+          return;
+        }
+      }
       const map = mapRef.current;
       // The grid tier has no map object, so the view comes from the canvas
       // instead. Without this the fetch returned early and the phones that
@@ -1003,6 +1037,8 @@ export default function RunPage() {
           return null;
         }
         stats.refreshes += 1;
+        mapFetchStartedAt.current = startedAt;
+        mapFetchInFlight.current = true;
         try {
           const res = await fetch(url);
           if (!res.ok) {
@@ -1040,6 +1076,8 @@ export default function RunPage() {
             online: navigator.onLine,
           });
           return null;
+        } finally {
+          mapFetchInFlight.current = false;
         }
       };
 
@@ -1151,6 +1189,7 @@ export default function RunPage() {
     },
     [drawClaimed, dotRank],
   );
+  refreshClaimedRef.current = refreshClaimed;
 
   // Load the blocks already spent today, so the map can mark them before
   // the player walks onto one. A failure costs the marks and nothing else:
