@@ -272,7 +272,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               aria-invalid={topicMissing}
               tabIndex={-1}
               className={`mt-2 flex flex-wrap gap-2 outline-none ${
-                topicMissing ? "-m-1.5 rounded-2xl border-2 border-mk-danger p-1.5" : ""
+                topicMissing ? "-m-2 rounded-2xl border-2 border-mk-danger p-1.5" : ""
               }`}
             >
               {SUPPORT_TOPICS.map((id) => (
