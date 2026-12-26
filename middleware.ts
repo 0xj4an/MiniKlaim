@@ -4,6 +4,7 @@ import { MAINTENANCE } from "@/lib/maintenance";
 import { limitPath } from "@/lib/net/apiRoute";
 import { clientIp, limitKey } from "@/lib/net/clientIp";
 import { hasBadRunId } from "@/lib/runs/runId";
+import { ORIGIN_MARK, selfTimed } from "@/lib/net/responseOrigin";
 
 const rateLimits = new Map<
   string,
@@ -19,7 +20,22 @@ setInterval(() => {
   }
 }, 300000);
 
+/**
+ * Every /api answer carries `Server-Timing: mk`, errors included, so the phone
+ * can tell our 5xx from one the proxy in front of it made (lib/net/responseOrigin).
+ * Routes that time themselves send `app;dur` instead: on a pass-through to
+ * them the middleware adds nothing, or Next would drop the route's entry.
+ */
 export function middleware(request: NextRequest) {
+  const res = handle(request);
+  const passThrough = res.headers.has("x-middleware-next");
+  if (!(passThrough && selfTimed(request.nextUrl.pathname))) {
+    res.headers.append("Server-Timing", ORIGIN_MARK);
+  }
+  return res;
+}
+
+function handle(request: NextRequest): NextResponse {
   const pathname = request.nextUrl.pathname;
 
   if (

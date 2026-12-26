@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { originFromHeaders } from "@/lib/net/responseOrigin";
 import { Icon, type IconName } from "@/app/Icon";
 import { track } from "@/lib/analytics";
 import { reportServerError } from "@/lib/client/sentryReport";
@@ -53,7 +54,7 @@ export function TreasureHeat({
         );
         if (!res.ok) {
           // Via tells a proxy-made 504 (no "Caddy") from one of ours.
-          reportServerError("/api/drops/heat", res.status, res.headers.get("via"));
+          reportServerError("/api/drops/heat", res.status, res.headers.get("via"), originFromHeaders(res.headers));
           return;
         }
         const body = (await res.json()) as Heat;
