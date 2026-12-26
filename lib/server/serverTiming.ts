@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/nextjs";
+
 /**
  * Adds `Server-Timing: app;dur=<ms>` to a route's answer: the time from the
  * handler's start to its Response. The phone reads it from resource timing
@@ -16,7 +18,20 @@ export function withServerTiming<A extends unknown[]>(
 ): (...args: A) => Promise<Response> {
   return async (...args: A) => {
     const started = performance.now();
-    const res = await handler(...args);
+    let res: Response;
+    try {
+      res = await handler(...args);
+    } catch (err) {
+      // Next would answer a throw with a bare 500 and report it through
+      // onRequestError. Answer the same 500 here so it still carries `app`:
+      // without it the phone reads an empty serverTiming list and files a
+      // real crash as a proxy cut (B115), which mails nobody.
+      console.error(err);
+      Sentry.captureException(err, {
+        mechanism: { type: "withServerTiming", handled: false },
+      });
+      res = new Response(null, { status: 500 });
+    }
     try {
       res.headers.append(
         "Server-Timing",

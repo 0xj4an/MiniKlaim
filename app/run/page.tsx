@@ -1,6 +1,7 @@
 "use client";
 
 import { TreasureFound, type FoundTreasure } from "@/app/TreasureFound";
+import { originFromHeaders } from "@/lib/net/responseOrigin";
 import { TreasureHeat } from "@/app/TreasureHeat";
 import { latLngToCell } from "h3-js";
 // Types only. The module itself is loaded per tier (v6 for gl2, 5.24
@@ -1069,7 +1070,7 @@ export default function RunPage() {
               backoffSeconds: seconds,
             });
             trackLimited("hexes_refresh_error", { status: res.status }, 10);
-            reportServerError(endpointLabel(url), res.status, res.headers.get("via"));
+            reportServerError(endpointLabel(url), res.status, res.headers.get("via"), originFromHeaders(res.headers));
             return null;
           }
           return rowsFromWorldResponse(await res.json());
@@ -1370,7 +1371,7 @@ export default function RunPage() {
           count: batch.length,
         });
         track("batch_claim_error", { status: res.status, count: batch.length });
-        reportServerError("/api/runs/:id/claim", res.status, res.headers.get("via"));
+        reportServerError("/api/runs/:id/claim", res.status, res.headers.get("via"), originFromHeaders(res.headers));
       } else {
         const data = (await res.json()) as {
           results: ClaimResultRow[];
