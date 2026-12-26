@@ -13,9 +13,10 @@ type Surface = "me" | "run_summary" | "challenge_win";
 
 /**
  * Crew v1 invite pieces (B016), shared by the /me card, the run summary and
- * the challenge win sheet. Invite opens WhatsApp with the message ready
- * (B016-share-2), then the phone's share sheet if the popup is blocked, and
- * only without either does it copy the link and say so. If
+ * the challenge win sheet. Invite opens the phone's share sheet where there
+ * is one, else WhatsApp with the message ready (B016-share-2: the Android
+ * MiniPay WebView has no sheet), and only without either does it copy the
+ * link and say so. If
  * even the copy fails, the link is shown so it can be copied by hand,
  * instead of nothing happening. Post on X opens X's composer (or the share
  * sheet when the WebView blocks it). The link carries ?ref= and &src=.

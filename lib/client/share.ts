@@ -103,18 +103,21 @@ export function whatsappUrl(text: string, url: string): string {
 }
 
 /**
- * A crew invite (B016-share-2): WhatsApp first, then the share sheet, then
- * the clipboard. The MiniPay WebView on Android has no navigator.share: in
- * the 30 days to 2026-12-26 every Android invite and Instagram share there
- * fell through to the clipboard, while window.open to X and Facebook opened
- * every time. So the wa.me link goes out by window.open, inside the tap; the
- * sheet is the next try where a popup is blocked (iOS WebKit), and copy the
- * last. Must be called straight from the click handler (no await before it).
+ * A crew invite (B016-share-2). The MiniPay WebView on Android has no
+ * navigator.share: in the 30 days to 2026-12-26 every Android invite and
+ * Instagram share there fell through to the clipboard, while window.open to
+ * X and Facebook opened every time. So where there is a share sheet (iOS) it
+ * stays first, with every app the player has; without one the wa.me link
+ * goes out by window.open, inside the tap; the clipboard is last. The sheet
+ * marks the link src=other, since the player may pick any app there. Must be
+ * called straight from the click handler (no await before it).
  */
 export async function inviteByWhatsApp(text: string, url: string): Promise<InviteMethod> {
-  const waLink = withSrc(url, "wa");
-  if (openNow(whatsappUrl(text, waLink))) return "whatsapp";
-  if (await systemSheet(text, waLink)) return "sheet";
+  if (hasShareSheet()) {
+    if (await systemSheet(text, withSrc(url, "other"))) return "sheet";
+  } else if (openNow(whatsappUrl(text, withSrc(url, "wa")))) {
+    return "whatsapp";
+  }
   return (await copy(`${text} ${withSrc(url, "other")}`)) ? "copied" : "none";
 }
 

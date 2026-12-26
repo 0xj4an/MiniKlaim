@@ -77,39 +77,50 @@ describe("shareSheetOrCopy", () => {
 });
 
 // B016-share-2: the MiniPay WebView on Android has no navigator.share, so a
-// crew invite opens WhatsApp first, then the sheet, then the clipboard.
+// crew invite there opens WhatsApp; where a sheet exists it stays first.
 describe("inviteByWhatsApp", () => {
   afterEach(() => vi.unstubAllGlobals());
   const url = "https://miniklaim.fun/c/ana?ref=ana";
 
-  it("opens wa.me with the text and the ref link marked src=wa", async () => {
+  it("uses the share sheet first when there is one, without window.open", async () => {
     const open = vi.fn((_href: string, _target?: string) => ({ opener: {} }));
-    const share = vi.fn();
+    const share = vi.fn(async (_data: ShareData) => undefined);
     vi.stubGlobal("window", { open });
     vi.stubGlobal("navigator", { share, clipboard: { writeText: vi.fn() } });
+    expect(await inviteByWhatsApp("Join", url)).toBe("sheet");
+    expect(open).not.toHaveBeenCalled();
+    expect(share.mock.calls[0][0].url).toBe("https://miniklaim.fun/c/ana?ref=ana&src=other");
+  });
+
+  it("opens wa.me with the text and the ref link marked src=wa when there is no sheet", async () => {
+    const open = vi.fn((_href: string, _target?: string) => ({ opener: {} }));
+    const writeText = vi.fn();
+    vi.stubGlobal("window", { open });
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
     expect(await inviteByWhatsApp("Join my crew", url)).toBe("whatsapp");
     const href = String(open.mock.calls[0][0]);
     expect(href.startsWith("https://wa.me/?text=")).toBe(true);
     const text = decodeURIComponent(href.slice("https://wa.me/?text=".length));
     expect(text).toBe("Join my crew https://miniklaim.fun/c/ana?ref=ana&src=wa");
-    expect(share).not.toHaveBeenCalled();
+    expect(writeText).not.toHaveBeenCalled();
   });
 
-  it("uses the share sheet when the popup is blocked", async () => {
-    const share = vi.fn(async (_data: ShareData) => undefined);
-    vi.stubGlobal("window", { open: vi.fn(() => null) });
-    vi.stubGlobal("navigator", { share, clipboard: { writeText: vi.fn() } });
-    expect(await inviteByWhatsApp("Join", url)).toBe("sheet");
-    expect(share.mock.calls[0][0].url).toContain("ref=ana");
-    expect(share.mock.calls[0][0].url).toContain("src=wa");
-  });
-
-  it("copies with src=other when there is neither", async () => {
+  it("copies with src=other when the popup is blocked and there is no sheet", async () => {
     const writeText = vi.fn(async (_text: string) => undefined);
     vi.stubGlobal("window", { open: vi.fn(() => null) });
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     expect(await inviteByWhatsApp("Join", url)).toBe("copied");
     expect(writeText.mock.calls[0][0]).toContain("ref=ana&src=other");
+  });
+
+  it("copies when the sheet fails", async () => {
+    const share = vi.fn(async () => {
+      throw new DOMException("no", "NotAllowedError");
+    });
+    const writeText = vi.fn(async (_text: string) => undefined);
+    vi.stubGlobal("window", { open: vi.fn() });
+    vi.stubGlobal("navigator", { share, clipboard: { writeText } });
+    expect(await inviteByWhatsApp("Join", url)).toBe("copied");
   });
 
   it("builds the WhatsApp link with the whole message encoded", () => {
