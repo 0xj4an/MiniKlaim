@@ -14,8 +14,6 @@ import { withSrc } from "@/lib/client/ref";
  */
 export type ShareChannel = "x" | "facebook" | "instagram";
 export type ShareMethod = "intent" | "sheet" | "copied" | "none";
-/** How a one-to-one invite left the app (B016-share-2). */
-export type InviteMethod = "whatsapp" | "sheet" | "copied" | "none";
 
 /** The game's account on X, without the "@". */
 export const X_HANDLE = "MiniKlaim";
@@ -97,28 +95,60 @@ export async function shareSheetOrCopy(
   return (await copy(`${text} ${withSrc(url, "other")}`)) ? "copied" : "none";
 }
 
+/** Where our own invite sheet can send the link (B016-share-3). */
+// No SMS: nothing shows an sms: link opens from the MiniPay WebView yet.
+export type InviteDest = "wa" | "tg" | "x" | "fb" | "copy";
+export const INVITE_DESTS: readonly InviteDest[] = ["wa", "tg", "x", "fb", "copy"];
+
 /** WhatsApp's own link: opens the app with the message ready, no contact picked. */
 export function whatsappUrl(text: string, url: string): string {
   return `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
 }
 
 /**
- * A crew invite (B016-share-2). The MiniPay WebView on Android has no
- * navigator.share: in the 30 days to 2026-12-26 every Android invite and
- * Instagram share there fell through to the clipboard, while window.open to
- * X and Facebook opened every time. So where there is a share sheet (iOS) it
- * stays first, with every app the player has; without one the wa.me link
- * goes out by window.open, inside the tap; the clipboard is last. The sheet
- * marks the link src=other, since the player may pick any app there. Must be
- * called straight from the click handler (no await before it).
+ * The link that opens one destination with the invite ready. `url` already
+ * carries its src. Copy has no link: it goes to the clipboard.
  */
-export async function inviteByWhatsApp(text: string, url: string): Promise<InviteMethod> {
-  if (hasShareSheet()) {
-    if (await systemSheet(text, withSrc(url, "other"))) return "sheet";
-  } else if (openNow(whatsappUrl(text, withSrc(url, "wa")))) {
-    return "whatsapp";
+export function inviteDestUrl(dest: Exclude<InviteDest, "copy">, text: string, url: string): string {
+  switch (dest) {
+    case "wa":
+      return whatsappUrl(text, url);
+    case "tg":
+      return `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+    case "x":
+      return shareIntentUrl("x", text, url);
+    case "fb":
+      return shareIntentUrl("facebook", text, url);
   }
-  return (await copy(`${text} ${withSrc(url, "other")}`)) ? "copied" : "none";
+}
+
+/**
+ * Starts a crew invite (B016-share-3). Chosen by what the browser can do,
+ * not by its user agent: where navigator.share exists (iPhone and others)
+ * the system sheet opens with every app the player has, and the link says
+ * src=other since any app may carry it. Where it does not (the Android
+ * MiniPay WebView) the answer is "picker": the caller opens our own sheet
+ * of destinations. Must be called straight from the click handler (no await
+ * before it): navigator.share needs the user gesture.
+ */
+export async function startInvite(text: string, url: string): Promise<"sheet" | "picker"> {
+  if (hasShareSheet() && (await systemSheet(text, withSrc(url, "other")))) return "sheet";
+  return "picker";
+}
+
+/**
+ * One destination from our invite sheet, inside its own tap: the app opens
+ * by window.open (the Android MiniPay WebView hands it to the app), or for
+ * Copy the clipboard. Each link carries its own src; "none" means
+ * window.open returned null (blocked), which the event records.
+ */
+export async function sendInvite(
+  dest: InviteDest,
+  text: string,
+  url: string,
+): Promise<"opened" | "copied" | "none"> {
+  if (dest === "copy") return (await copy(`${text} ${withSrc(url, "copy")}`)) ? "copied" : "none";
+  return openNow(inviteDestUrl(dest, text, withSrc(url, dest))) ? "opened" : "none";
 }
 
 /** Whether this browser has a system share sheet at all. */

@@ -2,6 +2,7 @@
 
 import posthog, { type PostHog } from "posthog-js";
 import type { MoveMode } from "@/lib/runs/moveMode";
+import type { RefSrc } from "@/lib/client/ref";
 import { clientWalletHost } from "@/lib/client/walletHost";
 import {
   isBrowserNoise,
@@ -86,7 +87,7 @@ type EventMap = {
     ref?: boolean;
   };
   /** The server recorded who referred this new player. */
-  referral_saved: { src: "x" | "wa" | "fb" | "other" };
+  referral_saved: { src: RefSrc };
   /**
    * The play button on a public shared page (/r run, /p profile). `target`
    * says where it went: into MiniPay from outside, or home inside it. `ref`:
@@ -109,9 +110,16 @@ type EventMap = {
    * action "copy" is the old copy-only Invite, before B016-share.
    */
   crew_invite_tapped: {
-    surface: "me" | "run_summary" | "challenge_win";
-    action: "invite" | "copy" | "x";
-    method: "copied" | "intent" | "sheet" | "whatsapp" | "none";
+    surface: "home" | "me" | "run_summary" | "challenge_win";
+    /**
+     * invite: the Invite button (method sheet, picker for our own sheet, or
+     * name when the name step opened first). dest: a destination in our own
+     * sheet (method opened, copied or none). x: Post on X.
+     */
+    action: "invite" | "dest" | "copy" | "x";
+    method: "copied" | "intent" | "sheet" | "picker" | "name" | "opened" | "none";
+    /** Our own sheet's destination (B016-share-3). */
+    dest?: "wa" | "tg" | "x" | "fb" | "copy";
     /** Whether the browser had navigator.share when Invite was tapped. */
     share_api?: boolean;
   };
@@ -759,7 +767,7 @@ type EventMap = {
   referral_landing_viewed: {
     surface: "run" | "profile" | "other";
     has_ref: boolean;
-    src: "x" | "wa" | "fb" | "other" | "none";
+    src: RefSrc | "none";
   };
 
   // Misc.
