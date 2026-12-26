@@ -135,6 +135,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
   const screenshotTooBig =
     showShot && screenshot !== null && screenshot.size > SUPPORT_SCREENSHOT_MAX_BYTES;
   const missing = supportFormMissing({ topic, text, email, screenshotTooBig });
+  const topicMissing = touched && topic === null;
 
   const topicLabel = topic ? t(`support.topic.${topic}` as TranslationKey) : undefined;
   const fallbackHref = supportMailto({
@@ -164,9 +165,9 @@ function SupportForm({ onClose }: { onClose: () => void }) {
       });
       const first = document.getElementById(FIELD_IDS[missing[0] ?? "topic"]);
       first?.scrollIntoView({ block: "center", behavior: "smooth" });
-      if (first instanceof HTMLTextAreaElement || first instanceof HTMLInputElement) {
-        first.focus({ preventScroll: true });
-      }
+      // The topic group takes focus itself (tabIndex -1): a screen reader
+      // reads its label and the red line, and no chip looks picked.
+      first?.focus({ preventScroll: true });
       return;
     }
     setStatus("sending");
@@ -252,12 +253,27 @@ function SupportForm({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <>
-            <p className="mt-4 text-sm font-medium text-mk-sub">{t("support.form.topic")}</p>
+            <p id="support-topic-label" className="mt-4 text-sm font-medium text-mk-sub">
+              {t("support.form.topic")}
+            </p>
+            {/* Above the chips, not below: on a phone the line under eight
+                chips sat off screen, and one player tapped Send six times
+                without seeing why (missing=topic, 2026-12-26). */}
+            {topicMissing && (
+              <p id="support-topic-missing" className="mt-1 text-xs font-semibold text-mk-danger">
+                {t("support.form.topicMissing")}
+              </p>
+            )}
             <div
               id={FIELD_IDS.topic}
               role="radiogroup"
-              aria-invalid={touched && topic === null}
-              className="mt-2 flex flex-wrap gap-2"
+              aria-labelledby="support-topic-label"
+              aria-describedby={topicMissing ? "support-topic-missing" : undefined}
+              aria-invalid={topicMissing}
+              tabIndex={-1}
+              className={`mt-2 flex flex-wrap gap-2 outline-none ${
+                topicMissing ? "-m-1.5 rounded-2xl border-2 border-mk-danger p-1.5" : ""
+              }`}
             >
               {SUPPORT_TOPICS.map((id) => (
                 <button
@@ -276,9 +292,6 @@ function SupportForm({ onClose }: { onClose: () => void }) {
                 </button>
               ))}
             </div>
-            {touched && topic === null && (
-              <p className="mt-1 text-xs text-mk-danger">{t("support.form.topicMissing")}</p>
-            )}
 
             {topic !== null && FAQ_TOPICS.includes(topic) && (
               <div className="mt-4 rounded-2xl bg-mk-well px-4 py-3">
