@@ -35,6 +35,7 @@ export function RunControls({
   isBusy,
   hexCount,
   capture,
+  hideReadyHint = false,
   stolenCount = 0,
   reinforcedCount = 0,
   attackedCount = 0,
@@ -72,6 +73,11 @@ export function RunControls({
   hexCount: number;
   /** What to tell the player about capture right now. */
   capture: CaptureStatus;
+  /**
+   * A drop notice (too fast, plane on the ground) is up: "GPS ready. Move to
+   * capture blocks." would contradict it, so that line steps aside.
+   */
+  hideReadyHint?: boolean;
   stolenCount?: number;
   reinforcedCount?: number;
   attackedCount?: number;
@@ -326,7 +332,9 @@ export function RunControls({
       className="absolute right-3 left-3 z-20 mx-auto flex max-w-md flex-col items-center gap-2.5"
       style={{ bottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
     >
-      <CaptureLine capture={capture} startTime={runStartTime} />
+      {!(hideReadyHint && capture.kind === "ready") && (
+        <CaptureLine capture={capture} startTime={runStartTime} />
+      )}
       <ElapsedBanner
         startTime={runStartTime}
         hexCount={hexCount}
