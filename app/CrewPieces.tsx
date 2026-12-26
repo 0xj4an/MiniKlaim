@@ -16,7 +16,7 @@ type Surface = Exclude<InviteSurface, "home">;
  * Invite, the same on every surface (B016-share-3). Chosen by what the
  * browser can do: where navigator.share exists the system sheet opens with
  * every app; where it does not (Android MiniPay) our own sheet opens, with
- * WhatsApp, Telegram, X, Facebook, SMS and Copy link. A player with no name
+ * WhatsApp, Telegram, X, Facebook and Copy link. A player with no name
  * gets the name step in that sheet first (Home only). The link carries
  * ?ref= and &src=.
  */
