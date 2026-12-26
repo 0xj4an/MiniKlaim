@@ -14,6 +14,8 @@ import { isMoveMode, type MoveMode, moveMode } from "@/lib/runs/moveMode";
 import { captureStatus } from "@/lib/runs/captureStatus";
 import {
   noteTooFast,
+  type RunDropNotice,
+  runDropNotice,
   GPS_STUCK_AFTER_MS,
   shownDistanceMeters,
   startSpot,
@@ -556,10 +558,10 @@ export default function RunPage() {
   }, [spot, runId]);
   // The server stopped capturing because this run moves faster than the mode
   // the player picked (too-fast-on-foot, too-fast-for-mode, or in the air
-  // without picking plane). Shown until 45 s pass without another one.
-  const [tooFast, setTooFast] = useState<"run.footTooFast" | "run.modeTooFast" | null>(
-    null,
-  );
+  // without picking plane), or, in plane mode, because a block on the
+  // ground is far from any airport (plane-ground-far, B114). Shown until
+  // 45 s pass without another one.
+  const [tooFast, setTooFast] = useState<RunDropNotice | null>(null);
   const [claimRefused, setClaimRefused] = useState(false);
   // The server closed this run's late window (410): what was queued is gone.
   const [claimLateClosed, setClaimLateClosed] = useState(false);
@@ -567,6 +569,7 @@ export default function RunPage() {
   const [foundTreasures, setFoundTreasures] = useState<FoundTreasure[]>([]);
   const footTooFastTimer = useRef<number | null>(null);
   const modeWarnedRef = useRef(false);
+  const planeGroundWarnedRef = useRef(false);
   const footWarnedRef = useRef(false);
   const [distanceMeters, setDistanceMeters] = useState(0);
   const [runStartTime, setRunStartTime] = useState<number | null>(null);
@@ -1391,6 +1394,7 @@ export default function RunPage() {
         noteTooFast(tooFastH3Ref.current, outcome.results);
         let footRejected = 0;
         let modeRejected = 0;
+        let planeGroundRejected = 0;
         // What this answer changed, written into the rows the phone holds
         // once the loop is done. See patchRows.
         const changes = new Map<string, RowChange>();
@@ -1404,6 +1408,7 @@ export default function RunPage() {
               row.rejected.reason === "in-flight"
             )
               modeRejected += 1;
+            else if (row.rejected.reason === "plane-ground-far") planeGroundRejected += 1;
             // Not counted: crossing it again later this run may still count.
             passedH3Ref.current.delete(row.h3);
             continue;
@@ -1446,13 +1451,19 @@ export default function RunPage() {
             (row) => row,
           );
         }
-        if (footRejected > 0 || modeRejected > 0) {
+        if (footRejected > 0 || modeRejected > 0 || planeGroundRejected > 0) {
           // 0xj4an, 11 Dec 2026: the player is told whenever blocks do not
-          // count because the run is faster than the mode they picked.
-          setTooFast(footRejected > 0 ? "run.footTooFast" : "run.modeTooFast");
+          // count because the run is faster than the mode they picked; and
+          // since B114 (26 Dec) when plane mode drops ground blocks far from
+          // an airport. Speed comes first: it is the one to fix.
+          setTooFast(runDropNotice(outcome.results));
           if (footTooFastTimer.current !== null)
             window.clearTimeout(footTooFastTimer.current);
           footTooFastTimer.current = window.setTimeout(() => setTooFast(null), 45_000);
+        }
+        if (planeGroundRejected > 0 && !planeGroundWarnedRef.current) {
+          planeGroundWarnedRef.current = true;
+          track("run_plane_ground_far", { rejected: planeGroundRejected });
         }
         if (modeRejected > 0 && !modeWarnedRef.current) {
           modeWarnedRef.current = true;
@@ -1722,6 +1733,9 @@ export default function RunPage() {
   // Nothing is preselected. Each run starts blank and stays blocked
   // until the player taps a mode.
   const [declaredMode, setDeclaredMode] = useState<MoveMode | null>(null);
+  // A drop notice (too fast, plane on the ground) is on screen. It is the
+  // only top banner then, and the bottom "GPS ready" line steps aside.
+  const dropNoticeUp = !!(runId && tooFast && declaredMode);
   const declaredModeRef = useRef<MoveMode | null>(null);
   const pickMode = useCallback((m: MoveMode) => {
     declaredModeRef.current = m;
@@ -1788,6 +1802,7 @@ export default function RunPage() {
       setClaimLateClosed(false);
       footWarnedRef.current = false;
       modeWarnedRef.current = false;
+      planeGroundWarnedRef.current = false;
       lastPosRef.current = null;
       distAnchorRef.current = null;
       lastPosTsRef.current = 0;
@@ -3006,18 +3021,22 @@ export default function RunPage() {
         </div>
       )}
       {mounted && isActive && (
-        <ChallengeRunChip
-          address={address ?? null}
-          blocks={hexCount}
-          stolen={stolenCount}
-        />
+        // One top banner at a time: a drop notice takes the chip's place.
+        // Hidden, not unmounted, so the chip keeps its data.
+        <div className={dropNoticeUp ? "hidden" : undefined}>
+          <ChallengeRunChip
+            address={address ?? null}
+            blocks={hexCount}
+            stolen={stolenCount}
+          />
+        </div>
       )}
       <GeoStatusBanner
         status={geoStatus}
         lastError={geoLastError}
         priorPermission={geoPriorPermission}
         onRetry={retryLocation}
-        weakAccuracyM={runId ? weakAccuracyM : null}
+        weakAccuracyM={runId && !dropNoticeUp ? weakAccuracyM : null}
       />
       {mapTier !== null && mapTier !== "grid" && !mapUnavailable && (
         <button
@@ -3146,10 +3165,10 @@ export default function RunPage() {
         found={foundTreasures}
         onClose={() => setFoundTreasures([])}
       />
-      {runId && tooFast && declaredMode && (
+      {dropNoticeUp && tooFast && declaredMode && (
         <div
           role="status"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-danger shadow-md"
+          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-pretty text-mk-danger shadow-md"
         >
           {t(tooFast).replace(
             "{mode}",
@@ -3191,6 +3210,7 @@ export default function RunPage() {
         isBusy={isBusy}
         hexCount={hexCount}
         capture={capture}
+        hideReadyHint={dropNoticeUp}
         stolenCount={stolenCount}
         reinforcedCount={reinforcedCount}
         attackedCount={attackedCount}

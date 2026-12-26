@@ -184,6 +184,8 @@ type EventMap = {
   // First batch of a run the server refused as too fast for a run on foot.
   run_foot_too_fast: { rejected: number };
   run_mode_too_fast: { rejected: number };
+  /** Plane mode dropped ground blocks far from an airport (B114). */
+  run_plane_ground_far: { rejected: number };
   run_finished: {
     duration_sec: number;
     blocks: number;

@@ -581,6 +581,8 @@ export const dictionaries = {
       "Too fast for walking: these blocks do not count. Finish and start again with the right mode.",
     "run.modeTooFast":
       "Too fast for {mode}: these blocks do not count. Finish and start again with the right mode.",
+    "run.planeGroundFar":
+      "Plane mode: on the ground you only capture near an airport. Not flying? Finish and start again with your mode.",
     "run.claimRefused":
       "This phone can't save blocks for this run any more. End the run and start a new one.",
     "run.lateClosed":
@@ -1798,6 +1800,8 @@ export const dictionaries = {
       "Muy rápido para ir a pie: estas cuadras no cuentan. Termina y empieza de nuevo con el modo correcto.",
     "run.modeTooFast":
       "Muy rápido para {mode}: estas cuadras no cuentan. Termina y empieza de nuevo con el modo correcto.",
+    "run.planeGroundFar":
+      "Modo avión: en tierra solo capturas cerca de un aeropuerto. ¿No vas a volar? Termina y empieza con tu modo.",
     "run.claimRefused":
       "Este teléfono ya no puede guardar cuadras en esta ruta. Termínala y empieza una nueva.",
     "run.lateClosed":
