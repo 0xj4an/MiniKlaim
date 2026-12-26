@@ -8,9 +8,40 @@ describe("createReporter", () => {
     expect(r.serverError("/api/hexes", 504)).toBe(true);
     expect(capture).toHaveBeenCalledWith("HTTP 504 from /api/hexes", {
       level: "warning",
-      tags: { endpoint: "/api/hexes", status: "504", source: "client-fetch", via: "none" },
-      fingerprint: ["http-5xx", "/api/hexes", "504"],
+      tags: {
+        endpoint: "/api/hexes",
+        status: "504",
+        source: "client-fetch",
+        via: "none",
+        origin: "unknown",
+      },
+      fingerprint: ["http-5xx", "/api/hexes", "504", "unknown"],
     });
+  });
+
+  it("splits proxy cuts from server errors and counts the cuts (B115)", () => {
+    const capture = vi.fn();
+    const countCut = vi.fn();
+    const r = createReporter(capture, countCut);
+    r.serverError("/api/league/me", 504, null, "proxy");
+    r.serverError("/api/league/me", 504, "1.1 Caddy", "server");
+    expect(capture.mock.calls.map((c) => c[0])).toEqual([
+      "HTTP 504 from /api/league/me (proxy)",
+      "HTTP 504 from /api/league/me",
+    ]);
+    expect(capture.mock.calls.map((c) => c[1].fingerprint.at(-1))).toEqual(["proxy", "server"]);
+    expect(capture.mock.calls.map((c) => c[1].tags.origin)).toEqual(["proxy", "server"]);
+    expect(countCut).toHaveBeenCalledTimes(1);
+    expect(countCut).toHaveBeenCalledWith("/api/league/me", 504);
+  });
+
+  it("keeps counting proxy cuts after the Sentry cap", () => {
+    const capture = vi.fn();
+    const countCut = vi.fn();
+    const r = createReporter(capture, countCut);
+    for (let i = 0; i < REPORTS_PER_KEY + 2; i++) r.serverError("/api/hexes", 504, null, "proxy");
+    expect(capture).toHaveBeenCalledTimes(REPORTS_PER_KEY);
+    expect(countCut).toHaveBeenCalledTimes(REPORTS_PER_KEY + 2);
   });
 
   it("ignores statuses below 500", () => {

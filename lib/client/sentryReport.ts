@@ -1,4 +1,6 @@
 import * as Sentry from "@sentry/nextjs";
+import { takeLimitedSlot, track } from "@/lib/analytics";
+import type { ResponseOrigin } from "@/lib/net/responseOrigin";
 
 /**
  * Client errors that the app handles itself (it shows a notice, retries or
@@ -31,7 +33,22 @@ const sentryCapture: Capture = (message, context) => {
 /** Reports per key and page session; the rest are dropped. */
 export const REPORTS_PER_KEY = 3;
 
-export function createReporter(capture: Capture = sentryCapture) {
+/** api_proxy_cut events per route and page session. */
+export const PROXY_CUTS_PER_ROUTE = 10;
+
+type CountCut = (route: string, status: number) => void;
+
+/**
+ * Proxy cuts are not mailed (B115), so PostHog counts them: a rise still
+ * shows. Route template and status only.
+ */
+const posthogCut: CountCut = (route, status) => {
+  const slot = takeLimitedSlot(`api_proxy_cut:${route}`, PROXY_CUTS_PER_ROUTE);
+  if (!slot.send) return;
+  track("api_proxy_cut", { route, status, ...(slot.capped ? { capped: true } : {}) });
+};
+
+export function createReporter(capture: Capture = sentryCapture, countCut: CountCut = posthogCut) {
   const counts = new Map<string, number>();
 
   function allow(key: string): boolean {
@@ -43,27 +60,37 @@ export function createReporter(capture: Capture = sentryCapture) {
 
   return {
     /**
-     * A 5xx the client saw from one of our routes. Grouped by endpoint and
-     * status, so all 504s on /api/hexes are one issue. Lower statuses are the
-     * caller's business (429 backs off, 409 ends the run) and are ignored.
+     * A 5xx the client saw from one of our routes. Grouped by endpoint,
+     * status and origin, so all 504s on /api/hexes that the proxy made are
+     * one issue and those our server made are another. The alert mails only
+     * the second kind, and a new issue mails on its first event. Lower
+     * statuses are the caller's business (429 backs off, 409 ends the run)
+     * and are ignored.
      */
-    serverError(endpoint: string, status: number, via?: string | null): boolean {
+    serverError(
+      endpoint: string,
+      status: number,
+      via?: string | null,
+      origin: ResponseOrigin = "unknown",
+    ): boolean {
       if (!Number.isFinite(status) || status < 500) return false;
-      const key = `http:${endpoint}:${status}`;
+      if (origin === "proxy") countCut(endpoint, status);
+      const key = `http:${endpoint}:${status}:${origin}`;
       if (!allow(key)) return false;
-      capture(`HTTP ${status} from ${endpoint}`, {
+      capture(`HTTP ${status} from ${endpoint}${origin === "proxy" ? " (proxy)" : ""}`, {
         level: "warning",
         // `via`: every response of ours carries "1.1 Caddy" and nothing sits
-        // in front of Caddy (DNS points at the server). Phones report 504s
-        // Caddy never logged (MINIKLAIM-17 and -19), so "none" here means
-        // the response was made between the phone and us.
+        // in front of Caddy (DNS points at the server). "none" here means
+        // the response was made between the phone and us. `origin` is the
+        // verdict (lib/net/responseOrigin); the alert rules filter on it.
         tags: {
           endpoint,
           status: String(status),
           source: "client-fetch",
           via: via ? via.slice(0, 40) : "none",
+          origin,
         },
-        fingerprint: ["http-5xx", endpoint, String(status)],
+        fingerprint: ["http-5xx", endpoint, String(status), origin],
       });
       return true;
     },

@@ -760,6 +760,12 @@ type EventMap = {
     download_ms?: number;
     capped?: boolean;
   };
+  /**
+   * One of our API calls got a 5xx that our server did not make: the proxy
+   * in front of the phone gave up (lib/net/responseOrigin). These are not
+   * mailed from Sentry, so this event is where a rise shows (B115).
+   */
+  api_proxy_cut: { route: string; status: number; capped?: boolean };
   /** A link to the run map, from whichever screen it was on. */
   run_cta_tapped: { screen: string; control: string };
   /**

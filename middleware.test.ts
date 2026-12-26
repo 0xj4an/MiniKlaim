@@ -66,3 +66,30 @@ describe("middleware rate limit", () => {
     expect(ask("/api/stats", "2001:db8:1:2::ffff").status).toBe(429);
   });
 });
+
+describe("middleware origin mark (B115)", () => {
+  it("marks every /api answer, the early errors included", () => {
+    const ip = caller();
+    const pass = ask("/api/league/me", ip);
+    expect(pass.headers.get("server-timing")).toContain("mk");
+    const bad = ask("/api/runs/not-a-uuid/claim", ip, "POST");
+    expect(bad.status).toBe(400);
+    expect(bad.headers.get("server-timing")).toContain("mk");
+    const limited = caller();
+    let last = ask("/api/league/me", limited);
+    for (let i = 0; i < 61; i++) last = ask("/api/league/me", limited);
+    expect(last.status).toBe(429);
+    expect(last.headers.get("server-timing")).toContain("mk");
+  });
+});
+
+describe("middleware origin mark on self-timed routes", () => {
+  it("leaves Server-Timing to routes that send their own app entry", () => {
+    const ip = caller();
+    expect(ask("/api/hexes", ip).headers.get("server-timing")).toBeNull();
+    expect(
+      ask("/api/runs/3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90/claim", ip, "POST").headers.get("server-timing"),
+    ).toBeNull();
+    expect(ask("/api/league/me", ip).headers.get("server-timing")).toBe("mk");
+  });
+});
