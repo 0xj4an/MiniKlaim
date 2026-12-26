@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const captureException = vi.hoisted(() => vi.fn());
+vi.mock("@sentry/nextjs", () => ({ captureException }));
+
 import { withServerTiming } from "./serverTiming";
 
 describe("withServerTiming", () => {
@@ -50,5 +54,17 @@ describe("appendPhaseTiming", () => {
   it("leaves the header alone with no known phase", async () => {
     const { appendPhaseTiming } = await import("./serverTiming");
     expect(appendPhaseTiming(new Response("ok"), {}).headers.get("Server-Timing")).toBeNull();
+  });
+
+  it("answers a throwing handler with a 500 that still carries app (B115)", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const boom = new Error("db down");
+    const res = await withServerTiming(async () => {
+      throw boom;
+    })();
+    expect(res.status).toBe(500);
+    expect(res.headers.get("Server-Timing")).toMatch(/^app;dur=\d+$/);
+    expect(captureException).toHaveBeenCalledWith(boom, expect.anything());
+    spy.mockRestore();
   });
 });
