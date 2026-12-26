@@ -1,4 +1,4 @@
-export const REFERRAL_SOURCES = ["x", "wa", "fb", "other"] as const;
+export const REFERRAL_SOURCES = ["x", "wa", "fb", "tg", "copy", "other"] as const;
 export type ReferralSource = (typeof REFERRAL_SOURCES)[number];
 
 /** A click older than this is not trusted as the one that brought the player (B016: 7 days). */

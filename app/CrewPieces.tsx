@@ -1,26 +1,72 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Icon } from "@/app/Icon";
+import { InviteSheet, type InviteSurface } from "@/app/InviteSheet";
 import { track } from "@/lib/analytics";
-import { withSrc } from "@/lib/client/ref";
-import { hasShareSheet, inviteByWhatsApp, shareTo } from "@/lib/client/share";
+import { hasShareSheet, shareTo, startInvite } from "@/lib/client/share";
 import { crewInviteUrl } from "@/lib/crew/view";
 import { useCrew } from "@/lib/crew/useCrew";
 import { useLocale } from "@/lib/i18n";
-import { useUser } from "@/lib/wallet/useUser";
+import { type UseUser, useUser } from "@/lib/wallet/useUser";
 
-type Surface = "me" | "run_summary" | "challenge_win";
+type Surface = Exclude<InviteSurface, "home">;
+
+/**
+ * Invite, the same on every surface (B016-share-3). Chosen by what the
+ * browser can do: where navigator.share exists the system sheet opens with
+ * every app; where it does not (Android MiniPay) our own sheet opens, with
+ * WhatsApp, Telegram, X, Facebook and Copy link. A player with no name
+ * gets the name step in that sheet first (Home only). The link carries
+ * ?ref= and &src=.
+ */
+function useInvite(surface: InviteSurface, userInfo?: UseUser) {
+  const { t } = useLocale();
+  // null: closed. "picker": our sheet; "name": the name step first.
+  const [open, setOpen] = useState<null | "picker" | "name">(null);
+  // The system sheet failed where it exists: ours, without trying it again.
+  const [failed, setFailed] = useState(false);
+
+  const invite = async (username: string | null) => {
+    const sheet = hasShareSheet();
+    if (!username) {
+      track("crew_invite_tapped", { surface, action: "invite", method: "name", share_api: sheet });
+      setOpen("name");
+      return;
+    }
+    // No await before this: the share sheet needs the tap.
+    const method = await startInvite(
+      t("crew.invite.text"),
+      crewInviteUrl(window.location.origin, username),
+    );
+    track("crew_invite_tapped", { surface, action: "invite", method, share_api: sheet });
+    if (method === "picker") {
+      setFailed(sheet);
+      setOpen("picker");
+    }
+  };
+
+  const sheetFor = (username: string | null) =>
+    open && (
+      <InviteSheet
+        username={username}
+        userInfo={userInfo}
+        surface={surface}
+        forcePicker={failed}
+        onClose={() => {
+          setOpen(null);
+          setFailed(false);
+        }}
+      />
+    );
+
+  return { invite, sheetFor };
+}
 
 /**
  * Crew v1 invite pieces (B016), shared by the /me card, the run summary and
- * the challenge win sheet. Invite opens the phone's share sheet where there
- * is one, else WhatsApp with the message ready (B016-share-2: the Android
- * MiniPay WebView has no sheet), and only without either does it copy the
- * link and say so. If
- * even the copy fails, the link is shown so it can be copied by hand,
- * instead of nothing happening. Post on X opens X's composer (or the share
- * sheet when the WebView blocks it). The link carries ?ref= and &src=.
+ * the challenge win sheet: Invite (see useInvite) and, on /me, Post on X,
+ * which opens X's composer (or the share sheet when the WebView blocks it).
  */
 export function CrewInviteButtons({
   username,
@@ -34,27 +80,9 @@ export function CrewInviteButtons({
 }) {
   const { t } = useLocale();
   const [toast, setToast] = useState(false);
-  // The link itself, when neither the sheet nor the clipboard worked.
-  const [manual, setManual] = useState<string | null>(null);
+  const { invite, sheetFor } = useInvite(surface);
 
   const link = () => crewInviteUrl(window.location.origin, username);
-  // Without a share sheet Invite opens WhatsApp, so the button says so. Read
-  // after mount: the server render has no navigator.
-  const [toWhatsApp, setToWhatsApp] = useState(false);
-  useEffect(() => setToWhatsApp(!hasShareSheet()), []);
-
-  const invite = async () => {
-    // No await before this: window.open and the share sheet need the tap.
-    const sheet = hasShareSheet();
-    const method = await inviteByWhatsApp(t("crew.invite.text"), link());
-    track("crew_invite_tapped", { surface, action: "invite", method, share_api: sheet });
-    if (method === "copied") {
-      setToast(true);
-      window.setTimeout(() => setToast(false), 2000);
-    } else if (method === "none") {
-      setManual(withSrc(link(), "other"));
-    }
-  };
 
   const post = async () => {
     // shareTo opens the window first, inside the tap; no await before it.
@@ -71,21 +99,14 @@ export function CrewInviteButtons({
       <div className={compact ? "flex shrink-0" : "flex gap-2"}>
         <button
           type="button"
-          onClick={() => void invite()}
+          onClick={() => void invite(username)}
           className={
             compact
               ? "mk-btn mk-btn-sm shrink-0 px-4"
               : "mk-btn mk-btn-sm min-w-0 flex-1 px-3"
           }
         >
-          {toWhatsApp ? (
-            <span className="inline-flex items-center justify-center gap-1.5">
-              <Icon name="whatsapp" className="h-4 w-4" />
-              {t("crew.invite")}
-            </span>
-          ) : (
-            t("crew.invite")
-          )}
+          {t("crew.invite")}
         </button>
         {!compact && (
           <button
@@ -109,18 +130,32 @@ export function CrewInviteButtons({
           </span>
         </div>
       )}
-      {manual && (
-        <div role="status" className="mt-2 rounded-xl bg-mk-surface p-2 text-[13px]">
-          <p className="text-mk-sub">{t("crew.copy.manual")}</p>
-          <input
-            readOnly
-            value={manual}
-            onFocus={(e) => e.currentTarget.select()}
-            className="mt-1 w-full rounded-lg bg-mk-bg px-2 py-1 font-mono text-[12px] text-mk-text"
-            aria-label={t("crew.copy.manual")}
-          />
-        </div>
-      )}
+      {sheetFor(username)}
+    </>
+  );
+}
+
+/**
+ * Invite on Home, next to Capture (B016-share-3). Shown to every signed-in
+ * player: with no name the tap opens the name step, then the invite.
+ */
+export function HomeInviteButton({
+  userInfo,
+  className,
+}: {
+  userInfo: UseUser;
+  className: string;
+}) {
+  const { t } = useLocale();
+  const username = userInfo.user?.username ?? null;
+  const { invite, sheetFor } = useInvite("home", userInfo);
+  return (
+    <>
+      <button type="button" onClick={() => void invite(username)} className={className}>
+        <Icon name="personAdd" className="h-[22px] w-[22px]" strokeWidth={2.2} />
+        {t("crew.invite")}
+      </button>
+      {sheetFor(username)}
     </>
   );
 }

@@ -137,7 +137,12 @@ export function useUser(address: string | null): UseUser {
               : {}),
           };
         }
-        setUser(data.user);
+        // The name route answers without lastRunAt: keep the one already
+        // loaded, or Home would treat a player who has run as new.
+        setUser((prev) => ({
+          ...data.user,
+          lastRunAt: data.user.lastRunAt ?? prev?.lastRunAt ?? null,
+        }));
         setStatus("known");
         setPersonUsername(data.user.username);
         log.info("username updated", { username: data.user.username });
