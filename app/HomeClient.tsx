@@ -39,6 +39,7 @@ import { StreakCard } from "@/app/StreakCard";
 import { NoticeStack } from "@/app/NoticeStack";
 import { needsFirstName } from "@/lib/wallet/fetchUser";
 import { HomeInviteButton } from "@/app/CrewPieces";
+import { showHomeInvite } from "@/lib/crew/view";
 import type { UseUser } from "@/lib/wallet/useUser";
 import { useUser } from "@/lib/wallet/useUser";
 import { type UserStats, useUserStatsState } from "@/lib/wallet/useUserStats";
@@ -246,6 +247,11 @@ export function HomeClient({
               askName={needsFirstName(userStatus, user)}
               userInfo={userInfo}
               offerLink={!!walletStats && walletStats.totalRuns > 0}
+              showInvite={showHomeInvite({
+                lastRunAt: user?.lastRunAt,
+                hasActiveRun: activeRun !== null,
+                totalRuns: walletStats?.totalRuns ?? null,
+              })}
               reserveName={
                 !namedHint &&
                 !isWrongChain &&
@@ -721,6 +727,7 @@ function PrimaryCTA({
   isSwitchingChain,
   askName,
   userInfo,
+  showInvite,
   offerLink,
   reserveName,
   lastRunAt,
@@ -742,6 +749,8 @@ function PrimaryCTA({
   askName: boolean;
   /** The player's profile, for Invite and its name step (B016-share-3). */
   userInfo: UseUser;
+  /** Invite beside Capture: from the first finished run (showHomeInvite). */
+  showInvite: boolean;
   /** The "already play on another wallet" link, only once they have run. */
   offerLink: boolean;
   /**
@@ -823,7 +832,7 @@ function PrimaryCTA({
     // want a name on it, so the block comes first.
     return (
       <div className="flex w-full flex-col items-center gap-3">
-        <CaptureRow label={t("home.cta.start")} userInfo={userInfo} invite />
+        <CaptureRow label={t("home.cta.start")} userInfo={userInfo} invite={showInvite} />
         <QuietLink
           href="/me"
           className="text-mk-orange-text py-1 text-sm font-semibold underline"
@@ -845,14 +854,14 @@ function PrimaryCTA({
             ? "\u00a0"
             : hasActiveRun
               ? // "Seguir capturando" wraps in a half-width button.
-                userInfo.user?.username
+                showInvite && userInfo.user?.username
                 ? t("home.cta.continueShort")
                 : t("home.cta.continue")
               : t("home.cta.start")
         }
         userInfo={userInfo}
         // A server that never answered may hide a name: no Invite then.
-        invite={!!userInfo.user?.username}
+        invite={showInvite && !!userInfo.user?.username}
       />
       <ReturnNote lastRunAt={lastRunAt} hasActiveRun={hasActiveRun} />
       {reserveName && <NameLineSpace />}
