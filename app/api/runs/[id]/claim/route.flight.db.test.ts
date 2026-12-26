@@ -36,6 +36,13 @@ const TOKEN = "test-flight-token";
 // Westward over the sea off Mumbai: one block every ~2 km.
 const line = Array.from({ length: 8 }, (_, i) => latLngToCell(19.0, 72.5 - i * 0.02, 12));
 const START = line[0];
+// On the ground at walking pace: one block every ~25 m. Lagos airport (LOS)
+// is at about 6.577, 3.321; Lekki is about 25 km from any airport.
+const walk = (lat: number, lng: number) =>
+  [...new Set(Array.from({ length: 10 }, (_, i) => latLngToCell(lat, lng + i * 0.00025, 12)))];
+const nearAirport = walk(6.5774, 3.3212);
+const farFromAirports = walk(6.4474, 3.5500);
+const ALL_CELLS = [...line, ...nearAirport, ...farFromAirports];
 
 type Row = { h3: string; rejected?: { reason: string } };
 let POST: (request: Request, ctx: { params: Promise<{ id: string }> }) => Promise<Response>;
@@ -54,7 +61,7 @@ const claim = async (items: Array<{ h3: string; ageMs?: number; altitude?: unkno
 };
 
 /** A plane run that was at START 60 s ago, so the next batch is a 30 s+ window. */
-async function planeRun(mode: string) {
+async function planeRun(mode: string, start = START) {
   const ago = new Date(Date.now() - 60_000);
   await db!.insert(runs).values({
     id: RUN,
@@ -62,9 +69,9 @@ async function planeRun(mode: string) {
     claimTokenHash: hashRunToken(TOKEN),
     startedAt: new Date(Date.now() - 600_000),
     declaredMode: mode,
-    lastH3: START,
+    lastH3: start,
     lastClaimAt: ago,
-    airAnchorH3: START,
+    airAnchorH3: start,
     airAnchorAt: ago,
     airAnchorMeters: 0,
   });
@@ -83,14 +90,14 @@ describe.skipIf(!db)("declared plane runs in the claim route (database)", () => 
   beforeEach(async () => {
     resetFlightCache();
     await db!.delete(hexActions).where(eq(hexActions.playerKey, A));
-    await db!.delete(hexes).where(inArray(hexes.h3Id, line));
+    await db!.delete(hexes).where(inArray(hexes.h3Id, ALL_CELLS));
     await db!.delete(flightSnapshots).where(eq(flightSnapshots.runId, RUN));
     await db!.delete(runs).where(eq(runs.id, RUN));
     await db!.insert(users).values({ address: A }).onConflictDoNothing();
   });
   afterAll(async () => {
     await db!.delete(hexActions).where(eq(hexActions.playerKey, A));
-    await db!.delete(hexes).where(inArray(hexes.h3Id, line));
+    await db!.delete(hexes).where(inArray(hexes.h3Id, ALL_CELLS));
     await db!.delete(flightSnapshots).where(eq(flightSnapshots.runId, RUN));
     await db!.delete(runs).where(eq(runs.id, RUN));
     await client!.end();
@@ -116,7 +123,7 @@ describe.skipIf(!db)("declared plane runs in the claim route (database)", () => 
     expect(JSON.stringify(run.proof)).not.toContain("9150");
 
     await db!.delete(hexActions).where(eq(hexActions.playerKey, A));
-    await db!.delete(hexes).where(inArray(hexes.h3Id, line));
+    await db!.delete(hexes).where(inArray(hexes.h3Id, ALL_CELLS));
     await db!.delete(runs).where(eq(runs.id, RUN));
     resetFlightCache();
     await planeRun("plane");
@@ -137,7 +144,7 @@ describe.skipIf(!db)("declared plane runs in the claim route (database)", () => 
     sky.near = [];
     const results = await claim(line.slice(1).map((h3) => ({ h3, ageMs: 0 })));
     expect(results.every((r) => r.rejected?.reason === "in-flight")).toBe(true);
-    const owned = await db!.select({ h3: hexes.h3Id }).from(hexes).where(inArray(hexes.h3Id, line));
+    const owned = await db!.select({ h3: hexes.h3Id }).from(hexes).where(inArray(hexes.h3Id, ALL_CELLS));
     expect(owned).toHaveLength(0);
   });
 
@@ -155,5 +162,30 @@ describe.skipIf(!db)("declared plane runs in the claim route (database)", () => 
     expect(results.every((r) => r.rejected?.reason === "in-flight")).toBe(true);
     const snaps = await db!.select().from(flightSnapshots).where(eq(flightSnapshots.runId, RUN));
     expect(snaps).toHaveLength(0);
+  });
+
+  it("on the ground captures near an airport and nowhere else (B114)", async () => {
+    await planeRun("plane", nearAirport[0]);
+    sky.near = [];
+    const atAirport = await claim(nearAirport.slice(1).map((h3) => ({ h3, ageMs: 0 })));
+    expect(atAirport.filter((r) => r.rejected)).toEqual([]);
+
+    await db!.delete(runs).where(eq(runs.id, RUN));
+    await planeRun("plane", farFromAirports[0]);
+    const away = await claim(farFromAirports.slice(1).map((h3) => ({ h3, ageMs: 0 })));
+    expect(away.length).toBeGreaterThan(0);
+    expect(away.every((r) => r.rejected?.reason === "plane-ground-far")).toBe(true);
+    const owned = await db!.select({ h3: hexes.h3Id }).from(hexes).where(inArray(hexes.h3Id, farFromAirports));
+    expect(owned).toHaveLength(0);
+    const [run] = await db!.select({ rejected: runs.rejectedHexes, last: runs.lastH3 }).from(runs).where(eq(runs.id, RUN));
+    expect(run.rejected).toBe(away.length);
+    // The position still moves on, like any refused block.
+    expect(run.last).toBe(farFromAirports[farFromAirports.length - 1]);
+  });
+
+  it("the same road away from airports still captures for a car", async () => {
+    await planeRun("car", farFromAirports[0]);
+    const results = await claim(farFromAirports.slice(1).map((h3) => ({ h3, ageMs: 0 })));
+    expect(results.filter((r) => r.rejected)).toEqual([]);
   });
 });
