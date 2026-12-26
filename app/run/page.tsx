@@ -1733,6 +1733,9 @@ export default function RunPage() {
   // Nothing is preselected. Each run starts blank and stays blocked
   // until the player taps a mode.
   const [declaredMode, setDeclaredMode] = useState<MoveMode | null>(null);
+  // A drop notice (too fast, plane on the ground) is on screen. It is the
+  // only top banner then, and the bottom "GPS ready" line steps aside.
+  const dropNoticeUp = !!(runId && tooFast && declaredMode);
   const declaredModeRef = useRef<MoveMode | null>(null);
   const pickMode = useCallback((m: MoveMode) => {
     declaredModeRef.current = m;
@@ -3018,18 +3021,22 @@ export default function RunPage() {
         </div>
       )}
       {mounted && isActive && (
-        <ChallengeRunChip
-          address={address ?? null}
-          blocks={hexCount}
-          stolen={stolenCount}
-        />
+        // One top banner at a time: a drop notice takes the chip's place.
+        // Hidden, not unmounted, so the chip keeps its data.
+        <div className={dropNoticeUp ? "hidden" : undefined}>
+          <ChallengeRunChip
+            address={address ?? null}
+            blocks={hexCount}
+            stolen={stolenCount}
+          />
+        </div>
       )}
       <GeoStatusBanner
         status={geoStatus}
         lastError={geoLastError}
         priorPermission={geoPriorPermission}
         onRetry={retryLocation}
-        weakAccuracyM={runId ? weakAccuracyM : null}
+        weakAccuracyM={runId && !dropNoticeUp ? weakAccuracyM : null}
       />
       {mapTier !== null && mapTier !== "grid" && !mapUnavailable && (
         <button
@@ -3158,7 +3165,7 @@ export default function RunPage() {
         found={foundTreasures}
         onClose={() => setFoundTreasures([])}
       />
-      {runId && tooFast && declaredMode && (
+      {dropNoticeUp && tooFast && declaredMode && (
         <div
           role="status"
           className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-pretty text-mk-danger shadow-md"
@@ -3203,6 +3210,7 @@ export default function RunPage() {
         isBusy={isBusy}
         hexCount={hexCount}
         capture={capture}
+        hideReadyHint={dropNoticeUp}
         stolenCount={stolenCount}
         reinforcedCount={reinforcedCount}
         attackedCount={attackedCount}
