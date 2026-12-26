@@ -32,6 +32,8 @@ describe("parseIncoming", () => {
     expect(parseIncoming("?ref=ana&src=x")).toEqual({ ref: "ana", src: "x" });
     expect(parseIncoming("?ref=ana&src=WA")).toEqual({ ref: "ana", src: "wa" });
     expect(parseIncoming("?src=fb&ref=ana")).toEqual({ ref: "ana", src: "fb" });
+    expect(parseIncoming("?ref=ana&src=tg")).toEqual({ ref: "ana", src: "tg" });
+    expect(parseIncoming("?ref=ana&src=copy")).toEqual({ ref: "ana", src: "copy" });
   });
 
   it("counts a missing or unknown src as other", () => {

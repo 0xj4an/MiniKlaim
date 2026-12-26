@@ -10,6 +10,9 @@ describe("referralSource", () => {
     expect(referralSource("x")).toBe("x");
     expect(referralSource(" WA ")).toBe("wa");
     expect(referralSource("fb")).toBe("fb");
+    expect(referralSource("tg")).toBe("tg");
+    expect(referralSource(" TG ")).toBe("tg");
+    expect(referralSource("copy")).toBe("copy");
     expect(referralSource("other")).toBe("other");
     expect(referralSource("tiktok")).toBe("other");
     expect(referralSource(42)).toBe("other");

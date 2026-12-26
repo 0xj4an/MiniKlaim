@@ -38,6 +38,8 @@ import { TerritoryMini } from "@/app/TerritoryMini";
 import { StreakCard } from "@/app/StreakCard";
 import { NoticeStack } from "@/app/NoticeStack";
 import { needsFirstName } from "@/lib/wallet/fetchUser";
+import { HomeInviteButton } from "@/app/CrewPieces";
+import type { UseUser } from "@/lib/wallet/useUser";
 import { useUser } from "@/lib/wallet/useUser";
 import { type UserStats, useUserStatsState } from "@/lib/wallet/useUserStats";
 import { NAMED_COOKIE } from "@/lib/namedCookie";
@@ -62,7 +64,8 @@ export function HomeClient({
     switchToCelo,
   } = useWallet();
 
-  const { user, status: userStatus } = useUser(isConnected ? address : null);
+  const userInfo = useUser(isConnected ? address : null);
+  const { user, status: userStatus } = userInfo;
   const { active: activeRun, isLoading: activeLoading } = useActiveRun(
     isConnected && !isWrongChain ? address : null,
   );
@@ -241,6 +244,7 @@ export function HomeClient({
               isWrongChain={isWrongChain}
               isSwitchingChain={isSwitchingChain}
               askName={needsFirstName(userStatus, user)}
+              userInfo={userInfo}
               offerLink={!!walletStats && walletStats.totalRuns > 0}
               reserveName={
                 !namedHint &&
@@ -716,6 +720,7 @@ function PrimaryCTA({
   isWrongChain,
   isSwitchingChain,
   askName,
+  userInfo,
   offerLink,
   reserveName,
   lastRunAt,
@@ -735,6 +740,8 @@ function PrimaryCTA({
    * when it never answered: a named player must not be offered a first name.
    */
   askName: boolean;
+  /** The player's profile, for Invite and its name step (B016-share-3). */
+  userInfo: UseUser;
   /** The "already play on another wallet" link, only once they have run. */
   offerLink: boolean;
   /**
@@ -816,14 +823,7 @@ function PrimaryCTA({
     // want a name on it, so the block comes first.
     return (
       <div className="flex w-full flex-col items-center gap-3">
-        <PendingLink
-          href="/run"
-          className="mk-btn min-h-14 w-full px-6 text-[1.375rem]"
-        >
-          {(pending) => (
-            <StartLabel pending={pending} label={t("home.cta.start")} />
-          )}
-        </PendingLink>
+        <CaptureRow label={t("home.cta.start")} userInfo={userInfo} invite />
         <QuietLink
           href="/me"
           className="text-mk-orange-text py-1 text-sm font-semibold underline"
@@ -839,25 +839,56 @@ function PrimaryCTA({
 
   return (
     <div className="flex w-full flex-col items-center gap-3">
-      <PendingLink
-        href="/run"
-        className="mk-btn min-h-14 w-full px-6 text-[1.375rem]"
-      >
-        {(pending) => (
-          <StartLabel
-            pending={pending}
-            label={
-              activeLoading
-                ? "\u00a0"
-                : hasActiveRun
-                  ? t("home.cta.continue")
-                  : t("home.cta.start")
-            }
-          />
-        )}
-      </PendingLink>
+      <CaptureRow
+        label={
+          activeLoading
+            ? "\u00a0"
+            : hasActiveRun
+              ? // "Seguir capturando" wraps in a half-width button.
+                userInfo.user?.username
+                ? t("home.cta.continueShort")
+                : t("home.cta.continue")
+              : t("home.cta.start")
+        }
+        userInfo={userInfo}
+        // A server that never answered may hide a name: no Invite then.
+        invite={!!userInfo.user?.username}
+      />
       <ReturnNote lastRunAt={lastRunAt} hasActiveRun={hasActiveRun} />
       {reserveName && <NameLineSpace />}
+    </div>
+  );
+}
+
+/**
+ * Capture, and Invite beside it at the same width (B016-share-3). Capture
+ * stays the solid primary; Invite is the secondary. Both branches of
+ * PrimaryCTA draw this as their first child, so saving a name in Invite's
+ * sheet (which flips askName) keeps the sheet open on to the invite.
+ */
+function CaptureRow({
+  label,
+  userInfo,
+  invite,
+}: {
+  label: string;
+  userInfo: UseUser;
+  invite: boolean;
+}) {
+  const start = (
+    <PendingLink href="/run" className="mk-btn min-h-14 w-full min-w-0 px-3 text-[1.375rem]">
+      {(pending) => <StartLabel pending={pending} label={label} />}
+    </PendingLink>
+  );
+  return (
+    <div className={invite ? "grid w-full grid-cols-2 gap-3" : "flex w-full"}>
+      {start}
+      {invite && (
+        <HomeInviteButton
+          userInfo={userInfo}
+          className="mk-btn mk-btn-ghost min-h-14 w-full min-w-0 gap-2 px-3 text-[1.375rem]"
+        />
+      )}
     </div>
   );
 }

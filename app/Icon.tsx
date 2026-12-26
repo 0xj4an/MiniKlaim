@@ -42,9 +42,14 @@ const ICONS = {
   // ready pills.
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
   pin: <><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>,
-  // Not in marca/files/icons yet: a line WhatsApp mark for the crew Invite
-  // button where it opens WhatsApp (B016-share-2). One color, kit stroke.
+  // Not in marca/files/icons yet: Invite on Home and the invite sheet's
+  // tiles (B016-share-3, Design spec design/invite-home). Same grid and stroke.
+  personAdd: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5M19 8v6M16 11h6" /></>,
   whatsapp: <><path d="M3.5 20.5l1.4-4.2a8.5 8.5 0 1 1 3.2 3z" /><path d="M9 8.5c-.3 3.4 3 6.8 6.5 6.5l.8-1.8-2-1-1 .9c-1.2-.5-2.3-1.6-2.8-2.8l.9-1-1-2z" /></>,
+  telegram: <path d="M21 4L3 11l6 2.2L18 7l-7 7.5 7.5 5.5z" />,
+  xLogo: <path d="M5 4l14 16M19 4L5 20" />,
+  facebook: <path d="M14.5 21v-8h3l.5-3.5h-3.5V7.8c0-1 .3-1.8 1.8-1.8H18V3c-.4 0-1.6-.2-3-.2-3 0-4.6 1.8-4.6 5V9.5H7.5V13h2.9v8" />,
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" /></>,
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof ICONS;
