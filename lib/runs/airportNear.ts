@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createLogger } from "@/lib/logger";
+import { processShared } from "@/lib/processShared";
 
 const log = createLogger("runs:airportNear");
 
@@ -92,29 +93,35 @@ export function buildAirportIndex(text: string): AirportIndex {
   };
 }
 
-let cached: AirportIndex | null = null;
-let tried = false;
+// On globalThis: a production build can hold this module once per route,
+// and the claim route, /api/health and the boot warm-up must share one
+// table (lib/processShared.ts).
+const state = processShared("airportIndex", () => ({
+  cached: null as AirportIndex | null,
+  tried: false,
+}));
 
 /**
- * The airport index, read once per process. Null when the file is missing
- * or empty: then the ground rule is off (blocks count as before) and the
- * error is logged, so a packaging mistake costs no real player a block.
+ * The airport index, read once per process (instrumentation.ts loads it at
+ * boot). Null when the file is missing or empty: then the ground rule is off
+ * (blocks count as before) and the error is logged, so a packaging mistake
+ * costs no real player a block. /api/health shows the count.
  */
 export function airportIndex(): AirportIndex | null {
-  if (cached || tried) return cached;
-  tried = true;
+  if (state.cached || state.tried) return state.cached;
+  state.tried = true;
   try {
     const index = buildAirportIndex(readFileSync(AIRPORTS_FILE, "utf8"));
     if (index.points === 0) throw new Error("no points");
     log.info("airports loaded", { points: index.points });
-    cached = index;
+    state.cached = index;
   } catch (e) {
     log.error("airports file unreadable; plane ground rule off", {
       path: AIRPORTS_FILE,
       message: e instanceof Error ? e.message : String(e),
     });
   }
-  return cached;
+  return state.cached;
 }
 
 /**

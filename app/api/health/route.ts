@@ -6,6 +6,7 @@ import { missingServerEnv } from "@/lib/envRequired";
 import { isSignerConfigured, signerAddresses } from "@/lib/onchain/signer";
 import { relayerFunding } from "@/lib/onchain/sponsor";
 import { sponsorToday } from "@/lib/onchain/sponsorBudget";
+import { airportIndex } from "@/lib/runs/airportNear";
 
 export const dynamic = "force-dynamic";
 
@@ -107,6 +108,9 @@ export async function GET() {
         }
       : null,
     sponsor_today: today,
+    // Points of the plane ground rule's airport table (B114); 0 means the
+    // file did not load and the rule is off, so Release sees it at deploy.
+    airports_loaded: airportIndex()?.points ?? 0,
     chains,
   };
 

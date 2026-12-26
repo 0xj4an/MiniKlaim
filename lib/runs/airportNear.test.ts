@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   AIRPORTS_FILE,
+  airportIndex,
   buildAirportIndex,
   PLANE_GROUND_RADIUS_KM,
   planeGroundAllowed,
@@ -33,9 +35,18 @@ describe("buildAirportIndex", () => {
 });
 
 describe("the bundled OurAirports points (lib/runs/data)", () => {
+  // The rule fails open when the file is missing, so a lost file must fail
+  // here instead of in production without a sound (Engineering Lead, B114).
   it("ships with the app and holds tens of thousands of points", () => {
     const index = buildAirportIndex(readFileSync(AIRPORTS_FILE, "utf8"));
-    expect(index.points).toBeGreaterThan(50_000);
+    expect(index.points).toBeGreaterThan(60_000);
+    expect(airportIndex()?.points).toBe(index.points);
+  });
+
+  it("is where the production image puts it: the runner copies lib/ from the build", () => {
+    expect(AIRPORTS_FILE).toBe(join(process.cwd(), "lib", "runs", "data", "airports.csv"));
+    const dockerfile = readFileSync(join(process.cwd(), "Dockerfile"), "utf8");
+    expect(dockerfile).toMatch(/^COPY --from=builder \/app\/lib \.\/lib$/m);
   });
 
   it("has the airports players fly from, and nothing in the open sea or a city centre far from one", () => {
