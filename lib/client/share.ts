@@ -14,6 +14,8 @@ import { withSrc } from "@/lib/client/ref";
  */
 export type ShareChannel = "x" | "facebook" | "instagram";
 export type ShareMethod = "intent" | "sheet" | "copied" | "none";
+/** How a one-to-one invite left the app (B016-share-2). */
+export type InviteMethod = "whatsapp" | "sheet" | "copied" | "none";
 
 /** The game's account on X, without the "@". */
 export const X_HANDLE = "MiniKlaim";
@@ -93,6 +95,35 @@ export async function shareSheetOrCopy(
 ): Promise<Exclude<ShareMethod, "intent">> {
   if (await systemSheet(text, withSrc(url, "wa"))) return "sheet";
   return (await copy(`${text} ${withSrc(url, "other")}`)) ? "copied" : "none";
+}
+
+/** WhatsApp's own link: opens the app with the message ready, no contact picked. */
+export function whatsappUrl(text: string, url: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
+}
+
+/**
+ * A crew invite (B016-share-2). The MiniPay WebView on Android has no
+ * navigator.share: in the 30 days to 2026-12-26 every Android invite and
+ * Instagram share there fell through to the clipboard, while window.open to
+ * X and Facebook opened every time. So where there is a share sheet (iOS) it
+ * stays first, with every app the player has; without one the wa.me link
+ * goes out by window.open, inside the tap; the clipboard is last. The sheet
+ * marks the link src=other, since the player may pick any app there. Must be
+ * called straight from the click handler (no await before it).
+ */
+export async function inviteByWhatsApp(text: string, url: string): Promise<InviteMethod> {
+  if (hasShareSheet()) {
+    if (await systemSheet(text, withSrc(url, "other"))) return "sheet";
+  } else if (openNow(whatsappUrl(text, withSrc(url, "wa")))) {
+    return "whatsapp";
+  }
+  return (await copy(`${text} ${withSrc(url, "other")}`)) ? "copied" : "none";
+}
+
+/** Whether this browser has a system share sheet at all. */
+export function hasShareSheet(): boolean {
+  return typeof navigator !== "undefined" && "share" in navigator;
 }
 
 /**

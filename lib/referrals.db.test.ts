@@ -59,7 +59,8 @@ describe.skipIf(!db)("saveReferral (database)", () => {
       veteran: await player([VETERAN]),
       other: await player([OTHER], "test_other"),
     };
-    await db!.insert(runs).values({ userAddress: VETERAN, claimTokenHash: "x" });
+    // The veteran ran yesterday, before any click in these tests.
+    await db!.insert(runs).values({ userAddress: VETERAN, claimTokenHash: "x", startedAt: new Date(Date.now() - 86_400_000) });
   });
   afterAll(async () => {
     if (db) await cleanup();
@@ -133,6 +134,28 @@ describe.skipIf(!db)("saveReferral (database)", () => {
   it("refuses a player who ran in the last 30 days", async () => {
     expect(await saveReferral(db!, { address: VETERAN, ref: "test_sharer", clickedAt: new Date() })).toEqual({ saved: false, reason: "has-runs" });
     expect((await referredBy(ids.veteran)).by).toBeNull();
+  });
+
+  it("does not count the new player's own runs after the click (B016-share-2)", async () => {
+    const clickedAt = new Date(Date.now() - 60 * 60_000);
+    await db!.insert(runs).values([
+      { userAddress: NEWBIE, claimTokenHash: "x", startedAt: new Date(clickedAt.getTime() + 10 * 60_000) },
+      { userAddress: NEWBIE, claimTokenHash: "x", startedAt: new Date(clickedAt.getTime() + 40 * 60_000) },
+    ]);
+    expect(await saveReferral(db!, { address: NEWBIE, ref: "test_sharer", clickedAt })).toEqual({ saved: true, reason: "saved" });
+    expect((await referredBy(ids.newbie)).by).toBe(ids.sharer);
+  });
+
+  it("still refuses a player who ran before the click, even if they ran again after", async () => {
+    const clickedAt = new Date(Date.now() - 60 * 60_000);
+    await db!.insert(runs).values({ userAddress: VETERAN, claimTokenHash: "x", startedAt: new Date(clickedAt.getTime() + 10 * 60_000) });
+    expect(await saveReferral(db!, { address: VETERAN, ref: "test_sharer", clickedAt })).toEqual({ saved: false, reason: "has-runs" });
+  });
+
+  it("treats a run just before the click as the same visit (phone clock ahead)", async () => {
+    const clickedAt = new Date(Date.now() - 60 * 60_000);
+    await db!.insert(runs).values({ userAddress: NEWBIE, claimTokenHash: "x", startedAt: new Date(clickedAt.getTime() - 2 * 60_000) });
+    expect(await saveReferral(db!, { address: NEWBIE, ref: "test_sharer", clickedAt })).toEqual({ saved: true, reason: "saved" });
   });
 
   it("deleting the sharer's player clears the link instead of failing", async () => {
