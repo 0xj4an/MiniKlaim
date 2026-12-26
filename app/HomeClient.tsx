@@ -91,13 +91,17 @@ export function HomeClient({
   }, [named, router]);
 
   // A player who came from a shared link: tell the server who sent them,
-  // once, after the welcome and once there is a named wallet to tie it to.
+  // once, after the welcome and as soon as the wallet is connected. Not
+  // only once it has a name: a new player gets the name after the first
+  // run, often away from Home, and never-named players were never sent
+  // (0 of 7 referral landings saved by 12-25, B016-share-2).
+  const walletReady = mounted && isConnected && !isWrongChain;
   const referralSentRef = useRef(false);
   useEffect(() => {
-    if (!named || showOnboarding || !address || referralSentRef.current) return;
+    if (!walletReady || showOnboarding || !address || referralSentRef.current) return;
     referralSentRef.current = true;
     void submitReferral(address);
-  }, [named, showOnboarding, address]);
+  }, [walletReady, showOnboarding, address]);
 
   // Auto-navigate to /run once the wallet is ready after the user tapped the
   // sign-in CTA. Skips the intermediate "Run" button-tap so the whole flow

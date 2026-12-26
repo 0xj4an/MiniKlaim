@@ -54,6 +54,9 @@ export async function POST(
   if (result.saved || result.reason === "already-set") {
     await recordInstall(playerId, installHash(body.installId));
   }
-  log.info("referral", { address: lower, ref, src, clickedAt: clickedAt?.toISOString() ?? null, ...result });
+  // At warn so production keeps it (its floor is warn): with log.info the
+  // only trace of every refused referral was gone, which hid B016-share-2
+  // for days. No wallet and no name in the line, only the outcome.
+  log.warn("referral", { src, clicked: clickedAt !== null, ...result });
   return NextResponse.json({ saved: result.saved });
 }
