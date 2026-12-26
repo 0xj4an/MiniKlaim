@@ -42,6 +42,9 @@ const ICONS = {
   // ready pills.
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
   pin: <><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>,
+  // Not in marca/files/icons yet: a line WhatsApp mark for the crew Invite
+  // button where it opens WhatsApp (B016-share-2). One color, kit stroke.
+  whatsapp: <><path d="M3.5 20.5l1.4-4.2a8.5 8.5 0 1 1 3.2 3z" /><path d="M9 8.5c-.3 3.4 3 6.8 6.5 6.5l.8-1.8-2-1-1 .9c-1.2-.5-2.3-1.6-2.8-2.8l.9-1-1-2z" /></>,
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof ICONS;

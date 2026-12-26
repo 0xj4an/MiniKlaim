@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Icon } from "@/app/Icon";
 import { track } from "@/lib/analytics";
 import { withSrc } from "@/lib/client/ref";
 import { hasShareSheet, inviteByWhatsApp, shareTo } from "@/lib/client/share";
@@ -37,6 +38,10 @@ export function CrewInviteButtons({
   const [manual, setManual] = useState<string | null>(null);
 
   const link = () => crewInviteUrl(window.location.origin, username);
+  // Without a share sheet Invite opens WhatsApp, so the button says so. Read
+  // after mount: the server render has no navigator.
+  const [toWhatsApp, setToWhatsApp] = useState(false);
+  useEffect(() => setToWhatsApp(!hasShareSheet()), []);
 
   const invite = async () => {
     // No await before this: window.open and the share sheet need the tap.
@@ -73,7 +78,14 @@ export function CrewInviteButtons({
               : "mk-btn mk-btn-sm min-w-0 flex-1 px-3"
           }
         >
-          {t("crew.invite")}
+          {toWhatsApp ? (
+            <span className="inline-flex items-center justify-center gap-1.5">
+              <Icon name="whatsapp" className="h-4 w-4" />
+              {t("crew.invite")}
+            </span>
+          ) : (
+            t("crew.invite")
+          )}
         </button>
         {!compact && (
           <button
