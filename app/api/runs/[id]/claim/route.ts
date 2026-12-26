@@ -2,7 +2,8 @@ import { and, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-or
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { challenges, hexActions, hexes, runs, users } from "@/lib/db/schema";
-import { cellToLatLng } from "h3-js";
+import { cellToLatLng, isValidCell } from "h3-js";
+import { planeGroundAllowed } from "@/lib/runs/airportNear";
 import { checkAirborneBatch, snapshotGround, type FlightProof } from "@/lib/runs/flightCheck";
 import { BEARING_MIN_KM, bearingDeg, distanceKm, phoneAltitudeOf } from "@/lib/runs/flightMatch";
 import { flightCallsToday } from "@/lib/runs/flightSources";
@@ -531,6 +532,12 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
       : run.footTooFast || tooFastForMode(run.declaredMode, air?.earlyKmh));
   const overFoot = new Set(footTooFast ? chain.accepted : []);
   let rejectedOnFoot = 0;
+  // A declared plane on the ground captures only near an airport (B114,
+  // 0xj4an 26 Dec 2026): taxi, takeoff and landing. Elsewhere it is a road
+  // trip with the plane's ceiling. Each block is judged on its own centre,
+  // forward only: blocks already held are not touched.
+  const groundPlane = declaredFlight && !airborne;
+  let rejectedPlaneFar = 0;
 
   const results: Array<{
     h3: string;
@@ -583,6 +590,15 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
         },
       });
       continue;
+    }
+
+    if (groundPlane && isValidCell(h3)) {
+      const [lat, lng] = cellToLatLng(h3);
+      if (!planeGroundAllowed(lat, lng)) {
+        rejectedPlaneFar += 1;
+        results.push({ h3, rejected: { reason: "plane-ground-far" } });
+        continue;
+      }
     }
 
     const distanceMeters =
@@ -733,6 +749,13 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
         air?.pathKmh === null || air?.pathKmh === undefined ? "held" : Math.round(air.pathKmh),
     });
   }
+  if (rejectedPlaneFar > 0) {
+    log.warn("declared flight: ground blocks away from airports", {
+      runId: id,
+      rejected: rejectedPlaneFar,
+      submitted: items.length,
+    });
+  }
   const guardAccepted = pathOk && chain.accepted.length > 0;
   await db
     .update(runs)
@@ -759,7 +782,7 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
               : {}),
           }
         : {}),
-      rejectedHexes: sql`${runs.rejectedHexes} + ${rejectedByGuard + rejectedOnFoot}`,
+      rejectedHexes: sql`${runs.rejectedHexes} + ${rejectedByGuard + rejectedOnFoot + rejectedPlaneFar}`,
       ...(flightProofChanged ? { flightProof } : {}),
       ...(footMeasured && run.declaredMode !== "train" && run.declaredMode !== "plane"
         ? { footTooFast }
