@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { track } from "@/lib/analytics";
 import { withSrc } from "@/lib/client/ref";
-import { shareSheetOrCopy, shareTo } from "@/lib/client/share";
+import { hasShareSheet, inviteByWhatsApp, shareTo } from "@/lib/client/share";
 import { crewInviteUrl } from "@/lib/crew/view";
 import { useCrew } from "@/lib/crew/useCrew";
 import { useLocale } from "@/lib/i18n";
@@ -13,8 +13,10 @@ type Surface = "me" | "run_summary" | "challenge_win";
 
 /**
  * Crew v1 invite pieces (B016), shared by the /me card, the run summary and
- * the challenge win sheet. Invite opens the phone's share sheet (WhatsApp,
- * Telegram, SMS); only without one does it copy the link and say so. If
+ * the challenge win sheet. Invite opens the phone's share sheet where there
+ * is one, else WhatsApp with the message ready (B016-share-2: the Android
+ * MiniPay WebView has no sheet), and only without either does it copy the
+ * link and say so. If
  * even the copy fails, the link is shown so it can be copied by hand,
  * instead of nothing happening. Post on X opens X's composer (or the share
  * sheet when the WebView blocks it). The link carries ?ref= and &src=.
@@ -37,9 +39,10 @@ export function CrewInviteButtons({
   const link = () => crewInviteUrl(window.location.origin, username);
 
   const invite = async () => {
-    // No await before this: the share sheet needs the tap.
-    const method = await shareSheetOrCopy(t("crew.invite.text"), link());
-    track("crew_invite_tapped", { surface, action: "invite", method });
+    // No await before this: window.open and the share sheet need the tap.
+    const sheet = hasShareSheet();
+    const method = await inviteByWhatsApp(t("crew.invite.text"), link());
+    track("crew_invite_tapped", { surface, action: "invite", method, share_api: sheet });
     if (method === "copied") {
       setToast(true);
       window.setTimeout(() => setToast(false), 2000);
