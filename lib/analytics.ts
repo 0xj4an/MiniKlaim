@@ -104,13 +104,16 @@ type EventMap = {
     invited?: number;
   };
   /**
-   * Invite (share sheet, else copy) or Post on X, and where it was tapped.
+   * Invite (WhatsApp, else share sheet, else copy) or Post on X, and where
+   * it was tapped.
    * action "copy" is the old copy-only Invite, before B016-share.
    */
   crew_invite_tapped: {
     surface: "me" | "run_summary" | "challenge_win";
     action: "invite" | "copy" | "x";
-    method: "copied" | "intent" | "sheet" | "none";
+    method: "copied" | "intent" | "sheet" | "whatsapp" | "none";
+    /** Whether the browser had navigator.share when Invite was tapped. */
+    share_api?: boolean;
   };
   /** The public Top crews board on /stats was drawn. */
   crew_board_shown: { crews: number };
