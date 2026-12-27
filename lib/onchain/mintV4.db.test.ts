@@ -197,7 +197,7 @@ describe.skipIf(!db)("Hexes v4 convert pick (database)", () => {
 
   it("counts NFTs held here of blocks the player lost", async () => {
     await db!.insert(hexes).values({ h3Id: cell(14), ownerAddress: THEM, mintedAt: new Date(), tokenAt: new Date() });
-    await db!.insert(hexTokenHolders).values({ h3Id: cell(14), holder: ME });
+    await db!.insert(hexTokenHolders).values({ h3Id: cell(14), holder: ME, updatedAt: new Date(0) });
     expect((await mod.stealCounts(db as never, ME, linked)).lostHeld).toBe(1);
     expect((await mod.stealCounts(db as never, THEM, [THEM])).waiting).toBe(1);
   });

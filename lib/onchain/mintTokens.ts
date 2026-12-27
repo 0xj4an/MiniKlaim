@@ -253,7 +253,7 @@ export function receivedBy(
     if (e.args.to.toLowerCase() !== to.toLowerCase()) continue;
     const h3 = tokenIdToH3(e.args.tokenId);
     if (e.args.from === zeroAddress) minted.push(h3);
-    else moved.push({ h3, from: e.args.from });
+    else moved.push({ h3, from: e.args.from.toLowerCase() as Address });
   }
   return { minted, moved };
 }
