@@ -13,7 +13,7 @@ import {
   splitByToken,
   tokenlessOwnedWhere,
 } from "@/lib/onchain/mintTokens";
-import { pickV4Batch, stealCounts } from "@/lib/onchain/mintV4";
+import { markFoundTokens, pickV4Batch, stealCounts } from "@/lib/onchain/mintV4";
 import { MINT_TOKENS_MAX, parseMintLimit } from "@/lib/onchain/sponsorRules";
 import { addressesForPlayer } from "@/lib/players";
 
@@ -127,15 +127,8 @@ export async function POST(
   }
 
   if (split.existing.length > 0) {
-    await db
-      .update(hexes)
-      .set({ tokenAt: sql`now()` })
-      .where(
-        inArray(
-          hexes.h3Id,
-          split.existing.map((e) => e.h3),
-        ),
-      );
+    // With their holders, so on v4 they show up as stolen blocks later.
+    await markFoundTokens(db as never, split.existing);
     const drift = split.existing
       .filter((e) => e.owner.toLowerCase() !== lower)
       .map((e) => e.h3);

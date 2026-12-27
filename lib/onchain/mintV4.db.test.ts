@@ -192,6 +192,21 @@ describe.skipIf(!db)("Hexes v4 convert pick (database)", () => {
     expect(marked[0].n).toBe(2);
   });
 
+  it("an old app's voucher call on v4 keeps a found stolen block in the v4 lists", async () => {
+    await block(18, { heldDays: 20 }); // marked tokenless, NFT is with THEM
+    // What tokens/voucher does for a client without voucherVersion 4.
+    await mod.markFoundTokens(db as never, [{ h3: cell(18), owner: THEM }]);
+    const counts = await mod.stealCounts(db as never, ME, linked);
+    expect(counts.ready).toBe(1);
+    const pick = await mod.pickV4Batch(
+      db as never,
+      { lower: ME, linked, chainKey: "celo", max: 100 },
+      chainOf({ [cell(18)]: THEM }) as never,
+    );
+    expect(pick.h3Ids).toEqual([cell(18)]);
+    expect(pick.holders).toEqual([THEM]);
+  });
+
   it("caps the batch at max, new NFTs first", async () => {
     await block(10, { heldDays: 30, token: true, holder: THEM });
     await block(11, { heldDays: 1 });

@@ -129,6 +129,36 @@ export async function recordHolders(
   }
 }
 
+/**
+ * Tokens the chain shows for blocks the database had as tokenless: mark them
+ * (hexes.token_at) and write their holders in the same step. Both or neither:
+ * a row with token_at but no holder row falls out of every v4 list
+ * (Reviewer, PR 842).
+ */
+export async function markFoundTokens(
+  db: Db,
+  existing: Array<{ h3: string; owner: string }>,
+): Promise<void> {
+  if (existing.length === 0) return;
+  await db
+    .update(hexes)
+    .set({ tokenAt: sql`now()` })
+    .where(
+      and(
+        inArray(
+          hexes.h3Id,
+          existing.map((e) => e.h3),
+        ),
+        sql`${hexes.tokenAt} is null`,
+      ),
+    );
+  await recordHolders(
+    db,
+    existing.map((e) => ({ h3: e.h3, holder: e.owner })),
+    "unknown",
+  );
+}
+
 export type V4Batch = {
   h3Ids: string[];
   /** Per hex: who holds its token now, zero address when it has none. */
@@ -192,25 +222,7 @@ export async function pickV4Batch(
   if (ids.length === 0) return { h3Ids: [], holders: [], minting: 0, moving: 0 };
 
   const chain = await split(ids, chainKey);
-  if (chain.existing.length > 0) {
-    await db
-      .update(hexes)
-      .set({ tokenAt: sql`now()` })
-      .where(
-        and(
-          inArray(
-            hexes.h3Id,
-            chain.existing.map((e) => e.h3),
-          ),
-          sql`${hexes.tokenAt} is null`,
-        ),
-      );
-    await recordHolders(
-      db,
-      chain.existing.map((e) => ({ h3: e.h3, holder: e.owner })),
-      "unknown",
-    );
-  }
+  await markFoundTokens(db, chain.existing);
 
   const out: V4Batch = { h3Ids: [], holders: [], minting: 0, moving: 0 };
   // New tokens first, they are the cheap part of the batch.
