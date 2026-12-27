@@ -93,13 +93,13 @@ export function ShareRunSheet({
     const pending =
       channel === "sheet" && file.current
         ? sharePicture(file.current, text, url)
-        : shareTo(channel, text, url);
+        : shareTo(channel, text, url).then((method) => ({ method, paste: false }));
     track("share_button_pressed", { surface, channel, kind });
-    const method = await pending;
+    const { method, paste } = await pending;
     track("share_result", { surface, channel, method });
     if (channel === "copy") setNote(t(method === "copied" ? "invite.copied" : "run.share.failed"));
     else if (channel === "instagram") setNote(method === "copied" ? t("run.share.igPaste") : method === "none" ? t("run.share.failed") : null);
-    else if (method === "copied") setNote(t("me.share.copiedPaste"));
+    else if (method === "copied" || paste) setNote(t("me.share.copiedPaste"));
     else setNote(method === "none" ? t("run.share.failed") : null);
   };
 

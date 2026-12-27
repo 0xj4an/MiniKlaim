@@ -257,10 +257,12 @@ describe("sharePicture", () => {
   const file = new File(["png"], "miniklaim-run.png", { type: "image/png" });
 
   it("gives the menu the picture alone and leaves the text to paste", async () => {
-    const share = vi.fn(async (_data: ShareData) => undefined);
-    const writeText = vi.fn(async (_text: string) => undefined);
+    const order: string[] = [];
+    const share = vi.fn(async (_data: ShareData) => void order.push("share"));
+    const writeText = vi.fn(async (_text: string) => void order.push("copy"));
     vi.stubGlobal("navigator", { share, clipboard: { writeText } });
-    expect(await sharePicture(file, "I ran", url)).toBe("sheet");
+    expect(await sharePicture(file, "I ran", url)).toEqual({ method: "sheet", paste: true });
+    expect(order).toEqual(["share", "copy"]);
     expect(share.mock.calls[0][0]).toEqual({ files: [file] });
     expect(writeText.mock.calls[0][0]).toContain("I ran https://miniklaim.fun/r/1");
   });
@@ -268,7 +270,7 @@ describe("sharePicture", () => {
   it("counts a closed menu as handled", async () => {
     const share = vi.fn(async () => Promise.reject(new DOMException("closed", "AbortError")));
     vi.stubGlobal("navigator", { share, clipboard: { writeText: vi.fn(async () => undefined) } });
-    expect(await sharePicture(file, "I ran", url)).toBe("sheet");
+    expect(await sharePicture(file, "I ran", url)).toEqual({ method: "sheet", paste: false });
     expect(share).toHaveBeenCalledTimes(1);
   });
 
@@ -277,7 +279,7 @@ describe("sharePicture", () => {
       if (data.files) throw new DOMException("no", "NotAllowedError");
     });
     vi.stubGlobal("navigator", { share, clipboard: { writeText: vi.fn(async () => undefined) } });
-    expect(await sharePicture(file, "I ran", url)).toBe("sheet");
+    expect(await sharePicture(file, "I ran", url)).toEqual({ method: "sheet", paste: false });
     expect(share.mock.calls[1][0].url).toContain("/r/1");
   });
 

@@ -172,21 +172,25 @@ export function canSharePicture(file: File): boolean {
  * on the clipboard. Alone on purpose: WebKit drops the file when text comes
  * with it (bug 251500), and Instagram is offered for pictures, not links.
  * If the sheet refuses the file, the text and link go to it instead.
+ * `paste` says whether the text is really waiting on the clipboard.
  */
 export async function sharePicture(
   file: File,
   text: string,
   url: string,
-): Promise<ShareMethod> {
-  // Not awaited: the sheet needs the tap.
-  void copy(`${text} ${withSrc(url, "other")}`);
+): Promise<{ method: ShareMethod; paste: boolean }> {
   try {
-    await navigator.share({ files: [file] });
-    return "sheet";
+    // The sheet first and nothing awaited before it: it needs the tap.
+    const sharing = navigator.share({ files: [file] });
+    const copying = copy(`${text} ${withSrc(url, "other")}`);
+    await sharing;
+    return { method: "sheet", paste: await copying };
   } catch (e) {
-    if (e instanceof DOMException && e.name === "AbortError") return "sheet";
+    if (e instanceof DOMException && e.name === "AbortError") {
+      return { method: "sheet", paste: false };
+    }
   }
-  return shareTo("sheet", text, url);
+  return { method: await shareTo("sheet", text, url), paste: false };
 }
 
 const SRC = { x: "x", facebook: "fb", whatsapp: "wa", telegram: "tg" } as const;
