@@ -1,4 +1,6 @@
 # MiniKlaim Launch Day Report
+
+> Historical report from 2026-10-07, kept as written. For the current state see `/api/health` and docs/README.md.
 **Fecha:** Miércoles, Oct 7, 2026, 10:44 PM UTC
 
 ## 🚨 ALERTAS CRÍTICAS

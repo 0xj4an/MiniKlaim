@@ -34,6 +34,9 @@ Duplicating any of these is how the docs drifted before: the Foundry suite was d
 | Endpoint contracts | [API.md](API.md) | link |
 | Threat model and key concentration | [../SECURITY.md](../SECURITY.md) | link |
 | Badge catalog | `lib/onchain/badgeCatalog.ts` | link |
+| Hex levels, speed limits | `lib/runs/hexStrength.ts`, `lib/runs/moveMode.ts` | link |
+| Who pays for a run, NFT or badge | `lib/onchain/sponsorRules.ts` (defaults), [DEPLOYMENT.md](DEPLOYMENT.md) (production) | link |
+| How to play, for players | the in-app Help page: `lib/help/sections.ts` and `about.*` in `lib/i18nDict.ts` | link |
 | Token and fee-adapter addresses | `lib/tokens.ts`, mirrored in [CONTRACTS.md](CONTRACTS.md) | link |
 
 Live state beats every document here. Chain data comes from an RPC or an explorer, server state from `/api/health` and the VPS. When a doc contradicts the live source, the doc is wrong.

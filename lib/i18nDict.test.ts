@@ -4,12 +4,10 @@ import { dictionaries } from "@/lib/i18nDict";
 const en: Record<string, string> = dictionaries.en;
 const es: Record<string, string> = dictionaries.es;
 
-// The dashboard is a page for developers, and these two texts are being
-// rewritten with the Help and Terms pages.
+// The dashboard is a page for developers, and this text is being rewritten
+// with the Terms page.
 const exempt = (key: string) =>
-  key.startsWith("dashboard.") ||
-  key === "about.faq.a2" ||
-  key === "terms.noMoney.body";
+  key.startsWith("dashboard.") || key === "terms.noMoney.body";
 
 const offenders = (dict: Record<string, string>, words: RegExp) =>
   Object.keys(dict).filter(
