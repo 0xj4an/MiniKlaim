@@ -303,7 +303,7 @@ export function PendingClaimPrompt({
                 void runClaim(false);
               }}
               disabled={state === "pending"}
-              className="mt-2 w-full py-2 text-sm font-medium text-balance text-mk-sub underline-offset-2 hover:underline disabled:opacity-60"
+              className="mt-2 w-full py-2 text-sm font-medium text-balance text-mk-sub underline underline-offset-2 disabled:opacity-60"
             >
               {state === "pending" ? t("pendingClaim.pending") : t("claim.capped.payNow")}
             </button>
