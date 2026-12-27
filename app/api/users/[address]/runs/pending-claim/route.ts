@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { createLogger } from "@/lib/logger";
 import { BACKLOG_MIN_AGE_HOURS } from "@/lib/onchain/settleBacklog";
 import { hexAllowanceFreesAt, sponsoredLast24h } from "@/lib/onchain/sponsor";
-import { remainingHexAllowance } from "@/lib/onchain/sponsorRules";
+import { claimFeeRate, claimFeeWei } from "@/lib/onchain/mintFee";
+import { dailyHexCap, remainingHexAllowance } from "@/lib/onchain/sponsorRules";
 import { addressesForPlayer } from "@/lib/players";
 import { withServerTiming } from "@/lib/server/serverTiming";
 
@@ -24,6 +25,12 @@ export const dynamic = "force-dynamic";
  * window. With `freeLeft` 0 a claim tap only gets 429 daily_cap, so the
  * client can show `autoMintAt` (the backlog pass, a day after the run ended)
  * instead of the claim button.
+ *
+ * Past the limit the card offers the player to record the rest themselves
+ * (owner, 2026-12-27), so the answer also carries `dailyCap` (the live
+ * SPONSOR_DAILY_HEX_CAP, never a number in the client) and, per run,
+ * `feeWei`: what that claim costs in CELO wei, with `feeRate` to turn it into
+ * a stablecoin amount. The chain is read only when the limit is spent.
  */
 async function getPendingClaim(
   _request: Request,
@@ -70,10 +77,23 @@ async function getPendingClaim(
     sponsoredLast24h(db, wallets, "hexes"),
     hexAllowanceFreesAt(db, wallets),
   ]);
+  const freeLeft = remainingHexAllowance(used);
+  const rate = freeLeft === 0 ? await claimFeeRate("celo") : null;
+  const runs =
+    rate && Array.isArray(rows)
+      ? (rows as Array<Record<string, unknown>>).map((r) => ({
+          ...r,
+          feeWei: claimFeeWei(Number(r.pendingHexes ?? 0), rate.gasPrice).toString(),
+        }))
+      : rows;
   return NextResponse.json({
-    runs: rows,
-    freeLeft: remainingHexAllowance(used),
+    runs,
+    freeLeft,
     freesAt: freesAt?.toISOString() ?? null,
+    dailyCap: dailyHexCap(),
+    feeRate: rate
+      ? { numerator: rate.numerator.toString(), denominator: rate.denominator.toString() }
+      : null,
   });
 }
 
