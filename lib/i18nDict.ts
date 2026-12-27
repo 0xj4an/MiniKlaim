@@ -891,7 +891,7 @@ export const dictionaries = {
     "support.link.inline": "support",
     "about.title": "Help",
     "about.howTo.header": "How to play",
-    "about.howTo.step1": "Open MiniKlaim in MiniPay. Your wallet signs you in.",
+    "about.howTo.step1": "Open MiniKlaim in MiniPay. Your wallet signs you in, no password.",
     "about.howTo.step2": "Tap Capture, pick how you move and tap Start.",
     "about.howTo.step3": "Go outside. Every free block you cross is yours right away.",
     "about.howTo.step4": "Tap Finish. Your run is recorded on its own.",
@@ -939,20 +939,20 @@ export const dictionaries = {
       "The block is yours right away. To bring its NFT to your wallet, hold the block 15 days in a row and then make it an NFT, with the same fee as any other. If you lose the block, the count starts over. Blocks with no NFT have no wait.",
     "about.faq.badge.q": "How do badges work?",
     "about.faq.badge.a":
-      "You earn them by playing and claim them on the You page. You pay a small network fee. If your balance can't cover it, we pay for up to {badges} a day.",
+      "You get them by playing and claim them on the You page. You pay a small network fee. If your balance can't cover it, we pay for up to {badges} a day.",
     "about.faq.group.compete": "Compete",
     "about.faq.league.q": "How does the weekly league work?",
     "about.faq.league.a":
       "It is free. You play against about {group} players of your level from Monday to Sunday (UTC), and the most blocks wins. The top {podium} move up.",
     "about.faq.challenge.q": "How does the weekly challenge work?",
     "about.faq.challenge.a":
-      "Pay the entry and complete every mission before the week ends to enter the draw for the prize. Without paying, the same missions earn you a badge.",
+      "Pay the entry and complete every mission before the week ends to enter the draw for the prize. Without paying, the same missions get you a badge.",
     "about.faq.crew.q": "What is a crew?",
     "about.faq.crew.a":
       "The players you invite. Each one counts for your crew after playing {crewDays} days in their first {crewWindow}. Crews add up points every week.",
     "about.faq.rest.q": "What is a rest day?",
     "about.faq.rest.a":
-      "It saves your streak when you miss a day. You earn one for every 7 days you play and can keep up to 5. If you miss more days than you have saved, the streak ends.",
+      "It saves your streak when you miss a day. You get one for every 7 days you play and can keep up to 5. If you miss more days than you have saved, the streak ends.",
     "about.faq.group.safety": "Wallet and safety",
     "about.faq.wallet.q": "Why a wallet?",
     "about.faq.wallet.a":
@@ -2152,7 +2152,7 @@ export const dictionaries = {
     "support.link.inline": "soporte",
     "about.title": "Ayuda",
     "about.howTo.header": "Cómo jugar",
-    "about.howTo.step1": "Abre MiniKlaim en MiniPay. Tu wallet te deja entrar.",
+    "about.howTo.step1": "Abre MiniKlaim en MiniPay. Entras con tu wallet, sin contraseña.",
     "about.howTo.step2": "Toca Capturar, elige cómo te mueves y toca Empezar.",
     "about.howTo.step3": "Sal a la calle. Cada cuadra libre que cruzas es tuya al instante.",
     "about.howTo.step4": "Toca Terminar. Tu ruta se registra sola.",
@@ -2200,24 +2200,24 @@ export const dictionaries = {
       "La cuadra es tuya al instante. Para traer el NFT a tu wallet, mantén la cuadra 15 días seguidos y luego conviértela en NFT, con la misma comisión de cualquier otro. Si pierdes la cuadra, la cuenta empieza de cero. Las cuadras sin NFT no tienen espera.",
     "about.faq.badge.q": "¿Cómo funcionan las insignias?",
     "about.faq.badge.a":
-      "Las ganas jugando y las reclamas en la página Tú. Pagas una pequeña comisión de red. Si no te alcanza el saldo, pagamos hasta {badges} al día.",
+      "Las consigues jugando y las reclamas en la página Tú. Pagas una pequeña comisión de red. Si no te alcanza el saldo, pagamos hasta {badges} al día.",
     "about.faq.group.compete": "Compite",
     "about.faq.league.q": "¿Cómo funciona la liga semanal?",
     "about.faq.league.a":
       "Es gratis. Juegas contra unos {group} jugadores de tu nivel de lunes a domingo (UTC) y gana quien haga más cuadras. Los {podium} primeros suben.",
     "about.faq.challenge.q": "¿Cómo funciona el reto semanal?",
     "about.faq.challenge.a":
-      "Paga la entrada y completa todas las misiones antes de que acabe la semana para entrar al sorteo del premio. Sin pagar, con las mismas misiones ganas una insignia.",
+      "Paga la entrada y completa todas las misiones antes de que acabe la semana para entrar al sorteo del premio. Sin pagar, con las mismas misiones consigues una insignia.",
     "about.faq.crew.q": "¿Qué es una crew?",
     "about.faq.crew.a":
       "Los jugadores que invitas. Cada uno cuenta para tu crew cuando juega {crewDays} días en sus primeros {crewWindow}. Las crews suman puntos cada semana.",
     "about.faq.rest.q": "¿Qué es un día de descanso?",
     "about.faq.rest.a":
-      "Salva tu racha cuando faltas un día. Ganas uno por cada 7 días que juegas y puedes guardar hasta 5. Si faltas más días de los que tienes guardados, la racha se corta.",
+      "Salva tu racha cuando faltas un día. Recibes uno por cada 7 días que juegas y puedes guardar hasta 5. Si faltas más días de los que tienes guardados, la racha se corta.",
     "about.faq.group.safety": "Wallet y seguridad",
     "about.faq.wallet.q": "¿Por qué pide una wallet?",
     "about.faq.wallet.a":
-      "Para que tu nombre y tus cuadras te sigan en cualquier celular. Nunca vemos tu contraseña y no podemos mover tu plata sin tu permiso.",
+      "Para que tu nombre y tus cuadras te sigan en cualquier celular. Nunca vemos tu contraseña y no podemos mover tu dinero sin tu permiso.",
     "about.faq.safe.q": "¿Es seguro jugar?",
     "about.faq.safe.a":
       "No mires el celular mientras te mueves, y menos si manejas. Evita sitios peligrosos: ninguna cuadra vale la pena.",
