@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { TreasureFound, type FoundTreasure } from "@/app/TreasureFound";
 import { originFromHeaders } from "@/lib/net/responseOrigin";
 import { TreasureHeat } from "@/app/TreasureHeat";
@@ -3297,36 +3298,14 @@ function renderPositionDot(
  * too big). A tap opens the full sentence with what to do (Design).
  */
 function DropNotice({ short, full, mode }: { short: string; full: string; mode: string }) {
-  const [open, setOpen] = useState(false);
   return (
     <div role="status" className="absolute top-16 right-4 left-4 z-20 flex justify-center">
-      {/* Pill, 32 px, 13 px 600; open: 13/18 400 (Design type scale). */}
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className={`flex min-h-8 items-center gap-1.5 border-2 border-mk-edge bg-mk-surface px-3 text-mk-danger shadow-md ${
-          open
-            ? "rounded-2xl py-1.5 text-left text-[13px] leading-[18px] font-normal text-pretty"
-            : "rounded-full text-[13px] leading-4 font-semibold"
-        }`}
-      >
-        <span>{(open ? full : short).replace("{mode}", mode)}</span>
-        <svg
-          viewBox="0 0 12 12"
-          aria-hidden="true"
-          className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
-        >
-          <path
-            d="M2.5 4.5 6 8l3.5-3.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </button>
+      <MkMore
+        variant="pill"
+        tone="danger"
+        line={short.replace("{mode}", mode)}
+        more={full.replace("{mode}", mode)}
+      />
     </div>
   );
 }
