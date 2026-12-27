@@ -12,15 +12,19 @@ import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 /// @title MiniKlaimHexes
 /// @notice Records every captured H3 hex (resolution 12). A hex can also exist as an
 ///         ERC-721 token whose id equals the H3 cell index. Players cannot transfer
-///         tokens directly; the contract moves ownership when a hex is recaptured.
+///         tokens directly; the contract moves a token only when the hex's current
+///         owner turns it into a token (v4).
 /// @dev Since v2, captures are recorded rather than minted. Minting cost about 28k gas
 ///      per hex, so a run over ~700 hexes could not fit one player transaction, and
 ///      MiniPay allows one approval per finished run. A recorded capture costs about
 ///      3k gas: the run is emitted once in `HexesRecorded` and only counters change.
-///      Hexes that already exist as tokens still move to the new owner, so no token
-///      ever shows a stale owner. Players turn their recorded hexes into tokens later,
-///      when they choose, with `mintTokens`. The app database stays the canonical
-///      ownership list; events reproduce it.
+///      Players turn their recorded hexes into tokens later, when they choose, with
+///      `mintTokens`. The app database stays the canonical ownership list; events
+///      reproduce it.
+/// @dev Since v4, recording never moves a token either. A token can sit with an earlier
+///      owner of its hex until the current owner mints: that mint moves the token from
+///      the earlier holder, and whoever mints pays for it. Before v4 the relayer paid
+///      every such move at record time (about 11k gas each, ~8k moves in 14 days).
 /// @dev UUPS-upgradeable (deployed behind an ERC1967 proxy; upgrades gated by DEFAULT_ADMIN_ROLE).
 ///      Two capture paths exist:
 ///      - `capture` / `captureBatch`: called by the backend relayer (CAPTURER_ROLE). Used as a
@@ -44,6 +48,13 @@ contract MiniKlaimHexes is
     /// @dev keccak256("MintTokens(address player,uint256[] h3Ids,uint256 nonce,uint256 deadline)")
     bytes32 private constant MINT_TOKENS_TYPEHASH = keccak256(
         "MintTokens(address player,uint256[] h3Ids,uint256 nonce,uint256 deadline)"
+    );
+    /// @dev v4 voucher: `holders[i]` is who holds the token of `h3Ids[i]` when the
+    ///      backend signs (address(0) for none). A hex whose holder changed since then
+    ///      is skipped, so a voucher can never take a token minted or moved after it
+    ///      was signed.
+    bytes32 public constant MINT_TOKENS_V4_TYPEHASH = keccak256(
+        "MintTokensV4(address player,uint256[] h3Ids,address[] holders,uint256 nonce,uint256 deadline)"
     );
 
     string private _baseUri;
@@ -75,16 +86,20 @@ contract MiniKlaimHexes is
     /// @dev Emitted once per successful player-submitted run claim.
     event RunClaimed(address indexed player, uint256 indexed nonce, uint256 count);
     /// @dev Emitted once per recorded batch (v2). `h3Ids` are every hex captured by
-    ///      `player` in this call, tokens or not. Tokens among them also emit
-    ///      `HexRecaptured` (and a Transfer) when they changed owner.
+    ///      `player` in this call, tokens or not. Since v4 no token moves here; a token
+    ///      moves later, in a mint, and then emits `HexRecaptured` and a Transfer.
     event HexesRecorded(address indexed player, uint256[] h3Ids);
-    /// @dev Emitted when a player turns recorded hexes into tokens (v2).
+    /// @dev Emitted when a player turns recorded hexes into tokens (v2). `count` is new
+    ///      tokens only; tokens moved from an earlier holder are in `TokensMoved` (v4).
     event TokensMinted(address indexed player, uint256 indexed nonce, uint256 count);
+    /// @dev Emitted when a mint moved existing tokens from earlier holders (v4).
+    event TokensMoved(address indexed player, uint256 indexed nonce, uint256 count);
 
     error TransfersDisabled();
     error NonceAlreadyUsed();
     error InvalidVoucher();
     error VoucherExpired();
+    error LengthMismatch();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -101,13 +116,11 @@ contract MiniKlaimHexes is
         _baseUri = baseUri;
     }
 
-    /// @notice Record a single hex for `player`. Moves the token if one exists.
+    /// @notice Record a single hex for `player`. Never moves a token (v4).
     function capture(address player, uint256 h3Id) external onlyRole(CAPTURER_ROLE) {
         _notePlayer(player);
-        if (_recordOne(player, h3Id)) {
-            totalCaptures++;
-            capturesByPlayer[player]++;
-        }
+        totalCaptures++;
+        capturesByPlayer[player]++;
         uint256[] memory one = new uint256[](1);
         one[0] = h3Id;
         emit HexesRecorded(player, one);
@@ -145,11 +158,12 @@ contract MiniKlaimHexes is
         emit RunClaimed(msg.sender, nonce, h3Ids.length);
     }
 
-    /// @notice Turn recorded hexes into tokens owned by the caller, paid by the caller.
+    /// @notice v2 mint, kept so vouchers signed before the v4 upgrade still work: turn
+    ///         recorded hexes into tokens owned by the caller, paid by the caller.
     ///         Gated by an EIP-712 voucher from a CAPTURER_ROLE key, which the backend
     ///         issues only for hexes the caller owns right now. Hexes that already exist
-    ///         as tokens are skipped, so a stale voucher can never take a token from
-    ///         anyone. Capture counters do not change: these hexes were counted when
+    ///         as tokens are skipped, so this one never moves a token (the v4 overload
+    ///         does). Capture counters do not change: these hexes were counted when
     ///         recorded.
     /// @param deadline Unix time after which the voucher is void. Keeps the window in
     ///        which someone else could recapture a hex before this mint lands short.
@@ -188,12 +202,12 @@ contract MiniKlaimHexes is
         emit TokensMinted(msg.sender, nonce, minted);
     }
 
-    /// @notice Relayer-paid twin of `mintTokens`: turn `player`'s recorded hexes into tokens
-    ///         owned by `player`, with the relayer paying the gas. For players who cannot pay
-    ///         the fee themselves; the backend limits how many a day. CAPTURER_ROLE can
-    ///         already move any token with `captureBatch`, so this grants it nothing new.
-    ///         Hexes that already exist as tokens are skipped, as in `mintTokens`, so it can
-    ///         never take a token from anyone. Capture counters do not change.
+    /// @notice v2 relayer-paid twin of `mintTokens`: turn `player`'s recorded hexes into
+    ///         tokens owned by `player`, with the relayer paying the gas. For players who
+    ///         cannot pay the fee themselves; the backend limits how many a day. Hexes that
+    ///         already exist as tokens are skipped, so this one never moves a token (the
+    ///         v4 overload does; before v4 `captureBatch` gave CAPTURER_ROLE the same
+    ///         power). Capture counters do not change.
     function mintTokensFor(address player, uint256[] calldata h3Ids)
         external
         onlyRole(CAPTURER_ROLE)
@@ -211,6 +225,85 @@ contract MiniKlaimHexes is
         emit TokensMinted(player, 0, minted);
     }
 
+    /// @notice v4 `mintTokens`: turn the caller's hexes into tokens, paid by the caller.
+    ///         A hex with no token is minted. A hex whose token sits with an earlier
+    ///         owner has that token moved to the caller. The voucher names, per hex,
+    ///         the holder the backend saw (`holders[i]`, address(0) for no token); a hex
+    ///         whose holder changed since is skipped, as is one the caller already holds.
+    ///         The backend signs only hexes the caller owns in the game right now.
+    function mintTokens(
+        uint256[] calldata h3Ids,
+        address[] calldata holders,
+        uint256 nonce,
+        uint256 deadline,
+        bytes calldata sig
+    ) external {
+        if (h3Ids.length != holders.length) revert LengthMismatch();
+        if (block.timestamp > deadline) revert VoucherExpired();
+        if (usedNonces[nonce]) revert NonceAlreadyUsed();
+        usedNonces[nonce] = true;
+
+        bytes32 structHash = keccak256(
+            abi.encode(
+                MINT_TOKENS_V4_TYPEHASH,
+                msg.sender,
+                keccak256(abi.encodePacked(h3Ids)),
+                keccak256(abi.encodePacked(holders)),
+                nonce,
+                deadline
+            )
+        );
+        address signer = ECDSA.recover(_hashTypedDataV4(structHash), sig);
+        if (!hasRole(CAPTURER_ROLE, signer)) revert InvalidVoucher();
+
+        (uint256 minted, uint256 moved) = _mintOrMove(msg.sender, h3Ids, holders);
+        emit TokensMinted(msg.sender, nonce, minted);
+        if (moved > 0) emit TokensMoved(msg.sender, nonce, moved);
+    }
+
+    /// @notice v4 relayer-paid twin of `mintTokens(h3Ids, holders, ...)`, for players who
+    ///         cannot pay. Same per-hex holder check. The backend calls it right after
+    ///         reading the holders, for hexes `player` owns in the game.
+    function mintTokensFor(
+        address player,
+        uint256[] calldata h3Ids,
+        address[] calldata holders
+    ) external onlyRole(CAPTURER_ROLE) {
+        if (h3Ids.length != holders.length) revert LengthMismatch();
+        (uint256 minted, uint256 moved) = _mintOrMove(player, h3Ids, holders);
+        emit TokensMinted(player, 0, minted);
+        if (moved > 0) emit TokensMoved(player, 0, moved);
+    }
+
+    /// @dev Mint or move each hex's token to `to`, only where the holder is still the
+    ///      one the backend saw. Capture counters do not change: the hexes were counted
+    ///      when recorded.
+    function _mintOrMove(address to, uint256[] calldata h3Ids, address[] calldata holders)
+        private
+        returns (uint256 minted, uint256 moved)
+    {
+        for (uint256 i = 0; i < h3Ids.length; i++) {
+            uint256 id = h3Ids[i];
+            address current = _ownerOf(id);
+            if (current != holders[i] || current == to) continue;
+            if (current == address(0)) {
+                _mint(to, id);
+                unchecked {
+                    minted++;
+                }
+            } else {
+                // Internal move: `_update` lets it through (auth == 0). No receiver
+                // callback, as with `_mint`, so a wallet without one cannot block it.
+                _transfer(current, to, id);
+                emit HexRecaptured(current, to, id);
+                unchecked {
+                    moved++;
+                }
+            }
+        }
+        totalTokensMinted += minted;
+    }
+
     /// @notice One-time migration helper: re-mint existing ownership into this contract from a
     ///         trusted off-chain source (the app DB, which is the canonical ownership list).
     ///         Admin-only. `players[i]` becomes the owner of `h3Ids[i]`.
@@ -224,33 +317,16 @@ contract MiniKlaimHexes is
         }
     }
 
-    /// @dev v2 capture path. Hexes without a token cost no storage: they are counted and
-    ///      listed in one event. A token owned by someone else moves to `player`. The
-    ///      backend never sends a hex the player already owns (it skips those at claim
-    ///      time), so every id counts as a capture, except a token already held.
+    /// @dev Capture path (v2, v4). Costs no storage per hex: the hexes are counted and
+    ///      listed in one event, and no token moves (v4). The backend never sends a hex
+    ///      the player already owns (it skips those at claim time), so every id counts
+    ///      as a capture. Token holders are not a guide here: since v4 a token can sit
+    ///      with an earlier owner, who may be the one taking the hex back.
     function _recordBatch(address player, uint256[] calldata h3Ids) internal {
         _notePlayer(player);
-        uint256 counted;
-        for (uint256 i = 0; i < h3Ids.length; i++) {
-            if (_recordOne(player, h3Ids[i])) {
-                unchecked {
-                    counted++;
-                }
-            }
-        }
-        totalCaptures += counted;
-        capturesByPlayer[player] += counted;
+        totalCaptures += h3Ids.length;
+        capturesByPlayer[player] += h3Ids.length;
         emit HexesRecorded(player, h3Ids);
-    }
-
-    /// @dev True when the hex counts as a capture for `player`.
-    function _recordOne(address player, uint256 id) private returns (bool) {
-        address current = _ownerOf(id);
-        if (current == address(0)) return true;
-        if (current == player) return false;
-        _safeTransfer(current, player, id, "");
-        emit HexRecaptured(current, player, id);
-        return true;
     }
 
     function _notePlayer(address player) private {
@@ -280,8 +356,8 @@ contract MiniKlaimHexes is
         // If `current == player`, no-op: they already own it.
     }
 
-    /// @notice Block all player-initiated transfers. Only the contract's own `_safeTransfer`
-    ///         calls (recapture) are allowed.
+    /// @notice Block all player-initiated transfers. Only the contract's own internal moves
+    ///         (a mint by the hex's owner, v4; `adminImport`) are allowed.
     function _update(address to, uint256 tokenId, address auth)
         internal
         override

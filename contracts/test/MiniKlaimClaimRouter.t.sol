@@ -294,7 +294,9 @@ contract MiniKlaimClaimRouterTest is Test {
         assertEq(badges.totalBadgesMinted(), badgesBefore);
     }
 
-    function test_recaptureMovesHexToNewOwner() public {
+    /// @dev Since Hexes v4 a recapture through the router is recorded and counted for
+    ///      the new owner, but the token stays with its holder until the new owner mints.
+    function test_recaptureRecordsButLeavesTheToken() public {
         uint256[] memory h3 = _twoHexes();
         uint256[] memory bg = _empty();
 
@@ -308,7 +310,8 @@ contract MiniKlaimClaimRouterTest is Test {
 
         vm.prank(bob);
         router.claimAll(h3, bg, NONCE + 1, _sign(SIGNER_PK, bob, h3, bg, NONCE + 1));
-        assertEq(hexes.ownerOf(HEX_A), bob);
+        assertEq(hexes.ownerOf(HEX_A), alice);
+        assertEq(hexes.capturesByPlayer(bob), 2);
     }
 
     /// @dev The reason for v2: the largest real run (8,463 hexes, Oct 2026) must fit
