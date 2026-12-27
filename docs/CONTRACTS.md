@@ -257,11 +257,11 @@ forge test --match-contract MiniKlaimHexes -vv
 forge test --match-contract MiniKlaimRewards --gas-report
 ```
 
-Current suite: 125 tests in five files (`forge test` is the source of truth).
+Current suite: 138 tests in five files (`forge test` is the source of truth).
 
 | File | Tests |
 |---|---|
-| `MiniKlaimHexes.t.sol` | 26 |
+| `MiniKlaimHexes.t.sol` | 39 |
 | `MiniKlaimBadges.t.sol` | 17 |
 | `MiniKlaimRewards.t.sol` | 21 |
 | `MiniKlaimClaimRouter.t.sol` | 18 |
