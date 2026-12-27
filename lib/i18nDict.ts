@@ -857,7 +857,7 @@ export const dictionaries = {
       "Tap Capture, pick how you move, tap Start and go: every free block you cross is yours. Tap Finish at the end and your run is recorded on its own.",
     "support.faq.challenge.q": "How does the weekly challenge work?",
     "support.faq.challenge.a":
-      "Pay the entry and complete every mission before the week ends. A draw picks the winners among the players who completed them all. If you win, claim the prize on the challenge card.",
+      "Pay the entry and complete every mission before the week ends. The prize is drawn among the players who entered and completed the missions. If nobody does, it carries over to the next challenge. If you win, claim the prize on the challenge card.",
     "support.faq.still": "Still stuck? Tell us below.",
     "support.form.wallet": "Sent with your wallet {address}",
     "support.form.noWallet": "No wallet connected: tell us your address in the message if you have one.",
@@ -891,7 +891,7 @@ export const dictionaries = {
     "support.link.inline": "support",
     "about.title": "Help",
     "about.howTo.header": "How to play",
-    "about.howTo.step1": "Open MiniKlaim in MiniPay. Your wallet signs you in.",
+    "about.howTo.step1": "Open MiniKlaim in MiniPay. Your wallet signs you in, no password.",
     "about.howTo.step2": "Tap Capture, pick how you move and tap Start.",
     "about.howTo.step3": "Go outside. Every free block you cross is yours right away.",
     "about.howTo.step4": "Tap Finish. Your run is recorded on its own.",
@@ -939,20 +939,20 @@ export const dictionaries = {
       "The block is yours right away. To bring its NFT to your wallet, hold the block 15 days in a row and then make it an NFT, with the same fee as any other. If you lose the block, the count starts over. Blocks with no NFT have no wait.",
     "about.faq.badge.q": "How do badges work?",
     "about.faq.badge.a":
-      "You earn them by playing and claim them on the You page. You pay a small network fee. If your balance can't cover it, we pay for up to {badges} a day.",
+      "You get them by playing and claim them on the You page. You pay a small network fee. If your balance can't cover it, we pay for up to {badges} a day.",
     "about.faq.group.compete": "Compete",
     "about.faq.league.q": "How does the weekly league work?",
     "about.faq.league.a":
       "It is free. You play against about {group} players of your level from Monday to Sunday (UTC), and the most blocks wins. The top {podium} move up.",
     "about.faq.challenge.q": "How does the weekly challenge work?",
     "about.faq.challenge.a":
-      "Pay the entry and complete every mission before the week ends to enter the draw for the prize. Without paying, the same missions earn you a badge.",
+      "Pay the entry and complete every mission before the week ends. The prize is drawn among the players who entered and completed the missions. If nobody does, it carries over to the next challenge. Without paying, the same missions get you a badge.",
     "about.faq.crew.q": "What is a crew?",
     "about.faq.crew.a":
       "The players you invite. Each one counts for your crew after playing {crewDays} days in their first {crewWindow}. Crews add up points every week.",
     "about.faq.rest.q": "What is a rest day?",
     "about.faq.rest.a":
-      "It saves your streak when you miss a day. You earn one for every 7 days you play and can keep up to 5. If you miss more days than you have saved, the streak ends.",
+      "It saves your streak when you miss a day. You get one for every 7 days you play and can keep up to 5. If you miss more days than you have saved, the streak ends.",
     "about.faq.group.safety": "Wallet and safety",
     "about.faq.wallet.q": "Why a wallet?",
     "about.faq.wallet.a":
@@ -1077,7 +1077,7 @@ export const dictionaries = {
       "Private keys or seed phrases. Wallet authentication happens via your browser wallet; we never see secrets.",
     "privacy.public.h": "What is public",
     "privacy.public.body":
-      "Block ownership, runner names, run totals, and the leaderboard are visible to anyone visiting the app. If you do not want a public identifier, do not set a runner name; the app will fall back to your truncated wallet address. Challenge entries, prizes and saved blocks are on the Celo blockchain, which anyone can read and nobody can delete.",
+      "Block ownership, runner names, run totals, and the leaderboard are visible to anyone visiting the app. If you do not want a public identifier, do not set a runner name; the app will fall back to your truncated wallet address. Challenge entries, prizes, recorded runs, NFTs and badges are on the Celo blockchain, which anyone can read and nobody can delete.",
     "privacy.deletion.h": "Deletion",
     "privacy.deletion.before": "To delete your data, contact",
     "privacy.deletion.after":
@@ -1094,19 +1094,19 @@ export const dictionaries = {
     "terms.title": "Terms",
     "terms.what.h": "What it is",
     "terms.what.body":
-      "MiniKlaim is a hobby movement game. You connect a wallet, you cross blocks on a map, and the blocks become yours until someone else claims them.",
+      "MiniKlaim is a hobby movement game. You connect a wallet, you cross blocks on a map, and the blocks are yours until another player takes them.",
     "terms.noWarranty.h": "No warranty",
     "terms.noWarranty.body":
       "The service is provided as-is. We do not promise it works, will keep working, will not lose your runs, or will protect you from heat, cold, traffic, dogs, or any other real-world hazard. Run safely.",
     "terms.safety.h": "Safety",
     "terms.safety.body":
       "Pay attention to your surroundings. The game shows you a map; the street is the source of truth. Do not run while staring at your phone. Do not run in dangerous areas because a block looks tempting.",
-    "terms.noMoney.h": "No money",
+    "terms.noMoney.h": "Payments",
     "terms.noMoney.body":
-      "MiniKlaim doesn't charge. There are no in-app purchases, no token rewards, and no promise of money. Saving a run on-chain uses a small network fee paid from your wallet, which MiniKlaim pays when you can't. The wallet is how the game knows it is you.",
+      "Playing is free. You pay only for what you choose: badges, NFTs, recording past the daily limit, and the weekly challenge entry. Part of each entry goes to the prize. The prize is drawn among the players who entered and completed the missions. If nobody does, it carries over to the next challenge.",
     "terms.use.h": "Acceptable use",
     "terms.use.body":
-      "Do not spam runs, do not impersonate other players in your runner name, do not abuse the API. The maintainer may remove accounts that break these rules.",
+      "Do not spam runs, fake your movement, impersonate other players in your runner name, or abuse the API. Each player gets one entry per challenge, across all their linked wallets. We may remove accounts that break these rules and keep them out of the draws.",
     "terms.changes.h": "Changes",
     "terms.changes.body":
       'These terms can change. If they do, the "last updated" date above gets bumped. Continued use after a change counts as acceptance.',
@@ -2117,7 +2117,7 @@ export const dictionaries = {
       "Toca Capturar, elige cómo te mueves, toca Empezar y sal: cada cuadra libre que cruzas es tuya. Al final toca Terminar y tu ruta se registra sola.",
     "support.faq.challenge.q": "¿Cómo funciona el reto semanal?",
     "support.faq.challenge.a":
-      "Paga la entrada y completa todas las misiones antes de que acabe la semana. Un sorteo elige a los ganadores entre quienes las completaron todas. Si ganas, reclama el premio en la tarjeta del reto.",
+      "Paga la entrada y cumple todas las misiones antes de que acabe la semana. El premio se sortea entre los inscritos que cumplieron las misiones. Si nadie cumple, se acumula para el próximo reto. Si ganas, reclama el premio en la tarjeta del reto.",
     "support.faq.still": "¿Sigues con dudas? Cuéntanos abajo.",
     "support.form.wallet": "Se envía con tu wallet {address}",
     "support.form.noWallet": "No hay wallet conectada: si tienes una, escribe tu dirección en el mensaje.",
@@ -2152,7 +2152,7 @@ export const dictionaries = {
     "support.link.inline": "soporte",
     "about.title": "Ayuda",
     "about.howTo.header": "Cómo jugar",
-    "about.howTo.step1": "Abre MiniKlaim en MiniPay. Tu wallet te deja entrar.",
+    "about.howTo.step1": "Abre MiniKlaim en MiniPay. Entras con tu wallet, sin contraseña.",
     "about.howTo.step2": "Toca Capturar, elige cómo te mueves y toca Empezar.",
     "about.howTo.step3": "Sal a la calle. Cada cuadra libre que cruzas es tuya al instante.",
     "about.howTo.step4": "Toca Terminar. Tu ruta se registra sola.",
@@ -2200,24 +2200,24 @@ export const dictionaries = {
       "La cuadra es tuya al instante. Para traer el NFT a tu wallet, mantén la cuadra 15 días seguidos y luego conviértela en NFT, con la misma comisión de cualquier otro. Si pierdes la cuadra, la cuenta empieza de cero. Las cuadras sin NFT no tienen espera.",
     "about.faq.badge.q": "¿Cómo funcionan las insignias?",
     "about.faq.badge.a":
-      "Las ganas jugando y las reclamas en la página Tú. Pagas una pequeña comisión de red. Si no te alcanza el saldo, pagamos hasta {badges} al día.",
+      "Las consigues jugando y las reclamas en la página Tú. Pagas una pequeña comisión de red. Si no te alcanza el saldo, pagamos hasta {badges} al día.",
     "about.faq.group.compete": "Compite",
     "about.faq.league.q": "¿Cómo funciona la liga semanal?",
     "about.faq.league.a":
       "Es gratis. Juegas contra unos {group} jugadores de tu nivel de lunes a domingo (UTC) y gana quien haga más cuadras. Los {podium} primeros suben.",
     "about.faq.challenge.q": "¿Cómo funciona el reto semanal?",
     "about.faq.challenge.a":
-      "Paga la entrada y completa todas las misiones antes de que acabe la semana para entrar al sorteo del premio. Sin pagar, con las mismas misiones ganas una insignia.",
+      "Paga la entrada y cumple todas las misiones antes de que acabe la semana. El premio se sortea entre los inscritos que cumplieron las misiones. Si nadie cumple, se acumula para el próximo reto. Sin pagar, con las mismas misiones consigues una insignia.",
     "about.faq.crew.q": "¿Qué es una crew?",
     "about.faq.crew.a":
       "Los jugadores que invitas. Cada uno cuenta para tu crew cuando juega {crewDays} días en sus primeros {crewWindow}. Las crews suman puntos cada semana.",
     "about.faq.rest.q": "¿Qué es un día de descanso?",
     "about.faq.rest.a":
-      "Salva tu racha cuando faltas un día. Ganas uno por cada 7 días que juegas y puedes guardar hasta 5. Si faltas más días de los que tienes guardados, la racha se corta.",
+      "Salva tu racha cuando faltas un día. Recibes uno por cada 7 días que juegas y puedes guardar hasta 5. Si faltas más días de los que tienes guardados, la racha se corta.",
     "about.faq.group.safety": "Wallet y seguridad",
     "about.faq.wallet.q": "¿Por qué pide una wallet?",
     "about.faq.wallet.a":
-      "Para que tu nombre y tus cuadras te sigan en cualquier celular. Nunca vemos tu contraseña y no podemos mover tu plata sin tu permiso.",
+      "Para que tu nombre y tus cuadras te sigan en cualquier celular. Nunca vemos tu contraseña y no podemos mover tu dinero sin tu permiso.",
     "about.faq.safe.q": "¿Es seguro jugar?",
     "about.faq.safe.a":
       "No mires el celular mientras te mueves, y menos si manejas. Evita sitios peligrosos: ninguna cuadra vale la pena.",
@@ -2335,7 +2335,7 @@ export const dictionaries = {
       "Llaves privadas ni frases semilla. La autenticación se hace en tu wallet del navegador; nunca vemos secretos.",
     "privacy.public.h": "Qué es público",
     "privacy.public.body":
-      "La propiedad de cuadras, los nombres de jugador, los totales de rutas y la tabla son visibles para cualquiera que abra la app. Si no quieres un identificador público, no pongas un nombre de jugador; la app mostrará tu dirección abreviada. Las entradas a retos, los premios y las cuadras guardadas están en la blockchain de Celo, que cualquiera puede leer y nadie puede borrar.",
+      "La propiedad de cuadras, los nombres de jugador, los totales de rutas y la tabla son visibles para cualquiera que abra la app. Si no quieres un identificador público, no pongas un nombre de jugador; la app mostrará tu dirección abreviada. Las entradas a retos, los premios, las rutas registradas, los NFT y las insignias están en la blockchain de Celo, que cualquiera puede leer y nadie puede borrar.",
     "privacy.deletion.h": "Eliminación",
     "privacy.deletion.before": "Para borrar tus datos, escribe a",
     "privacy.deletion.after":
@@ -2352,19 +2352,19 @@ export const dictionaries = {
     "terms.title": "Términos",
     "terms.what.h": "Qué es",
     "terms.what.body":
-      "MiniKlaim es un juego de mapa hecho por hobby. Conectas una wallet, cruzas cuadras en un mapa y las cuadras son tuyas hasta que alguien más las reclame.",
+      "MiniKlaim es un juego de mapa hecho por hobby. Conectas una wallet, cruzas cuadras en un mapa y las cuadras son tuyas hasta que otro jugador se las lleve.",
     "terms.noWarranty.h": "Sin garantía",
     "terms.noWarranty.body":
       "El servicio se ofrece tal cual. No prometemos que funcione, que siga funcionando, que no se pierdan tus rutas, ni que te proteja del calor, frío, tráfico, perros u otros peligros del mundo real. Corre seguro.",
     "terms.safety.h": "Seguridad",
     "terms.safety.body":
       "Pon atención a lo que te rodea. El juego te muestra un mapa; la calle es la verdad. No corras mirando el celular. No corras a zonas peligrosas solo porque una cuadra se ve tentadora.",
-    "terms.noMoney.h": "Sin plata",
+    "terms.noMoney.h": "Pagos",
     "terms.noMoney.body":
-      "MiniKlaim no cobra. No hay compras dentro de la app, ni recompensas en tokens, ni promesa de plata. Guardar una ruta on-chain usa una pequeña comisión de red que se paga desde tu billetera, y MiniKlaim la paga cuando tú no puedes. La wallet sirve para saber que eres tú.",
+      "Jugar es gratis. Solo pagas lo que elijas: insignias, NFT, registrar cuando pasas el límite diario y la entrada al reto semanal. Una parte de cada entrada va al premio. El premio se sortea entre los inscritos que cumplieron las misiones. Si nadie cumple, se acumula para el próximo reto.",
     "terms.use.h": "Uso aceptable",
     "terms.use.body":
-      "No hagas spam de rutas, no suplantes a otros jugadores con tu nombre, no abuses de la API. El mantenedor puede retirar cuentas que rompan estas reglas.",
+      "No hagas spam de rutas, no falsees tu movimiento, no suplantes a otros jugadores con tu nombre y no abuses de la API. Es una entrada por jugador en cada reto, contando todas tus wallets vinculadas. Podemos retirar cuentas que rompan estas reglas y dejarlas fuera de los sorteos.",
     "terms.changes.h": "Cambios",
     "terms.changes.body":
       'Estos términos pueden cambiar. Si lo hacen, la fecha de "última actualización" de arriba se actualiza. Seguir usando la app después de un cambio cuenta como aceptación.',
