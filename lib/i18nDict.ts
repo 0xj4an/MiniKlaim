@@ -577,6 +577,9 @@ export const dictionaries = {
     "run.breakdown.attackedTo.one": "of another player, down to level {l}",
     "run.breakdown.attackedBy": "of other players, down one level",
     "run.breakdown.attackedBy.one": "of another player, down one level",
+    "run.footTooFastShort": "Too fast for walking: not capturing",
+    "run.modeTooFastShort": "Too fast for {mode}: not capturing",
+    "run.planeGroundFarShort": "Plane: on the ground, only near airports",
     "run.footTooFast":
       "Too fast for walking: these blocks do not count. Finish and start again with the right mode.",
     "run.modeTooFast":
@@ -1805,6 +1808,9 @@ export const dictionaries = {
     "run.breakdown.attackedTo.one": "de otro jugador, baja a nivel {l}",
     "run.breakdown.attackedBy": "de otros, bajan un nivel",
     "run.breakdown.attackedBy.one": "de otro jugador, baja un nivel",
+    "run.footTooFastShort": "Muy rápido para ir a pie: no se captura",
+    "run.modeTooFastShort": "Muy rápido para {mode}: no se captura",
+    "run.planeGroundFarShort": "Avión: en tierra, solo cerca de aeropuertos",
     "run.footTooFast":
       "Muy rápido para ir a pie: estas cuadras no cuentan. Termina y empieza de nuevo con el modo correcto.",
     "run.modeTooFast":
