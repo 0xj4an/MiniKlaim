@@ -18,7 +18,7 @@ Players turn recorded hexes into tokens when they choose, from the profile, with
 
 The app DB stays the canonical ownership list. `hexes.minted_at` means "settled on-chain" (recorded or minted); `hexes.token_at` marks hexes that exist as tokens.
 
-Non-transferable by players. The contract itself moves ownership when a hex is recaptured by another player.
+Non-transferable by players. Up to v3, the contract itself moves ownership when a hex is recaptured by another player; on v4 only a mint moves a token.
 
 Capture paths (all record since v2):
 - `capture(address, uint256)` and `captureBatch(address, uint256[])`: `CAPTURER_ROLE` (the relayer, which pays for most runs, and `MiniKlaimClaimRouter` when the player pays with one approval).
@@ -33,12 +33,12 @@ Roles:
 
 Recording never moves a token. The token of a taken hex stays with its earlier holder until the hex's current owner mints:
 
-- `mintTokens(uint256[] h3Ids, address[] holders, uint256 nonce, uint256 deadline, bytes sig)`: new overload, paid by the player. `holders[i]` is who held the token when the backend signed, `address(0)` for none. A hex with no token is minted, a token with an earlier holder moves to the caller, and a hex whose holder changed since signing is skipped. The voucher is EIP-712 `MintTokensV4(address player,uint256[] h3Ids,address[] holders,uint256 nonce,uint256 deadline)`.
+- `mintTokens(uint256[] h3Ids, address[] holders, uint256 nonce, uint256 deadline, bytes sig)`: new overload, paid by the player. `holders[i]` is who held the token when the backend signed, `address(0)` for none. A hex with no token is minted, a token with an earlier holder moves to the caller, and a hex whose holder changed since signing is skipped. The voucher is EIP-712 `MintTokensV4(address player,uint256[] h3Ids,address[] holders,uint256 nonce,uint256 deadline)`. It lasts 5 minutes (v2 vouchers last 15), so a late one cannot pull the token from a player who has just taken the hex back.
 - `mintTokensFor(address player, uint256[] h3Ids, address[] holders)` (`CAPTURER_ROLE`): the relayer-paid twin.
 - `TokensMoved(player, nonce, count)` is emitted when a mint moved existing tokens. `TokensMinted` counts new tokens only.
 - The v2 and v3 entry points stay, so vouchers signed before the upgrade still work. They skip hexes that have a token.
 
-A taken hex whose token is in another wallet can be minted only after its new owner has held it 15 days in a row, counted from the capture (linked wallets are one owner). The server enforces that before signing; the contract does not know about it. A hex with no token has no wait.
+A taken hex whose token is in another wallet can be minted only after its new owner has held it 15 days in a row, counted from the capture (linked wallets are one owner). The server enforces that before signing; the contract does not know about it. A hex with no token has no wait. Neither does one whose token reached the other wallet after its current owner took the hex, which happens when a voucher is used late after a takeback.
 
 In the app, everything that describes v4 is behind `isHexesV4()` (`lib/onchain/hexesV4.ts`): it needs the server setting `HEXES_V4=on` and a contract that answers `MINT_TOKENS_V4_TYPEHASH()`.
 
