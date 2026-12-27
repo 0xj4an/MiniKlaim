@@ -25,6 +25,12 @@ const log = createLogger("ui:pendingClaim");
  */
 const DEFERRED_UNTIL_KEY = "claim_deferred_until";
 
+// The cap note is shown and tracked once per app open, not per mount: Home
+// remounts on in-app navigation (Help, then Play), which brought it back
+// and sent run_claim_capped twice in one session (QA on #828). Module
+// state lasts until the page reloads, like the rest of a "visit".
+const capVisit = { closed: false, tracked: false };
+
 /** The next 00:00 UTC after `now`, in ms. */
 function nextUtcMidnight(now: number): number {
   const d = new Date(now);
@@ -43,7 +49,6 @@ export function PendingClaimPrompt({
   const { claim, capInfo, playerPays } = useClaimRun(address, enabled);
   // A claim came back 429 daily_cap this visit (B030): the server's times.
   const [hitCap, setHitCap] = useState<ClaimCap | null>(null);
-  const capTracked = useRef(false);
   const [state, setState] = useState<"idle" | "pending" | "error">("idle");
   // Closed for this visit. It comes back next time the app opens, which is
   // what counts the offers toward a sponsored mint.
@@ -102,12 +107,18 @@ export function PendingClaimPrompt({
   const cap: ClaimCap | null =
     hitCap ??
     (freeLeft === 0 && next ? { freesAt, autoMintAt: next.autoMintAt ?? null } : null);
-  const capShown = cap !== null && !!next && enabled && !!address && !closed && !deferredToday;
+  const [capClosed, setCapClosedState] = useState(() => capVisit.closed);
+  const closeCap = () => {
+    capVisit.closed = true;
+    setCapClosedState(true);
+  };
+  const capShown =
+    cap !== null && !!next && enabled && !!address && !closed && !capClosed && !deferredToday;
   const capFreesAt = cap?.freesAt ?? null;
   const capSource = hitCap ? "claim_429" : "pending";
   useEffect(() => {
-    if (!capShown || capTracked.current) return;
-    capTracked.current = true;
+    if (!capShown || capVisit.tracked) return;
+    capVisit.tracked = true;
     track("run_claim_capped", {
       freeLeft: freeLeft ?? 0,
       freesAt: capFreesAt,
@@ -239,6 +250,7 @@ export function PendingClaimPrompt({
   };
 
   if (cap) {
+    if (capClosed) return null;
     const words = {
       today: t("claim.capped.today"),
       tomorrow: t("claim.capped.tomorrow"),
@@ -255,11 +267,19 @@ export function PendingClaimPrompt({
     )
       .map((r) => ({ ...r, when: capWhen(r.iso, lang, now, words), at: Date.parse(r.iso ?? "") }))
       .filter((r) => r.when !== null)
-      .sort((a, b) => a.at - b.at);
+      .sort((a, b) => a.at - b.at)
+      // "Or ..." only reads right as the second row (QA on #828).
+      .map((r, i) =>
+        i === 0 && r.key === "claim.capped.autoAt"
+          ? { ...r, key: "claim.capped.autoAtFirst" as const }
+          : r,
+      );
+    // No free claim coming back to wait for: the body only says they save.
+    const autoOnly = rows.length === 1 && rows[0].key === "claim.capped.autoAtFirst";
     return (
       <div
         className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
-        onClick={() => setClosed(true)}
+        onClick={closeCap}
       >
         <div
           role="status"
@@ -267,7 +287,7 @@ export function PendingClaimPrompt({
           onClick={(e) => e.stopPropagation()}
         >
           <CloseButton
-            onClick={() => setClosed(true)}
+            onClick={closeCap}
             label={t("claim.capped.ok")}
             className="absolute top-3 right-3"
           />
@@ -275,7 +295,9 @@ export function PendingClaimPrompt({
           <p className="mt-3 px-6 text-base font-bold text-balance text-mk-text">
             {t("claim.capped.title")}
           </p>
-          <p className="mt-2 text-sm text-pretty text-mk-sub">{t("claim.capped.body")}</p>
+          <p className="mt-2 text-sm text-pretty text-mk-sub">
+            {t(autoOnly ? "claim.capped.bodyAutoOnly" : "claim.capped.body")}
+          </p>
           {rows.length > 0 && (
             <dl className="mt-4 space-y-1 rounded-xl bg-mk-well px-4 py-3 text-left text-[13px]">
               {rows.map((r) => (
@@ -288,7 +310,7 @@ export function PendingClaimPrompt({
           )}
           <button
             type="button"
-            onClick={() => setClosed(true)}
+            onClick={closeCap}
             className="mk-btn mt-5 w-full px-4"
           >
             {t("claim.capped.ok")}
@@ -298,10 +320,10 @@ export function PendingClaimPrompt({
             // claim() without stopOnCap hands the claim to their wallet.
             <button
               type="button"
-              onClick={() => {
-                setHitCap(null);
-                void runClaim(false);
-              }}
+              // The note stays up while the wallet asks, so a rejected or
+              // failed payment shows its error here instead of falling back
+              // to the claim card, whose tap would only get 429 again.
+              onClick={() => void runClaim(false)}
               disabled={state === "pending"}
               className="mt-2 w-full py-2 text-sm font-medium text-balance text-mk-sub underline underline-offset-2 disabled:opacity-60"
             >
