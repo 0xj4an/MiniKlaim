@@ -270,6 +270,16 @@ type EventMap = {
    */
   run_claim_player_pays: { reason: string };
   run_claim_failed: { trigger: string };
+  /**
+   * The pending-claim card found today's free claims used up and showed the
+   * cap note instead of a claim button (B030). `source` "pending": freeLeft
+   * was 0 on load; "claim_429": a claim came back 429 daily_cap. No wallet.
+   */
+  run_claim_capped: {
+    freeLeft: number;
+    freesAt: string | null;
+    source: "pending" | "claim_429";
+  };
   /** The relayer's tx was sent but not mined within the 45 s wait (B084). */
   run_claim_confirming: { had_badges: boolean; trigger: string };
   /** claim-all/voucher needed more than one ask (202 pending, 5xx, lost). */

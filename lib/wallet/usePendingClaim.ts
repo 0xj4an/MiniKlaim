@@ -17,10 +17,19 @@ export type PendingClaimRun = {
   moveMode?: string | null;
   /** Visits that have shown this run so far. */
   offers: number;
+  /** When the backlog pass mints this run by itself (B030). */
+  autoMintAt?: string | null;
 };
 
 export type UsePendingClaim = {
   pending: PendingClaimRun[];
+  /**
+   * Blocks the relayer still mints free for this player today; null until
+   * known (or from an older server). At 0 a claim tap only gets 429.
+   */
+  freeLeft: number | null;
+  /** When today's free claims start coming back. */
+  freesAt: string | null;
   refresh: () => void;
 };
 
@@ -35,6 +44,8 @@ export function usePendingClaim(
   enabled: boolean,
 ): UsePendingClaim {
   const [pending, setPending] = useState<PendingClaimRun[]>([]);
+  const [freeLeft, setFreeLeft] = useState<number | null>(null);
+  const [freesAt, setFreesAt] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const refresh = useCallback(() => {
@@ -59,9 +70,15 @@ export function usePendingClaim(
           log.warn("pending claim fetch bad status", { status: res.status });
           return;
         }
-        const data = (await res.json()) as { runs: PendingClaimRun[] };
+        const data = (await res.json()) as {
+          runs: PendingClaimRun[];
+          freeLeft?: unknown;
+          freesAt?: unknown;
+        };
         if (!cancelled) {
           setPending(data.runs);
+          setFreeLeft(typeof data.freeLeft === "number" ? data.freeLeft : null);
+          setFreesAt(typeof data.freesAt === "string" ? data.freesAt : null);
           log.debug("pending claim runs", { count: data.runs.length });
         }
       } catch (e) {
@@ -87,5 +104,5 @@ export function usePendingClaim(
     };
   }, [enabled, refresh]);
 
-  return { pending, refresh };
+  return { pending, freeLeft, freesAt, refresh };
 }
