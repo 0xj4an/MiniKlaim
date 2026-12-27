@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { Icon } from "@/app/Icon";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -260,7 +261,7 @@ export function RunControls({
                       >
                         <Icon name={m} className="h-6 w-6" />
                         <span
-                          className={`max-w-full truncate text-[12px] leading-tight ${
+                          className={`max-w-full truncate text-[13px] leading-tight ${
                             on ? "text-mk-text font-semibold" : "text-mk-sub"
                           }`}
                         >
@@ -277,16 +278,23 @@ export function RunControls({
               </p>
             )}
             {canStart && startSpot && (
-              <p
+              <div
                 role="status"
-                className="bg-mk-warn text-mk-warn-text mx-auto mt-2 max-w-[18rem] rounded-md px-3 py-1.5 text-center text-xs font-medium"
+                className="bg-mk-warn text-mk-warn-text mx-auto mt-2 max-w-[18rem] rounded-md px-3 font-medium"
               >
-                {t(
-                  startSpot === "used"
-                    ? "run.start.usedBlock"
-                    : "run.start.ownedBlock",
+                {startSpot === "used" ? (
+                  <MkMore
+                    variant="inline"
+                    tone="inherit"
+                    line={t("run.start.usedBlockShort")}
+                    more={t("run.start.usedBlock")}
+                  />
+                ) : (
+                  <p className="py-1.5 text-center text-[13px] leading-[18px]">
+                    {t("run.start.ownedBlock")}
+                  </p>
                 )}
-              </p>
+              </div>
             )}
             {canStart && (
               <SignalRow
@@ -522,7 +530,7 @@ function PlaneCredit() {
   const text = t("run.mode.planeCredit");
   const parts = text.split(/(adsb\.lol|ODbL 1\.0)/);
   return (
-    <p className="text-mk-sub min-w-0 truncate text-[12px]">
+    <p className="text-mk-sub min-w-0 truncate text-[13px]">
       {parts.map((part, i) =>
         part === ADSB_LOL ? (
           <a

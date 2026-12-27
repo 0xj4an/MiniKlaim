@@ -950,7 +950,7 @@ function TelegramBrowserBlock() {
 
   return (
     <div className="border-mk-warn-edge bg-mk-warn flex w-full flex-col gap-2 rounded-2xl border px-5 py-4 text-left">
-      <p className="text-mk-warn-text flex items-start gap-2 text-base font-semibold">
+      <p className="text-mk-warn-text flex items-start gap-2 mk-title">
         <HexAlert className="text-mk-warn-text mt-1 h-[18px] w-5 shrink-0" />
         {t("home.env.telegram.h")}
       </p>
@@ -969,7 +969,7 @@ function NoWalletBlock({ isMobile }: { isMobile: boolean }) {
   const mmDeepLink = `https://metamask.app.link/dapp/${host}`;
   return (
     <div className="flex w-full flex-col items-center gap-3 text-center">
-      <p className="text-mk-text text-base font-semibold">
+      <p className="text-mk-text mk-title">
         {t(isMobile ? "home.env.noWallet.h" : "home.env.desktop.h")}
       </p>
       <p className="text-mk-sub text-sm">

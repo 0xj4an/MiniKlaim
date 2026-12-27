@@ -79,6 +79,12 @@ export type ClaimAllOutcome =
   | "deferred"
   | "confirming"
   | "nothing"
+  /**
+   * Past today's free limit (429 daily_cap). Nothing was sent and the
+   * wallet did not open: the limit card offers the player's own paid record
+   * with its price, on their tap (owner, 2026-12-27).
+   */
+  | "capped"
   | "failed";
 
 type Voucher = {
@@ -193,6 +199,22 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
           log.info("sponsor already in progress", { runId });
           track("run_claim_sponsored", { had_badges: hadBadges, trigger });
           return "sponsored";
+        }
+        if (!settled && res.status === 429) {
+          const body = (await res
+            .clone()
+            .json()
+            .catch(() => ({}))) as { reason?: string };
+          if (body.reason === "daily_cap") {
+            // Not a hand-over to the wallet any more: opening it here asked
+            // for a fee with no price on screen, and a player with no balance
+            // got "could not claim" (flow review, 2026-12-27).
+            log.info("past today's free limit; limit card offers the rest", { runId });
+            // Not run_claim_player_pays (nobody paid), and not run_claim_capped,
+            // which the limit card sends for this same run when it shows.
+            track("run_finish_capped", { had_badges: hadBadges });
+            return "capped";
+          }
         }
         if (!settled && sponsorWantsPlayerToPay(res.status)) {
           // The claim is asked of the relayer first, so this is a hand-over,
@@ -465,6 +487,8 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
               // the badge prompt must keep offering them.
               outcome === "confirming" ||
               outcome === "refused" ||
+              // Past the free limit: nothing was sent, the badges included.
+              outcome === "capped" ||
               // A hand-over means nothing was claimed here: the player's own
               // tx is about to carry these badges, so leaving them marked as
               // submitted would silence the prompt for badges nobody minted.

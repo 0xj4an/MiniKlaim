@@ -187,7 +187,7 @@ export function GpsWaitSheet({
                 style={{ left: `${GOAL_AT * 100}%` }}
               />
             </div>
-            <p className="text-mk-sub mt-1.5 text-right text-[12px]">
+            <p className="text-mk-sub mt-1.5 text-right text-[13px]">
               {t("run.wait.goal").replace("{m}", String(GOAL_M))}
             </p>
           </div>

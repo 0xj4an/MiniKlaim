@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale } from "@/lib/i18n";
 import { groupNumber } from "@/lib/formatNumber";
@@ -178,7 +179,7 @@ function History({ url, metrics, note, partialLast = true }: Props) {
         </div>
       </div>
 
-      <p className="text-center text-[12px] font-semibold text-mk-sub">
+      <p className="text-center text-[13px] font-semibold text-mk-sub">
         {fmtDay(point.day, true)}
         {partialLast && at === last && (
           <span className="font-normal text-mk-sub"> ({t("stats.history.today")})</span>
@@ -213,11 +214,11 @@ function History({ url, metrics, note, partialLast = true }: Props) {
         />
       </div>
 
-      <div className="flex justify-between text-[12px] text-mk-sub">
+      <div className="flex justify-between text-[13px] text-mk-sub">
         <span>{fmtDay(shown[0].day)}</span>
         <span>{fmtDay(shown[last].day)}</span>
       </div>
-      <p className="text-[12px] leading-snug text-mk-sub">{note}</p>
+      <MkMore variant="note" line={t("stats.howCounted")} more={note} />
 
       {/* sr-only on a wrapper: a table ignores width: 1px and grows to its
           content, so on its own it widened the page on small phones. */}

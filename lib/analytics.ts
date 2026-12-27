@@ -280,6 +280,8 @@ type EventMap = {
     freesAt: string | null;
     source: "pending" | "claim_429";
   };
+  /** A run finished past today's free limit: the finish sheet sent nothing and opened no wallet; the limit card offers the rest. */
+  run_finish_capped: { had_badges: boolean };
   /** The relayer's tx was sent but not mined within the 45 s wait (B084). */
   run_claim_confirming: { had_badges: boolean; trigger: string };
   /** claim-all/voucher needed more than one ask (202 pending, 5xx, lost). */

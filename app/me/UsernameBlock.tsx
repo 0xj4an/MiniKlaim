@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { useEffect, useRef, useState } from "react";
 import { ProvePhone } from "@/app/ProvePhone";
 import { track } from "@/lib/analytics";
@@ -85,6 +86,8 @@ export function UsernameBlock({
   const { t } = useLocale();
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Name taken: one short line, the wallet and what to do behind the tap.
+  const [takenBy, setTakenBy] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   // Set when the server wants this phone proven before a rename (B063c).
@@ -189,6 +192,9 @@ export function UsernameBlock({
       setIsEditing(false);
     } else {
       if (result.proofNeeded) setProof({ replaced: !!result.replaced });
+      setTakenBy(
+        result.takenBy !== undefined ? result.takenBy || "0x…" : null,
+      );
       setError(
         result.takenBy !== undefined
           ? t("me.username.taken").replace("{wallet}", result.takenBy || "0x…")
@@ -267,7 +273,7 @@ export function UsernameBlock({
       <div
         id="username-help"
         aria-live="polite"
-        className="flex max-w-[20rem] flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[12px]"
+        className="flex max-w-[20rem] flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[13px]"
       >
         {issueText ? (
           <>
@@ -286,7 +292,18 @@ export function UsernameBlock({
           <span className="text-mk-sub">{t("me.username.rule")}</span>
         )}
       </div>
-      {error && !proof && <p className="text-xs text-mk-danger">{error}</p>}
+      {error && !proof && takenBy !== null && (
+        <MkMore
+          variant="note"
+          tone="danger"
+          className="w-full max-w-sm"
+          line={t("me.username.takenShort")}
+          more={t("me.username.taken").replace("{wallet}", takenBy)}
+        />
+      )}
+      {error && !proof && takenBy === null && (
+        <p className="text-xs text-mk-danger">{error}</p>
+      )}
       {proof && (
         <div className="flex w-full max-w-sm flex-col gap-2">
           <p className="text-center text-xs text-mk-sub">{error}</p>

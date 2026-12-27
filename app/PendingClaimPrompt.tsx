@@ -26,11 +26,13 @@ const log = createLogger("ui:pendingClaim");
  */
 const DEFERRED_UNTIL_KEY = "claim_deferred_until";
 
-// The limit card is shown and tracked once per app open, not per mount: Home
-// remounts on in-app navigation (Help, then Play), which brought it back and
-// sent run_claim_capped twice in one session (QA on #828). Module state
-// lasts until the page reloads, like the rest of a "visit".
-const capVisit = { closed: false, tracked: false };
+// The limit card is shown and tracked once per run per app open, not per
+// mount: Home remounts on in-app navigation (Help, then Play), which brought
+// it back and sent run_claim_capped twice in one session (QA on #828). Per
+// run, so a run finished over the limit still gets its card after an older
+// one was closed. Module state lasts until the page reloads, like the rest
+// of a "visit".
+const capVisit = { closed: new Set<string>(), tracked: new Set<string>() };
 
 /** The next 00:00 UTC after `now`, in ms. */
 function nextUtcMidnight(now: number): number {
@@ -111,24 +113,25 @@ export function PendingClaimPrompt({
   const cap: ClaimCap | null =
     hitCap ??
     (freeLeft === 0 && next ? { freesAt, autoMintAt: next.autoMintAt ?? null } : null);
-  const [capClosed, setCapClosedState] = useState(() => capVisit.closed);
+  const [, setCapClosedTick] = useState(0);
+  const capClosed = !!nextId && capVisit.closed.has(nextId);
   const closeCap = () => {
-    capVisit.closed = true;
-    setCapClosedState(true);
+    if (nextId) capVisit.closed.add(nextId);
+    setCapClosedTick((n) => n + 1);
   };
   const capShown =
     cap !== null && !!next && enabled && !!address && !closed && !capClosed && !deferredToday;
   const capFreesAt = cap?.freesAt ?? null;
   const capSource = hitCap ? "claim_429" : "pending";
   useEffect(() => {
-    if (!capShown || capVisit.tracked) return;
-    capVisit.tracked = true;
+    if (!capShown || !nextId || capVisit.tracked.has(nextId)) return;
+    capVisit.tracked.add(nextId);
     track("run_claim_capped", {
       freeLeft: freeLeft ?? 0,
       freesAt: capFreesAt,
       source: capSource,
     });
-  }, [capShown, capFreesAt, freeLeft, capSource]);
+  }, [capShown, capFreesAt, freeLeft, capSource, nextId]);
 
   if (confirmingNote && !closed && enabled && address) {
     return (
@@ -141,7 +144,7 @@ export function PendingClaimPrompt({
           className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 text-center shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <p className="text-base font-bold text-mk-text">{t("claim.confirming")}</p>
+          <p className="mk-title text-mk-text">{t("claim.confirming")}</p>
           <button
             type="button"
             onClick={() => setConfirmingNote(false)}
@@ -166,7 +169,7 @@ export function PendingClaimPrompt({
           onClick={(e) => e.stopPropagation()}
         >
           <HexCheck className="mx-auto h-8 w-8 text-emerald-600" />
-          <p className="mt-3 text-base font-bold text-zinc-900">
+          <p className="mt-3 mk-title text-zinc-900">
             {t("claim.deferred")}
           </p>
           <p className="mt-1 text-sm text-zinc-500">{t("claim.deferred.body")}</p>
@@ -336,10 +339,10 @@ export function PendingClaimPrompt({
           label={t("pendingClaim.later")}
           className="absolute top-3 right-3"
         />
-        <p className="px-8 text-center text-base font-bold text-mk-text">
+        <p className="pr-10 mk-title text-mk-text">
           {t("pendingClaim.title")}
         </p>
-        <p className="mt-2 text-center text-sm text-mk-sub">
+        <p className="mt-2 text-[15px] leading-[22px] text-mk-sub">
           {t("pendingClaim.body")}
         </p>
         {pending.length > 1 && (
@@ -359,7 +362,7 @@ export function PendingClaimPrompt({
             <div className="mk-num text-2xl text-mk-text">
               {next.pendingHexes ?? next.hexesClaimed}
             </div>
-            <div className="text-[12px] text-mk-sub">
+            <div className="text-[13px] text-mk-sub">
               {t("pendingClaim.blocks")}
             </div>
           </div>
@@ -368,7 +371,7 @@ export function PendingClaimPrompt({
               <MoveModeIcon mode={runMoveMode(next)} />
               {distLabel}
             </div>
-            <div className="text-[12px] text-mk-sub">
+            <div className="text-[13px] text-mk-sub">
               {t("pendingClaim.distance")}
             </div>
           </div>
@@ -391,7 +394,7 @@ export function PendingClaimPrompt({
           type="button"
           onClick={close}
           disabled={state === "pending"}
-          className="mt-2 w-full py-2 text-sm font-medium text-mk-sub hover:text-mk-sub disabled:opacity-60"
+          className="mk-small mt-2 min-h-8 w-full text-mk-sub underline underline-offset-2 disabled:opacity-60"
         >
           {t("pendingClaim.later")}
         </button>

@@ -202,10 +202,10 @@ export function CompactBadgeGroups({
             title={name}
           >
             <BadgeArt id={top ?? group.ids[0]} unlocked={top !== undefined} />
-            <span className="min-h-[2lh] w-full break-words text-[12px] leading-tight text-mk-sub">
+            <span className="min-h-[2lh] w-full break-words text-[13px] leading-tight text-mk-sub">
               {name}
             </span>
-            <span className="font-mono text-[12px] leading-none text-mk-sub">
+            <span className="font-mono text-[13px] leading-none text-mk-sub">
               {got.length}/{group.ids.length}
             </span>
           </div>
