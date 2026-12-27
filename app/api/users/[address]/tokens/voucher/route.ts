@@ -13,7 +13,7 @@ import {
   splitByToken,
   tokenlessOwnedWhere,
 } from "@/lib/onchain/mintTokens";
-import { pickV4Batch } from "@/lib/onchain/mintV4";
+import { pickV4Batch, stealCounts } from "@/lib/onchain/mintV4";
 import { MINT_TOKENS_MAX, parseMintLimit } from "@/lib/onchain/sponsorRules";
 import { addressesForPlayer } from "@/lib/players";
 
@@ -35,6 +35,12 @@ export const dynamic = "force-dynamic";
  * token (zero for none), and the player's own convert moves the stolen ones
  * that have waited NFT_STEAL_HOLD_DAYS (lib/onchain/mintV4.ts). Answer:
  * `{ version: 4, h3Ids, holders, nonce, deadline, signature, ... }`.
+ *
+ * Only for a client that asks for it (`{ voucherVersion: 4 }` in the body):
+ * an app opened before the update would send a v4 voucher to the old
+ * 4-argument `mintTokens`, and the player would pay for a revert. Such a
+ * client still gets a v2 voucher for its blocks with no NFT (v2 stays valid
+ * on v4), and a 409 `client_update` when only stolen blocks are left.
  */
 export async function POST(
   request: Request,
@@ -50,9 +56,12 @@ export async function POST(
     return NextResponse.json({ error: "not available on this chain" }, { status: 409 });
   }
 
-  const limit = parseMintLimit(await request.json().catch(() => null));
+  const body = (await request.json().catch(() => null)) as { voucherVersion?: unknown } | null;
+  const limit = parseMintLimit(body);
+  const v4 = await isHexesV4(chainKey);
+  const clientV4 = body?.voucherVersion === 4;
 
-  if (await isHexesV4(chainKey)) {
+  if (v4 && clientV4) {
     let picked: Awaited<ReturnType<typeof pickV4Batch>>;
     try {
       picked = await pickV4Batch(db as never, {
@@ -130,7 +139,8 @@ export async function POST(
     const drift = split.existing
       .filter((e) => e.owner.toLowerCase() !== lower)
       .map((e) => e.h3);
-    if (drift.length > 0) {
+    // On v4 recording moves nothing, so the repair would only spend gas.
+    if (drift.length > 0 && !v4) {
       // The token sits with a previous owner. Recording it to this wallet moves it.
       const moved = await captureBatch(lower as Address, drift, chainKey);
       log.warn("token owner drift repaired", {
@@ -147,6 +157,12 @@ export async function POST(
   // slice instead. Anything outside 1..MINT_TOKENS_MAX falls back to the max.
   const batch = split.tokenless.slice(0, limit ?? MINT_TOKENS_MAX);
   if (batch.length === 0) {
+    if (v4 && (await stealCounts(db as never, lower, await addressesForPlayer(lower))).ready > 0) {
+      return NextResponse.json(
+        { error: "update the app", reason: "client_update" },
+        { status: 409 },
+      );
+    }
     return NextResponse.json({ error: "nothing to mint" }, { status: 409 });
   }
   const voucher = await signMintTokensVoucher(lower as Address, batch, chainKey);
