@@ -456,7 +456,7 @@ export function Destination({
                 </p>
                 {/* The provider's name, as its free plan asks. The full line
                     is on the search sheet; here every pixel is the route. */}
-                <span className="shrink-0 text-[10px] text-mk-sub">
+                <span className="shrink-0 text-[13px] text-mk-sub">
                   Geoapify
                 </span>
               </div>
@@ -502,7 +502,7 @@ export function Destination({
               <div className="min-w-0 flex-1">
                 <h2
                   id="nav-title"
-                  className="text-base font-bold text-mk-text"
+                  className="mk-title text-mk-text"
                 >
                   {t("run.nav.title")}
                 </h2>
@@ -601,7 +601,7 @@ export function Destination({
               )}
             </div>
 
-            <p className="text-[10px] text-mk-sub">
+            <p className="text-[13px] text-mk-sub">
               {t("run.nav.attribution")}
             </p>
           </div>

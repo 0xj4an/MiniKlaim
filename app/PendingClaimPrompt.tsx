@@ -144,7 +144,7 @@ export function PendingClaimPrompt({
           className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 text-center shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <p className="text-base font-bold text-mk-text">{t("claim.confirming")}</p>
+          <p className="mk-title text-mk-text">{t("claim.confirming")}</p>
           <button
             type="button"
             onClick={() => setConfirmingNote(false)}
@@ -169,7 +169,7 @@ export function PendingClaimPrompt({
           onClick={(e) => e.stopPropagation()}
         >
           <HexCheck className="mx-auto h-8 w-8 text-emerald-600" />
-          <p className="mt-3 text-base font-bold text-zinc-900">
+          <p className="mt-3 mk-title text-zinc-900">
             {t("claim.deferred")}
           </p>
           <p className="mt-1 text-sm text-zinc-500">{t("claim.deferred.body")}</p>
@@ -339,7 +339,7 @@ export function PendingClaimPrompt({
           label={t("pendingClaim.later")}
           className="absolute top-3 right-3"
         />
-        <p className="px-8 text-center text-base font-bold text-mk-text">
+        <p className="px-8 text-center mk-title text-mk-text">
           {t("pendingClaim.title")}
         </p>
         <p className="mt-2 text-center text-sm text-mk-sub">
@@ -362,7 +362,7 @@ export function PendingClaimPrompt({
             <div className="mk-num text-2xl text-mk-text">
               {next.pendingHexes ?? next.hexesClaimed}
             </div>
-            <div className="text-[12px] text-mk-sub">
+            <div className="text-[13px] text-mk-sub">
               {t("pendingClaim.blocks")}
             </div>
           </div>
@@ -371,7 +371,7 @@ export function PendingClaimPrompt({
               <MoveModeIcon mode={runMoveMode(next)} />
               {distLabel}
             </div>
-            <div className="text-[12px] text-mk-sub">
+            <div className="text-[13px] text-mk-sub">
               {t("pendingClaim.distance")}
             </div>
           </div>
@@ -394,7 +394,7 @@ export function PendingClaimPrompt({
           type="button"
           onClick={close}
           disabled={state === "pending"}
-          className="mt-2 w-full py-2 text-sm font-medium text-mk-sub hover:text-mk-sub disabled:opacity-60"
+          className="mk-small mt-2 min-h-8 w-full text-mk-sub underline underline-offset-2 disabled:opacity-60"
         >
           {t("pendingClaim.later")}
         </button>

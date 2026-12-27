@@ -7,8 +7,7 @@ export const dictionaries = {
     "home.tagline": "Cross it. It's yours.",
     "meta.share": "Cross it. It's yours. A territory game you play by moving, inside MiniPay.",
     "home.welcome.h": "Welcome to MiniKlaim",
-    "home.welcome.body":
-      "A territory-capture game on Celo. Every block of your city you cross, on foot, by bike or in a car, becomes yours on a shared map. Compete with your neighbors, defend the blocks you own, and watch your territory grow.",
+    "home.welcome.body": "Every block you cross is yours. Compete with your neighbors and defend what you conquered.",
     "home.stats.blocks": "blocks captured",
     "home.stats.player": "player",
     "home.stats.players": "players",
@@ -55,8 +54,8 @@ export const dictionaries = {
     "home.losses.more": "+{n} more",
     "home.losses.go": "Take them back",
     "home.losses.goDefend": "Reinforce them",
-    "me.username.taken":
-      "That name already exists and belongs to wallet {wallet}. If that wallet is yours, open the game with it. To add this wallet to the same account, use Link wallet.",
+    "me.username.taken": "It belongs to {wallet}. If that wallet is yours, open the game with it, or use Link wallet to add this one to the same account.",
+    "me.username.takenShort": "That name belongs to another wallet",
     "me.username.proofNeeded":
       "Your name stays as it is, and you can keep playing. To change it from this phone, verify this phone first.",
     "me.link.proofNeeded":
@@ -98,13 +97,10 @@ export const dictionaries = {
     "nav.help": "Help",
     "nav.stats": "Stats",
     "fee.needCelo.title": "You have balance, but not for the network fee",
-    "fee.needCelo.body":
-      "This wallet pays the network fee in CELO, not in stablecoins. Send yourself a little CELO, or open MiniKlaim in MiniPay, which can pay the fee with the balance you already have.",
+    "fee.needCelo.body": "Open MiniKlaim in MiniPay, which pays the fee with the balance you have.",
     "recovery.title": "Your blocks are back",
-    "recovery.body":
-      "On 29 October we had an outage and lost part of the database. We rebuilt your blocks, your runs and your badges from the blockchain, so your territory is where you left it.",
-    "recovery.name":
-      "The one thing we could not get back is usernames. Pick yours again and you are set. Nobody got into your account.",
+    "recovery.body": "On 29 October we lost part of the database. We rebuilt your blocks, runs and badges from the blockchain. Nobody got into your account.",
+    "recovery.name": "The one thing that did not come back is your name. Pick it again.",
     "recovery.cta": "Pick my name",
     "recovery.later": "Later",
     "onboarding.title": "Welcome to MiniKlaim",
@@ -154,7 +150,7 @@ export const dictionaries = {
     "me.badges.toast": "Badge unlocked:",
     "home.badges.title": "You have {n} badges to claim",
     "home.badges.title.one": "You have 1 badge to claim",
-    "home.badges.body": "Claim them on Celo with one confirmation.",
+    "home.badges.body": "Claim them with one confirmation.",
     "home.badges.cta": "Claim badges",
     "home.badges.view": "See my badges",
     "me.badges.claim.title": "Claim your badges",
@@ -165,13 +161,13 @@ export const dictionaries = {
     "me.badges.claim.done": "Badges claimed!",
     "me.badges.claim.viewTx": "View transaction",
     "me.badges.claim.error": "Could not claim. Please try again.",
-    "me.badges.claim.errorDailyCap":
-      "You reached today's limit of free badge claims. Claim the rest tomorrow, or keep a little balance in your wallet to pay the network fee yourself.",
-    "me.badges.claim.errorBudget":
-      "Today's free badges are all given out. Your badge is saved: claim it free tomorrow, or pay the small network fee now.",
+    "me.badges.claim.errorDailyCap": "Claim the rest free tomorrow, or keep a little balance to pay the network fee yourself.",
+    "me.badges.claim.errorDailyCapShort": "You used today's free badge claims",
+    "me.badges.claim.errorBudget": "Your badge is saved: claim it free tomorrow, or pay the small network fee now.",
+    "me.badges.claim.errorBudgetShort": "No free badges left today",
     "me.badges.claim.payNow": "Pay the fee and claim",
-    "me.badges.claim.errorNeedsFee":
-      "This claim needs a small network fee and your wallet has no balance for it. Finish a run on this phone to claim for free, or add a little balance.",
+    "me.badges.claim.errorNeedsFee": "Finish a run on this phone to claim for free, or add a little balance.",
+    "me.badges.claim.errorNeedsFeeShort": "Your wallet has no balance for the fee",
     "me.badges.claim.fee": "Network fee about ${usd}, paid from your balance.",
     "me.rewards.header": "Rewards",
     "me.rewards.pending": "You have {amount} USDm from {count} unclaimed rewards",
@@ -191,12 +187,12 @@ export const dictionaries = {
     "me.nfts.row.recordedAnother": "left to make NFTs in another wallet of yours",
     "me.nfts.row.recordedOtherHint":
       "An NFT goes to the wallet that makes it. Open MiniKlaim with the other wallet to make its NFTs.",
-    "me.nfts.row.unrecorded": "not claimed yet",
+    "me.nfts.row.unrecorded": "not recorded yet",
     "me.nfts.row.total": "blocks in total",
-    "me.nfts.explain":
-      "Claiming a run is on us: your blocks are saved on Celo and it costs you nothing. Turning them into NFTs is yours to keep and yours to pay for, whenever you like. The fee grows with the number of blocks, and each button shows what it costs you now.",
-    "me.nfts.plan":
-      "{count} blocks go in {signatures} batches of up to {max}, so your wallet asks you to confirm {signatures} times. About ${usd} in total.",
+    "me.nfts.explain": "Turning blocks into NFTs is yours to pay for, whenever you like. The fee grows with the number of blocks; each button shows what it costs now.",
+    "me.nfts.explainShort": "Your blocks are already yours. NFTs are optional.",
+    "me.nfts.plan": "{count} blocks go in batches of up to {max}.",
+    "me.nfts.planShort": "About ${usd} in {signatures} confirmations",
     "me.nfts.planNoPrice":
       "{count} blocks go in {signatures} batches of up to {max}, so your wallet asks you to confirm {signatures} times.",
     "me.nfts.mint": "Make {count} blocks NFTs",
@@ -259,8 +255,8 @@ export const dictionaries = {
     "me.geo.hideCities": "Hide cities",
     "me.money.header": "Your money",
     "me.wallet.header": "Wallet",
-    "me.wallet.subtitle":
-      "Shown for reference. Playing is free. Saving a run uses a small network fee from this wallet, usually under $0.01; MiniKlaim pays it when you can't.",
+    "me.wallet.subtitle": "We pay to record your runs, up to a daily limit. Past that, pay to record now or wait and they're recorded free.",
+    "me.wallet.subtitleShort": "Playing is free.",
     "me.signOut": "Sign out",
     "error.id": "Error ID: {id}",
     "me.settings.title": "Settings",
@@ -292,8 +288,7 @@ export const dictionaries = {
     "me.share.button": "share profile",
     "me.share.text": "My territory on @MiniKlaim",
     "me.territory.header": "Your territory",
-    "me.territory.empty":
-      "You haven't captured any blocks yet. Start moving to claim your first.",
+    "me.territory.empty": "You haven't captured any blocks yet. Start moving to capture your first.",
     "badge.firstSteps.name": "First steps",
     "badge.firstSteps.desc": "Finish your first run",
     "badge.fiveBlocks.name": "Five blocks",
@@ -395,8 +390,8 @@ export const dictionaries = {
       "A color with a number: one of the top 10 players. The number is their rank.",
     "run.legend.level":
       "Darker means a higher level, from 1 to 10. Higher is harder to take.",
-    "run.legend.times":
-      "×3 on another player's block: it is level 3. Each pass takes one level off, once a day, and the pass at level 1 makes it yours.",
+    "run.legend.times": "Each pass takes one level off; the pass at level 1 makes it yours.",
+    "run.legend.timesShort": "×3 = level 3. Pass once a day to lower it.",
     "run.legend.hit": "Black rim: you attacked it in this run.",
     "run.legend.used": "Dashed rim: you already used this block today.",
     "run.legend.rules": "The rules",
@@ -451,8 +446,8 @@ export const dictionaries = {
       "Location is blocked for MiniPay. On Android: Settings > Apps > MiniPay > Permissions > Location > Allow. On iPhone: Settings > MiniPay > Location > While Using. Then tap Try again.",
     "run.gps.retry": "Try again",
     "run.gps.explain.title": "MiniKlaim needs your location",
-    "run.gps.explain.body":
-      "The game works by moving: every street block you cross during a run becomes yours. Without location we can't tell which blocks you crossed.",
+    "run.gps.explain.body": "Every block you cross during a run becomes yours.",
+    "run.gps.explain.bodyShort": "Without location we can't tell which blocks you cross",
     "run.gps.explain.privacy":
       "We only save the blocks you capture during a run, never your location outside a run.",
     "run.gps.explain.next":
@@ -462,12 +457,12 @@ export const dictionaries = {
       "GPS didn't arrive. Close the app, open it again, and allow location. You can't play without it.",
     "run.gps.unavailable":
       "We can't read your location. Turn Location on in your phone settings, allow it for this app, and try again.",
-    "map.webglFailed":
-      "This phone can't draw the map. Your run still records: blocks, distance and time show below. Updating Android System WebView in the Play Store may bring the map back.",
+    "map.webglFailed": "Blocks, distance and time show below. Updating Android System WebView in the Play Store may bring the map back.",
+    "map.webglFailedShort": "Can't show the map. Your run still counts.",
     "map.unavailable":
       "This phone can't draw the map. Updating Android System WebView in the Play Store may fix it.",
-    "map.gridNote":
-      "This phone can't draw the full map, so you get your blocks and your position without the streets. Capturing, distance and time work exactly the same.",
+    "map.gridNote": "You see your blocks and your position without the streets. Capturing, distance and time work the same.",
+    "map.gridNoteShort": "Simple map on this phone",
     "map.gridShort": "Simplified map: your blocks, without the streets.",
     "run.start.signIn": "Sign in first",
     "run.start.connecting": "Getting ready...",
@@ -476,8 +471,8 @@ export const dictionaries = {
     "run.start.starting": "Starting...",
     "run.start.button": "Start",
     "run.start.hint": "Cross it. It's yours. Walk, ride, drive or fly.",
-    "run.start.usedBlock":
-      "You already used this block today. Blocks you used today count again tomorrow: head for streets you have not walked today to add more.",
+    "run.start.usedBlock": "It counts again tomorrow. Head for streets you haven't walked today.",
+    "run.start.usedBlockShort": "You already used this block today",
     "run.start.ownedBlock":
       "This block is already yours. Start and move to a new one to capture.",
     "run.finish.finishing": "Finishing...",
@@ -491,7 +486,7 @@ export const dictionaries = {
       "Come back tomorrow to defend them. Anyone who crosses them takes them.",
     "run.summary.first.hookEmpty":
       "No blocks this time. Next time, wait until your location is ready.",
-    "run.summary.first.claim": "Claim my blocks",
+    "run.summary.first.claim": "Record my blocks",
     "run.summary.first.share": "Share",
     "run.summary.first.again": "Play again",
     "run.summary.yours": "blocks captured",
@@ -527,11 +522,11 @@ export const dictionaries = {
     "run.summary.badgeEarned": "Badge earned",
     "run.summary.badgesEarned": "Badges earned",
     "run.summary.done": "Done",
-    "run.summary.claim": "Claim your blocks.",
-    "run.summary.claimBoth": "Claim your blocks and badges.",
-    "run.summary.claiming": "Claiming...",
-    "run.summary.claimed": "Blocks claimed.",
-    "run.summary.claimedFree": "Blocks claimed, and we paid the network fee.",
+    "run.summary.claim": "Record your blocks.",
+    "run.summary.claimBoth": "Record your blocks and claim your badges.",
+    "run.summary.claiming": "Recording...",
+    "run.summary.claimed": "Blocks recorded.",
+    "run.summary.claimedFree": "Recorded, and we paid the network fee.",
     "run.summary.nftTitle": "NFTs for your {count} blocks",
     "run.summary.nftTitle.one": "NFT for your block",
     "run.summary.nftOffer": "You pay this part: about ${usd}.",
@@ -544,9 +539,8 @@ export const dictionaries = {
     "run.summary.nftMintCount": "Make {count}",
     "run.summary.nftShort":
       "Your balance (${funds}) does not cover the ${usd} fee for all of them.",
-    "run.summary.nftSkipped":
-      "Your run is claimed. The NFTs stay available in your profile whenever you want them.",
-    "run.summary.claimedBoth": "Blocks and badges claimed.",
+    "run.summary.nftSkipped": "Your run is recorded. The NFTs stay available in your profile whenever you want them.",
+    "run.summary.claimedBoth": "Blocks recorded and badges claimed.",
     "run.tally.blocks": "blocks",
     "run.tally.blocks.one": "block",
     "run.tally.reinforced": "reinforced",
@@ -590,12 +584,11 @@ export const dictionaries = {
       "This phone can't save blocks for this run any more. End the run and start a new one.",
     "run.lateClosed":
       "This run closed before your last blocks were sent, so they did not count. End it and start a new one.",
-    "run.summary.nothingNew":
-      "No new blocks this run, so there is nothing to claim.",
-    "run.summary.empty.gps":
-      "Your phone never got an accurate GPS fix, so no blocks were captured. Go outside, turn Location on and set it to precise, then try again.",
-    "run.summary.empty.repeat":
-      "You had already used these blocks today, so nothing new was captured. Move to other blocks or come back tomorrow.",
+    "run.summary.nothingNew": "No new blocks this run, so there is nothing to record.",
+    "run.summary.empty.gps": "Go outside, turn Location on and set it to precise, then try again.",
+    "run.summary.empty.gpsShort": "No accurate GPS, so no blocks were captured",
+    "run.summary.empty.repeat": "Move to other blocks or come back tomorrow.",
+    "run.summary.empty.repeatShort": "You had already used these blocks today",
     "run.summary.empty.owned":
       "You stayed on a block that is already yours. Move to capture new ones.",
     "run.summary.empty.still":
@@ -605,6 +598,9 @@ export const dictionaries = {
     "run.summary.tooFast.one":
       "1 block did not count: you went too fast for {mode}.",
     "run.summary.tooFast.foot": "walking",
+    "run.gps.stuckShort": "No precise GPS: not capturing",
+    "run.claimRefusedShort": "This run can't save blocks any more",
+    "run.lateClosedShort": "Run closed: your last blocks didn't count",
     "run.gps.stuck":
       "Still no accurate GPS, so no blocks are being captured. Go outside, away from buildings, and check that Location is on and set to precise for MiniPay.",
     "run.share.badge.one": "Just earned the {name} badge on @MiniKlaim.",
@@ -663,10 +659,10 @@ export const dictionaries = {
     "challenge.rule": "Hold these badges when the week ends to enter the draw.",
     "challenge.enter": "Enter for {amount}",
     "challenge.approveEnter": "Approve and enter for {amount}",
-    "challenge.approveWhy":
-      "First time only: your wallet asks you to approve {approve}. Approving moves no money, it is only a limit. Each entry takes {amount} with one tap, and we pay the network fee.",
-    "challenge.approveRejected":
-      "You cancelled the approval, so nothing was charged. Approving {approve} does not move money: it only lets each entry take {amount}. Tap again when you are ready.",
+    "challenge.approveWhy": "Approving moves no money, it is only a limit. We pay the network fee.",
+    "challenge.approveWhyShort": "First time only: approve {approve}. Each entry is {amount}.",
+    "challenge.approveRejected": "Approving {approve} moves no money: it only lets each entry take {amount}. Tap again when you are ready.",
+    "challenge.approveRejectedShort": "You cancelled the approval. Nothing was charged.",
     "challenge.approving": "Approve in your wallet...",
     "challenge.entering": "Entering...",
     "challenge.oneTap": "One tap: {amount} comes from your approved balance.",
@@ -678,16 +674,15 @@ export const dictionaries = {
     "challenge.notInYet.one":
       "You paid the entry, but you are not in the draw yet: 1 badge to go.",
     "challenge.reminder.title": "You are not in the draw yet",
-    "challenge.reminder.body":
-      "You paid the entry for the weekly challenge, but {n} of its {m} badges are still missing. Only players holding all of them enter the draw.",
+    "challenge.reminder.body": "{n} of {m} badges missing for the draw",
+    "challenge.reminder.why": "You paid the entry. Only players holding all of them enter the draw.",
     "challenge.reminder.claim":
       "You already earned them: claim them and you are in.",
     "challenge.reminder.run":
       "One run that claims a block earns them. Then claim them.",
     "challenge.reminder.ctaClaim": "Claim my badges",
     "challenge.reminder.ctaClaim.one": "Claim my badge",
-    "challenge.reminder.body.one":
-      "You paid the entry for the weekly challenge, but 1 of its {m} badges is still missing. Only players holding all of them enter the draw.",
+    "challenge.reminder.body.one": "1 of {m} badges missing for the draw",
     "challenge.reminder.claim.one":
       "You already earned it: claim it and you are in.",
     "challenge.reminder.run.one":
@@ -705,8 +700,8 @@ export const dictionaries = {
     "challenge.m.days.one": "Play 1 day",
     "challenge.m.daysMin": "{n} days with a {b}+ block run",
     "challenge.m.daysMin.one": "1 day with a {b}+ block run",
-    "challenge.outOfTime":
-      "You can no longer finish this week's missions in time. Days of play still needed: {need}. Days left before the close: {left}. We will not charge you for an entry with no chance. See you in next week's challenge!",
+    "challenge.outOfTime": "You still need {need} days of play and {left} are left. See you next week.",
+    "challenge.outOfTimeLine": "Not enough days left to finish. You were not charged.",
     "challenge.outOfTimeShort":
       "You can no longer finish this week's missions before the close, so you were not charged. See you in next week's challenge!",
     "free.finish": "Free: finish the missions to count this week.",
@@ -722,8 +717,8 @@ export const dictionaries = {
     "free.tier.98": "Hall of fame",
     "free.tier.99": "Immortal",
     "challenge.m.blocks": "{n} blocks this week",
-    "challenge.ruleMissions":
-      "Complete every mission before the week ends to enter the draw. Runs count from the moment the challenge opens; blocks captured or reinforced both count.",
+    "challenge.ruleMissions": "Runs count from the moment the challenge opens; blocks captured or reinforced both count.",
+    "challenge.ruleMissionsShort": "Finish every mission before the close",
     "challenge.qualifiedMissions":
       "{n} of {m} entrants have completed every mission so far.",
     "challenge.qualifiedMissions.one":
@@ -736,14 +731,13 @@ export const dictionaries = {
     "challenge.inDrawMissions": "You are in the draw: every mission is done.",
     "challenge.enteredMissions":
       "You are in the draw if every mission is done at the close.",
-    "challenge.reminder.bodyMissions":
-      "You paid the entry for the weekly challenge, but {n} of its {m} missions are still open. Only players who complete all of them enter the draw.",
+    "challenge.reminder.bodyMissions": "{n} of {m} missions still open for the draw",
+    "challenge.reminder.whyMissions": "You paid the entry. Only players who finish all of them enter the draw.",
     "challenge.reminder.runMissions":
       "Keep playing: every run this week moves them.",
     "challenge.reminder.runMissions.one":
       "Keep playing: every run this week moves it.",
-    "challenge.reminder.bodyMissions.one":
-      "You paid the entry for the weekly challenge, but 1 of its {m} missions is still open. Only players who complete all of them enter the draw.",
+    "challenge.reminder.bodyMissions.one": "1 of {m} missions still open for the draw",
     "challenge.noFunds": "You need {amount} in your wallet to enter.",
     "challenge.short.have": "You have {bal} USDT. You need {gap} USDT more to enter.",
     "challenge.short.deposit": "Deposit USDT in MiniPay",
@@ -811,16 +805,16 @@ export const dictionaries = {
     "run.share.text.stolen": "Stole {n} from other players.",
     "run.share.text.stolen.one": "Stole 1 from another player.",
     "run.share.text.route": "{dist} in {time}.",
-    "pendingClaim.title": "Finish claiming your last run",
-    "pendingClaim.body": "Blocks from your last run are still unclaimed. Claim them.",
+    "pendingClaim.title": "Finish recording your last run",
+    "pendingClaim.body": "Your last run's blocks are already yours. It just isn't recorded yet.",
     "pendingClaim.blocks": "Blocks",
     "pendingClaim.distance": "Distance",
-    "pendingClaim.cta": "Claim now",
+    "pendingClaim.cta": "Record now",
     "pendingClaim.pending": "Confirming...",
     "pendingClaim.later": "Later",
     "claim.deferred": "Saving tomorrow, your blocks are safe.",
     "claim.confirming": "Still confirming on the network. Your blocks are safe and show up in a minute.",
-    "claim.deferred.body": "The free claims for today are used up. These blocks are already yours; nothing to do.",
+    "claim.deferred.body": "Today's free records are used up. These blocks are already yours; nothing to do.",
     "claim.deferred.ok": "OK",
     "claim.capped.ok": "Close",
     "claim.capPay.title": "You reached today's free limit",
@@ -831,7 +825,7 @@ export const dictionaries = {
     "claim.capPay.wait": "Wait, they're recorded on their own",
     "claim.capPay.auto": "They're recorded on their own later, free.",
     "claim.capPay.error": "Not recorded. Your blocks are safe.",
-    "pendingClaim.error": "Could not claim. Please try again.",
+    "pendingClaim.error": "Could not record. Please try again.",
     "pendingClaim.runs": "{n} runs",
     "pendingClaim.waiting": "{n} blocks waiting",
     "pendingClaim.waiting.one": "1 block waiting",
@@ -876,8 +870,8 @@ export const dictionaries = {
     "support.form.attach": "Attach screenshot",
     "support.form.screenshotTooBig":
       "The image is too big. Use one under 5 MB.",
-    "support.form.note":
-      "We add your wallet, phone model, app version, last run and recent errors for you. We usually reply within 24 hours.",
+    "support.form.note": "We add your wallet, phone model, app version, last run and recent errors for you.",
+    "support.form.noteShort": "We usually reply within 24 hours.",
     "support.form.incomplete": "Fix what is marked in red above, then tap Send.",
     "support.form.send": "Send",
     "support.form.sending": "Sending...",
@@ -940,7 +934,7 @@ export const dictionaries = {
     "stats.section.24h": "Last 24 hours",
     "stats.section.active": "Players",
     "stats.section.retention": "Retention",
-    "stats.section.onchain": "On Celo",
+    "stats.section.onchain": "Recorded",
     "stats.section.countries": "Top Countries",
     "stats.section.runs": "Runs",
     "stats.runs.byMode": "How people move",
@@ -965,7 +959,7 @@ export const dictionaries = {
     "stats.card.runs": "runs",
     "stats.card.activePlayers": "active players",
     "stats.card.kmTraveled": "km traveled",
-    "stats.card.captureTxs": "saves on Celo",
+    "stats.card.captureTxs": "records",
     "stats.card.dau": "today",
     "stats.card.wau": "this week",
     "stats.card.mau": "this month",
@@ -986,7 +980,7 @@ export const dictionaries = {
     "stats.history.perDay.routes": "Runs per day",
     "stats.history.perDay.blocks": "Blocks per day",
     "stats.history.perDay.distance": "Distance per day",
-    "stats.history.hexes": "Blocks on Celo",
+    "stats.history.hexes": "Recorded blocks",
     "stats.history.holders": "Players with blocks",
     "stats.history.txs": "Saves per day",
     "stats.runs.note":
@@ -999,11 +993,12 @@ export const dictionaries = {
       "Built from each block's current state: a block taken again counts on the day it was last saved. Blocks and players are running totals; saves are per day.",
     "stats.active.note":
       "Players who started a run each UTC day. This week and this month count the last 7 and 30 days up to that day.",
+    "stats.howCounted": "How it's counted",
     "stats.card.d1": "Back after 1 day",
     "stats.card.d7": "Back after 7 days",
     "stats.card.d30": "Back after 30 days",
-    "stats.card.hexesMinted": "blocks saved on Celo",
-    "stats.card.holders": "players with blocks on Celo",
+    "stats.card.hexesMinted": "blocks recorded",
+    "stats.card.holders": "players with recorded blocks",
     "stats.card.txs24h": "saves, last 24\u00a0h",
     "stats.card.txs7d": "saves, last 7\u00a0days",
     "stats.card.ofTotal": "of total",
@@ -1234,8 +1229,7 @@ export const dictionaries = {
     "home.tagline": "Crúzala. Es tuya.",
     "meta.share": "Crúzala. Es tuya. Un juego de territorio que juegas moviéndote, dentro de MiniPay.",
     "home.welcome.h": "Bienvenido a MiniKlaim",
-    "home.welcome.body":
-      "Un juego de capturar territorio corriendo en Celo. Cada cuadra de tu ciudad que cruzas es tuya en un mapa compartido. Compite con tu barrio, defiende lo que ya conquistaste, y ve crecer tu territorio con cada ruta.",
+    "home.welcome.body": "Cada cuadra que cruzas es tuya. Compite con tu barrio y defiende lo que conquistaste.",
     "home.stats.blocks": "cuadras capturadas",
     "home.stats.player": "jugador",
     "home.stats.players": "jugadores",
@@ -1285,8 +1279,8 @@ export const dictionaries = {
     "home.losses.more": "+{n} más",
     "home.losses.go": "Recuperarlas",
     "home.losses.goDefend": "Reforzarlas",
-    "me.username.taken":
-      "Ese nombre ya existe y es de la wallet {wallet}. Si esa wallet es tuya, entra al juego con ella. Para sumar esta wallet a la misma cuenta, usa Vincular wallet.",
+    "me.username.taken": "Es de {wallet}. Si esa wallet es tuya, entra con ella, o usa Vincular wallet para sumar esta a la misma cuenta.",
+    "me.username.takenShort": "Ese nombre ya es de otra wallet",
     "me.username.proofNeeded":
       "Tu nombre se queda como está, y puedes seguir jugando. Para cambiarlo desde este teléfono, primero verifica este teléfono.",
     "me.link.proofNeeded":
@@ -1328,13 +1322,10 @@ export const dictionaries = {
     "nav.help": "Ayuda",
     "nav.stats": "Stats",
     "fee.needCelo.title": "Tienes saldo, pero no para la comisión de red",
-    "fee.needCelo.body":
-      "Esta wallet paga la comisión de red en CELO, no en stablecoins. Mándate un poco de CELO, o abre MiniKlaim en MiniPay, que sí puede pagar la comisión con el saldo que ya tienes.",
+    "fee.needCelo.body": "Abre MiniKlaim en MiniPay, que paga la comisión con el saldo que ya tienes.",
     "recovery.title": "Tus cuadras ya volvieron",
-    "recovery.body":
-      "El 29 de octubre tuvimos una caída y se perdió parte de la base de datos. Reconstruimos tus cuadras, tus rutas y tus insignias desde la blockchain, así que tu territorio está donde lo dejaste.",
-    "recovery.name":
-      "Lo único que no pudimos recuperar son los nombres de usuario. Vuelve a elegir el tuyo y listo. Nadie entró a tu cuenta.",
+    "recovery.body": "El 29 de octubre se perdió parte de la base de datos. Reconstruimos tus cuadras, rutas e insignias desde la blockchain. Nadie entró a tu cuenta.",
+    "recovery.name": "Lo único que no volvió es tu nombre. Elígelo otra vez.",
     "recovery.cta": "Elegir mi nombre",
     "recovery.later": "Después",
     "onboarding.title": "Te damos la bienvenida a MiniKlaim",
@@ -1385,7 +1376,7 @@ export const dictionaries = {
     "me.badges.toast": "Insignia desbloqueada:",
     "home.badges.title": "Tienes {n} insignias por reclamar",
     "home.badges.title.one": "Tienes 1 insignia por reclamar",
-    "home.badges.body": "Reclámalas en Celo con una sola confirmación.",
+    "home.badges.body": "Reclámalas con una sola confirmación.",
     "home.badges.cta": "Reclamar insignias",
     "home.badges.view": "Ver mis insignias",
     "me.badges.claim.title": "Reclama tus insignias",
@@ -1396,13 +1387,13 @@ export const dictionaries = {
     "me.badges.claim.done": "¡Insignias reclamadas!",
     "me.badges.claim.viewTx": "Ver transacción",
     "me.badges.claim.error": "No se pudo reclamar. Intenta de nuevo.",
-    "me.badges.claim.errorDailyCap":
-      "Llegaste al límite de hoy de reclamos gratis de insignias. Reclama el resto mañana, o ten un poco de saldo en tu wallet para pagar tú la comisión de red.",
-    "me.badges.claim.errorBudget":
-      "Hoy ya se repartieron todas las insignias gratis. Tu insignia queda guardada: reclámala gratis mañana o paga ahora la pequeña comisión de red.",
+    "me.badges.claim.errorDailyCap": "Reclama el resto gratis mañana, o ten un poco de saldo para pagar tú la comisión de red.",
+    "me.badges.claim.errorDailyCapShort": "Ya usaste los reclamos gratis de insignias de hoy",
+    "me.badges.claim.errorBudget": "Tu insignia queda guardada: reclámala gratis mañana o paga ahora la pequeña comisión de red.",
+    "me.badges.claim.errorBudgetShort": "Hoy ya no quedan insignias gratis",
     "me.badges.claim.payNow": "Pagar la comisión y reclamar",
-    "me.badges.claim.errorNeedsFee":
-      "Este reclamo necesita una pequeña comisión de red y tu wallet no tiene saldo para pagarla. Termina una ruta en este teléfono para reclamar gratis, o agrega un poco de saldo.",
+    "me.badges.claim.errorNeedsFee": "Termina una ruta en este teléfono para reclamar gratis, o agrega un poco de saldo.",
+    "me.badges.claim.errorNeedsFeeShort": "Tu wallet no tiene saldo para la comisión",
     "me.badges.claim.fee":
       "Comisión de red de unos ${usd}, que sale de tu saldo.",
     "me.rewards.header": "Recompensas",
@@ -1423,12 +1414,12 @@ export const dictionaries = {
     "me.nfts.row.recordedAnother": "por convertir en NFT en otra wallet tuya",
     "me.nfts.row.recordedOtherHint":
       "Un NFT va a la wallet que lo crea. Abre MiniKlaim con la otra wallet para crear sus NFTs.",
-    "me.nfts.row.unrecorded": "sin reclamar todavía",
+    "me.nfts.row.unrecorded": "sin registrar todavía",
     "me.nfts.row.total": "cuadras en total",
-    "me.nfts.explain":
-      "Reclamar una ruta va por nuestra cuenta: tus cuadras quedan guardadas en Celo y a ti no te cuesta nada. Convertirlas en NFTs es tuyo y lo pagas tú, cuando quieras. La comisión sube con la cantidad de cuadras, y cada botón te muestra cuánto te cuesta ahora.",
-    "me.nfts.plan":
-      "{count} cuadras van en {signatures} lotes de hasta {max}, así que tu wallet te pide confirmar {signatures} veces. En total unos ${usd}.",
+    "me.nfts.explain": "Convertirlas en NFT lo pagas tú, cuando quieras. La comisión sube con la cantidad de cuadras; cada botón muestra lo que cuesta ahora.",
+    "me.nfts.explainShort": "Tus cuadras ya son tuyas. Los NFTs son opcionales.",
+    "me.nfts.plan": "{count} cuadras van en lotes de hasta {max}.",
+    "me.nfts.planShort": "Unos ${usd} en {signatures} confirmaciones",
     "me.nfts.planNoPrice":
       "{count} cuadras van en {signatures} lotes de hasta {max}, así que tu wallet te pide confirmar {signatures} veces.",
     "me.nfts.mint": "Convertir {count} en NFT",
@@ -1491,8 +1482,8 @@ export const dictionaries = {
     "me.geo.hideCities": "Ocultar ciudades",
     "me.money.header": "Tu plata",
     "me.wallet.header": "Tu wallet",
-    "me.wallet.subtitle":
-      "Solo de referencia. Jugar es gratis. Guardar una ruta usa una pequeña comisión de red de esta wallet, normalmente menos de $0.01; MiniKlaim la paga cuando tú no puedes.",
+    "me.wallet.subtitle": "Registrar tus rutas lo pagamos nosotros, hasta un tope diario. Si pasas de ahí, puedes pagar para registrar ya o esperar y se registran gratis.",
+    "me.wallet.subtitleShort": "Jugar es gratis.",
     "me.signOut": "Cerrar sesión",
     "error.id": "ID del error: {id}",
     "me.settings.title": "Ajustes",
@@ -1524,8 +1515,7 @@ export const dictionaries = {
     "me.share.button": "compartir perfil",
     "me.share.text": "Mi territorio en @MiniKlaim",
     "me.territory.header": "Tu territorio",
-    "me.territory.empty":
-      "Aún no has capturado ninguna cuadra. Empieza a moverte para reclamar la primera.",
+    "me.territory.empty": "Aún no has capturado ninguna cuadra. Empieza a moverte para capturar la primera.",
     "badge.firstSteps.name": "Primeros pasos",
     "badge.firstSteps.desc": "Termina tu primera ruta",
     "badge.fiveBlocks.name": "Cinco cuadras",
@@ -1627,8 +1617,8 @@ export const dictionaries = {
       "Un color con un número: uno de los 10 primeros del ranking. El número es su puesto.",
     "run.legend.level":
       "Más oscuro es más nivel, de 1 a 10. Más nivel, más difícil de quitar.",
-    "run.legend.times":
-      "×3 en la cuadra de otro jugador: está en nivel 3. Cada pasada le quita un nivel, una vez al día, y la pasada en nivel 1 la vuelve tuya.",
+    "run.legend.times": "Cada pasada le quita un nivel; la pasada en nivel 1 la vuelve tuya.",
+    "run.legend.timesShort": "×3 = nivel 3. Pasa una vez al día para bajarlo.",
     "run.legend.hit": "Borde negro: la atacaste en esta ruta.",
     "run.legend.used": "Borde punteado: ya usaste esta cuadra hoy.",
     "run.legend.rules": "Las reglas",
@@ -1682,8 +1672,8 @@ export const dictionaries = {
       "La ubicación está bloqueada para MiniPay. En Android: Ajustes > Aplicaciones > MiniPay > Permisos > Ubicación > Permitir. En iPhone: Ajustes > MiniPay > Ubicación > Mientras se usa. Luego toca Reintentar.",
     "run.gps.retry": "Reintentar",
     "run.gps.explain.title": "MiniKlaim necesita tu ubicación",
-    "run.gps.explain.body":
-      "El juego funciona moviéndote: cada cuadra que cruzas durante una ruta se vuelve tuya. Sin ubicación no sabemos qué cuadras cruzaste.",
+    "run.gps.explain.body": "Cada cuadra que cruzas en una ruta se vuelve tuya.",
+    "run.gps.explain.bodyShort": "Sin ubicación no sabemos qué cuadras cruzas",
     "run.gps.explain.privacy":
       "Solo guardamos las cuadras que capturas durante una ruta, nunca tu ubicación fuera de una ruta.",
     "run.gps.explain.next":
@@ -1693,12 +1683,12 @@ export const dictionaries = {
       "El GPS no llegó. Cierra la app, vuélvela a abrir y permite la ubicación. Sin eso no puedes jugar.",
     "run.gps.unavailable":
       "No podemos leer tu ubicación. Activa la Ubicación en los ajustes del teléfono, permítela para esta app y vuelve a intentar.",
-    "map.webglFailed":
-      "Este teléfono no puede dibujar el mapa. Tu ruta igual se registra: las cuadras, la distancia y el tiempo aparecen abajo. Actualizar Android System WebView en Play Store puede traer el mapa de vuelta.",
+    "map.webglFailed": "Las cuadras, la distancia y el tiempo aparecen abajo. Actualizar Android System WebView en Play Store puede traer el mapa de vuelta.",
+    "map.webglFailedShort": "No se puede mostrar el mapa. Tu ruta sigue contando.",
     "map.unavailable":
       "Este teléfono no puede dibujar el mapa. Actualizar Android System WebView en Play Store puede arreglarlo.",
-    "map.gridNote":
-      "Este teléfono no puede dibujar el mapa completo, así que ves tus cuadras y tu posición sin las calles. Capturar, la distancia y el tiempo funcionan igual.",
+    "map.gridNote": "Ves tus cuadras y tu posición sin las calles. Capturar, la distancia y el tiempo funcionan igual.",
+    "map.gridNoteShort": "Mapa simple en este teléfono",
     "map.gridShort": "Mapa simplificado: tus cuadras, sin las calles.",
     "run.start.signIn": "Entra primero",
     "run.start.connecting": "Preparando todo...",
@@ -1707,8 +1697,8 @@ export const dictionaries = {
     "run.start.starting": "Empezando...",
     "run.start.button": "Empezar",
     "run.start.hint": "Crúzala. Es tuya. Camina, rueda, maneja o vuela.",
-    "run.start.usedBlock":
-      "Ya usaste esta cuadra hoy. Las cuadras que ya usaste hoy vuelven a contar mañana: ve por calles que hoy no hayas recorrido para sumar más.",
+    "run.start.usedBlock": "Vuelve a contar mañana. Ve por calles que no hayas recorrido hoy.",
+    "run.start.usedBlockShort": "Ya usaste esta cuadra hoy",
     "run.start.ownedBlock":
       "Esta cuadra ya es tuya. Empieza y muévete a una nueva para capturar.",
     "run.finish.finishing": "Terminando...",
@@ -1722,7 +1712,7 @@ export const dictionaries = {
       "Vuelve mañana a defenderlas. Cualquiera que pase por ellas te las quita.",
     "run.summary.first.hookEmpty":
       "Esta vez no capturaste cuadras. La próxima, espera a que tu ubicación esté lista.",
-    "run.summary.first.claim": "Reclamar mis cuadras",
+    "run.summary.first.claim": "Registrar mis cuadras",
     "run.summary.first.share": "Compartir",
     "run.summary.first.again": "Volver a jugar",
     "run.summary.yours": "cuadras capturadas",
@@ -1758,11 +1748,11 @@ export const dictionaries = {
     "run.summary.badgeEarned": "Insignia ganada",
     "run.summary.badgesEarned": "Insignias ganadas",
     "run.summary.done": "Listo",
-    "run.summary.claim": "Reclama tus cuadras.",
-    "run.summary.claimBoth": "Reclama tus cuadras y tus insignias.",
-    "run.summary.claiming": "Reclamando...",
-    "run.summary.claimed": "Cuadras reclamadas.",
-    "run.summary.claimedFree": "Reclamadas. La comisión la pagamos nosotros.",
+    "run.summary.claim": "Registra tus cuadras.",
+    "run.summary.claimBoth": "Registra tus cuadras y reclama tus insignias.",
+    "run.summary.claiming": "Registrando...",
+    "run.summary.claimed": "Cuadras registradas.",
+    "run.summary.claimedFree": "Registradas. La comisión la pagamos nosotros.",
     "run.summary.nftTitle": "NFT de tus {count} cuadras",
     "run.summary.nftTitle.one": "NFT de tu cuadra",
     "run.summary.nftOffer": "Esta parte la pagas tú: unos ${usd}.",
@@ -1775,9 +1765,8 @@ export const dictionaries = {
     "run.summary.nftMintCount": "Convertir {count}",
     "run.summary.nftShort":
       "Tu saldo (${funds}) no cubre la tarifa de ${usd} para todas.",
-    "run.summary.nftSkipped":
-      "Tu ruta quedó reclamada. Los NFTs quedan disponibles en tu perfil cuando los quieras.",
-    "run.summary.claimedBoth": "Cuadras e insignias reclamadas.",
+    "run.summary.nftSkipped": "Tu ruta quedó registrada. Los NFTs quedan disponibles en tu perfil cuando los quieras.",
+    "run.summary.claimedBoth": "Cuadras registradas e insignias reclamadas.",
     "run.tally.blocks": "cuadras",
     "run.tally.blocks.one": "cuadra",
     "run.tally.reinforced": "reforzadas",
@@ -1821,12 +1810,11 @@ export const dictionaries = {
       "Este teléfono ya no puede guardar cuadras en esta ruta. Termínala y empieza una nueva.",
     "run.lateClosed":
       "Esta ruta se cerró antes de enviar tus últimas cuadras, así que no contaron. Termínala y empieza una nueva.",
-    "run.summary.nothingNew":
-      "No hubo cuadras nuevas en esta ruta, así que no hay nada que reclamar.",
-    "run.summary.empty.gps":
-      "Tu teléfono no logró una señal de GPS precisa, así que no se capturaron cuadras. Sal a un lugar abierto, activa la Ubicación en modo preciso e intenta de nuevo.",
-    "run.summary.empty.repeat":
-      "Ya habías usado estas cuadras hoy, así que no se capturó nada nuevo. Muévete a otras cuadras o vuelve mañana.",
+    "run.summary.nothingNew": "No hubo cuadras nuevas en esta ruta, así que no hay nada que registrar.",
+    "run.summary.empty.gps": "Sal a un lugar abierto, activa la Ubicación en modo preciso e intenta de nuevo.",
+    "run.summary.empty.gpsShort": "Sin GPS preciso, no se capturaron cuadras",
+    "run.summary.empty.repeat": "Muévete a otras cuadras o vuelve mañana.",
+    "run.summary.empty.repeatShort": "Ya habías usado estas cuadras hoy",
     "run.summary.empty.owned":
       "Te quedaste en una cuadra que ya es tuya. Muévete para capturar nuevas.",
     "run.summary.empty.still":
@@ -1836,6 +1824,9 @@ export const dictionaries = {
     "run.summary.tooFast.one":
       "1 cuadra no contó: fuiste muy rápido para {mode}.",
     "run.summary.tooFast.foot": "ir a pie",
+    "run.gps.stuckShort": "Sin GPS preciso: no se captura",
+    "run.claimRefusedShort": "Esta ruta ya no puede guardar cuadras",
+    "run.lateClosedShort": "Ruta cerrada: tus últimas cuadras no contaron",
     "run.gps.stuck":
       "Sigues sin GPS preciso, así que no se están capturando cuadras. Sal a un lugar abierto, lejos de edificios, y revisa que la Ubicación esté activa y en modo preciso para MiniPay.",
     "run.share.badge.one": "Acabo de ganar la insignia {name} en @MiniKlaim.",
@@ -1896,10 +1887,10 @@ export const dictionaries = {
       "Ten estas insignias al cierre de la semana para entrar al sorteo.",
     "challenge.enter": "Entrar por {amount}",
     "challenge.approveEnter": "Aprobar y entrar por {amount}",
-    "challenge.approveWhy":
-      "Solo la primera vez: tu wallet te pide aprobar {approve}. Aprobar no mueve dinero, es solo un límite. Cada entrada toma {amount} con un toque y nosotros pagamos la comisión de red.",
-    "challenge.approveRejected":
-      "Cancelaste la aprobación, así que no se cobró nada. Aprobar {approve} no mueve dinero: solo permite que cada entrada tome {amount}. Toca de nuevo cuando quieras.",
+    "challenge.approveWhy": "Aprobar no mueve dinero, es solo un límite. Nosotros pagamos la comisión de red.",
+    "challenge.approveWhyShort": "Solo la primera vez: aprueba {approve}. Cada entrada cuesta {amount}.",
+    "challenge.approveRejected": "Aprobar {approve} no mueve dinero: solo permite que cada entrada tome {amount}. Toca de nuevo cuando quieras.",
+    "challenge.approveRejectedShort": "Cancelaste la aprobación. No se cobró nada.",
     "challenge.approving": "Aprueba en tu wallet...",
     "challenge.entering": "Inscribiendo...",
     "challenge.oneTap": "Un toque: {amount} sale de tu saldo aprobado.",
@@ -1910,16 +1901,15 @@ export const dictionaries = {
     "challenge.notInYet.one":
       "Pagaste la entrada, pero aún no estás en el sorteo: te falta 1 insignia.",
     "challenge.reminder.title": "Aún no estás en el sorteo",
-    "challenge.reminder.body":
-      "Pagaste la entrada del reto semanal, pero te faltan {n} de sus {m} insignias. Solo entra al sorteo quien las tiene todas.",
+    "challenge.reminder.body": "Te faltan {n} de {m} insignias para el sorteo",
+    "challenge.reminder.why": "Pagaste la entrada. Solo entra al sorteo quien las tiene todas.",
     "challenge.reminder.claim":
       "Ya te las ganaste: reclámalas y quedas dentro.",
     "challenge.reminder.run":
       "Una ruta que capture una cuadra te las da. Después reclámalas.",
     "challenge.reminder.ctaClaim": "Reclamar mis insignias",
     "challenge.reminder.ctaClaim.one": "Reclamar mi insignia",
-    "challenge.reminder.body.one":
-      "Pagaste la entrada del reto semanal, pero te falta 1 de sus {m} insignias. Solo entra al sorteo quien las tiene todas.",
+    "challenge.reminder.body.one": "Te falta 1 de {m} insignias para el sorteo",
     "challenge.reminder.claim.one":
       "Ya te la ganaste: reclámala y quedas dentro.",
     "challenge.reminder.run.one":
@@ -1937,8 +1927,8 @@ export const dictionaries = {
     "challenge.m.days.one": "Juega 1 día",
     "challenge.m.daysMin": "{n} días con una ruta de {b}+ cuadras",
     "challenge.m.daysMin.one": "1 día con una ruta de {b}+ cuadras",
-    "challenge.outOfTime":
-      "Ya no alcanzas a cumplir las misiones de esta semana. Días de juego que te faltan: {need}. Días que quedan antes del cierre: {left}. No te cobramos una entrada sin opción. ¡Te esperamos en el reto de la próxima semana!",
+    "challenge.outOfTime": "Te faltan {need} días de juego y quedan {left}. Te esperamos la próxima semana.",
+    "challenge.outOfTimeLine": "Ya no alcanzas a terminar las misiones. No te cobramos.",
     "challenge.outOfTimeShort":
       "Ya no alcanzas a cumplir las misiones de esta semana antes del cierre, así que no te cobramos. ¡Te esperamos en el reto de la próxima semana!",
     "free.finish": "Gratis: completa las misiones para que cuente esta semana.",
@@ -1954,8 +1944,8 @@ export const dictionaries = {
     "free.tier.98": "Salón de la fama",
     "free.tier.99": "Inmortal",
     "challenge.m.blocks": "{n} cuadras esta semana",
-    "challenge.ruleMissions":
-      "Completa todas las misiones antes del cierre de la semana para entrar al sorteo. Las rutas cuentan desde que abre el reto; valen las cuadras capturadas y las reforzadas.",
+    "challenge.ruleMissions": "Las rutas cuentan desde que abre el reto; valen las cuadras capturadas y las reforzadas.",
+    "challenge.ruleMissionsShort": "Completa todas las misiones antes del cierre",
     "challenge.qualifiedMissions":
       "{n} de {m} inscritos ya completaron todas las misiones.",
     "challenge.qualifiedMissions.one":
@@ -1968,14 +1958,13 @@ export const dictionaries = {
     "challenge.inDrawMissions": "Ya estás en el sorteo: completaste todas las misiones.",
     "challenge.enteredMissions":
       "Estás en el sorteo si completas todas las misiones antes del cierre.",
-    "challenge.reminder.bodyMissions":
-      "Pagaste la entrada del reto semanal, pero te faltan {n} de sus {m} misiones. Solo entra al sorteo quien las completa todas.",
+    "challenge.reminder.bodyMissions": "Te faltan {n} de {m} misiones para el sorteo",
+    "challenge.reminder.whyMissions": "Pagaste la entrada. Solo entra al sorteo quien las completa todas.",
     "challenge.reminder.runMissions":
       "Sigue jugando: cada ruta de esta semana las mueve.",
     "challenge.reminder.runMissions.one":
       "Sigue jugando: cada ruta de esta semana la mueve.",
-    "challenge.reminder.bodyMissions.one":
-      "Pagaste la entrada del reto semanal, pero te falta 1 de sus {m} misiones. Solo entra al sorteo quien las completa todas.",
+    "challenge.reminder.bodyMissions.one": "Te falta 1 de {m} misiones para el sorteo",
     "challenge.noFunds": "Necesitas {amount} en tu wallet para entrar.",
     "challenge.short.have": "Tienes {bal} USDT. Te faltan {gap} USDT para entrar.",
     "challenge.short.deposit": "Depositar USDT en MiniPay",
@@ -2047,16 +2036,16 @@ export const dictionaries = {
     "run.share.text.stolen": "Les robé {n} a otros jugadores.",
     "run.share.text.stolen.one": "Le robé 1 a otro jugador.",
     "run.share.text.route": "{dist} en {time}.",
-    "pendingClaim.title": "Termina de reclamar tu última ruta",
-    "pendingClaim.body": "Faltan cuadras de tu última ruta. Reclámalas.",
+    "pendingClaim.title": "Termina de registrar tu última ruta",
+    "pendingClaim.body": "Las cuadras de tu última ruta ya son tuyas. Solo falta registrarla.",
     "pendingClaim.blocks": "Cuadras",
     "pendingClaim.distance": "Distancia",
-    "pendingClaim.cta": "Reclamar",
+    "pendingClaim.cta": "Registrar",
     "pendingClaim.pending": "Confirmando...",
     "pendingClaim.later": "Después",
     "claim.deferred": "Se guardan mañana, tus cuadras están a salvo.",
     "claim.confirming": "Todavía se está confirmando en la red. Tus cuadras están a salvo y aparecen en un minuto.",
-    "claim.deferred.body": "Los reclamos gratis de hoy ya se usaron. Estas cuadras ya son tuyas; no tienes que hacer nada.",
+    "claim.deferred.body": "Los registros gratis de hoy ya se usaron. Estas cuadras ya son tuyas; no tienes que hacer nada.",
     "claim.deferred.ok": "Listo",
     "claim.capped.ok": "Cerrar",
     "claim.capPay.title": "Llegaste al tope gratis de hoy",
@@ -2067,7 +2056,7 @@ export const dictionaries = {
     "claim.capPay.wait": "Esperar, se registran solas",
     "claim.capPay.auto": "Se registran solas más tarde, gratis.",
     "claim.capPay.error": "No se registró. Tus cuadras están a salvo.",
-    "pendingClaim.error": "No se pudo reclamar. Intenta de nuevo.",
+    "pendingClaim.error": "No se pudo registrar. Intenta de nuevo.",
     "pendingClaim.runs": "{n} rutas",
     "pendingClaim.waiting": "{n} cuadras pendientes",
     "pendingClaim.waiting.one": "1 cuadra pendiente",
@@ -2113,8 +2102,8 @@ export const dictionaries = {
     "support.form.attach": "Adjuntar captura",
     "support.form.screenshotTooBig":
       "La imagen es muy pesada. Usa una de menos de 5 MB.",
-    "support.form.note":
-      "Agregamos por ti tu wallet, el modelo del teléfono, la versión de la app, tu última ruta y los errores recientes. Solemos responder en menos de 24 horas.",
+    "support.form.note": "Agregamos por ti tu wallet, el modelo del teléfono, la versión de la app, tu última ruta y los errores recientes.",
+    "support.form.noteShort": "Solemos responder en menos de 24 horas.",
     "support.form.incomplete": "Corrige lo que está en rojo arriba y toca Enviar.",
     "support.form.send": "Enviar",
     "support.form.sending": "Enviando...",
@@ -2177,7 +2166,7 @@ export const dictionaries = {
     "stats.section.24h": "Últimas 24 horas",
     "stats.section.active": "Jugadores",
     "stats.section.retention": "Retención",
-    "stats.section.onchain": "En Celo",
+    "stats.section.onchain": "Registrado",
     "stats.section.countries": "Top Países",
     "stats.section.runs": "Rutas",
     "stats.runs.byMode": "Cómo se mueve la gente",
@@ -2202,7 +2191,7 @@ export const dictionaries = {
     "stats.card.runs": "rutas",
     "stats.card.activePlayers": "jugadores activos",
     "stats.card.kmTraveled": "km recorridos",
-    "stats.card.captureTxs": "guardados en Celo",
+    "stats.card.captureTxs": "registros",
     "stats.card.dau": "hoy",
     "stats.card.wau": "esta semana",
     "stats.card.mau": "este mes",
@@ -2223,7 +2212,7 @@ export const dictionaries = {
     "stats.history.perDay.routes": "Rutas por día",
     "stats.history.perDay.blocks": "Cuadras por día",
     "stats.history.perDay.distance": "Distancia por día",
-    "stats.history.hexes": "Cuadras en Celo",
+    "stats.history.hexes": "Cuadras registradas",
     "stats.history.holders": "Jugadores con cuadras",
     "stats.history.txs": "Guardados por día",
     "stats.runs.note": "Rutas terminadas con al menos una cuadra, por el día (UTC) en que terminaron. La distancia es la suma de todas.",
@@ -2233,11 +2222,12 @@ export const dictionaries = {
       "Hecho con el estado actual de cada cuadra: una cuadra que volvieron a tomar cuenta el día en que se guardó por última vez. Cuadras y jugadores son totales acumulados; los guardados son por día.",
     "stats.active.note":
       "Jugadores que empezaron una ruta cada día UTC. Esta semana y este mes cuentan los últimos 7 y 30 días hasta ese día.",
+    "stats.howCounted": "Cómo se cuenta",
     "stats.card.d1": "Volvieron al día 1",
     "stats.card.d7": "Volvieron al día 7",
     "stats.card.d30": "Volvieron al día 30",
-    "stats.card.hexesMinted": "cuadras guardadas en Celo",
-    "stats.card.holders": "jugadores con cuadras en Celo",
+    "stats.card.hexesMinted": "cuadras registradas",
+    "stats.card.holders": "jugadores con cuadras registradas",
     "stats.card.txs24h": "guardados, últimas 24\u00a0h",
     "stats.card.txs7d": "guardados, últimos 7\u00a0días",
     "stats.card.ofTotal": "del total",

@@ -160,7 +160,7 @@ export function InviteSheet({
                     <span className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-mk-edge bg-mk-surface shadow-[0_3px_0_var(--mk-drop)] group-active:translate-y-[2px] group-active:shadow-[0_1px_0_var(--mk-drop)]">
                       <Icon name={DEST_ICON[dest]} className="h-[26px] w-[26px]" />
                     </span>
-                    <span className="text-center text-[12px] leading-[14px] font-semibold">
+                    <span className="text-center text-[13px] leading-[14px] font-semibold">
                       {t(DEST_LABEL[dest])}
                     </span>
                   </button>
@@ -174,12 +174,12 @@ export function InviteSheet({
                   readOnly
                   value={manual}
                   onFocus={(e) => e.currentTarget.select()}
-                  className="mt-1 w-full rounded-lg bg-mk-bg px-2 py-1 font-mono text-[12px] text-mk-text"
+                  className="mt-1 w-full rounded-lg bg-mk-bg px-2 py-1 font-mono text-[13px] text-mk-text"
                   aria-label={t("crew.copy.manual")}
                 />
               </div>
             )}
-            <p className="mt-3.5 text-center text-[12px] text-mk-sub">
+            <p className="mt-3.5 text-center text-[13px] text-mk-sub">
               {withCountRule(t("crew.counts.hint"))}.
             </p>
           </>

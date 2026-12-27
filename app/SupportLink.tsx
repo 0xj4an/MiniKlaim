@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CloseButton } from "@/app/CloseButton";
@@ -229,7 +230,7 @@ function SupportForm({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
       >
         <CloseButton onClick={onClose} className="absolute top-3 right-3" />
-        <p id="support-form-title" className="pr-8 text-base font-bold text-mk-text">
+        <p id="support-form-title" className="pr-8 mk-title text-mk-text">
           {status === "sent" ? t("support.form.sentTitle") : t("support.form.title")}
         </p>
 
@@ -461,7 +462,12 @@ function SupportForm({ onClose }: { onClose: () => void }) {
               className="absolute -left-[9999px] h-0 w-0 opacity-0"
             />
 
-            <p className="mt-3 text-xs text-mk-sub">{t("support.form.note")}</p>
+            <MkMore
+              variant="note"
+              className="mt-2"
+              line={t("support.form.noteShort")}
+              more={t("support.form.note")}
+            />
 
             {status === "error" && (
               <p className="mt-3 text-xs text-mk-danger">

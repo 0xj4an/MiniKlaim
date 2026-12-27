@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { groupNumber } from "@/lib/formatNumber";
 import { useLocale } from "@/lib/i18n";
 import { type TokenStatus, useMintTokens } from "@/lib/wallet/useMintTokens";
@@ -143,9 +144,11 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
 
       {status.nextBatch > 0 ? (
         <>
-          <p className="text-center text-xs text-mk-sub">
-            {t("me.nfts.explain")}
-          </p>
+          <MkMore
+            variant="note"
+            line={t("me.nfts.explainShort")}
+            more={t("me.nfts.explain")}
+          />
           {freeToday > 0 ? (
             // No balance for the fee: the relayer mints up to 100 a day.
             <>
@@ -165,7 +168,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                       groupNumber(freeToday, locale),
                     )}
               </button>
-              <p className="text-center text-[12px] text-mk-sub">
+              <p className="text-center text-[13px] text-mk-sub">
                 {t("me.nfts.freeNote")}
               </p>
             </>
@@ -205,23 +208,37 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                   )}
                 </button>
               )}
-              {status.plan && status.plan.signatures > 1 && (
-                <p className="text-center text-[12px] text-mk-sub">
-                  {(status.plan.usd === null
-                    ? t("me.nfts.planNoPrice")
-                    : t("me.nfts.plan").replace(
-                        "{usd}",
-                        status.plan.usd.toFixed(2),
+              {status.plan &&
+                status.plan.signatures > 1 &&
+                (() => {
+                  const plan = status.plan;
+                  const fill = (s: string) =>
+                    s
+                      .replace("{count}", groupNumber(status.recorded, locale))
+                      .replaceAll(
+                        "{signatures}",
+                        groupNumber(plan.signatures, locale),
                       )
-                  )
-                    .replace("{count}", groupNumber(status.recorded, locale))
-                    .replaceAll(
-                      "{signatures}",
-                      groupNumber(status.plan.signatures, locale),
-                    )
-                    .replace("{max}", groupNumber(status.maxPerTx, locale))}
-                </p>
-              )}
+                      .replace("{max}", groupNumber(status.maxPerTx, locale));
+                  // The price stays in plain sight; only the batching goes
+                  // behind the tap (Design, short line + tap for more).
+                  return plan.usd === null ? (
+                    <p className="text-center text-[13px] text-mk-sub">
+                      {fill(t("me.nfts.planNoPrice"))}
+                    </p>
+                  ) : (
+                    <MkMore
+                      variant="note"
+                      line={fill(
+                        t("me.nfts.planShort").replace(
+                          "{usd}",
+                          plan.usd.toFixed(2),
+                        ),
+                      )}
+                      more={fill(t("me.nfts.plan"))}
+                    />
+                  );
+                })()}
             </>
           )}
         </>

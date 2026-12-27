@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { Icon } from "@/app/Icon";
 import { withRef } from "@/lib/client/ref";
 import { useEffect, useRef, useState } from "react";
@@ -409,7 +410,7 @@ export function RunSummaryModal({
               <span className="mk-num text-xl leading-none text-mk-text">
                 {value}
               </span>
-              <span className="mt-1 text-[12px] leading-none text-mk-sub">
+              <span className="mt-1 text-[13px] leading-none text-mk-sub">
                 {label}
               </span>
             </div>
@@ -422,11 +423,24 @@ export function RunSummaryModal({
           // A run that only reinforced, or only passed blocks already used
           // today, ends with no claim step, and players wrote in asking how
           // to claim (support, 12 Nov 2026). Say there is nothing to claim.
-          <p className="mt-2 text-[15px] leading-snug text-mk-sub">
-            {emptyReason === null || reinforced > 0 || damaged > 0
-              ? t("run.summary.nothingNew")
-              : t(`run.summary.empty.${emptyReason}`)}
-          </p>
+          emptyReason !== null &&
+          reinforced === 0 &&
+          damaged === 0 &&
+          (emptyReason === "gps" || emptyReason === "repeat") ? (
+            // Why on one line, what to do behind the tap (Design).
+            <MkMore
+              variant="inline"
+              className="mt-1"
+              line={t(`run.summary.empty.${emptyReason}Short`)}
+              more={t(`run.summary.empty.${emptyReason}`)}
+            />
+          ) : (
+            <p className="mt-2 text-[15px] leading-snug text-mk-sub">
+              {emptyReason === null || reinforced > 0 || damaged > 0
+                ? t("run.summary.nothingNew")
+                : t(`run.summary.empty.${emptyReason}`)}
+            </p>
+          )
         )}
         <div className="mt-2.5 border-t border-mk-line">
         <StreakNote
@@ -467,7 +481,7 @@ export function RunSummaryModal({
                 }
               >
                 <BadgeArt id={id} unlocked size={56} />
-                <span className="text-[12px] leading-tight font-semibold text-mk-text">
+                <span className="text-[13px] leading-tight font-semibold text-mk-text">
                   {badgeCopy(id, locale).name}
                 </span>
               </li>
@@ -509,8 +523,10 @@ export function RunSummaryModal({
             // One row: what it is, what it costs the player, and the two
             // answers. As a paragraph over two buttons it was the tallest
             // thing on the sheet.
-            <div className="mk-well mt-2.5 flex items-center gap-2 py-2 pr-1 pl-3">
-              <p className="min-w-0 flex-1 text-[13px] leading-tight text-mk-sub">
+            // Wraps: a long label ("Convertir 18 en NFT gratis") takes its own
+            // line instead of squeezing the text into a cut column at 360 px.
+            <div className="mk-well mt-2.5 flex flex-wrap items-center gap-2 py-2 pr-1 pl-3">
+              <p className="min-w-0 flex-1 basis-36 text-[13px] leading-tight text-mk-sub">
                 <span className="block text-sm font-semibold text-mk-text">
                   {t(
                     tokenStatus.recorded === 1
@@ -557,7 +573,7 @@ export function RunSummaryModal({
               </p>
               <button
                 type="button"
-                className="mk-btn mk-btn-sm mk-btn-ink shrink-0 px-3.5 disabled:opacity-60"
+                className="mk-btn mk-btn-sm mk-btn-ink ml-auto shrink-0 px-3.5 disabled:opacity-60"
                 disabled={
                   (freeToday === 0 && nftFit === 0) ||
                   mintState === "fetching-voucher" ||

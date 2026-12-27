@@ -68,7 +68,7 @@ export function BottomNav() {
               onClick={(e) => {
                 if (!e.metaKey && !e.ctrlKey) start(tab.href);
               }}
-              className={`active:bg-mk-well flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[12px] leading-tight font-semibold tracking-tight transition-colors max-[359px]:text-[11.5px] max-[359px]:font-medium ${
+              className={`active:bg-mk-well flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[13px] leading-tight font-semibold tracking-tight transition-colors max-[359px]:text-[11.5px] max-[359px]:font-medium ${
                 isActive ? "text-mk-orange-text" : "text-mk-sub"
               } ${pending ? "mk-tab-pending" : ""}`}
               aria-current={isActive && !pending ? "page" : undefined}
@@ -94,7 +94,7 @@ export function BottomNav() {
           aria-label={
             locale === "en" ? "Cambiar a espanol" : "Switch to English"
           }
-          className="border-mk-line text-mk-sub flex w-11 shrink-0 flex-col items-center justify-center gap-0.5 border-l-[1.5px] py-2 text-[12px] leading-tight font-medium"
+          className="border-mk-line text-mk-sub flex w-11 shrink-0 flex-col items-center justify-center gap-0.5 border-l-[1.5px] py-2 text-[13px] leading-tight font-medium"
         >
           <GlobeIcon className="h-[22px] w-[22px]" />
           {/*
