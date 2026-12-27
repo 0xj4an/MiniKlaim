@@ -339,10 +339,10 @@ export function PendingClaimPrompt({
           label={t("pendingClaim.later")}
           className="absolute top-3 right-3"
         />
-        <p className="px-8 text-center mk-title text-mk-text">
+        <p className="pr-10 mk-title text-mk-text">
           {t("pendingClaim.title")}
         </p>
-        <p className="mt-2 text-center text-sm text-mk-sub">
+        <p className="mt-2 text-[15px] leading-[22px] text-mk-sub">
           {t("pendingClaim.body")}
         </p>
         {pending.length > 1 && (

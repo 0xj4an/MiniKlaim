@@ -435,8 +435,8 @@ export const dictionaries = {
     "run.gps.deniedAgain":
       "Still blocked. Trying again does not unblock it: change the permission in your phone settings and come back to this screen. We will check on our own.",
     "run.gps.waiting": "Waiting for GPS...",
-    "run.gps.requesting":
-      "Finding your location. If your phone asks, allow location for MiniPay.",
+    "run.gps.requesting": "If your phone asks, allow location for MiniPay.",
+    "run.gps.requestingShort": "Finding your location",
     "run.gps.weak":
       "Weak GPS signal (±{m} m). Step outside or away from tall buildings to capture blocks.",
     "run.gps.waitingHelp":
@@ -1661,8 +1661,8 @@ export const dictionaries = {
     "run.gps.deniedAgain":
       "Sigue bloqueada. Reintentar no la desbloquea: cambia el permiso en los ajustes del teléfono y vuelve a esta pantalla. Revisamos solos.",
     "run.gps.waiting": "Esperando GPS...",
-    "run.gps.requesting":
-      "Buscando tu ubicación. Si el teléfono pregunta, permite la ubicación para MiniPay.",
+    "run.gps.requesting": "Si el teléfono pregunta, permite la ubicación para MiniPay.",
+    "run.gps.requestingShort": "Buscando tu ubicación",
     "run.gps.weak":
       "Señal GPS débil (±{m} m). Sal al aire libre o aléjate de edificios altos para capturar cuadras.",
     "run.gps.waitingHelp":

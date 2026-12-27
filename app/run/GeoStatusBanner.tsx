@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { useEffect, useRef, useState } from "react";
 import { CloseButton } from "@/app/CloseButton";
 import { track } from "@/lib/analytics";
@@ -90,6 +91,24 @@ export function GeoStatusBanner({
   // Waiting for the permission answer is not the same as being blocked.
   // Telling a player with GPS on that they "need to turn on GPS" while the
   // prompt is still open sent support mail.
+  // Still waiting for the answer: one short pill, the hint behind the tap
+  // (Design, short line + tap for more).
+  if (status === "idle" || status === "requesting") {
+    return (
+      <div
+        data-gps-banner={status}
+        role="status"
+        className="absolute top-16 right-4 left-4 z-10 flex justify-center"
+      >
+        <MkMore
+          variant="pill"
+          tone="text"
+          line={t("run.gps.requestingShort")}
+          more={t("run.gps.requesting")}
+        />
+      </div>
+    );
+  }
   const ask = status === "denied";
   const message =
     status === "timeout"
@@ -98,9 +117,7 @@ export function GeoStatusBanner({
         ? deniedTaps >= 2
           ? t("run.gps.deniedAgain")
           : t("run.gps.denied")
-        : status === "idle" || status === "requesting"
-          ? t("run.gps.requesting")
-          : t("run.gps.unavailable");
+        : t("run.gps.unavailable");
   const tone = ask
     ? "border border-mk-warn-edge bg-mk-warn p-4 text-sm font-medium leading-snug text-mk-warn-text"
     : "border border-mk-warn-edge bg-mk-warn p-3 text-xs text-mk-warn-text";
