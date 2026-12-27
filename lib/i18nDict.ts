@@ -857,7 +857,7 @@ export const dictionaries = {
       "Tap Capture, pick how you move, tap Start and go: every free block you cross is yours. Tap Finish at the end and your run is recorded on its own.",
     "support.faq.challenge.q": "How does the weekly challenge work?",
     "support.faq.challenge.a":
-      "Pay the entry and complete every mission before the week ends. A draw picks the winners among the players who completed them all. If you win, claim the prize on the challenge card.",
+      "Pay the entry and complete every mission before the week ends. The prize is drawn among the players who entered and completed the missions. If nobody does, it carries over to the next challenge. If you win, claim the prize on the challenge card.",
     "support.faq.still": "Still stuck? Tell us below.",
     "support.form.wallet": "Sent with your wallet {address}",
     "support.form.noWallet": "No wallet connected: tell us your address in the message if you have one.",
@@ -946,7 +946,7 @@ export const dictionaries = {
       "It is free. You play against about {group} players of your level from Monday to Sunday (UTC), and the most blocks wins. The top {podium} move up.",
     "about.faq.challenge.q": "How does the weekly challenge work?",
     "about.faq.challenge.a":
-      "Pay the entry and complete every mission before the week ends to enter the draw for the prize. Without paying, the same missions get you a badge.",
+      "Pay the entry and complete every mission before the week ends. The prize is drawn among the players who entered and completed the missions. If nobody does, it carries over to the next challenge. Without paying, the same missions get you a badge.",
     "about.faq.crew.q": "What is a crew?",
     "about.faq.crew.a":
       "The players you invite. Each one counts for your crew after playing {crewDays} days in their first {crewWindow}. Crews add up points every week.",
@@ -2117,7 +2117,7 @@ export const dictionaries = {
       "Toca Capturar, elige cómo te mueves, toca Empezar y sal: cada cuadra libre que cruzas es tuya. Al final toca Terminar y tu ruta se registra sola.",
     "support.faq.challenge.q": "¿Cómo funciona el reto semanal?",
     "support.faq.challenge.a":
-      "Paga la entrada y completa todas las misiones antes de que acabe la semana. Un sorteo elige a los ganadores entre quienes las completaron todas. Si ganas, reclama el premio en la tarjeta del reto.",
+      "Paga la entrada y cumple todas las misiones antes de que acabe la semana. El premio se sortea entre los inscritos que cumplieron las misiones. Si nadie cumple, se acumula para el próximo reto. Si ganas, reclama el premio en la tarjeta del reto.",
     "support.faq.still": "¿Sigues con dudas? Cuéntanos abajo.",
     "support.form.wallet": "Se envía con tu wallet {address}",
     "support.form.noWallet": "No hay wallet conectada: si tienes una, escribe tu dirección en el mensaje.",
@@ -2207,7 +2207,7 @@ export const dictionaries = {
       "Es gratis. Juegas contra unos {group} jugadores de tu nivel de lunes a domingo (UTC) y gana quien haga más cuadras. Los {podium} primeros suben.",
     "about.faq.challenge.q": "¿Cómo funciona el reto semanal?",
     "about.faq.challenge.a":
-      "Paga la entrada y completa todas las misiones antes de que acabe la semana para entrar al sorteo del premio. Sin pagar, con las mismas misiones consigues una insignia.",
+      "Paga la entrada y cumple todas las misiones antes de que acabe la semana. El premio se sortea entre los inscritos que cumplieron las misiones. Si nadie cumple, se acumula para el próximo reto. Sin pagar, con las mismas misiones consigues una insignia.",
     "about.faq.crew.q": "¿Qué es una crew?",
     "about.faq.crew.a":
       "Los jugadores que invitas. Cada uno cuenta para tu crew cuando juega {crewDays} días en sus primeros {crewWindow}. Las crews suman puntos cada semana.",
