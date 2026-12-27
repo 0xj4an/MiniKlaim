@@ -13,6 +13,8 @@ import { withSrc } from "@/lib/client/ref";
  * lists the installed X, Facebook and Instagram apps.
  */
 export type ShareChannel = "x" | "facebook" | "instagram";
+/** Every way out of the run's share sheet; "sheet" is the system one. */
+export type RunShareChannel = ShareChannel | "whatsapp" | "telegram" | "copy" | "sheet";
 export type ShareMethod = "intent" | "sheet" | "copied" | "none";
 
 /** The game's account on X, without the "@". */
@@ -156,6 +158,39 @@ export function hasShareSheet(): boolean {
   return typeof navigator !== "undefined" && "share" in navigator;
 }
 
+/** Whether this browser's share sheet takes the picture itself. */
+export function canSharePicture(file: File): boolean {
+  try {
+    return typeof navigator !== "undefined" && !!navigator.canShare?.({ files: [file] });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The run's picture alone to the system share sheet, with the text and link
+ * on the clipboard. Alone on purpose: WebKit drops the file when text comes
+ * with it (bug 251500), and Instagram is offered for pictures, not links.
+ * If the sheet refuses the file, the text and link go to it instead.
+ */
+export async function sharePicture(
+  file: File,
+  text: string,
+  url: string,
+): Promise<ShareMethod> {
+  // Not awaited: the sheet needs the tap.
+  void copy(`${text} ${withSrc(url, "other")}`);
+  try {
+    await navigator.share({ files: [file] });
+    return "sheet";
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") return "sheet";
+  }
+  return shareTo("sheet", text, url);
+}
+
+const SRC = { x: "x", facebook: "fb", whatsapp: "wa", telegram: "tg" } as const;
+
 /**
  * Must be called straight from the click handler (no await before it).
  * A ref link gets `src=` for the path that carried it: x or fb for the web
@@ -163,19 +198,32 @@ export function hasShareSheet(): boolean {
  * other for a copied caption.
  */
 export async function shareTo(
-  channel: ShareChannel,
+  channel: RunShareChannel,
   text: string,
   url: string,
 ): Promise<ShareMethod> {
-  if (channel !== "instagram") {
-    const intentUrl = withSrc(url, channel === "x" ? "x" : "fb");
+  if (channel === "copy") {
+    return (await copy(`${text} ${withSrc(url, "copy")}`)) ? "copied" : "none";
+  }
+  if (channel !== "instagram" && channel !== "sheet") {
+    const intentUrl = withSrc(url, SRC[channel]);
     // Open first: any await before window.open loses the user gesture.
-    if (openNow(shareIntentUrl(channel, text, intentUrl))) {
+    const href =
+      channel === "whatsapp" || channel === "telegram"
+        ? inviteDestUrl(channel === "whatsapp" ? "wa" : "tg", text, intentUrl)
+        : shareIntentUrl(channel, text, intentUrl);
+    if (openNow(href)) {
       void copy(`${text} ${intentUrl}`);
       return "intent";
     }
   }
-  // Instagram has no web share link; the sheet lists the app when installed.
+  if (channel === "instagram" && !hasShareSheet()) {
+    // No link opens a ready post: open Instagram, the text waits to be pasted.
+    // The copy starts first: once Instagram is in front the clipboard refuses.
+    const copying = copy(`${text} ${withSrc(url, "other")}`);
+    const opened = openNow("https://www.instagram.com/");
+    return (await copying) ? "copied" : opened ? "intent" : "none";
+  }
   if (await systemSheet(text, withSrc(url, "wa"))) return "sheet";
   return (await copy(`${text} ${withSrc(url, "other")}`)) ? "copied" : "none";
 }
