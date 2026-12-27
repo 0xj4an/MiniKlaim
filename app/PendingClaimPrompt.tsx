@@ -40,7 +40,7 @@ export function PendingClaimPrompt({
 }) {
   const { t, locale } = useLocale();
   const { pending, freeLeft, freesAt, refresh } = usePendingClaim(address, enabled);
-  const { claim, capInfo } = useClaimRun(address, enabled);
+  const { claim, capInfo, playerPays } = useClaimRun(address, enabled);
   // A claim came back 429 daily_cap this visit (B030): the server's times.
   const [hitCap, setHitCap] = useState<ClaimCap | null>(null);
   const capTracked = useRef(false);
@@ -169,64 +169,6 @@ export function PendingClaimPrompt({
 
   if (!next || !enabled || !address || closed || deferredToday) return null;
 
-  if (cap) {
-    const words = {
-      today: t("claim.capped.today"),
-      tomorrow: t("claim.capped.tomorrow"),
-      soon: t("claim.capped.soon"),
-    };
-    const lang = locale === "es" ? "es" : "en";
-    const now = new Date();
-    const free = capWhen(cap.freesAt, lang, now, words);
-    const auto = capWhen(cap.autoMintAt, lang, now, words);
-    return (
-      <div
-        className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
-        onClick={() => setClosed(true)}
-      >
-        <div
-          role="status"
-          className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 text-center shadow-2xl"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <CloseButton
-            onClick={() => setClosed(true)}
-            label={t("claim.deferred.ok")}
-            className="absolute top-3 right-3"
-          />
-          <HexCheck className="mx-auto h-8 w-8 text-mk-guard-chip" />
-          <p className="mt-3 px-6 text-base font-bold text-pretty text-mk-text">
-            {t("claim.capped.title")}
-          </p>
-          <p className="mt-2 text-sm text-pretty text-mk-sub">{t("claim.capped.body")}</p>
-          {(auto || free) && (
-            <dl className="mt-4 space-y-1 rounded-xl bg-mk-well px-4 py-3 text-left text-[13px]">
-              {auto && (
-                <div className="flex justify-between gap-3">
-                  <dt className="text-mk-sub">{t("claim.capped.autoAt")}</dt>
-                  <dd className="shrink-0 font-semibold whitespace-nowrap text-mk-text">{auto}</dd>
-                </div>
-              )}
-              {free && (
-                <div className="flex justify-between gap-3">
-                  <dt className="text-mk-sub">{t("claim.capped.freeAt")}</dt>
-                  <dd className="shrink-0 font-semibold whitespace-nowrap text-mk-text">{free}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-          <button
-            type="button"
-            onClick={() => setClosed(true)}
-            className="mk-btn mt-5 w-full px-4"
-          >
-            {t("claim.deferred.ok")}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const close = () => {
     if (state !== "pending") setClosed(true);
   };
@@ -238,10 +180,10 @@ export function PendingClaimPrompt({
       ? `${fixedNumber(next.distanceMeters / 1000, locale, 2)} km`
       : `${next.distanceMeters} m`;
 
-  const runClaim = async () => {
+  const runClaim = async (stopOnCap = true) => {
     setState("pending");
     try {
-      const outcome = await claim(next.id, { stopOnCap: true });
+      const outcome = await claim(next.id, { stopOnCap });
       log.info("pending claim outcome", { id: next.id, outcome });
       if (outcome === "capped") {
         // No retry: the card turns into the cap note (B030).
@@ -295,6 +237,84 @@ export function PendingClaimPrompt({
       setState("error");
     }
   };
+
+  if (cap) {
+    const words = {
+      today: t("claim.capped.today"),
+      tomorrow: t("claim.capped.tomorrow"),
+      soon: t("claim.capped.soon"),
+    };
+    const lang = locale === "es" ? "es" : "en";
+    const now = new Date();
+    // Sooner first, so the player sees which one to wait for (Design).
+    const rows = (
+      [
+        { key: "claim.capped.freeAt", iso: cap.freesAt },
+        { key: "claim.capped.autoAt", iso: cap.autoMintAt },
+      ] as const
+    )
+      .map((r) => ({ ...r, when: capWhen(r.iso, lang, now, words), at: Date.parse(r.iso ?? "") }))
+      .filter((r) => r.when !== null)
+      .sort((a, b) => a.at - b.at);
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+        onClick={() => setClosed(true)}
+      >
+        <div
+          role="status"
+          className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 text-center shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <CloseButton
+            onClick={() => setClosed(true)}
+            label={t("claim.capped.ok")}
+            className="absolute top-3 right-3"
+          />
+          <HexCheck className="mx-auto h-8 w-8 text-mk-guard-chip" />
+          <p className="mt-3 px-6 text-base font-bold text-balance text-mk-text">
+            {t("claim.capped.title")}
+          </p>
+          <p className="mt-2 text-sm text-pretty text-mk-sub">{t("claim.capped.body")}</p>
+          {rows.length > 0 && (
+            <dl className="mt-4 space-y-1 rounded-xl bg-mk-well px-4 py-3 text-left text-[13px]">
+              {rows.map((r) => (
+                <div key={r.key} className="flex justify-between gap-3">
+                  <dt className="leading-snug text-mk-sub">{t(r.key)}</dt>
+                  <dd className="shrink-0 font-semibold whitespace-nowrap text-mk-text">{r.when}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <button
+            type="button"
+            onClick={() => setClosed(true)}
+            className="mk-btn mt-5 w-full px-4"
+          >
+            {t("claim.capped.ok")}
+          </button>
+          {playerPays && (
+            // Paying the fee is still the player's choice, as before B030:
+            // claim() without stopOnCap hands the claim to their wallet.
+            <button
+              type="button"
+              onClick={() => {
+                setHitCap(null);
+                void runClaim(false);
+              }}
+              disabled={state === "pending"}
+              className="mt-2 w-full py-2 text-sm font-medium text-balance text-mk-sub underline-offset-2 hover:underline disabled:opacity-60"
+            >
+              {state === "pending" ? t("pendingClaim.pending") : t("claim.capped.payNow")}
+            </button>
+          )}
+          {state === "error" && (
+            <p className="mt-2 text-center text-xs text-mk-danger">{t("pendingClaim.error")}</p>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -353,7 +373,7 @@ export function PendingClaimPrompt({
           </p>
         )}
         <button
-            onClick={runClaim}
+            onClick={() => void runClaim()}
             disabled={state === "pending"}
             className="mk-btn mt-5 w-full px-4 disabled:opacity-60"
           >

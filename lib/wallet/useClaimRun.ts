@@ -32,7 +32,7 @@ import {
   shortfallHeaders,
 } from "@/lib/onchain/sponsorHeaders";
 import { walletPaysGasInToken } from "@/lib/wallet/feeSupport";
-import { isUserRejection } from "@/lib/wallet/playerFee";
+import { isUserRejection, playerHasNoFeeBalance } from "@/lib/wallet/playerFee";
 import { sendWithFeeFallback } from "@/lib/wallet/sendWithFees";
 import { useBalances } from "@/lib/wallet/useBalances";
 import { reportDeclined, runTokenHeaders } from "@/lib/wallet/runTokens";
@@ -390,5 +390,21 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
   /** The server's times from the last "capped" answer (B030). */
   const capInfo = useCallback(() => lastCap.current, []);
 
-  return { claim, capInfo };
+  // Whether this player could send the claim themselves and pay the network
+  // fee: past the daily free cap that is the only way to get the blocks
+  // on-chain before the backlog does it (B030, same checks as badges B107).
+  const feeChain = getChain(chainKey);
+  const playerPays =
+    !!walletClient &&
+    !!address &&
+    !!hexesAddress(chainKey) &&
+    !balances.isLoading &&
+    !balances.isError &&
+    !playerHasNoFeeBalance(
+      feeChain.feeCurrencies.length,
+      heldFeeAdaptersForWallet(feeChain.feeCurrencies, balances).length,
+      balances,
+    );
+
+  return { claim, capInfo, playerPays };
 }
