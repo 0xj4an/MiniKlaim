@@ -133,13 +133,20 @@ export async function recordHolders(
  * Tokens the chain shows for blocks the database had as tokenless: mark them
  * (hexes.token_at) and write their holders in the same step. Both or neither:
  * a row with token_at but no holder row falls out of every v4 list
- * (Reviewer, PR 842).
+ * (Reviewer, PR 842). Holders first: if the second step fails, a holder row
+ * with token_at still null is harmless (the block is found again as
+ * tokenless next time).
  */
 export async function markFoundTokens(
   db: Db,
   existing: Array<{ h3: string; owner: string }>,
 ): Promise<void> {
   if (existing.length === 0) return;
+  await recordHolders(
+    db,
+    existing.map((e) => ({ h3: e.h3, holder: e.owner })),
+    "unknown",
+  );
   await db
     .update(hexes)
     .set({ tokenAt: sql`now()` })
@@ -152,11 +159,6 @@ export async function markFoundTokens(
         sql`${hexes.tokenAt} is null`,
       ),
     );
-  await recordHolders(
-    db,
-    existing.map((e) => ({ h3: e.h3, holder: e.owner })),
-    "unknown",
-  );
 }
 
 export type V4Batch = {

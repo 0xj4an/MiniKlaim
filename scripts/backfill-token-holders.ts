@@ -14,7 +14,10 @@ import { recordHolders } from "../lib/onchain/mintV4";
  * whose holder is unchanged keeps its time, and a changed one is written with
  * an "unknown" time, so it never skips the NFT_STEAL_HOLD_DAYS wait.
  *
- * Run once after the proxy points at v4 and before HEXES_V4=on:
+ * Run it twice: once after the proxy points at v4 and before HEXES_V4=on,
+ * and again right after HEXES_V4=on. With the flag off, tokens/confirm writes
+ * no holders, so NFTs minted between the first run and the flag have none
+ * (Reviewer, PR 842); the second run fills them.
  *   npx tsx scripts/backfill-token-holders.ts            (celo)
  *   npx tsx scripts/backfill-token-holders.ts --dry-run  (counts only)
  */
