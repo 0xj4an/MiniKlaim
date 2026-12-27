@@ -274,6 +274,8 @@ export function PendingClaimPrompt({
           ? { ...r, key: "claim.capped.autoAtFirst" as const }
           : r,
       );
+    // No free claim coming back to wait for: the body only says they save.
+    const autoOnly = rows.length === 1 && rows[0].key === "claim.capped.autoAtFirst";
     return (
       <div
         className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
@@ -293,7 +295,9 @@ export function PendingClaimPrompt({
           <p className="mt-3 px-6 text-base font-bold text-balance text-mk-text">
             {t("claim.capped.title")}
           </p>
-          <p className="mt-2 text-sm text-pretty text-mk-sub">{t("claim.capped.body")}</p>
+          <p className="mt-2 text-sm text-pretty text-mk-sub">
+            {t(autoOnly ? "claim.capped.bodyAutoOnly" : "claim.capped.body")}
+          </p>
           {rows.length > 0 && (
             <dl className="mt-4 space-y-1 rounded-xl bg-mk-well px-4 py-3 text-left text-[13px]">
               {rows.map((r) => (
