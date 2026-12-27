@@ -137,3 +137,67 @@ describe("signMintTokensVoucher", () => {
     expect(await signMintTokensVoucher(PLAYER, [], "celo")).toBeNull();
   });
 });
+
+describe("receivedBy (Hexes v4)", () => {
+  it("returns new and moved tokens sent to the player by the Hexes contract", async () => {
+    const { receivedBy } = mod;
+    const logs = [
+      transferLog(HEXES, zeroAddress, PLAYER, H3),
+      transferLog(HEXES, OTHER, PLAYER, "8c2a306638781ff"),
+      transferLog(HEXES, PLAYER, OTHER, "8c2a306638783ff"),
+      transferLog(OTHER, OTHER, PLAYER, "8c2a306638787ff"),
+    ];
+    expect(receivedBy(logs, HEXES, PLAYER)).toEqual({
+      minted: [H3],
+      moved: [{ h3: "8c2a306638781ff", from: OTHER }],
+    });
+  });
+});
+
+describe("signMintTokensV4Voucher", () => {
+  it("signs the MintTokensV4 struct with the holders, for 5 minutes", async () => {
+    const { signMintTokensV4Voucher, MINT_VOUCHER_V4_TTL_SEC } = mod;
+    expect(MINT_VOUCHER_V4_TTL_SEC).toBe(300);
+    const now = 1_792_000_000_000;
+    const ids = [H3, "8c2a306638781ff"];
+    const holders = [zeroAddress, OTHER];
+    const v = await signMintTokensV4Voucher(PLAYER, ids, holders, "celo", now);
+    expect(v).not.toBeNull();
+    if (!v) return;
+    expect(v.version).toBe(4);
+    expect(v.holders).toEqual(holders);
+    expect(Number(v.deadline)).toBe(now / 1000 + 300);
+    const signer = await recoverTypedDataAddress({
+      domain: {
+        name: "MiniKlaimHexes",
+        version: "1",
+        chainId: 42220,
+        verifyingContract: HEXES,
+      },
+      types: {
+        MintTokensV4: [
+          { name: "player", type: "address" },
+          { name: "h3Ids", type: "uint256[]" },
+          { name: "holders", type: "address[]" },
+          { name: "nonce", type: "uint256" },
+          { name: "deadline", type: "uint256" },
+        ],
+      },
+      primaryType: "MintTokensV4",
+      message: {
+        player: PLAYER,
+        h3Ids: ids.map((h) => BigInt(`0x${h}`)),
+        holders,
+        nonce: BigInt(v.nonce),
+        deadline: BigInt(v.deadline),
+      },
+      signature: v.signature,
+    });
+    expect(signer).toBe(privateKeyToAccount(PK).address);
+  });
+
+  it("signs nothing when holders and hexes do not line up", async () => {
+    const { signMintTokensV4Voucher } = mod;
+    expect(await signMintTokensV4Voucher(PLAYER, [H3], [], "celo")).toBeNull();
+  });
+});

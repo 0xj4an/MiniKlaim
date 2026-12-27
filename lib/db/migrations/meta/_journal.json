@@ -323,6 +323,13 @@
       "when": 1798156512949,
       "tag": "0045_rank_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798379672809,
+      "tag": "0046_hex_token_holders",
+      "breakpoints": true
     }
   ]
 }

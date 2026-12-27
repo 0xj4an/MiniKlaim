@@ -785,3 +785,26 @@ export const rankSnapshot = pgTable("rank_snapshot", {
   hexCount: integer("hex_count").notNull(),
   builtAt: timestamp("built_at", { withTimezone: true }).notNull(),
 });
+
+/**
+ * Who holds each block NFT on-chain (Celo, the only chain whose Hexes
+ * contract records). From Hexes v4 a recapture moves no token: the NFT stays
+ * in the old owner's wallet until the new owner converts the block, so the
+ * game owner (hexes.owner_address) and the token holder can differ. Written
+ * by every mint/move the app sees (tokens/confirm, tokens/sponsor-mint) and
+ * filled once by scripts/backfill-token-holders.ts. A cache of ownerOf: the
+ * voucher routes read the chain again before signing.
+ */
+export const hexTokenHolders = pgTable(
+  "hex_token_holders",
+  {
+    h3Id: text("h3_id").primaryKey(),
+    holder: text("holder").notNull(),
+    // When this holder got the token (or when the app first saw it there).
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  // The /me line "NFTs in your wallet of blocks you lost" reads by holder.
+  (t) => [index("hex_token_holders_holder_idx").on(t.holder)],
+);
