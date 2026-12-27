@@ -72,11 +72,14 @@ export function CrewInviteButtons({
   username,
   surface,
   compact = false,
+  bare = false,
 }: {
   username: string;
   surface: Surface;
   /** One small primary button only (run summary, challenge sheet). */
   compact?: boolean;
+  /** Quiet, with its icon, filling its column (run summary). */
+  bare?: boolean;
 }) {
   const { t } = useLocale();
   const [toast, setToast] = useState(false);
@@ -101,11 +104,14 @@ export function CrewInviteButtons({
           type="button"
           onClick={() => void invite(username)}
           className={
-            compact
+            bare
+              ? "mk-btn mk-btn-sm mk-btn-ghost w-full gap-1.5 px-2"
+              : compact
               ? "mk-btn mk-btn-sm shrink-0 px-4"
               : "mk-btn mk-btn-sm min-w-0 flex-1 px-3"
           }
         >
+          {bare && <Icon name="personAdd" className="h-[18px] w-[18px]" strokeWidth={2.2} />}
           {t("crew.invite")}
         </button>
         {!compact && (
@@ -170,14 +176,18 @@ export function CrewInviteOffer({
   address,
   username,
   surface,
+  bare = false,
 }: {
   address: string | null | undefined;
   username: string | null | undefined;
   surface: Exclude<Surface, "me">;
+  /** The button alone, as wide as its column. */
+  bare?: boolean;
 }) {
   const { t } = useLocale();
   const { data } = useCrew(username ? address : null);
   if (!username || !data) return null;
+  if (bare) return <CrewInviteButtons username={username} surface={surface} compact bare />;
   return (
     <div className="mk-well mt-2.5 flex items-center justify-between gap-3 px-3 py-2">
       <p className="min-w-0 text-left text-[13px] leading-snug text-mk-sub">

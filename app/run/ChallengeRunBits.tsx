@@ -168,15 +168,15 @@ export function ChallengeMovedNote({ address }: { address: string | null }) {
   return (
     // Not a link: the claim for this run may still be open in the wallet, and
     // leaving the card mid-claim would strand it.
-    <div className="flex items-center gap-2.5 border-b border-mk-line py-2 text-left">
-      <HexRing className="h-5 w-[18px] shrink-0 text-mk-reto-text" />
-      <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-mk-text">
+    <div className="mk-well flex min-w-0 flex-1 flex-col justify-between px-3 py-2 text-left">
+      <span className="flex items-center gap-1 truncate text-[15px] leading-tight font-medium text-mk-text">
+        <HexRing className="h-4 w-[15px] shrink-0 text-mk-reto-text" />
         {t("challenge.kicker")}
       </span>
       <Pips
         n={total}
         on={n}
-        className="text-mk-reto-text"
+        className="h-[18px] text-mk-reto-text"
         label={t("challenge.teaser.count")
           .replace("{n}", String(n))
           .replace("{m}", String(total))}

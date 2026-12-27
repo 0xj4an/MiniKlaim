@@ -800,10 +800,12 @@ type EventMap = {
   share_button_pressed: {
     /** run_summary_first: the first run's own Share, before the claim (B093). */
     surface: "run_summary" | "run_summary_first" | "profile";
-    channel?: "x" | "facebook" | "instagram" | "sheet";
+    channel?: "x" | "facebook" | "instagram" | "whatsapp" | "telegram" | "copy" | "sheet";
     /** What the run summary's caption is about. */
     kind?: "blocks" | "badges";
   };
+  /** The run's share sheet opened; share_button_pressed is the app picked in it. */
+  share_sheet_opened: { surface: "run_summary" | "run_summary_first"; menu: boolean };
   /** The "still no GPS" banner came up during a run. */
   run_gps_stuck_shown: { after_sec: number };
   /** Before Start: the block under the player will not count if they stay. */
@@ -811,7 +813,7 @@ type EventMap = {
   // Which path actually worked: web intent, system sheet, clipboard, none.
   share_result: {
     surface: "run_summary" | "run_summary_first" | "profile";
-    channel: "x" | "facebook" | "instagram" | "sheet";
+    channel: "x" | "facebook" | "instagram" | "whatsapp" | "telegram" | "copy" | "sheet";
     method: "intent" | "sheet" | "copied" | "none";
   };
 };
