@@ -17,12 +17,14 @@ import { useId, useState, type ReactNode } from "react";
  * Never put behind the tap: a price, what the player gets, an action they
  * must take, or legal text.
  */
-export type MkMoreTone = "danger" | "warn" | "text";
+export type MkMoreTone = "danger" | "warn" | "text" | "inherit";
 
 const toneText: Record<MkMoreTone, string> = {
   danger: "text-mk-danger",
   warn: "text-mk-orange-text",
   text: "text-mk-text",
+  // Inside a tinted box that already sets the color (warn notes).
+  inherit: "",
 };
 
 export function MkMore({
@@ -62,7 +64,7 @@ export function MkMore({
   const row =
     variant === "inline"
       ? `min-h-11 text-[14px] leading-5 ${toneText[tone]}`
-      : "min-h-8 text-[13px] leading-[18px] text-mk-sub";
+      : `min-h-8 text-[13px] leading-[18px] ${tone === "text" ? "text-mk-sub" : toneText[tone]}`;
   return (
     <div className={className}>
       <button
@@ -76,7 +78,10 @@ export function MkMore({
         <Chevron open={open} />
       </button>
       {open && (
-        <div id={id} className="pb-1 text-[13px] leading-[18px] text-pretty text-mk-sub">
+        <div
+          id={id}
+          className={`pb-1.5 text-[13px] leading-[18px] font-normal text-pretty ${tone === "inherit" ? "" : "text-mk-sub"}`}
+        >
           {more}
         </div>
       )}

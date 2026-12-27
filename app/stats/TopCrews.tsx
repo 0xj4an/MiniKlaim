@@ -59,7 +59,7 @@ export function TopCrews() {
     <section className="flex flex-col gap-2 mk-flat p-3">
       <div className="flex flex-col items-center gap-0.5 pb-1">
         <h2 className="text-center text-xs text-mk-sub">{t("crew.board.title")}</h2>
-        <p className="text-center text-[12px] text-mk-sub">
+        <p className="text-center text-[13px] text-mk-sub">
           {t("crew.board.week").replace("{date}", weekLabel(board.week, locale))}
         </p>
       </div>
@@ -75,7 +75,7 @@ export function TopCrews() {
               <span className="truncate text-sm font-semibold text-mk-text">
                 @{c.name}
               </span>
-              <span className="text-[12px] text-mk-sub">
+              <span className="text-[13px] text-mk-sub">
                 {t("crew.board.size").replace("{n}", groupNumber(c.size, locale))}
               </span>
             </span>

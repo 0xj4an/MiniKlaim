@@ -65,7 +65,7 @@ export function ChallengeComeback({
           label={t("challenge.comeback.later")}
           className="absolute top-3 right-3"
         />
-        <p className="px-8 text-center text-base font-bold text-mk-text">
+        <p className="px-8 text-center mk-title text-mk-text">
           {t("challenge.comeback.title")}
         </p>
         <p className="mt-2 text-center text-sm text-mk-sub">

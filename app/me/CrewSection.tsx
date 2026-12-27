@@ -102,7 +102,7 @@ function OwnCrewBody({ crew }: { crew: OwnCrew }) {
                   .replace("{rank}", groupNumber(crew.rank, locale))
                   .replace("{crews}", groupNumber(crew.crews, locale))}
               </span>
-              <span className="text-[12px] text-mk-sub">
+              <span className="text-[13px] text-mk-sub">
                 {t("crew.rank.private")}
               </span>
             </div>
@@ -122,7 +122,7 @@ function OwnCrewBody({ crew }: { crew: OwnCrew }) {
             )
             .join(", ")}
         </p>
-        <p className="text-[12px] text-mk-sub">{withCountRule(t("crew.counts.hint"))}</p>
+        <p className="text-[13px] text-mk-sub">{withCountRule(t("crew.counts.hint"))}</p>
       </div>
 
       {members.length > 0 && (
@@ -184,7 +184,7 @@ function MemberOfLine({
         )}
       </p>
       {!memberOf.counted && (
-        <p className="text-[12px] text-mk-sub">{withCountRule(t("crew.memberOf.pending"))}</p>
+        <p className="text-[13px] text-mk-sub">{withCountRule(t("crew.memberOf.pending"))}</p>
       )}
     </div>
   );

@@ -811,7 +811,7 @@ export function WorldMap({
         )}
       </div>
       {isGrid && (
-        <p className="text-center text-[12px] text-mk-sub">
+        <p className="text-center text-[13px] text-mk-sub">
           {t("map.gridShort")}
         </p>
       )}

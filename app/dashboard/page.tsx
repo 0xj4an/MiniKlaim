@@ -165,7 +165,7 @@ function Mini({ label, value }: { label: string; value: number }) {
       <div className="text-lg font-semibold text-mk-text">
         {value.toLocaleString()}
       </div>
-      <div className="text-[12px] text-mk-sub">{label}</div>
+      <div className="text-[13px] text-mk-sub">{label}</div>
     </div>
   );
 }
