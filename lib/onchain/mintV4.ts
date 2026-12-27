@@ -102,17 +102,20 @@ export async function stealCounts(
 }
 
 /**
- * Write what the chain says about who holds these tokens. `seenAt` is when
- * the move happened if the app saw it (a convert's receipt), else unknown.
- * A row whose holder did not change keeps its time.
+ * Write what the chain says about who holds these tokens. `movedAt` is the
+ * block time of the tx that moved them there, when the app has its receipt;
+ * otherwise "unknown". Never the time of the request: confirm takes any past
+ * tx of the wallet, and a replayed old one must not look like a fresh move
+ * (Reviewer, PR 842). A row whose holder did not change keeps its time.
  */
 export async function recordHolders(
   db: Db,
   rows: Array<{ h3: string; holder: string }>,
-  seenAt: "now" | "unknown",
+  movedAt: Date | "unknown",
 ): Promise<void> {
   if (rows.length === 0) return;
-  const at = seenAt === "now" ? sql`now()` : sql`${HOLDER_SEEN_UNKNOWN.toISOString()}::timestamptz`;
+  const when = movedAt === "unknown" ? HOLDER_SEEN_UNKNOWN : movedAt;
+  const at = sql`${when.toISOString()}::timestamptz`;
   const values = rows.map((r) => ({ h3Id: r.h3, holder: r.holder.toLowerCase() }));
   for (let i = 0; i < values.length; i += 1000) {
     await db
@@ -164,7 +167,11 @@ export async function pickV4Batch(
     .orderBy(hexes.claimedAt)
     .limit(max * 2);
   const stolen = await db
-    .select({ h3Id: hexes.h3Id })
+    .select({
+      h3Id: hexes.h3Id,
+      cachedHolder: hexTokenHolders.holder,
+      held: holdDays === 0 ? sql<boolean>`true` : sql<boolean>`${heldLongEnough(holdDays)}`,
+    })
     .from(hexes)
     .innerJoin(hexTokenHolders, eq(hexTokenHolders.h3Id, hexes.h3Id))
     .where(and(stolenWhere(lower, linkedList), readyWhere(holdDays)))
@@ -176,6 +183,11 @@ export async function pickV4Batch(
   const readyById = new Map<string, boolean>();
   for (const r of tokenless) readyById.set(r.h3Id, Boolean(r.ready));
   for (const r of stolen) readyById.set(r.h3Id, true);
+  // A stolen row may be ready only through the R1 shortcut, which rests on
+  // the cached holder. If the chain names someone else, the shortcut does not
+  // hold: only the plain wait counts.
+  const heldById = new Map(stolen.map((r) => [r.h3Id, Boolean(r.held)]));
+  const cachedById = new Map(stolen.map((r) => [r.h3Id, r.cachedHolder.toLowerCase()]));
   const ids = [...readyById.keys()];
   if (ids.length === 0) return { h3Ids: [], holders: [], minting: 0, moving: 0 };
 
@@ -210,8 +222,11 @@ export async function pickV4Batch(
   }
   for (const e of chain.existing) {
     if (out.h3Ids.length >= max) break;
-    if (linkedSet.has(e.owner.toLowerCase())) continue;
-    if (!readyById.get(e.h3)) continue;
+    const owner = e.owner.toLowerCase();
+    if (linkedSet.has(owner)) continue;
+    const cached = cachedById.get(e.h3);
+    const ready = cached !== undefined && cached !== owner ? heldById.get(e.h3) : readyById.get(e.h3);
+    if (!ready) continue;
     out.h3Ids.push(e.h3);
     out.holders.push(e.owner);
     out.moving += 1;

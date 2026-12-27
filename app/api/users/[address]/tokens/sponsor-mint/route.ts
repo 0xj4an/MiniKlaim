@@ -4,7 +4,11 @@ import type { Address } from "viem";
 import { db } from "@/lib/db";
 import { hexes, runs } from "@/lib/db/schema";
 import { getChain, parseChainKey } from "@/lib/onchain/chains";
-import { mintTokensForAvailable, mintTokensForBatch } from "@/lib/onchain/hexes";
+import {
+  hexesPublicClient,
+  mintTokensForAvailable,
+  mintTokensForBatch,
+} from "@/lib/onchain/hexes";
 import { isHexesV4 } from "@/lib/onchain/hexesV4";
 import { describeRpcFailure } from "@/lib/onchain/rpcFailure";
 import {
@@ -139,10 +143,17 @@ export async function POST(
     const ids = [...got.minted, ...got.moved.map((m) => m.h3)];
     if (ids.length > 0) {
       await db.update(hexes).set({ tokenAt: sql`now()` }).where(inArray(hexes.h3Id, ids));
+      // Dated by the block of the relayer's own tx, just mined.
+      const blockNumber = sent.receiptLogs[0]?.blockNumber;
+      const block = blockNumber
+        ? await hexesPublicClient(chainKey)
+            .getBlock({ blockNumber })
+            .catch(() => null)
+        : null;
       await recordHolders(
         db as never,
         ids.map((h3) => ({ h3, holder: lower })),
-        "now",
+        block ? new Date(Number(block.timestamp) * 1000) : new Date(),
       );
     }
     await recordSponsored(db, {
