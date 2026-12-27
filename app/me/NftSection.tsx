@@ -2,8 +2,12 @@
 
 import { MkMore } from "@/app/MkMore";
 import { groupNumber } from "@/lib/formatNumber";
-import { useLocale } from "@/lib/i18n";
-import { type TokenStatus, useMintTokens } from "@/lib/wallet/useMintTokens";
+import { type TranslationKey, useLocale } from "@/lib/i18n";
+import {
+  type StealCounts,
+  type TokenStatus,
+  useMintTokens,
+} from "@/lib/wallet/useMintTokens";
 
 /**
  * Runs settle on-chain as records in one approval (Hexes v2). Here the player
@@ -136,6 +140,9 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
           </span>
         </li>
       </ul>
+      {status.steal && (
+        <StealNotes steal={status.steal} t={t} locale={locale} />
+      )}
       {otherLeft > 0 && (
         <p className="text-xs leading-snug text-mk-sub">
           {t("me.nfts.row.recordedOtherHint")}
@@ -281,6 +288,11 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
       {state === "error" && (
         <p className="text-center text-xs text-mk-danger">{t("me.nfts.error")}</p>
       )}
+      {state === "outdated" && (
+        <p className="text-center text-[13px] text-mk-warn-text">
+          {t("me.nfts.outdated")}
+        </p>
+      )}
     </div>
   );
 }
@@ -302,5 +314,60 @@ function Line({
       </span>
       <span className="text-sm text-mk-sub">{label}</span>
     </li>
+  );
+}
+
+/**
+ * Hexes v4 notes (B116), only when the server sends `steal` (flag on): NFTs
+ * this wallet holds for blocks the player lost, and blocks of theirs whose
+ * NFT sits in another wallet. One short line each, the why behind the tap.
+ */
+function StealNotes({
+  steal,
+  t,
+  locale,
+}: {
+  steal: StealCounts;
+  t: (key: TranslationKey) => string;
+  locale: string;
+}) {
+  const d = String(steal.holdDays);
+  const elsewhere = steal.ready + steal.waiting;
+  const date = steal.nextReadyAt
+    ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(
+        new Date(steal.nextReadyAt),
+      )
+    : null;
+  const more: string[] = [];
+  if (steal.ready > 0)
+    more.push(
+      t(steal.ready === 1 ? "me.nfts.steal.ready.one" : "me.nfts.steal.ready").replace(
+        "{r}",
+        groupNumber(steal.ready, locale),
+      ),
+    );
+  if (steal.waiting > 0 && date)
+    more.push(t("me.nfts.steal.waiting").replace("{date}", date).replace("{d}", d));
+  return (
+    <div className="flex flex-col">
+      {steal.lostHeld > 0 && (
+        <MkMore
+          variant="inline"
+          line={t(
+            steal.lostHeld === 1 ? "me.nfts.lost.line.one" : "me.nfts.lost.line",
+          ).replace("{n}", groupNumber(steal.lostHeld, locale))}
+          more={t("me.nfts.lost.more").replace("{d}", d)}
+        />
+      )}
+      {elsewhere > 0 && (
+        <MkMore
+          variant="inline"
+          line={t(
+            elsewhere === 1 ? "me.nfts.steal.line.one" : "me.nfts.steal.line",
+          ).replace("{n}", groupNumber(elsewhere, locale))}
+          more={more.join(" ")}
+        />
+      )}
+    </div>
   );
 }

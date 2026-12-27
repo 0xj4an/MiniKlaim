@@ -189,6 +189,14 @@ export const dictionaries = {
     "me.nfts.row.total": "blocks in total",
     "me.nfts.explain": "Turning blocks into NFTs is yours to pay for, whenever you like. The fee grows with the number of blocks; each button shows what it costs now.",
     "me.nfts.explainShort": "Your blocks are already yours. NFTs are optional.",
+    "me.nfts.lost.line": "{n} of your NFTs are for blocks you lost",
+    "me.nfts.lost.line.one": "1 of your NFTs is for a block you lost",
+    "me.nfts.lost.more": "Another player crossed those blocks. Each NFT moves to whoever holds the block {d} days and makes it an NFT. Win a block back first and its NFT stays yours.",
+    "me.nfts.steal.line": "{n} of your blocks have an NFT in another wallet",
+    "me.nfts.steal.line.one": "1 of your blocks has an NFT in another wallet",
+    "me.nfts.steal.ready": "{r} can move to your wallet now when you make NFTs.",
+    "me.nfts.steal.ready.one": "1 can move to your wallet now when you make NFTs.",
+    "me.nfts.steal.waiting": "The next one can move on {date}, after {d} days holding the block.",
     "me.nfts.plan": "{count} blocks go in batches of up to {max}.",
     "me.nfts.planShort": "About ${usd} in {signatures} confirmations",
     "me.nfts.planNoPrice":
@@ -202,6 +210,7 @@ export const dictionaries = {
     "me.nfts.done.one": "Done! 1 block is now an NFT in your wallet.",
     "me.nfts.allMinted": "All your blocks are NFTs.",
     "me.nfts.error": "Could not make the NFTs. Try again.",
+    "me.nfts.outdated": "Update the app to make these NFTs: close MiniKlaim and open it again.",
     "me.nfts.refused":
       "Your wallet turned down the request. Tap the button again; this usually clears on a second try.",
     "me.nfts.noFee":
@@ -1441,6 +1450,14 @@ export const dictionaries = {
     "me.nfts.row.total": "cuadras en total",
     "me.nfts.explain": "Convertirlas en NFT lo pagas tú, cuando quieras. La comisión sube con la cantidad de cuadras; cada botón muestra lo que cuesta ahora.",
     "me.nfts.explainShort": "Tus cuadras ya son tuyas. Los NFTs son opcionales.",
+    "me.nfts.lost.line": "{n} de tus NFTs son de cuadras que ya no tienes",
+    "me.nfts.lost.line.one": "1 de tus NFTs es de una cuadra que ya no tienes",
+    "me.nfts.lost.more": "Otro jugador cruzó esas cuadras. Cada NFT se mueve a quien tenga la cuadra {d} días y la convierta. Si recuperas la cuadra antes, el NFT se queda contigo.",
+    "me.nfts.steal.line": "{n} cuadras tuyas tienen NFT en otra wallet",
+    "me.nfts.steal.line.one": "1 cuadra tuya tiene NFT en otra wallet",
+    "me.nfts.steal.ready": "{r} pueden pasar a tu wallet ya, al convertir.",
+    "me.nfts.steal.ready.one": "1 puede pasar a tu wallet ya, al convertir.",
+    "me.nfts.steal.waiting": "La próxima puede pasar el {date}, después de {d} días con la cuadra.",
     "me.nfts.plan": "{count} cuadras van en lotes de hasta {max}.",
     "me.nfts.planShort": "Unos ${usd} en {signatures} confirmaciones",
     "me.nfts.planNoPrice":
@@ -1454,6 +1471,7 @@ export const dictionaries = {
     "me.nfts.done.one": "¡Listo! 1 cuadra ya es NFT en tu wallet.",
     "me.nfts.allMinted": "Todas tus cuadras son NFTs.",
     "me.nfts.error": "No pudimos crear los NFTs. Intenta de nuevo.",
+    "me.nfts.outdated": "Actualiza la app para convertirlas: cierra MiniKlaim y vuelve a abrirlo.",
     "me.nfts.refused":
       "Tu wallet rechazó la solicitud. Vuelve a tocar el botón: casi siempre se arregla al segundo intento.",
     "me.nfts.noFee":
