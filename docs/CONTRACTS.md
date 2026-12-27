@@ -33,7 +33,7 @@ Roles:
 
 Recording never moves a token. The token of a taken hex stays with its earlier holder until the hex's current owner mints:
 
-- `mintTokens(uint256[] h3Ids, address[] holders, uint256 nonce, uint256 deadline, bytes sig)`: new overload, paid by the player. `holders[i]` is who held the token when the backend signed, `address(0)` for none. A hex with no token is minted, a token with an earlier holder moves to the caller, and a hex whose holder changed since signing is skipped. The voucher is EIP-712 `MintTokensV4(address player,uint256[] h3Ids,address[] holders,uint256 nonce,uint256 deadline)`. It lasts 5 minutes (v2 vouchers last 15), so a late one cannot pull the token from a player who has just taken the hex back.
+- `mintTokens(uint256[] h3Ids, address[] holders, uint256 nonce, uint256 deadline, bytes sig)`: new overload, paid by the player. `holders[i]` is who held the token when the backend signed, `address(0)` for none. A hex with no token is minted, a token with an earlier holder moves to the caller, and a hex whose holder changed since signing is skipped. The voucher is EIP-712 `MintTokensV4(address player,uint256[] h3Ids,address[] holders,uint256 nonce,uint256 deadline)`. It lasts 5 minutes (v2 vouchers last 15), which keeps short the time a late one could pull the token from a player who has just taken the hex back.
 - `mintTokensFor(address player, uint256[] h3Ids, address[] holders)` (`CAPTURER_ROLE`): the relayer-paid twin.
 - `TokensMoved(player, nonce, count)` is emitted when a mint moved existing tokens. `TokensMinted` counts new tokens only.
 - The v2 and v3 entry points stay, so vouchers signed before the upgrade still work. They skip hexes that have a token.
