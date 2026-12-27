@@ -3167,20 +3167,17 @@ export default function RunPage() {
         onClose={() => setFoundTreasures([])}
       />
       {dropNoticeUp && tooFast && declaredMode && (
-        <div
-          role="status"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-pretty text-mk-danger shadow-md"
-        >
-          {t(tooFast).replace(
-            "{mode}",
-            t(`run.move.${declaredMode}`).toLowerCase(),
-          )}
-        </div>
+        <DropNotice
+          key={tooFast}
+          short={t(`${tooFast}Short`)}
+          full={t(tooFast)}
+          mode={t(`run.move.${declaredMode}`).toLowerCase()}
+        />
       )}
       {runId && gpsStuck && !tooFast && !claimRefused && !claimLateClosed && (
         <div
           role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-mk-warn-edge bg-mk-warn p-3 text-center text-xs font-medium text-mk-warn-text shadow-md"
+          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-mk-warn-edge bg-mk-warn px-3 py-1.5 text-center text-[13px] leading-[18px] font-medium text-pretty text-mk-warn-text shadow-md"
         >
           {t("run.gps.stuck")}
         </div>
@@ -3188,7 +3185,7 @@ export default function RunPage() {
       {runId && claimRefused && (
         <div
           role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-danger shadow-md"
+          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface px-3 py-1.5 text-center text-[13px] leading-[18px] font-medium text-pretty text-mk-danger shadow-md"
         >
           {t("run.claimRefused")}
         </div>
@@ -3196,7 +3193,7 @@ export default function RunPage() {
       {runId && claimLateClosed && !claimRefused && (
         <div
           role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-text shadow-md"
+          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface px-3 py-1.5 text-center text-[13px] leading-[18px] font-medium text-pretty text-mk-text shadow-md"
         >
           {t("run.lateClosed")}
         </div>
@@ -3293,4 +3290,43 @@ function renderPositionDot(
       },
     ],
   });
+}
+
+/**
+ * One short line over the map when blocks drop (0xj4an 2026-12-27: notices
+ * too big). A tap opens the full sentence with what to do (Design).
+ */
+function DropNotice({ short, full, mode }: { short: string; full: string; mode: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div role="status" className="absolute top-16 right-4 left-4 z-20 flex justify-center">
+      {/* Pill, 32 px, 13 px 600; open: 13/18 400 (Design type scale). */}
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={`flex min-h-8 items-center gap-1.5 border-2 border-mk-edge bg-mk-surface px-3 text-mk-danger shadow-md ${
+          open
+            ? "rounded-2xl py-1.5 text-left text-[13px] leading-[18px] font-normal text-pretty"
+            : "rounded-full text-[13px] leading-4 font-semibold"
+        }`}
+      >
+        <span>{(open ? full : short).replace("{mode}", mode)}</span>
+        <svg
+          viewBox="0 0 12 12"
+          aria-hidden="true"
+          className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+        >
+          <path
+            d="M2.5 4.5 6 8l3.5-3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+    </div>
+  );
 }
