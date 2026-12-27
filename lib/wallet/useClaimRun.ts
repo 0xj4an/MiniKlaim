@@ -9,7 +9,7 @@ import {
   postSponsorAndSettle,
   waitForClaimSettled,
 } from "@/lib/wallet/claimSettled";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { encodeFunctionData, type Address, type Hex } from "viem";
 import { useWalletClient } from "wagmi";
 import * as Sentry from "@sentry/nextjs";
@@ -42,6 +42,8 @@ import {
   sponsorWantsPlayerToPay,
 } from "@/lib/wallet/sponsorOutcome";
 
+import { type ClaimCap, capFromRefusal } from "@/lib/runs/claimCap";
+
 const log = createLogger("wallet:claimRun");
 
 /**
@@ -65,6 +67,12 @@ export type ClaimOutcome =
   /** The relayer's tx is sent but not mined within the wait (B084). */
   | "confirming"
   | "no-hexes"
+  /**
+   * Today's free claims are used up (429 daily_cap) and the caller asked to
+   * stop there (B030): no hand-over to the player's wallet, no retry. The
+   * backlog mints the run by itself. `cap` holds the server's times.
+   */
+  | "capped"
   | "failed";
 
 type Voucher = {
@@ -97,11 +105,13 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
   const { data: walletClient } = useWalletClient();
   const chainKey = useActiveChainKey();
   const balances = useBalances(address, enabled);
+  const lastCap = useRef<ClaimCap | null>(null);
 
   const sponsorFallback = useCallback(
     async (
       runId: string,
       shortfall = false,
+      stopOnCap = false,
     ): Promise<ClaimOutcome | "refused" | "player-pays"> => {
       // Before an error is shown, ask the server whether the relayer's tx
       // landed anyway (B081, same as useClaimAll). This path serves the
@@ -158,6 +168,20 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
         if (await isSponsorInProgress(res)) {
           log.info("sponsor already in progress", { runId });
           return "sponsored";
+        }
+        if (stopOnCap && res.status === 429) {
+          const cap = capFromRefusal(
+            res.status,
+            await res
+              .clone()
+              .json()
+              .catch(() => null),
+          );
+          if (cap) {
+            log.info("daily cap; claim stops", { runId });
+            lastCap.current = cap;
+            return "capped";
+          }
         }
         if (sponsorWantsPlayerToPay(res.status)) {
           log.info("sponsor hands the claim to the player", {
@@ -222,18 +246,18 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
   );
 
   const submit = useCallback(
-    async (runId: string): Promise<ClaimOutcome> => {
+    async (runId: string, stopOnCap: boolean): Promise<ClaimOutcome> => {
       const chain = getChain(chainKey);
       const contract = hexesAddress(chainKey);
       if (!walletClient || !address || !contract) {
         log.info("no wallet/contract; relayer mints", { runId });
-        return orFailed(await sponsorFallback(runId));
+        return orFailed(await sponsorFallback(runId, false, stopOnCap));
       }
 
       // The relayer first: the claim is free while it has the funds. Anything
       // other than a hand-over is final, including a 403 (this browser has no
       // run token, so the player's own voucher would be refused too).
-      const sponsored = await sponsorFallback(runId);
+      const sponsored = await sponsorFallback(runId, false, stopOnCap);
       if (sponsored !== "player-pays") return orFailed(sponsored);
 
       let voucher: Voucher;
@@ -255,7 +279,7 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
           runId,
           message: e instanceof Error ? e.message : String(e),
         });
-        return orFailed(await sponsorFallback(runId));
+        return orFailed(await sponsorFallback(runId, false, stopOnCap));
       }
 
       // Fee abstraction only where supported (Celo CIP-64). The relayer has
@@ -308,7 +332,7 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
         // pay after all. `shortfall` tells the server to skip its own
         // affordability check, which is the one thing that changed since it
         // handed the claim over a moment ago.
-        const retry = await sponsorFallback(runId, true);
+        const retry = await sponsorFallback(runId, true, stopOnCap);
         return orFailed(retry === "player-pays" ? "failed" : retry);
       }
     },
@@ -336,7 +360,10 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
    * event mid-approval cannot offer the player the same run a second time.
    */
   const claim = useCallback(
-    async (runId: string): Promise<ClaimOutcome> => {
+    async (
+      runId: string,
+      opts: { stopOnCap?: boolean } = {},
+    ): Promise<ClaimOutcome> => {
       // The relayer's tx for this run was still confirming a moment ago,
       // maybe before a reload: claiming again now could make the player pay
       // for blocks the relayer is minting.
@@ -348,7 +375,8 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
       }
       markRunClaiming(runId);
       try {
-        const outcome = await submit(runId);
+        lastCap.current = null;
+        const outcome = await submit(runId, opts.stopOnCap === true);
         // Settled one way or another: nothing left to remember.
         if (outcome !== "confirming") clearRunConfirming(runId);
         return outcome;
@@ -359,5 +387,8 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
     [submit, chainKey],
   );
 
-  return { claim };
+  /** The server's times from the last "capped" answer (B030). */
+  const capInfo = useCallback(() => lastCap.current, []);
+
+  return { claim, capInfo };
 }

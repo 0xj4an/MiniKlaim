@@ -9,6 +9,8 @@ import { useLocale } from "@/lib/i18n";
 import { MoveModeIcon } from "@/app/MoveModeIcon";
 import { runMoveMode } from "@/lib/runs/moveMode";
 import { createLogger } from "@/lib/logger";
+import { track } from "@/lib/analytics";
+import { type ClaimCap, capWhen } from "@/lib/runs/claimCap";
 import { isRunClaiming } from "@/lib/wallet/claimInFlight";
 import { useClaimRun } from "@/lib/wallet/useClaimRun";
 import { usePendingClaim } from "@/lib/wallet/usePendingClaim";
@@ -37,8 +39,11 @@ export function PendingClaimPrompt({
   enabled: boolean;
 }) {
   const { t, locale } = useLocale();
-  const { pending, refresh } = usePendingClaim(address, enabled);
-  const { claim } = useClaimRun(address, enabled);
+  const { pending, freeLeft, freesAt, refresh } = usePendingClaim(address, enabled);
+  const { claim, capInfo } = useClaimRun(address, enabled);
+  // A claim came back 429 daily_cap this visit (B030): the server's times.
+  const [hitCap, setHitCap] = useState<ClaimCap | null>(null);
+  const capTracked = useRef(false);
   const [state, setState] = useState<"idle" | "pending" | "error">("idle");
   // Closed for this visit. It comes back next time the app opens, which is
   // what counts the offers toward a sponsored mint.
@@ -90,6 +95,25 @@ export function PendingClaimPrompt({
       // Best effort; the next visit counts it.
     });
   }, [nextId, enabled, address]);
+
+  // Today's free claims are used up: a tap would only get 429 again, so the
+  // card says when they come back and that the blocks save by themselves,
+  // with no claim button (B030; one player got 31 x 429 in a row).
+  const cap: ClaimCap | null =
+    hitCap ??
+    (freeLeft === 0 && next ? { freesAt, autoMintAt: next.autoMintAt ?? null } : null);
+  const capShown = cap !== null && !!next && enabled && !!address && !closed && !deferredToday;
+  const capFreesAt = cap?.freesAt ?? null;
+  const capSource = hitCap ? "claim_429" : "pending";
+  useEffect(() => {
+    if (!capShown || capTracked.current) return;
+    capTracked.current = true;
+    track("run_claim_capped", {
+      freeLeft: freeLeft ?? 0,
+      freesAt: capFreesAt,
+      source: capSource,
+    });
+  }, [capShown, capFreesAt, freeLeft, capSource]);
 
   if (confirmingNote && !closed && enabled && address) {
     return (
@@ -145,6 +169,64 @@ export function PendingClaimPrompt({
 
   if (!next || !enabled || !address || closed || deferredToday) return null;
 
+  if (cap) {
+    const words = {
+      today: t("claim.capped.today"),
+      tomorrow: t("claim.capped.tomorrow"),
+      soon: t("claim.capped.soon"),
+    };
+    const lang = locale === "es" ? "es" : "en";
+    const now = new Date();
+    const free = capWhen(cap.freesAt, lang, now, words);
+    const auto = capWhen(cap.autoMintAt, lang, now, words);
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+        onClick={() => setClosed(true)}
+      >
+        <div
+          role="status"
+          className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 text-center shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <CloseButton
+            onClick={() => setClosed(true)}
+            label={t("claim.deferred.ok")}
+            className="absolute top-3 right-3"
+          />
+          <HexCheck className="mx-auto h-8 w-8 text-mk-guard-chip" />
+          <p className="mt-3 px-6 text-base font-bold text-pretty text-mk-text">
+            {t("claim.capped.title")}
+          </p>
+          <p className="mt-2 text-sm text-pretty text-mk-sub">{t("claim.capped.body")}</p>
+          {(auto || free) && (
+            <dl className="mt-4 space-y-1 rounded-xl bg-mk-well px-4 py-3 text-left text-[13px]">
+              {auto && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-mk-sub">{t("claim.capped.autoAt")}</dt>
+                  <dd className="shrink-0 font-semibold whitespace-nowrap text-mk-text">{auto}</dd>
+                </div>
+              )}
+              {free && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-mk-sub">{t("claim.capped.freeAt")}</dt>
+                  <dd className="shrink-0 font-semibold whitespace-nowrap text-mk-text">{free}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+          <button
+            type="button"
+            onClick={() => setClosed(true)}
+            className="mk-btn mt-5 w-full px-4"
+          >
+            {t("claim.deferred.ok")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const close = () => {
     if (state !== "pending") setClosed(true);
   };
@@ -159,8 +241,14 @@ export function PendingClaimPrompt({
   const runClaim = async () => {
     setState("pending");
     try {
-      const outcome = await claim(next.id);
+      const outcome = await claim(next.id, { stopOnCap: true });
       log.info("pending claim outcome", { id: next.id, outcome });
+      if (outcome === "capped") {
+        // No retry: the card turns into the cap note (B030).
+        setHitCap(capInfo() ?? { freesAt, autoMintAt: next.autoMintAt ?? null });
+        setState("idle");
+        return;
+      }
       if (outcome === "failed") {
         setState("error");
         return;
