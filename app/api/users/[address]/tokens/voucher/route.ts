@@ -1,4 +1,3 @@
-import { inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import type { Address } from "viem";
 import { db } from "@/lib/db";
