@@ -69,31 +69,36 @@ export async function POST(
     .update(hexes)
     .set({ tokenAt: sql`now()` })
     .where(inArray(hexes.h3Id, minted));
-  // Holders: only what the chain still confirms, dated by the tx's block.
-  // The body can name any past tx of this wallet, so neither the request
-  // time nor the receipt alone says who holds the token now.
-  try {
-    const [block, now] = await Promise.all([
-      client.getBlock({ blockNumber: receipt.blockNumber }),
-      splitByToken(minted, chainKey),
-    ]);
-    await recordHolders(
-      db as never,
-      now.existing
-        .filter((e) => e.owner.toLowerCase() === lower)
-        .map((e) => ({ h3: e.h3, holder: lower })),
-      new Date(Number(block.timestamp) * 1000),
-    );
-  } catch (e) {
-    // The voucher routes read the chain again; a missed write only costs the
-    // R1 shortcut for these hexes.
-    log.warn("token holders not recorded", {
-      player: lower,
-      error: e instanceof Error ? e.message.slice(0, 160) : String(e),
-    });
+  const v4 = await isHexesV4(chainKey);
+
+  // Holders (v4 only; before it the backfill fills them): only what the
+  // chain still confirms, dated by the tx's block. The body can name any past
+  // tx of this wallet, so neither the request time nor the receipt alone says
+  // who holds the token now.
+  if (v4) {
+    try {
+      const [block, now] = await Promise.all([
+        client.getBlock({ blockNumber: receipt.blockNumber }),
+        splitByToken(minted, chainKey),
+      ]);
+      await recordHolders(
+        db as never,
+        now.existing
+          .filter((e) => e.owner.toLowerCase() === lower)
+          .map((e) => ({ h3: e.h3, holder: lower })),
+        new Date(Number(block.timestamp) * 1000),
+      );
+    } catch (e) {
+      // The voucher routes read the chain again; a missed write only costs the
+      // R1 shortcut for these hexes.
+      log.warn("token holders not recorded", {
+        player: lower,
+        error: e instanceof Error ? e.message.slice(0, 160) : String(e),
+      });
+    }
   }
 
-  if (await isHexesV4(chainKey)) {
+  if (v4) {
     log.info("tokens minted", {
       player: lower,
       count: minted.length,

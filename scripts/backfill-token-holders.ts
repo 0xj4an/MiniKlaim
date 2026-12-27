@@ -49,6 +49,15 @@ for (;;) {
     rows.map((r) => r.h3Id),
     "celo",
   );
+  // Every row here has token_at, so a chunk with no token at all means the
+  // reads failed (multicall turns an RPC error into per-call failures). Stop
+  // instead of reporting "no NFTs" (QA, PR 842). Nothing of this chunk is
+  // written; run the script again.
+  if (chain.existing.length === 0) {
+    log.error("chunk read no token at all: RPC failure? stopping", { seen, after });
+    await client.end();
+    process.exit(1);
+  }
   noToken += chain.tokenless.length;
   if (!dryRun) {
     await recordHolders(
