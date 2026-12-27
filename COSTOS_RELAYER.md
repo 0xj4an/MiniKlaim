@@ -1,15 +1,18 @@
 # Relayer costs
 
-Players pay the network fee on their own claim (USDT, then USDC, then USDm, or CELO) when they confirm.
+What the relayer pays for, and when. The rules are in `lib/onchain/sponsorRules.ts` and `lib/onchain/sponsorBudget.ts`; production values are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#required-environment-variables).
 
-The relayer at `0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b` (old relayer `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`) mints only when the server agrees:
+The relayer is `0x10e72Ba8F90945DeC16f6E451dA4CB2e25DD429b` (old relayer `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`). Every call needs the token issued when the run started (`x-run-token`), and every sponsored tx is logged in `sponsored_mints`.
 
-- The caller presents the run token issued when the run started (`x-run-token`).
-- The player cannot pay: the server reads their CELO and fee-stablecoin balances on-chain and refuses (402) when any one of them covers the estimated fee. Runs over 700 hexes do not fit one player tx and count as "cannot pay".
-- The wallet is under its daily allowance: `SPONSOR_DAILY_HEX_CAP` hexes (default 1000; production sets 10000) and `SPONSOR_DAILY_BADGE_CAP` badges (default 3, counted one by one) and `SPONSOR_DAILY_TOKEN_CAP` NFTs (default 100) per rolling 24h. Every sponsored tx is logged in `sponsored_mints`.
+| What | Who pays | Limit |
+|---|---|---|
+| Recording a run | The relayer, while its balance is at or above `SPONSOR_CLAIMS_FLOOR_CELO` (default 25). Below it, players who can pay record their own (402). | `SPONSOR_DAILY_HEX_CAP` hexes per wallet in 24 hours (default 1000, production 10,000), and `SPONSOR_DAILY_CELO_CAP` CELO a UTC day for everyone (production 25). |
+| The hexes past that limit | The player, if they want them recorded now. Otherwise the relayer, about a day later. | The same daily CELO ceiling. |
+| Badges | The player. The relayer when they cannot pay. | `SPONSOR_DAILY_BADGE_CAP` a day (default 3), and `SPONSOR_BADGE_DAILY_CELO_CAP` CELO a UTC day (production 5). |
+| Block NFTs | The player. The relayer when they cannot pay. | `SPONSOR_DAILY_TOKEN_CAP` a day (default 100). |
 
-A declined signature is recorded as `declined` and never sponsored. The retry cron (`npm run runs:retry-unminted`, every 4h) only retries runs marked `sponsor_failed`, where the server had agreed and the relayer or RPC failed.
+"Cannot pay" is read on-chain: no CELO or fee stablecoin balance covers the estimated fee.
 
-When the relayer drops under `RELAYER_LOW_BALANCE_CELO` (default 5 CELO) the web service sends a "relayer balance low" error to Sentry, at most every 30 minutes.
+`npm run runs:retry-unminted` (every 4 hours) retries relayer failures and records anything still unrecorded a day after its run ended, declined runs included.
 
-`POST /api/runs/[id]/sponsor-mint` and `POST /api/users/[address]/badges/sponsor-mint` are the immediate path.
+When the relayer drops under `RELAYER_LOW_BALANCE_CELO` (default 5) the web service sends a "relayer balance low" error to Sentry, at most every 30 minutes.

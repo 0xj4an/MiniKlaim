@@ -12,9 +12,10 @@ This file covers **working in this workspace**: installing, building, testing, f
 
 | File                           | Purpose                                                                                                                  | Upgradeable   |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| `src/MiniKlaimHexes.sol`       | ERC-721 territory NFT. Player captures a hex, contract mints or transfers.                                               | UUPS          |
-| `src/MiniKlaimBadges.sol`      | ERC-1155 soulbound achievements (55 badges, 8 categories).                                                               | UUPS          |
+| `src/MiniKlaimHexes.sol`       | Territory record per hex, and an ERC-721 token for the hexes their owner turns into NFTs.                                 | UUPS          |
+| `src/MiniKlaimBadges.sol`      | ERC-1155 soulbound achievements.                                                                                           | UUPS          |
 | `src/MiniKlaimRewards.sol`     | USDm reward vault with EIP-712 voucher claim. Pausable.                                                                  | UUPS          |
+| `src/MiniKlaimDrops.sol`       | Weekly challenge entries, prizes and treasures, paid in stablecoins.                                                     | UUPS          |
 | `src/MiniKlaimClaimRouter.sol` | Settles a run's hexes and badges in one tx so the player approves once. Holds mint authority on the two token contracts. | No, by design |
 
 Deployment status per chain lives in [../docs/CONTRACTS.md](../docs/CONTRACTS.md), not here, so there is one place to update when something ships.
