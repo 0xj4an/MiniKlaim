@@ -26,11 +26,13 @@ const log = createLogger("ui:pendingClaim");
  */
 const DEFERRED_UNTIL_KEY = "claim_deferred_until";
 
-// The limit card is shown and tracked once per app open, not per mount: Home
-// remounts on in-app navigation (Help, then Play), which brought it back and
-// sent run_claim_capped twice in one session (QA on #828). Module state
-// lasts until the page reloads, like the rest of a "visit".
-const capVisit = { closed: false, tracked: false };
+// The limit card is shown and tracked once per run per app open, not per
+// mount: Home remounts on in-app navigation (Help, then Play), which brought
+// it back and sent run_claim_capped twice in one session (QA on #828). Per
+// run, so a run finished over the limit still gets its card after an older
+// one was closed. Module state lasts until the page reloads, like the rest
+// of a "visit".
+const capVisit = { closed: new Set<string>(), tracked: new Set<string>() };
 
 /** The next 00:00 UTC after `now`, in ms. */
 function nextUtcMidnight(now: number): number {
@@ -111,24 +113,25 @@ export function PendingClaimPrompt({
   const cap: ClaimCap | null =
     hitCap ??
     (freeLeft === 0 && next ? { freesAt, autoMintAt: next.autoMintAt ?? null } : null);
-  const [capClosed, setCapClosedState] = useState(() => capVisit.closed);
+  const [, setCapClosedTick] = useState(0);
+  const capClosed = !!nextId && capVisit.closed.has(nextId);
   const closeCap = () => {
-    capVisit.closed = true;
-    setCapClosedState(true);
+    if (nextId) capVisit.closed.add(nextId);
+    setCapClosedTick((n) => n + 1);
   };
   const capShown =
     cap !== null && !!next && enabled && !!address && !closed && !capClosed && !deferredToday;
   const capFreesAt = cap?.freesAt ?? null;
   const capSource = hitCap ? "claim_429" : "pending";
   useEffect(() => {
-    if (!capShown || capVisit.tracked) return;
-    capVisit.tracked = true;
+    if (!capShown || !nextId || capVisit.tracked.has(nextId)) return;
+    capVisit.tracked.add(nextId);
     track("run_claim_capped", {
       freeLeft: freeLeft ?? 0,
       freesAt: capFreesAt,
       source: capSource,
     });
-  }, [capShown, capFreesAt, freeLeft, capSource]);
+  }, [capShown, capFreesAt, freeLeft, capSource, nextId]);
 
   if (confirmingNote && !closed && enabled && address) {
     return (
