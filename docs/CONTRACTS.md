@@ -8,9 +8,11 @@ All MiniKlaim smart contracts, their addresses, roles, and upgrade model. For hi
 
 ### `MiniKlaimHexes` (ERC-721, upgradeable)
 
-Territory record and optional NFT. Each captured H3 hex (resolution 12, ~13m across) is identified by the raw H3 cell index cast to `uint256`, which is also its `tokenId` when it exists as a token.
+Territory record and optional NFT. Each captured H3 hex (resolution 12, ~20m across) is identified by the raw H3 cell index cast to `uint256`, which is also its `tokenId` when it exists as a token.
 
-**v2 (records by default).** A capture no longer mints a token. Minting cost ~28k gas per hex, so a run over ~700 hexes could not fit one player tx, and MiniPay allows one approval per finished run. Since v2 every capture path records instead (~3k gas per hex): the hexes are counted (`totalCaptures`, `capturesByPlayer`, `uniquePlayers`) and listed once in `HexesRecorded(player, h3Ids)`. A hex that already exists as a token (every v1 mint) moves to the new owner (`HexRecaptured` + `Transfer`), so no token ever shows a stale owner. The router needs no change: it still calls `captureBatch`.
+**v2 (records by default).** A capture no longer mints a token. Minting cost ~28k gas per hex, so a run over ~700 hexes could not fit one player tx, and MiniPay allows one approval per finished run. Since v2 every capture path records instead (~3k gas per hex): the hexes are counted (`totalCaptures`, `capturesByPlayer`, `uniquePlayers`) and listed once in `HexesRecorded(player, h3Ids)`. A hex that already exists as a token (every v1 mint) moves to the new owner (`HexRecaptured` + `Transfer`) when the recapture is recorded. The router needs no change: it still calls `captureBatch`.
+
+v3 added `mintTokensFor(address player, uint256[] h3Ids)` (`CAPTURER_ROLE`): the same mint paid by the relayer, for players who cannot pay the fee.
 
 Players turn recorded hexes into tokens when they choose, from the profile, with `mintTokens(uint256[] h3Ids, uint256 nonce, uint256 deadline, bytes sig)`, paying the fee themselves. The voucher (EIP-712 `MintTokens`, signed by `CAPTURER_ROLE`) is issued only for hexes the player owns now in the DB, expires after 15 min, and the contract skips any hex that already has a token. Capture counters do not change on mint; `totalTokensMinted` counts these.
 
@@ -19,7 +21,7 @@ The app DB stays the canonical ownership list. `hexes.minted_at` means "settled 
 Non-transferable by players. The contract itself moves ownership when a hex is recaptured by another player.
 
 Capture paths (all record since v2):
-- `capture(address, uint256)` and `captureBatch(address, uint256[])`: `CAPTURER_ROLE` (the relayer when the player has no fee balance, and `MiniKlaimClaimRouter` for the player's own one-approval claim).
+- `capture(address, uint256)` and `captureBatch(address, uint256[])`: `CAPTURER_ROLE` (the relayer, which pays for most runs, and `MiniKlaimClaimRouter` when the player pays with one approval).
 - `claimRun(uint256[], uint256 nonce, bytes sig)`: legacy two-tx path, called by the player, gated by an EIP-712 voucher.
 - `adminImport(address[], uint256[])`: migration only; still mints tokens.
 
@@ -27,9 +29,22 @@ Roles:
 - `DEFAULT_ADMIN_ROLE`: upgrade + role management.
 - `CAPTURER_ROLE`: sign vouchers, submit captures.
 
+#### v4 (written, not live)
+
+Recording never moves a token. The token of a taken hex stays with its earlier holder until the hex's current owner mints:
+
+- `mintTokens(uint256[] h3Ids, address[] holders, uint256 nonce, uint256 deadline, bytes sig)`: new overload, paid by the player. `holders[i]` is who held the token when the backend signed, `address(0)` for none. A hex with no token is minted, a token with an earlier holder moves to the caller, and a hex whose holder changed since signing is skipped. The voucher is EIP-712 `MintTokensV4(address player,uint256[] h3Ids,address[] holders,uint256 nonce,uint256 deadline)`.
+- `mintTokensFor(address player, uint256[] h3Ids, address[] holders)` (`CAPTURER_ROLE`): the relayer-paid twin.
+- `TokensMoved(player, nonce, count)` is emitted when a mint moved existing tokens. `TokensMinted` counts new tokens only.
+- The v2 and v3 entry points stay, so vouchers signed before the upgrade still work. They skip hexes that have a token.
+
+A taken hex whose token is in another wallet can be minted only after its new owner has held it 15 days in a row, counted from the capture (linked wallets are one owner). The server enforces that before signing; the contract does not know about it. A hex with no token has no wait.
+
+In the app, everything that describes v4 is behind `isHexesV4()` (`lib/onchain/hexesV4.ts`): it needs the server setting `HEXES_V4=on` and a contract that answers `MINT_TOKENS_V4_TYPEHASH()`.
+
 ### `MiniKlaimBadges` (ERC-1155, soulbound, upgradeable)
 
-Achievement badges. 55 badges across 8 categories (Territory, Runs, Single-run feats, Distance, Streaks, Cities, Conquest, Countries).
+Achievement badges, listed in [`lib/onchain/badgeCatalog.ts`](../lib/onchain/badgeCatalog.ts).
 
 Soulbound: `_update` reverts on any non-mint transfer.
 
@@ -51,7 +66,7 @@ Roles:
 - `DEFAULT_ADMIN_ROLE`: upgrade + fund + configure amounts + pause + emergency withdraw.
 - `REWARDER_ROLE`: sign claim vouchers.
 
-### `MiniKlaimDrops` (upgradeable) - LIVE (pilot)
+### `MiniKlaimDrops` (upgradeable) - LIVE
 
 Treasures hidden in map blocks, paid in an allowlisted ERC-20 (USDT, COPm on Celo mainnet). A drop pays `amount` to each of up to `maxWinners` players, one prize per player. Since v2 it also takes the paid entries of weekly challenges (below), and a challenge payout is a drop like any other.
 
@@ -101,9 +116,9 @@ Client gate: `NEXT_PUBLIC_<CHAIN>_CLAIM_ROUTER_ADDRESS`. Unset means the app fal
 
 **Old relayer / deployer**: `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`
 
-The relayer pays gas for every sponsored mint. When its balance runs out the sponsored fallback and the `cron-retry-unminted` job both fail with "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account", and player hexes silently stop reaching the chain. See [DEPLOYMENT.md](DEPLOYMENT.md#funding-the-relayer) for the funding runbook.
+The relayer pays to record runs, and for the badges and NFTs of players who cannot pay. Below its floor balance, players who can pay record their own runs. If it runs dry, relayer transactions fail with "The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account" and runs wait unrecorded; players keep their hexes. `/api/health` and `/api/metrics` show the balance. See [DEPLOYMENT.md](DEPLOYMENT.md#funding-the-relayer) for the funding runbook.
 
-Every contract listed below was deployed by the old relayer `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`. Verified by enumerating its full transaction history on both chains, not by trusting this file: 6 contract creations on Celo, 4 on Soneium, 10 in total, all accounted for here. `cast code` returns `0x` for the account on both chains, so it is a plain EOA, not a Safe or a timelock.
+The Hexes, Badges and ClaimRouter contracts below were deployed by the old relayer `0x8da26Ae1B32a7e4Cd158622D7d70Fe16D6F1dE83`. Checked on 2026-09-23 against its full transaction history on both chains: 6 contract creations on Celo and 4 on Soneium. `cast code` returns `0x` for the account on both chains, so it is a plain EOA, not a Safe or a timelock.
 
 ### Celo mainnet (chain 42220) - verified on Celoscan
 
@@ -183,9 +198,9 @@ They predate the on-chain metrics counters: `totalCaptures()`, `uniquePlayers()`
 
 ### Role and upgrade history
 
-Audited from the full event history of all four live proxies, using the explorers' server-side topic filter (paginating the v2 logs endpoint gives up long before reaching the deploy block on Hexes, which has 13k+ captures):
+Audited on 2026-09-23 from the full event history of the four proxies live then (`Upgraded` kept up to date since), using the explorers' server-side topic filter (paginating the v2 logs endpoint gives up long before reaching the deploy block on Hexes, which has 13k+ captures):
 
-- **`RoleRevoked`: zero, ever, on any contract.**
+- **`RoleRevoked`**: none up to that date.
 - **`Upgraded`**: 1 per proxy (the initial one), except Celo Hexes, upgraded to v2 on 2026-10-20 (records by default, `mintTokens`) and to v3 on 2026-11-17 (`mintTokensFor`), and Celo Drops, upgraded to v2 on 2026-11-07.
 - **`RoleGranted`**, per contract:
 
@@ -197,7 +212,7 @@ Audited from the full event history of all four live proxies, using the explorer
 | Soneium Hexes | 2 | `DEFAULT_ADMIN_ROLE` + `CAPTURER_ROLE` to the deployer at deploy |
 | Soneium Badges | 2 | `DEFAULT_ADMIN_ROLE` + `MINTER_ROLE` to the deployer at deploy |
 
-The claim router is therefore the only non-deployer address that holds a role anywhere. It holds mint authority and nothing else: it has no admin role on either token contract, verified after deploy.
+The claim router holds mint authority and nothing else: it has no admin role on either token contract, verified after deploy.
 
 Role-grant transactions for the router, all on 2026-09-23:
 
@@ -242,11 +257,11 @@ forge test --match-contract MiniKlaimHexes -vv
 forge test --match-contract MiniKlaimRewards --gas-report
 ```
 
-Current suite: 122 passing across five files (`forge test` is the source of truth).
+Current suite: 125 tests in five files (`forge test` is the source of truth).
 
 | File | Tests |
 |---|---|
-| `MiniKlaimHexes.t.sol` | 23 |
+| `MiniKlaimHexes.t.sol` | 26 |
 | `MiniKlaimBadges.t.sol` | 17 |
 | `MiniKlaimRewards.t.sol` | 21 |
 | `MiniKlaimClaimRouter.t.sol` | 18 |
@@ -259,7 +274,7 @@ Foundry scripts under `contracts/script/`:
 - `DeployHexes.s.sol`
 - `DeployBadges.s.sol`
 - `DeployRewards.s.sol` (dormant, ready for MiniPay Stage 2)
-- `DeployClaimRouter.s.sol` (not yet run on any chain)
+- `DeployClaimRouter.s.sol` (run on Celo mainnet, 2026-09-23)
 
 The first three read `SERVER_SIGNER_PRIVATE_KEY` from env and deploy the implementation + ERC1967Proxy in a single transaction.
 

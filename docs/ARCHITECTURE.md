@@ -12,7 +12,7 @@ High-level view of how MiniKlaim is put together. For contract details see [CONT
                       | HTTPS
                       v
 +---------------------+---------------------+
-|  Next.js 16 App Router (Railway)           |
+|  Next.js 16 App Router (VPS, Caddy)        |
 |                                            |
 |  app/          UI (Server + Client comps)  |
 |  app/api/      Route handlers              |
@@ -29,8 +29,8 @@ High-level view of how MiniKlaim is put together. For contract details see [CONT
 |  Postgres         |   |  Celo L2 mainnet     |
 |  users, runs,     |   |  MiniKlaimHexes      |
 |  hexes, players,  |   |  MiniKlaimBadges     |
-|  player_wallets,  |   |  MiniKlaimClaimRouter|
-|  link_codes       |   |  (MiniKlaimRewards)  |
+|  league, crew,    |   |  MiniKlaimClaimRouter|
+|  challenges, ...  |   |  MiniKlaimDrops      |
 +-------------------+   +----------------------+
                         |  Soneium mainnet     |
                         |  MiniKlaimHexes      |
@@ -57,20 +57,21 @@ High-level view of how MiniKlaim is put together. For contract details see [CONT
 - All routes are `dynamic: "force-dynamic"` (no ISR).
 - Postgres via `drizzle-orm` and `postgres-js`; connection pooled by the driver.
 - Server-side signing via viem `privateKeyToAccount(SERVER_SIGNER_PRIVATE_KEY)`. Signs EIP-712 vouchers for `claimAll` (combined, preferred), `claimRun`, `claimBadges`, `claimRewards` (dormant).
-- Sponsored fallback: same signer sends `captureBatch` / `mintBatch` from the backend when the player can't or won't sign the tx themselves. This path spends the relayer's native balance, so it stops working silently when that account runs dry (see [DEPLOYMENT.md](DEPLOYMENT.md#funding-the-relayer)).
+- Relayer: the same signer records runs with `captureBatch`, and mints badges (`mintBatch`) and NFTs (`mintTokensFor`) for players who cannot pay the fee. This path spends the relayer's native balance, so it stops working silently when that account runs dry (see [DEPLOYMENT.md](DEPLOYMENT.md#funding-the-relayer)).
 - GPS validation module at `lib/runs/validation.ts` acts as the choke point for `/api/runs/[id]/claim`.
 
 ### Persistence
 
 - Postgres with two roles: source of truth for real-time UX (hex ownership, run state, streaks) and mirror-of-chain for badge eligibility.
-- No PostGIS geometry column; hex identity is the `h3_id` text string (H3 resolution 12, ~13m across).
+- No PostGIS geometry column; hex identity is the `h3_id` text string (H3 resolution 12, ~20m across).
 - Country resolution at capture time via `lib/geo/country.ts` and the `country-iso` package. Populates `hexes.country` (ISO 3166-1 alpha-3).
 - 8 btree indices on hot-path columns (see [`lib/db/migrations/0005_clean_proudstar.sql`](../lib/db/migrations/0005_clean_proudstar.sql)).
 
 ### On-chain
 
 - Two token contracts per chain, both UUPS-upgradeable: `MiniKlaimHexes` (territory) and `MiniKlaimBadges` (ERC-1155 soulbound achievements).
-- Hexes v2 (Celo, since 2026-10-20) records captures instead of minting a token per hex: ~3k gas per hex instead of ~28k, so one player tx carries up to 8,000 hexes. A hex that is already a token moves to whoever recaptures it. Players mint their recorded hexes as ERC-721 tokens from the profile (`mintTokens`, they pay the fee). Gated per chain by `NEXT_PUBLIC_<CHAIN>_HEXES_RECORDS`. `hexes.minted_at` means "settled on-chain"; `hexes.token_at` marks hexes that exist as tokens.
+- Hexes v2 (Celo, since 2026-10-20) records captures instead of minting a token per hex: ~3k gas per hex instead of ~28k, so one player tx carries up to 8,000 hexes. A hex that is already a token moves to whoever recaptures it when that run is recorded; v4, written but not live, ends that (see [CONTRACTS.md](CONTRACTS.md#v4-written-not-live)). Players mint their recorded hexes as ERC-721 tokens from the profile (`mintTokens`, they pay the fee). Gated per chain by `NEXT_PUBLIC_<CHAIN>_HEXES_RECORDS`. `hexes.minted_at` means "settled on-chain"; `hexes.token_at` marks hexes that exist as tokens.
+- `MiniKlaimDrops` (Celo) takes weekly challenge entries and pays prizes and treasures.
 - `MiniKlaimClaimRouter` settles a finished run in one transaction across both, so the player approves once instead of twice. Not upgradeable by design. Gated on `NEXT_PUBLIC_<CHAIN>_CLAIM_ROUTER_ADDRESS`; unset falls back to the two-tx path.
 - Player transactions carry an ERC-8021 attribution suffix (`@celo/attribution-tags`) so the Celo ecosystem can attribute the activity.
 - Fee abstraction via CIP-64 on Celo (USDm / USDC / USDT adapters), with `pickFeeAdapter` selecting the first token the player holds.
@@ -80,13 +81,14 @@ High-level view of how MiniKlaim is put together. For contract details see [CONT
 
 ### Run settlement
 
-Finishing a run has to put two things on-chain: the hexes captured, and any badge the run unlocked.
+A hex belongs to a player in Postgres from the moment they cross it. Recording puts that on-chain afterwards. It is not what makes the hex theirs.
 
 1. `PATCH /api/runs/[id]/finish` closes the run server-side and returns the summary. The UI shows it immediately.
-2. `POST /api/runs/[id]/claim-all/voucher` returns one EIP-712 voucher covering the run's hexes plus every earned-but-unheld badge.
-3. The client submits a single `claimAll` tx to `MiniKlaimClaimRouter`. One wallet approval. The player pays the network fee in USDT, USDC, or USDm.
-4. If the player holds none of those, or the attempt fails for a reason other than a declined signature, the relayer settles it. A decline is not sponsored in that moment. `cron-retry-unminted` still settles runs left unsettled after 15 minutes.
-5. Later, from the profile, the player can turn recorded hexes into NFTs: `POST /api/users/[address]/tokens/voucher` signs a 15-minute `MintTokens` voucher for up to 700 hexes they own now, the player sends `mintTokens`, and `/tokens/confirm` reads the receipt.
+2. `POST /api/runs/[id]/sponsor-mint` records the hexes through the relayer. It pays while its balance is at or above `SPONSOR_CLAIMS_FLOOR_CELO` and the player is within `SPONSOR_DAILY_HEX_CAP` hexes for the last 24 hours.
+3. Below the floor, a player who can pay is refused (402) and records the run from their own wallet: `POST /api/runs/[id]/claim-all/voucher` signs one EIP-712 voucher and the client sends a single `claimAll` tx to `MiniKlaimClaimRouter`, with the fee in USDT, USDC or USDm. Past the daily cap (429) the client offers the same paid path, or waiting.
+4. Whatever is left is recorded by the `retry-unminted` job, free, once the run is a day old. Over the day's CELO ceiling (`SPONSOR_DAILY_CELO_CAP`) a run is deferred and recorded from the next UTC midnight.
+5. Badges are the player's own claim. The relayer pays only when they cannot, up to `SPONSOR_DAILY_BADGE_CAP` a day.
+6. Later, from the profile, the player can turn recorded hexes into NFTs: `POST /api/users/[address]/tokens/voucher` signs a 15-minute `MintTokens` voucher for up to 700 hexes they own now, the player sends `mintTokens`, and `/tokens/confirm` reads the receipt. A player who cannot pay gets up to `SPONSOR_DAILY_TOKEN_CAP` a day from the relayer.
 
 Chains without a deployed router fall back to two separate player transactions (`claimRun`, then `claimBadges`), which is the original flow.
 
@@ -103,7 +105,7 @@ Both claim prompts consult `lib/wallet/claimInFlight.ts` before asking for a sig
 
 - No `personal_sign` or `eth_signTypedData` (MiniPay does not support message signing). All auth is wallet address only.
 - No EIP-5792 (`wallet_sendCalls`). The injected provider is plain EIP-1193, so the wallet cannot bundle calls and one approval means one transaction. Batching several contract calls behind a single approval has to happen in a contract, which is what `MiniKlaimClaimRouter` is for. The only batching MiniPay documents is `useReadContracts`, which is reads.
-- No CELO display in the UI. Fee abstraction is USDm / USDC / USDT.
+- Celo is not named in the UI. A coin's name appears only next to an amount to pay. Fee abstraction is USDm / USDC / USDT.
 - UI copy avoids `gas`, `crypto`, `wallet address as primary identifier`, `onramp`, `offramp`, and similar jargon.
 - Zero-click connect inside MiniPay: `useWallet` auto-fires the connect on `isMiniPay` detection.
 - Mobile 360x640 primary viewport.
@@ -114,9 +116,18 @@ Both claim prompts consult `lib/wallet/claimInFlight.ts` before asking for a sig
 - Every API route accepts a `?chain=<key>` query param, parsed by `parseChainKey`.
 - Client-side, `useActiveChainKey` derives the active chain from `useChainId()`, so every UI action targets the right chain.
 
+### Game rules
+
+- **Levels** (`lib/runs/hexStrength.ts`): a hex has level 1 to 10. The owner's pass adds one, a rival's removes one, and a rival's pass at level 1 takes it. One level is lost per 30 days without the owner, never below 1. One action per hex, player and local day (`hex_actions`).
+- **Weekly league** (`lib/league/`): Monday to Sunday UTC, groups of about 30 players of similar volume; the top 3 move up a level.
+- **Crews** (`lib/crew/`): a player and those they invited. A member counts after playing 3 days in their first 14.
+- **Weekly challenge** (`lib/challenges/`, `MiniKlaimDrops`): paid entry, missions, a reproducible draw. The same missions without paying earn a badge (`lib/freeTrack/`).
+
 ### Anti-abuse
 
-- GPS sanity guards in `lib/runs/validation.ts`: accuracy 30m (bad GPS captures the wrong hex, UX not anti-cheat) and per-capture distance 10km (bug canary against GPS teleport). No rate limit, no min-interval, no avg-speed cap - the game accepts any transport mode (walk, run, bike, car, plane) per product decision.
+- GPS sanity guards in `lib/runs/validation.ts`: accuracy 30m (bad GPS captures the wrong hex, UX not anti-cheat) and per-capture distance 10km (bug canary against GPS teleport). Any transport mode is welcome.
+- Each declared mode has a top sustained speed (`DECLARED_MAX_KMH` in `lib/runs/moveMode.ts`), measured by the server over 30 seconds or more. While a run is above it, hexes do not count.
+- A run declared as a plane captures on the ground only within 5 km of an airport (`lib/runs/airportNear.ts`). In the air it is checked against flight data.
 - Client interpolation (`interpolateHexIds` in `lib/map/hex.ts`) walks the segment between GPS pings so hexes are never skipped at speed. The `/api/runs/[id]/claim` endpoint accepts a batch `{ hexes: [...] }` payload so a single fast-movement ping is one HTTP round trip regardless of hex count.
 
 ### Attribution
@@ -126,12 +137,12 @@ Both claim prompts consult `lib/wallet/claimInFlight.ts` before asking for a sig
 ## Deployment
 
 - The web app runs on a self-managed VPS, deployed from `main` by [`ops/deploy.sh`](../ops/deploy.sh): migrations first, then the standby and the primary container replaced one at a time behind Caddy. Details in [../ops/README.md](../ops/README.md).
-- Two scheduled jobs run as their own containers: `finalize-orphans` hourly, to close abandoned runs, and `retry-unminted` every 4 hours, to record any run the player could not pay for. Schedule owner: [../ops/README.md#the-jobs](../ops/README.md#the-jobs).
+- Three scheduled jobs run as their own containers: `finalize-orphans` hourly, to close abandoned runs; `retry-unminted` every 4 hours, to record what is still unrecorded; and `challenges:settle` every 5 minutes, to close and pay the weekly challenge. Schedule owner: [../ops/README.md#the-jobs](../ops/README.md#the-jobs).
 - Contracts deployed via Foundry scripts (see `contracts/script/`). All chains use the same deployer address.
 
 ## What isn't in the code
 
-- **No custody**: MiniKlaim never holds player funds. All value flows go directly to the player's wallet.
-- **No off-chain matchmaking or PvP server**: hex ownership races resolve at capture time by contract state.
+- **No player balances**: there is nothing to deposit or withdraw. The one payment MiniKlaim takes is the weekly challenge entry: part of it stays in `MiniKlaimDrops` as the prize pool and the rest goes to the project.
+- **No off-chain matchmaking or PvP server**: hex ownership is decided at capture time by the claim route, in one Postgres transaction with the row locked.
 - **No cross-chain bridging**: hexes captured on Celo stay on Celo; Soneium is a separate world.
 - **No off-chain leaderboard**: `/api/leaderboard` reads live from Postgres.
