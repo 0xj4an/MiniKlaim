@@ -121,10 +121,10 @@ export function FreeTrackLine({
         </p>
       )}
       {!!awaitingReview && awaitingReview > 0 && !tierAfterReview && (
-        <p className="text-[12px] leading-snug text-mk-sub">{t("free.review")}</p>
+        <p className="text-[13px] leading-snug text-mk-sub">{t("free.review")}</p>
       )}
       {showBoth && !closed && (
-        <p className="text-[12px] leading-snug text-mk-sub">{t("free.both")}</p>
+        <p className="text-[13px] leading-snug text-mk-sub">{t("free.both")}</p>
       )}
     </div>
   );

@@ -4,7 +4,7 @@
 
 ## Audit status
 
-The smart contracts (`MiniKlaimHexes`, `MiniKlaimBadges`, the undeployed `MiniKlaimClaimRouter`, and the deferred `MiniKlaimRewards`) have not undergone formal audit. No security firm has reviewed the code. Bugs, exploits, and funds loss are possible.
+The smart contracts (`MiniKlaimHexes`, `MiniKlaimBadges`, `MiniKlaimClaimRouter`, `MiniKlaimDrops`, and the deferred `MiniKlaimRewards`) have not undergone formal audit. No security firm has reviewed the code. Bugs, exploits, and funds loss are possible.
 
 The contracts are deployed under the MIT license. There is no warranty (see [LICENSE](LICENSE)). Interact only with values you are willing to lose.
 
@@ -16,13 +16,13 @@ The contracts are deployed under the MIT license. There is no warranty (see [LIC
   - `CAPTURER_ROLE` on `MiniKlaimHexes` (can mint or transfer any hex).
   - `MINTER_ROLE` on `MiniKlaimBadges` (can mint any badge to any address).
   - (Future) `REWARDER_ROLE` on `MiniKlaimRewards` (can sign reward vouchers).
-  - (Future) `VOUCHER_SIGNER_ROLE` on `MiniKlaimClaimRouter` (can authorise combined claims). The router itself holds `CAPTURER_ROLE` and `MINTER_ROLE` once deployed, making it a second holder of mint authority alongside this key.
-- **The same private key runs the backend relayer** and lives in the Railway environment. Compromise of that key allows arbitrary mint, upgrade, and (when rewards are activated) drain of the USDm pool.
+  - `VOUCHER_SIGNER_ROLE` on `MiniKlaimClaimRouter` (can authorise combined claims). The router itself holds `CAPTURER_ROLE` and `MINTER_ROLE`, making it a second holder of mint authority alongside this key.
+- **The same private key runs the backend relayer** and lives in the server environment. Compromise of that key allows arbitrary mint, upgrade, and (when rewards are activated) drain of the USDm pool.
 - **Player-submitted transactions are gated by EIP-712 vouchers** signed by the backend. Nonces prevent replay; role membership gates voucher issuance. Every voucher binds `msg.sender`, so one player's voucher cannot be redeemed by another, and the authorised id lists are hashed into the signature so they cannot be padded.
-- **The relayer pays CELO for mints the player cannot submit, and the retry cron mints runs still unminted after 15 minutes.** A declined signature is not sponsored in that moment. The key still holds `CAPTURER_ROLE`.
-- **GPS sanity is server-side.** See [`lib/runs/validation.ts`](lib/runs/validation.ts) for thresholds (accuracy 30m, per-capture distance 10km). Rate limits, min-interval between captures, and avg-speed caps were removed intentionally: the game accepts any mode of movement, so those checks were doing more damage to legitimate fast users than they were preventing spoofers who can simulate any transport mode anyway.
+- **The relayer pays CELO to record players' runs**, within a daily limit per wallet and a daily total, and mints badges and NFTs for players who cannot pay the fee.
+- **GPS sanity is server-side.** See [`lib/runs/validation.ts`](lib/runs/validation.ts) for thresholds (accuracy 30m, per-capture distance 10km). Any mode of movement is accepted, but each declared mode has a top sustained speed ([`lib/runs/moveMode.ts`](lib/runs/moveMode.ts)), and plane runs are checked against airports on the ground and flight data in the air.
 - **Fee abstraction (CIP-64)** lets players pay Celo gas in USDm, USDC, or USDT via Mento adapters.
-- **Every Celo write transaction carries an ERC-8021 attribution suffix** (`miniklaim` code).
+- **Every Celo write transaction carries an ERC-8021 attribution suffix**.
 
 ## In scope for disclosure
 

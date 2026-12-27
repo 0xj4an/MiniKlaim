@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { fetchRetrying503 } from "@/lib/http/fetchRetry";
 import { HomeLink } from "@/app/HomeLink";
 import { ThemeSettings } from "./ThemeSettings";
@@ -522,7 +523,7 @@ function GeoSummarySection({
                   {cities.map((city) => (
                     <div
                       key={city.city}
-                      className="flex items-center justify-between text-[12px]"
+                      className="flex items-center justify-between text-[13px]"
                     >
                       <span className="text-mk-sub">{city.city}</span>
                       <span className="font-mono text-mk-text">
@@ -618,7 +619,7 @@ function RunsList({
               </div>
             </div>
             {hasLocation && (
-              <div className="flex items-center gap-1 text-[12px] text-mk-sub">
+              <div className="flex items-center gap-1 text-[13px] text-mk-sub">
                 {flag && <span className="text-sm">{flag}</span>}
                 <span>
                   {cityName && countryName && `${cityName}, ${countryName}`}
@@ -672,9 +673,12 @@ function BalancesCard({
       <p className="text-center text-xs text-mk-sub">
         {t("me.wallet.header")}
       </p>
-      <p className="mb-1 text-center text-[12px] text-mk-sub">
-        {t("me.wallet.subtitle")}
-      </p>
+      <MkMore
+        variant="note"
+        className="mb-1"
+        line={t("me.wallet.subtitleShort")}
+        more={t("me.wallet.subtitle")}
+      />
       <BalanceRow symbol="USDm" balance={balances.USDm} />
       <BalanceRow symbol="USDC" balance={balances.USDC} />
       <BalanceRow symbol="USDT" balance={balances.USDT} />

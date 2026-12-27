@@ -19,7 +19,12 @@ export type PendingClaimRun = {
   offers: number;
   /** When the backlog pass mints this run by itself (B030). */
   autoMintAt?: string | null;
+  /** Past the daily free limit: CELO wei for the player to record it themselves. */
+  feeWei?: string | null;
 };
+
+/** Stablecoin per CELO from the fee directory, both 18-decimal scaled. */
+export type ClaimFeeRate = { numerator: bigint; denominator: bigint };
 
 export type UsePendingClaim = {
   pending: PendingClaimRun[];
@@ -30,6 +35,10 @@ export type UsePendingClaim = {
   freeLeft: number | null;
   /** When today's free claims start coming back. */
   freesAt: string | null;
+  /** The live daily free limit in blocks; null from an older server. */
+  dailyCap: number | null;
+  /** Set only when the limit is spent and the chain could be read. */
+  feeRate: ClaimFeeRate | null;
   refresh: () => void;
 };
 
@@ -46,6 +55,8 @@ export function usePendingClaim(
   const [pending, setPending] = useState<PendingClaimRun[]>([]);
   const [freeLeft, setFreeLeft] = useState<number | null>(null);
   const [freesAt, setFreesAt] = useState<string | null>(null);
+  const [dailyCap, setDailyCap] = useState<number | null>(null);
+  const [feeRate, setFeeRate] = useState<ClaimFeeRate | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const refresh = useCallback(() => {
@@ -74,11 +85,15 @@ export function usePendingClaim(
           runs: PendingClaimRun[];
           freeLeft?: unknown;
           freesAt?: unknown;
+          dailyCap?: unknown;
+          feeRate?: { numerator?: unknown; denominator?: unknown } | null;
         };
         if (!cancelled) {
           setPending(data.runs);
           setFreeLeft(typeof data.freeLeft === "number" ? data.freeLeft : null);
           setFreesAt(typeof data.freesAt === "string" ? data.freesAt : null);
+          setDailyCap(typeof data.dailyCap === "number" ? data.dailyCap : null);
+          setFeeRate(readRate(data.feeRate));
           log.debug("pending claim runs", { count: data.runs.length });
         }
       } catch (e) {
@@ -104,5 +119,20 @@ export function usePendingClaim(
     };
   }, [enabled, refresh]);
 
-  return { pending, freeLeft, freesAt, refresh };
+  return { pending, freeLeft, freesAt, dailyCap, feeRate, refresh };
+}
+
+function readRate(
+  raw: { numerator?: unknown; denominator?: unknown } | null | undefined,
+): ClaimFeeRate | null {
+  if (!raw || typeof raw.numerator !== "string" || typeof raw.denominator !== "string") {
+    return null;
+  }
+  try {
+    const numerator = BigInt(raw.numerator);
+    const denominator = BigInt(raw.denominator);
+    return denominator > 0n ? { numerator, denominator } : null;
+  } catch {
+    return null;
+  }
 }

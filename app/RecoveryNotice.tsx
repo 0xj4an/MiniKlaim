@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import Link from "next/link";
 import { track } from "@/lib/analytics";
 import { useLocale } from "@/lib/i18n";
@@ -27,8 +28,11 @@ export function RecoveryNotice({ onClose }: { onClose: () => void }) {
         <h2 className="mk-title text-center text-2xl">
           {t("recovery.title")}
         </h2>
-        <p className="text-sm text-mk-sub">{t("recovery.body")}</p>
-        <p className="text-sm text-mk-sub">{t("recovery.name")}</p>
+        <MkMore
+          variant="inline"
+          line={t("recovery.name")}
+          more={t("recovery.body")}
+        />
         <Link
           href="/me"
           onClick={() => closeWith("cta")}

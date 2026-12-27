@@ -69,7 +69,7 @@ export function LinkExisting() {
         </button>
       </div>
       {state === "idle" && (
-        <p className="text-mk-sub text-[12px]">{t("link.txNote")}</p>
+        <p className="text-mk-sub text-[13px]">{t("link.txNote")}</p>
       )}
       {state === "linked" && (
         <p className="text-mk-guard-text text-xs">{t("me.link.linked")}</p>

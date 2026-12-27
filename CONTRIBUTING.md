@@ -64,7 +64,7 @@ npm run dev
 
 4. Open the PR against `dev` and fill in the [PR template](.github/pull_request_template.md). Merged head branches are deleted automatically.
 
-5. To ship, open a PR from `dev` into `main` (title it `release: <date or summary>`) and merge it once CI is green. Railway builds `main` on every push and the app is live a few minutes later, so that merge is a release.
+5. To ship, open a PR from `dev` into `main` (title it `release: <date or summary>`) and merge it once CI is green. GitHub Actions builds the image and the VPS deploys it a few minutes later, so that merge is a release.
 
 ## Style + conventions
 
@@ -74,7 +74,7 @@ npm run dev
 - **Comments explain WHY, not WHAT.** Well-named identifiers document behavior; comments carry non-obvious constraints.
 - **No `console.log` / `console.warn` / `console.error` in feature code.** Use `createLogger(namespace)` from [`lib/logger.ts`](lib/logger.ts).
 - **UI strings live in i18n.** Never hardcode user-facing English or Spanish inside components.
-- **MiniPay UX constraints apply.** See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) "MiniPay constraints" for the full list (no `personal_sign`, no `signTypedData`, no CELO display, specific vocabulary rules).
+- **MiniPay UX constraints apply.** See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) "MiniPay constraints" for the full list (no `personal_sign`, no `signTypedData`, Celo not named in the UI, specific vocabulary rules).
 - **File size soft cap**: aim for < 800 LOC per file. Split when approaching.
 - **PR size soft cap**: 1k-3k LOC changed. Split when significantly larger.
 

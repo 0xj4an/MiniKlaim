@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { LATER_RANK, queuedFetch } from "@/lib/client/apiQueue";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -260,12 +261,12 @@ export function BadgeClaimPrompt({
                 <BadgeRow key={id} id={id} locale={locale} className="bg-mk-surface" />
               ))}
               {more > 0 && (
-                <li className="text-center text-[12px] font-semibold text-mk-orange-text">
+                <li className="text-center text-[13px] font-semibold text-mk-orange-text">
                   +{more}
                 </li>
               )}
             </ul>
-            {feeLine && <p className="mt-2 text-[12px] text-mk-sub">{feeLine}</p>}
+            {feeLine && <p className="mt-2 text-[13px] text-mk-sub">{feeLine}</p>}
             {state === "error" && (
               <p className="mt-2 text-xs text-mk-danger">{t(errorKey)}</p>
             )}
@@ -323,7 +324,7 @@ export function BadgeClaimPrompt({
               }}
               className="absolute top-3 right-3"
             />
-            <p className="px-8 text-center text-base font-bold text-mk-text">
+            <p className="px-8 text-center mk-title text-mk-text">
               {t("me.badges.claim.title")}
             </p>
             <p className="mt-2 text-center text-sm text-mk-sub">
@@ -337,11 +338,21 @@ export function BadgeClaimPrompt({
             {feeLine && (
               <p className="mt-3 text-center text-xs text-mk-sub">{feeLine}</p>
             )}
-            {state === "error" && (
-              <p className="mt-3 text-center text-xs text-mk-danger">
-                {t(errorKey)}
-              </p>
-            )}
+            {state === "error" &&
+              (errorKey === "me.badges.claim.error" ? (
+                <p className="mt-3 text-center text-[13px] text-mk-danger">
+                  {t(errorKey)}
+                </p>
+              ) : (
+                // A limit: one line, what to do behind the tap (Design).
+                <MkMore
+                  variant="note"
+                  tone="danger"
+                  className="mt-2"
+                  line={t(`${errorKey}Short`)}
+                  more={t(errorKey)}
+                />
+              ))}
             <div className="mt-5">
               <button
                 onClick={runClaim}
@@ -391,7 +402,7 @@ function BadgeRow({
       <span className="min-w-0">
         <span className="block text-xs font-semibold text-mk-orange-text">{copy.name}</span>
         {copy.description && (
-          <span className="block text-[12px] leading-snug text-mk-sub">
+          <span className="block text-[13px] leading-snug text-mk-sub">
             {copy.description}
           </span>
         )}

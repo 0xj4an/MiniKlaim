@@ -13,7 +13,7 @@ export default function TermsPage() {
         <span className="w-16" />
       </header>
 
-      <p className="text-xs text-mk-sub">{t("common.lastUpdated")} 2026-05-20.</p>
+      <p className="text-xs text-mk-sub">{t("common.lastUpdated")} 2026-12-27.</p>
 
       <section className="flex flex-col gap-2 text-sm leading-relaxed text-mk-sub">
         <h2 className="text-lg font-semibold text-mk-text">
