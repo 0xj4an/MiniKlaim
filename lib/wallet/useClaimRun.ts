@@ -307,16 +307,26 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
             voucher.signature,
           ],
         });
-        // Held stablecoins first, then CELO if they are too short.
-        const { result: txHash } = await sendWithFeeFallback(held, (fee) =>
-          walletClient.sendTransaction({
-            to: contract,
-            data: withAttribution(data),
-            chain: chain.chain,
-            account: address,
-            kzg: undefined,
-            ...(fee ? { feeCurrency: fee.adapter } : {}),
-          }),
+        // The card named a stablecoin and the wallet no longer holds it:
+        // fail here rather than charge another token than the one shown.
+        if (forced?.adapter && held.length === 0) {
+          throw new Error("fee token shown on the card is no longer held");
+        }
+        // Held stablecoins first, then CELO if they are too short. A
+        // stablecoin the card showed is the only try: no CELO behind it.
+        const { result: txHash } = await sendWithFeeFallback(
+          held,
+          (fee) =>
+            walletClient.sendTransaction({
+              to: contract,
+              data: withAttribution(data),
+              chain: chain.chain,
+              account: address,
+              kzg: undefined,
+              ...(fee ? { feeCurrency: fee.adapter } : {}),
+            }),
+          undefined,
+          forced?.adapter ? { native: false } : undefined,
         );
         log.info("claimRun submitted by player", { runId, chainKey, txHash });
         await fetch(`/api/runs/${runId}/claimed?chain=${chainKey}`, {

@@ -11,7 +11,7 @@ import { runMoveMode } from "@/lib/runs/moveMode";
 import { createLogger } from "@/lib/logger";
 import { track } from "@/lib/analytics";
 import { type ClaimCap } from "@/lib/runs/claimCap";
-import { type CapPay, formatCapPay } from "@/lib/runs/capPay";
+import { CAP_PAY_MAX_HEXES, type CapPay, formatCapPay } from "@/lib/runs/capPay";
 import { isRunClaiming } from "@/lib/wallet/claimInFlight";
 import { useClaimRun } from "@/lib/wallet/useClaimRun";
 import { usePendingClaim } from "@/lib/wallet/usePendingClaim";
@@ -265,7 +265,7 @@ export function PendingClaimPrompt({
     }
     // Only this run's blocks: the card records the newest pending run, and
     // comes back for the next one.
-    const pay = capPayFor(feeWei, feeRate);
+    const pay = (next.pendingHexes ?? 0) <= CAP_PAY_MAX_HEXES ? capPayFor(feeWei, feeRate) : null;
     const lang = locale === "es" ? "es" : "en";
     return (
       <div
@@ -274,7 +274,7 @@ export function PendingClaimPrompt({
       >
         <div
           role="status"
-          className="relative w-full max-w-sm rounded-2xl bg-mk-surface px-5 pt-5 pb-4 text-center shadow-2xl"
+          className="relative w-full max-w-sm rounded-2xl bg-mk-surface px-5 pt-5 pb-4 text-left shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <CloseButton
@@ -282,7 +282,7 @@ export function PendingClaimPrompt({
             label={t("claim.capped.ok")}
             className="absolute top-2 right-2"
           />
-          <p className="mk-title px-8 text-[20px] leading-6 text-balance text-mk-text">{t("claim.capPay.title")}</p>
+          <p className="mk-title pr-10 text-[20px] leading-6 text-balance text-mk-text">{t("claim.capPay.title")}</p>
           <p className="mt-1 text-[15px] leading-[22px] text-pretty text-mk-sub">
             {dailyCap !== null
               ? t("claim.capPay.line").replace("{cap}", fixedNumber(dailyCap, locale, 0))

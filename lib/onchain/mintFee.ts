@@ -8,6 +8,7 @@ import {
   feeInToken,
   feeWithBuffer,
 } from "@/lib/onchain/sponsorRules";
+import { processShared } from "@/lib/processShared";
 import { TOKENS } from "@/lib/tokens";
 
 /**
@@ -132,13 +133,29 @@ export async function quoteMintGas(
  */
 export type ClaimFeeRate = { gasPrice: bigint; numerator: bigint; denominator: bigint };
 
+// pending-claim is a busy route: capped players would read the chain on
+// every call. The rate is kept 60 s per process (shared across route chunks).
+const RATE_TTL_MS = 60_000;
+const rateCache = processShared(
+  "claimFeeRate",
+  () => new Map<ChainKey, { at: number; rate: ClaimFeeRate }>(),
+);
+
 export async function claimFeeRate(chainKey: ChainKey): Promise<ClaimFeeRate | null> {
+  const hit = rateCache.get(chainKey);
+  if (hit && Date.now() - hit.at < RATE_TTL_MS) return hit.rate;
+  const rate = await readClaimFeeRate(chainKey);
+  if (rate) rateCache.set(chainKey, { at: Date.now(), rate });
+  return rate;
+}
+
+async function readClaimFeeRate(chainKey: ChainKey): Promise<ClaimFeeRate | null> {
   const directory = FEE_CURRENCY_DIRECTORY[chainKey];
   const [feeCurrency] = getChain(chainKey).feeCurrencies;
   if (!directory || !feeCurrency) return null;
   try {
     const client = hexesPublicClient(chainKey);
-    const [gasPrice, rate] = await Promise.all([
+    const read = Promise.all([
       client.getGasPrice(),
       client.readContract({
         address: directory,
@@ -148,6 +165,11 @@ export async function claimFeeRate(chainKey: ChainKey): Promise<ClaimFeeRate | n
         authorizationList: undefined,
       }) as Promise<readonly [bigint, bigint]>,
     ]);
+    // The card can do without a price; the route must not wait on the chain.
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 2_500));
+    const got = await Promise.race([read, timeout]);
+    if (!got) return null;
+    const [gasPrice, rate] = got;
     return { gasPrice, numerator: rate[0], denominator: rate[1] };
   } catch {
     return null;

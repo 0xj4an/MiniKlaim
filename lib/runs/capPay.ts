@@ -3,6 +3,13 @@ import type { FeeCurrency } from "@/lib/onchain/chains";
 import { TOKENS, type TokenSymbol } from "@/lib/tokens";
 
 /**
+ * Blocks one player claim tx is meant to carry (PLAYER_TX_MAX_HEXES_RECORDED
+ * in sponsorRules, which the client cannot import). A bigger run gets the
+ * card without a pay button: the backlog records it.
+ */
+export const CAP_PAY_MAX_HEXES = 8_000;
+
+/**
  * What the player pays to record the rest of a run themselves once the daily
  * free limit is spent (owner, 2026-12-27), and in which money: the token the
  * wallet would really be charged in. Pure, so the card and the send agree.
