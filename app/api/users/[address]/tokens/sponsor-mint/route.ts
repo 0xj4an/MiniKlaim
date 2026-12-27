@@ -5,13 +5,16 @@ import { db } from "@/lib/db";
 import { hexes, runs } from "@/lib/db/schema";
 import { getChain, parseChainKey } from "@/lib/onchain/chains";
 import { mintTokensForAvailable, mintTokensForBatch } from "@/lib/onchain/hexes";
+import { isHexesV4 } from "@/lib/onchain/hexesV4";
 import { describeRpcFailure } from "@/lib/onchain/rpcFailure";
 import {
   mintedTo,
   mintTokensLog as log,
+  receivedBy,
   splitByToken,
   tokenlessOwnedWhere,
 } from "@/lib/onchain/mintTokens";
+import { pickV4Batch, recordHolders } from "@/lib/onchain/mintV4";
 import {
   checkRelayerBalance,
   playerCanPay,
@@ -36,6 +39,10 @@ export const dynamic = "force-dynamic";
  * player's runs plus its `x-run-token`, so only the player's own client can
  * spend the relayer on their wallet. 402 when the player can pay, 429 past the
  * cap, 503 until the Hexes contract has `mintTokensFor`.
+ *
+ * Hexes v4: the same pick as the paid voucher (stolen blocks that waited
+ * NFT_STEAL_HOLD_DAYS move too, through the 3-argument `mintTokensFor`), and
+ * a move counts toward the daily free NFTs like a new one.
  */
 export async function POST(
   request: Request,
@@ -79,10 +86,86 @@ export async function POST(
   }
 
   // Per player, across every linked wallet.
-  const allowance =
-    dailyTokenCap() - (await sponsoredLast24h(db, await addressesForPlayer(lower), "tokens"));
+  const linked = await addressesForPlayer(lower);
+  const allowance = dailyTokenCap() - (await sponsoredLast24h(db, linked, "tokens"));
   if (allowance <= 0) {
     return NextResponse.json({ error: "daily limit", reason: "daily_cap" }, { status: 429 });
+  }
+  const nativeOnly = request.headers.get(FEE_NATIVE_ONLY_HEADER) === "1";
+
+  if (await isHexesV4(chainKey)) {
+    let picked: Awaited<ReturnType<typeof pickV4Batch>>;
+    try {
+      picked = await pickV4Batch(db as never, { lower, linked, chainKey, max: allowance });
+    } catch (e) {
+      log.warn("nft sponsor unavailable", {
+        player: lower,
+        reason: "chain_read_failed",
+        rpc: describeRpcFailure(e),
+        v4: true,
+      });
+      return NextResponse.json({ error: "chain read failed" }, { status: 503 });
+    }
+    if (picked.h3Ids.length === 0) {
+      return NextResponse.json({ error: "nothing to mint" }, { status: 409 });
+    }
+    const payV4 = await playerCanPay(lower as Address, picked.h3Ids.length, 0, chainKey, {
+      nativeOnly,
+      gas: estimateMintTokensGas(picked.h3Ids.length),
+    });
+    if (payV4.canPay) {
+      return NextResponse.json(
+        { error: "player can pay", reason: "player_can_pay", via: payV4.via },
+        { status: 402 },
+      );
+    }
+    const sent = await mintTokensForBatch(
+      lower as Address,
+      picked.h3Ids,
+      chainKey,
+      picked.holders,
+    );
+    if (sent.ok !== true) {
+      log.warn("nft sponsor unavailable", {
+        player: lower,
+        reason: sent.reason,
+        count: picked.h3Ids.length,
+        v4: true,
+      });
+      void checkRelayerBalance(chainKey);
+      return NextResponse.json({ error: "mint unavailable", reason: sent.reason }, { status: 503 });
+    }
+    const got = receivedBy(sent.receiptLogs, hexesAddress, lower as Address);
+    const ids = [...got.minted, ...got.moved.map((m) => m.h3)];
+    if (ids.length > 0) {
+      await db.update(hexes).set({ tokenAt: sql`now()` }).where(inArray(hexes.h3Id, ids));
+      await recordHolders(
+        db as never,
+        ids.map((h3) => ({ h3, holder: lower })),
+        "now",
+      );
+    }
+    await recordSponsored(db, {
+      address: lower,
+      runId,
+      kind: "tokens",
+      count: ids.length,
+      txHash: sent.txHash,
+    });
+    void checkRelayerBalance(chainKey);
+    log.info("sponsored nft mint", {
+      player: lower,
+      minted: got.minted.length,
+      moved: got.moved.length,
+      txHash: sent.txHash,
+      v4: true,
+    });
+    return NextResponse.json({
+      txHash: sent.txHash,
+      minted: ids.length,
+      moved: got.moved.length,
+      remainingToday: Math.max(0, allowance - ids.length),
+    });
   }
 
   const rows = await db
@@ -127,7 +210,6 @@ export async function POST(
   }
 
   // Free only for a player who cannot pay this mint themselves.
-  const nativeOnly = request.headers.get(FEE_NATIVE_ONLY_HEADER) === "1";
   const pay = await playerCanPay(lower as Address, batch.length, 0, chainKey, {
     nativeOnly,
     gas: estimateMintTokensGas(batch.length),

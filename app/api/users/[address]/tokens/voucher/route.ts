@@ -5,13 +5,17 @@ import { db } from "@/lib/db";
 import { hexes } from "@/lib/db/schema";
 import { getChain, parseChainKey } from "@/lib/onchain/chains";
 import { captureBatch } from "@/lib/onchain/hexes";
+import { isHexesV4 } from "@/lib/onchain/hexesV4";
 import {
   mintTokensLog as log,
+  signMintTokensV4Voucher,
   signMintTokensVoucher,
   splitByToken,
   tokenlessOwnedWhere,
 } from "@/lib/onchain/mintTokens";
+import { pickV4Batch } from "@/lib/onchain/mintV4";
 import { MINT_TOKENS_MAX, parseMintLimit } from "@/lib/onchain/sponsorRules";
+import { addressesForPlayer } from "@/lib/players";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +29,12 @@ export const dynamic = "force-dynamic";
  * cache (a v1 token recaptured before the upgrade has no marker). Hexes found
  * to be tokens are marked, and one held by someone else is moved to this
  * wallet, its owner in the database, by the relayer.
+ *
+ * Hexes v4 (isHexesV4): recording no longer moves tokens, so the relayer
+ * repair above is gone. The voucher instead carries, per hex, who holds its
+ * token (zero for none), and the player's own convert moves the stolen ones
+ * that have waited NFT_STEAL_HOLD_DAYS (lib/onchain/mintV4.ts). Answer:
+ * `{ version: 4, h3Ids, holders, nonce, deadline, signature, ... }`.
  */
 export async function POST(
   request: Request,
@@ -41,6 +51,47 @@ export async function POST(
   }
 
   const limit = parseMintLimit(await request.json().catch(() => null));
+
+  if (await isHexesV4(chainKey)) {
+    let picked: Awaited<ReturnType<typeof pickV4Batch>>;
+    try {
+      picked = await pickV4Batch(db as never, {
+        lower,
+        linked: await addressesForPlayer(lower),
+        chainKey,
+        max: limit ?? MINT_TOKENS_MAX,
+      });
+    } catch (e) {
+      log.warn("ownerOf check failed", {
+        player: lower,
+        v4: true,
+        error: e instanceof Error ? e.message.slice(0, 160) : String(e),
+      });
+      return NextResponse.json({ error: "chain read failed" }, { status: 503 });
+    }
+    if (picked.h3Ids.length === 0) {
+      return NextResponse.json({ error: "nothing to mint" }, { status: 409 });
+    }
+    // Signed right after the holders were read (Reviewer, PR 837).
+    const voucher = await signMintTokensV4Voucher(
+      lower as Address,
+      picked.h3Ids,
+      picked.holders,
+      chainKey,
+    );
+    if (!voucher) {
+      return NextResponse.json({ error: "voucher unavailable" }, { status: 503 });
+    }
+    log.info("mint voucher issued", {
+      player: lower,
+      count: picked.h3Ids.length,
+      minting: picked.minting,
+      moving: picked.moving,
+      chainKey,
+      v4: true,
+    });
+    return NextResponse.json(voucher);
+  }
 
   const rows = await db
     .select({ h3Id: hexes.h3Id })

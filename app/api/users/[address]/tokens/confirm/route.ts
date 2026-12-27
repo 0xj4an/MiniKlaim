@@ -5,7 +5,9 @@ import { db } from "@/lib/db";
 import { hexes } from "@/lib/db/schema";
 import { getChain, parseChainKey } from "@/lib/onchain/chains";
 import { captureBatch, hexesPublicClient } from "@/lib/onchain/hexes";
-import { mintedTo, mintTokensLog as log } from "@/lib/onchain/mintTokens";
+import { isHexesV4 } from "@/lib/onchain/hexesV4";
+import { mintTokensLog as log, receivedBy } from "@/lib/onchain/mintTokens";
+import { recordHolders } from "@/lib/onchain/mintV4";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +19,13 @@ export const dynamic = "force-dynamic";
  * If a hex was recaptured between the voucher and the mint, the new token sits
  * with the minter while the database names someone else. The relayer records
  * it to the current owner, which moves the token.
+ *
+ * Hexes v4: a convert can also move tokens in from other wallets (Transfer
+ * from a wallet to the sender); those count too. Every token received is
+ * written to hex_token_holders with this time, which is what lets the
+ * current owner of a block skip the wait when a late voucher took its NFT
+ * (T&S R1). Recording moves nothing on v4, so there is no relayer repair:
+ * the current owner converts it themselves.
  */
 export async function POST(
   request: Request,
@@ -50,7 +59,8 @@ export async function POST(
     return NextResponse.json({ error: "not a mint by this wallet" }, { status: 400 });
   }
 
-  const minted = mintedTo(receipt.logs, hexesAddress, lower as Address);
+  const got = receivedBy(receipt.logs, hexesAddress, lower as Address);
+  const minted = [...got.minted, ...got.moved.map((m) => m.h3)];
   if (minted.length === 0) {
     return NextResponse.json({ minted: 0 });
   }
@@ -59,6 +69,23 @@ export async function POST(
     .update(hexes)
     .set({ tokenAt: sql`now()` })
     .where(inArray(hexes.h3Id, minted));
+  await recordHolders(
+    db as never,
+    minted.map((h3) => ({ h3, holder: lower })),
+    "now",
+  );
+
+  if (await isHexesV4(chainKey)) {
+    log.info("tokens minted", {
+      player: lower,
+      count: minted.length,
+      moved: got.moved.length,
+      txHash,
+      chainKey,
+      v4: true,
+    });
+    return NextResponse.json({ minted: minted.length, moved: got.moved.length });
+  }
 
   const drift = await db
     .select({ h3Id: hexes.h3Id, owner: hexes.ownerAddress })
