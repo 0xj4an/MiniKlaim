@@ -136,16 +136,19 @@ export type ClaimFeeRate = { gasPrice: bigint; numerator: bigint; denominator: b
 // pending-claim is a busy route: capped players would read the chain on
 // every call. The rate is kept 60 s per process (shared across route chunks).
 const RATE_TTL_MS = 60_000;
+// A failed read is kept 10 s, so a chain outage does not make every capped
+// player's call wait out the timeout.
+const FAILED_TTL_MS = 10_000;
 const rateCache = processShared(
   "claimFeeRate",
-  () => new Map<ChainKey, { at: number; rate: ClaimFeeRate }>(),
+  () => new Map<ChainKey, { at: number; rate: ClaimFeeRate | null }>(),
 );
 
 export async function claimFeeRate(chainKey: ChainKey): Promise<ClaimFeeRate | null> {
   const hit = rateCache.get(chainKey);
-  if (hit && Date.now() - hit.at < RATE_TTL_MS) return hit.rate;
+  if (hit && Date.now() - hit.at < (hit.rate ? RATE_TTL_MS : FAILED_TTL_MS)) return hit.rate;
   const rate = await readClaimFeeRate(chainKey);
-  if (rate) rateCache.set(chainKey, { at: Date.now(), rate });
+  rateCache.set(chainKey, { at: Date.now(), rate });
   return rate;
 }
 

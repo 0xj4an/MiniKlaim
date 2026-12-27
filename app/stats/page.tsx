@@ -249,7 +249,7 @@ export default function StatsPage() {
               <Icon name="doc" className="h-4 w-4" />
               {t("stats.section.contracts")}
             </h3>
-            <div className="flex flex-col gap-2 text-[12px]">
+            <div className="flex flex-col gap-2 text-[13px]">
               <div className="flex justify-between gap-2">
                 <span className="shrink-0 text-mk-sub">{t("stats.card.hexesContract")}:</span>
                 <a
@@ -367,7 +367,7 @@ function RunsSection({ data }: { data: Analytics }) {
                   {t("stats.runs.blocks")} · {formatMeters(row.meters, locale)}
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-[12px] tabular-nums text-mk-sub">
+              <div className="flex items-center gap-2 text-[13px] tabular-nums text-mk-sub">
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-mk-well">
                   <span className="block h-full rounded-full bg-mk-orange" style={{ width: `${runPct}%` }} />
                 </span>
@@ -427,7 +427,7 @@ function RunsSection({ data }: { data: Analytics }) {
           <div className="flex h-24 items-end gap-1">
             {days.map((d) => (
               <div key={d.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                <span className="h-4 shrink-0 text-[12px] leading-4 tabular-nums text-mk-sub">
+                <span className="h-4 shrink-0 text-[13px] leading-4 tabular-nums text-mk-sub">
                   {d.runs > 0 ? d.runs : ""}
                 </span>
                 {/* The bar shares its column with the number above it, so it
@@ -444,7 +444,7 @@ function RunsSection({ data }: { data: Analytics }) {
               </div>
             ))}
           </div>
-          <div className="flex justify-between text-[12px] text-mk-sub">
+          <div className="flex justify-between text-[13px] text-mk-sub">
             <span>{new Date(`${days[0].day}T12:00:00Z`).toLocaleDateString(locale, { month: "short", day: "numeric" })}</span>
             <span>{new Date(`${days[days.length - 1].day}T12:00:00Z`).toLocaleDateString(locale, { month: "short", day: "numeric" })}</span>
           </div>
@@ -487,7 +487,7 @@ function StatCard({
         </span>
         <span className="break-words text-xs text-mk-sub">{label}</span>
         {subtitle && (
-          <span className="break-words text-[12px] font-medium text-mk-sub">{subtitle}</span>
+          <span className="break-words text-[13px] font-medium text-mk-sub">{subtitle}</span>
         )}
       </div>
     </div>

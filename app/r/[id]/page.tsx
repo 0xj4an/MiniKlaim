@@ -67,7 +67,7 @@ export default async function RunPage({
         <p className="mt-4 text-7xl font-extrabold text-mk-orange-text">
           {card.hexesClaimed.toLocaleString("en-US")}
         </p>
-        <p className="text-base font-semibold text-mk-text">
+        <p className="mk-title text-mk-text">
           {card.hexesClaimed === 1 ? t("r.blocks.one") : t("r.blocks")}
         </p>
         <p className="mt-3 text-sm text-mk-sub">{statsLine(card)}</p>

@@ -125,7 +125,7 @@ export function LinkWallet({
             <span className="text-mk-orange-text font-mono text-lg font-bold tracking-widest">
               {code}
             </span>
-            <p className="text-mk-sub mt-1 text-[12px]">
+            <p className="text-mk-sub mt-1 text-[13px]">
               {t("me.link.codeHint")}
             </p>
           </div>

@@ -21,7 +21,7 @@ export function ThemeSettings() {
   return (
     <section className="mk-flat flex flex-col p-4">
       <h2 className="mk-title text-xl text-mk-text">{t("me.settings.title")}</h2>
-      <p id="theme-label" className="mt-3 text-base font-semibold text-mk-text">
+      <p id="theme-label" className="mt-3 mk-title text-mk-text">
         {t("me.settings.theme")}
       </p>
       <div

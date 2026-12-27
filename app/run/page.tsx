@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore, type MkMoreTone } from "@/app/MkMore";
 import { TreasureFound, type FoundTreasure } from "@/app/TreasureFound";
 import { originFromHeaders } from "@/lib/net/responseOrigin";
 import { TreasureHeat } from "@/app/TreasureHeat";
@@ -1737,6 +1738,10 @@ export default function RunPage() {
   // A drop notice (too fast, plane on the ground) is on screen. It is the
   // only top banner then, and the bottom "GPS ready" line steps aside.
   const dropNoticeUp = !!(runId && tooFast && declaredMode);
+  // Any top banner, not only a drop notice, takes the chip's place: its edge
+  // peeked out around the GPS, refused and closed banners (QA on #832).
+  const topNoticeUp =
+    dropNoticeUp || !!(runId && (gpsStuck || claimRefused || claimLateClosed));
   const declaredModeRef = useRef<MoveMode | null>(null);
   const pickMode = useCallback((m: MoveMode) => {
     declaredModeRef.current = m;
@@ -2989,8 +2994,13 @@ export default function RunPage() {
           failure notice: the streets are missing on purpose and the player
           should not be left wondering whether the app is broken. */}
       {isGrid && !mapNoticeClosed && (
-        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-mk-surface/95 p-3 text-sm text-mk-text shadow-md">
-          <p className="flex-1">{t("map.gridNote")}</p>
+        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-1 rounded-md bg-mk-surface/95 py-0 pr-1 pl-3 text-mk-text shadow-md">
+          <MkMore
+            variant="inline"
+            className="min-w-0 flex-1"
+            line={t("map.gridNoteShort")}
+            more={t("map.gridNote")}
+          />
           <CloseButton
             onClick={() => {
               setMapNoticeClosed(true);
@@ -3000,8 +3010,13 @@ export default function RunPage() {
         </div>
       )}
       {mapUnavailable && !isGrid && !mapNoticeClosed && (
-        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-mk-surface/95 p-3 text-sm text-mk-text shadow-md">
-          <p className="flex-1">{t("map.webglFailed")}</p>
+        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-1 rounded-md bg-mk-surface/95 py-0 pr-1 pl-3 text-mk-text shadow-md">
+          <MkMore
+            variant="inline"
+            className="min-w-0 flex-1"
+            line={t("map.webglFailedShort")}
+            more={t("map.webglFailed")}
+          />
           <CloseButton
             onClick={() => {
               setMapNoticeClosed(true);
@@ -3024,7 +3039,7 @@ export default function RunPage() {
       {mounted && isActive && (
         // One top banner at a time: a drop notice takes the chip's place.
         // Hidden, not unmounted, so the chip keeps its data.
-        <div className={dropNoticeUp ? "hidden" : undefined}>
+        <div className={topNoticeUp ? "hidden" : undefined}>
           <ChallengeRunChip
             address={address ?? null}
             blocks={hexCount}
@@ -3175,28 +3190,23 @@ export default function RunPage() {
         />
       )}
       {runId && gpsStuck && !tooFast && !claimRefused && !claimLateClosed && (
-        <div
-          role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-mk-warn-edge bg-mk-warn px-3 py-1.5 text-center text-[13px] leading-[18px] font-medium text-pretty text-mk-warn-text shadow-md"
-        >
-          {t("run.gps.stuck")}
-        </div>
+        <DropNotice
+          alert
+          tone="warn"
+          short={t("run.gps.stuckShort")}
+          full={t("run.gps.stuck")}
+        />
       )}
       {runId && claimRefused && (
-        <div
-          role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface px-3 py-1.5 text-center text-[13px] leading-[18px] font-medium text-pretty text-mk-danger shadow-md"
-        >
-          {t("run.claimRefused")}
-        </div>
+        <DropNotice alert short={t("run.claimRefusedShort")} full={t("run.claimRefused")} />
       )}
       {runId && claimLateClosed && !claimRefused && (
-        <div
-          role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface px-3 py-1.5 text-center text-[13px] leading-[18px] font-medium text-pretty text-mk-text shadow-md"
-        >
-          {t("run.lateClosed")}
-        </div>
+        <DropNotice
+          alert
+          tone="text"
+          short={t("run.lateClosedShort")}
+          full={t("run.lateClosed")}
+        />
       )}
       <RunControls
         canStart={!!canStart}
@@ -3296,37 +3306,30 @@ function renderPositionDot(
  * One short line over the map when blocks drop (0xj4an 2026-12-27: notices
  * too big). A tap opens the full sentence with what to do (Design).
  */
-function DropNotice({ short, full, mode }: { short: string; full: string; mode: string }) {
-  const [open, setOpen] = useState(false);
+function DropNotice({
+  short,
+  full,
+  mode = "",
+  tone = "danger",
+  alert = false,
+}: {
+  short: string;
+  full: string;
+  mode?: string;
+  tone?: MkMoreTone;
+  alert?: boolean;
+}) {
   return (
-    <div role="status" className="absolute top-16 right-4 left-4 z-20 flex justify-center">
-      {/* Pill, 32 px, 13 px 600; open: 13/18 400 (Design type scale). */}
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className={`flex min-h-8 items-center gap-1.5 border-2 border-mk-edge bg-mk-surface px-3 text-mk-danger shadow-md ${
-          open
-            ? "rounded-2xl py-1.5 text-left text-[13px] leading-[18px] font-normal text-pretty"
-            : "rounded-full text-[13px] leading-4 font-semibold"
-        }`}
-      >
-        <span>{(open ? full : short).replace("{mode}", mode)}</span>
-        <svg
-          viewBox="0 0 12 12"
-          aria-hidden="true"
-          className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
-        >
-          <path
-            d="M2.5 4.5 6 8l3.5-3.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </button>
+    <div
+      role={alert ? "alert" : "status"}
+      className="absolute top-16 right-4 left-4 z-20 flex justify-center"
+    >
+      <MkMore
+        variant="pill"
+        tone={tone}
+        line={short.replace("{mode}", mode)}
+        more={full.replace("{mode}", mode)}
+      />
     </div>
   );
 }
