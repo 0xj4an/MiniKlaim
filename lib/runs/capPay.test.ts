@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { FeeCurrency } from "@/lib/onchain/chains";
 import { TOKENS } from "@/lib/tokens";
-import { formatCapPay, pickCapPay } from "./capPay";
+import { PLAYER_TX_MAX_HEXES_RECORDED } from "@/lib/onchain/sponsorRules";
+import { CAP_PAY_MAX_HEXES, formatCapPay, pickCapPay } from "./capPay";
 
 const usdt: FeeCurrency = {
   symbol: "USDT",
@@ -82,5 +83,11 @@ describe("formatCapPay", () => {
     expect(formatCapPay({ symbol: "CELO", amount: 1_110_000_000_000_000_000n, decimals: 18, adapter: null }, "es")).toBe(
       "1,11 CELO",
     );
+  });
+});
+
+describe("CAP_PAY_MAX_HEXES", () => {
+  it("matches the server's limit for one player tx", () => {
+    expect(CAP_PAY_MAX_HEXES).toBe(PLAYER_TX_MAX_HEXES_RECORDED);
   });
 });

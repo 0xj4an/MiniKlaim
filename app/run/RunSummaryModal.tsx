@@ -92,7 +92,7 @@ export function RunSummaryModal({
 }) {
   const { t, locale } = useLocale();
   const chainKey = useActiveChainKey();
-  const [phase, setPhase] = useState<"idle" | "pending" | "done" | "error">(
+  const [phase, setPhase] = useState<"idle" | "pending" | "done" | "capped" | "error">(
     "idle",
   );
   // Whether the relayer paid this claim, which the finish line says out loud.
@@ -222,6 +222,12 @@ export function RunSummaryModal({
     setPhase("pending");
     try {
       const outcome = await onClaim();
+      if (outcome === "capped") {
+        // Past today's free limit: nothing sent, no wallet. Closing this
+        // sheet brings up the limit card with the price (PendingClaimPrompt).
+        setPhase("capped");
+        return;
+      }
       if (outcome !== "failed") {
         setSponsored(outcome === "sponsored");
         setDeferred(outcome === "deferred");
@@ -265,7 +271,9 @@ export function RunSummaryModal({
           sponsored
           ? t("run.summary.claimedFree")
           : t("run.summary.claimed")
-      : phase === "error"
+      : phase === "capped"
+        ? t("run.summary.capped")
+        : phase === "error"
         ? t("pendingClaim.error")
         : hasBadges
           ? t("run.summary.claimBoth")
@@ -285,7 +293,9 @@ export function RunSummaryModal({
       <div
         className="absolute inset-0 z-20 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
         onClick={
-          phase === "done" || (previewReady && !canClaim) ? onClose : undefined
+          phase === "done" || phase === "capped" || (previewReady && !canClaim)
+            ? onClose
+            : undefined
         }
       >
       {/* Three parts: the close button and the last button never move, and
@@ -760,7 +770,7 @@ export function RunSummaryModal({
           className="shrink-0 px-4 pt-2.5"
           style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
         >
-          {phase === "done" ? (
+          {phase === "done" || phase === "capped" ? (
             <button onClick={onClose} className="mk-btn w-full px-4">
               {t("run.summary.done")}
             </button>
