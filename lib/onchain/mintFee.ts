@@ -2,7 +2,12 @@ import { parseAbi, type Address } from "viem";
 import type { ChainKey } from "@/lib/onchain/chains";
 import { getChain } from "@/lib/onchain/chains";
 import { hexesPublicClient } from "@/lib/onchain/hexes";
-import { estimateMintTokensGas, feeInToken, feeWithBuffer } from "@/lib/onchain/sponsorRules";
+import {
+  estimateClaimGas,
+  estimateMintTokensGas,
+  feeInToken,
+  feeWithBuffer,
+} from "@/lib/onchain/sponsorRules";
 import { TOKENS } from "@/lib/tokens";
 
 /**
@@ -117,4 +122,39 @@ export async function quoteMintGas(
   } catch {
     return null;
   }
+}
+
+/**
+ * What the player's own claim of the rest of a run costs once the daily free
+ * limit is spent (B030): the gas price and the stablecoin-per-CELO rate,
+ * read once per request. The caller prices each run with `claimFeeWei`.
+ * Null when the chain could not be read, so the card just leaves the price out.
+ */
+export type ClaimFeeRate = { gasPrice: bigint; numerator: bigint; denominator: bigint };
+
+export async function claimFeeRate(chainKey: ChainKey): Promise<ClaimFeeRate | null> {
+  const directory = FEE_CURRENCY_DIRECTORY[chainKey];
+  const [feeCurrency] = getChain(chainKey).feeCurrencies;
+  if (!directory || !feeCurrency) return null;
+  try {
+    const client = hexesPublicClient(chainKey);
+    const [gasPrice, rate] = await Promise.all([
+      client.getGasPrice(),
+      client.readContract({
+        address: directory,
+        abi: DIRECTORY_ABI,
+        functionName: "getExchangeRate",
+        args: [feeCurrency.adapter],
+        authorizationList: undefined,
+      }) as Promise<readonly [bigint, bigint]>,
+    ]);
+    return { gasPrice, numerator: rate[0], denominator: rate[1] };
+  } catch {
+    return null;
+  }
+}
+
+/** CELO wei for the player to record `hexCount` blocks themselves, with the 30% buffer. */
+export function claimFeeWei(hexCount: number, gasPrice: bigint): bigint {
+  return feeWithBuffer(estimateClaimGas(hexCount, 0, true), gasPrice);
 }

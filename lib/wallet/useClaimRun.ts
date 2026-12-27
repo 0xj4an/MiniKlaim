@@ -43,6 +43,7 @@ import {
 } from "@/lib/wallet/sponsorOutcome";
 
 import { type ClaimCap, capFromRefusal } from "@/lib/runs/claimCap";
+import { type CapPay, pickCapPay } from "@/lib/runs/capPay";
 
 const log = createLogger("wallet:claimRun");
 
@@ -106,6 +107,9 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
   const chainKey = useActiveChainKey();
   const balances = useBalances(address, enabled);
   const lastCap = useRef<ClaimCap | null>(null);
+  // Past the daily free limit the card names the token it will charge
+  // (pickCapPay); the send then uses exactly that one, not its own order.
+  const forcedFee = useRef<{ adapter: Address | null } | null>(null);
 
   const sponsorFallback = useCallback(
     async (
@@ -286,7 +290,13 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
       // already been asked and handed the claim back, so there is nothing to
       // gain by asking it again here: the player pays, in a held stablecoin
       // if they have one and in CELO if they do not.
-      const held = heldFeeAdaptersForWallet(chain.feeCurrencies, balances);
+      const heldNow = heldFeeAdaptersForWallet(chain.feeCurrencies, balances);
+      const forced = forcedFee.current;
+      const held = !forced
+        ? heldNow
+        : forced.adapter
+          ? heldNow.filter((f) => f.adapter === forced.adapter)
+          : [];
       try {
         const data = encodeFunctionData({
           abi: HEXES_CLAIM_ABI,
@@ -362,7 +372,7 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
   const claim = useCallback(
     async (
       runId: string,
-      opts: { stopOnCap?: boolean } = {},
+      opts: { stopOnCap?: boolean; pay?: CapPay | null } = {},
     ): Promise<ClaimOutcome> => {
       // The relayer's tx for this run was still confirming a moment ago,
       // maybe before a reload: claiming again now could make the player pay
@@ -376,11 +386,13 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
       markRunClaiming(runId);
       try {
         lastCap.current = null;
+        forcedFee.current = opts.pay ? { adapter: opts.pay.adapter } : null;
         const outcome = await submit(runId, opts.stopOnCap === true);
         // Settled one way or another: nothing left to remember.
         if (outcome !== "confirming") clearRunConfirming(runId);
         return outcome;
       } finally {
+        forcedFee.current = null;
         clearRunClaiming(runId);
       }
     },
@@ -406,5 +418,35 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
       balances,
     );
 
-  return { claim, capInfo, playerPays };
+  // What recording a run past the daily free limit costs this wallet, and
+  // in which token; null when nothing it holds covers the fee (owner,
+  // 2026-12-27). Unlike playerPays this counts CELO, so CELO-only players
+  // and wallets that cannot pay gas in a token still get the button.
+  const capPayFor = useCallback(
+    (feeWei: bigint | null, rate: { numerator: bigint; denominator: bigint } | null) => {
+      if (feeWei === null || !walletClient || !address || !hexesAddress(chainKey)) return null;
+      if (balances.isLoading || balances.isError) return null;
+      return pickCapPay({
+        feeWei,
+        rate,
+        held: heldFeeAdaptersForWallet(getChain(chainKey).feeCurrencies, balances),
+        balances,
+        celo: balances.celo,
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- same memoized balance fields as submit
+    [
+      walletClient,
+      address,
+      chainKey,
+      balances.USDm,
+      balances.USDC,
+      balances.USDT,
+      balances.celo,
+      balances.isLoading,
+      balances.isError,
+    ],
+  );
+
+  return { claim, capInfo, playerPays, capPayFor };
 }
