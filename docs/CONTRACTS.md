@@ -42,6 +42,8 @@ A taken hex whose token is in another wallet can be minted only after its new ow
 
 In the app, everything that describes v4 is behind `isHexesV4()` (`lib/onchain/hexesV4.ts`): it needs the server setting `HEXES_V4=on` and a contract that answers `MINT_TOKENS_V4_TYPEHASH()`.
 
+Go-live: deploy the app with `HEXES_V4` off, upgrade the proxy, run `scripts/backfill-token-holders.ts`, set `HEXES_V4=on`, and run the backfill a second time right after. With the flag off the app does not record who holds NFTs minted between the first run and the flag. Rollback: `HEXES_V4` off and restart, then the proxy back to v3 (`0xd959e73ce174219a1412633b31927042b7d71729`).
+
 ### `MiniKlaimBadges` (ERC-1155, soulbound, upgradeable)
 
 Achievement badges, listed in [`lib/onchain/badgeCatalog.ts`](../lib/onchain/badgeCatalog.ts).
