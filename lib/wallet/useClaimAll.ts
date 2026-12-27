@@ -210,7 +210,9 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
             // for a fee with no price on screen, and a player with no balance
             // got "could not claim" (flow review, 2026-12-27).
             log.info("past today's free limit; limit card offers the rest", { runId });
-            track("run_claim_player_pays", { reason: "daily_cap_card" });
+            // Not run_claim_player_pays (nobody paid), and not run_claim_capped,
+            // which the limit card sends for this same run when it shows.
+            track("run_finish_capped", { had_badges: hadBadges });
             return "capped";
           }
         }
