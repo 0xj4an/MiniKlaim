@@ -1077,7 +1077,7 @@ export const dictionaries = {
       "Private keys or seed phrases. Wallet authentication happens via your browser wallet; we never see secrets.",
     "privacy.public.h": "What is public",
     "privacy.public.body":
-      "Block ownership, runner names, run totals, and the leaderboard are visible to anyone visiting the app. If you do not want a public identifier, do not set a runner name; the app will fall back to your truncated wallet address. Challenge entries, prizes and saved blocks are on the Celo blockchain, which anyone can read and nobody can delete.",
+      "Block ownership, runner names, run totals, and the leaderboard are visible to anyone visiting the app. If you do not want a public identifier, do not set a runner name; the app will fall back to your truncated wallet address. Challenge entries, prizes, recorded runs, NFTs and badges are on the Celo blockchain, which anyone can read and nobody can delete.",
     "privacy.deletion.h": "Deletion",
     "privacy.deletion.before": "To delete your data, contact",
     "privacy.deletion.after":
@@ -1094,19 +1094,19 @@ export const dictionaries = {
     "terms.title": "Terms",
     "terms.what.h": "What it is",
     "terms.what.body":
-      "MiniKlaim is a hobby movement game. You connect a wallet, you cross blocks on a map, and the blocks become yours until someone else claims them.",
+      "MiniKlaim is a hobby movement game. You connect a wallet, you cross blocks on a map, and the blocks are yours until another player takes them.",
     "terms.noWarranty.h": "No warranty",
     "terms.noWarranty.body":
       "The service is provided as-is. We do not promise it works, will keep working, will not lose your runs, or will protect you from heat, cold, traffic, dogs, or any other real-world hazard. Run safely.",
     "terms.safety.h": "Safety",
     "terms.safety.body":
       "Pay attention to your surroundings. The game shows you a map; the street is the source of truth. Do not run while staring at your phone. Do not run in dangerous areas because a block looks tempting.",
-    "terms.noMoney.h": "No money",
+    "terms.noMoney.h": "Payments",
     "terms.noMoney.body":
-      "MiniKlaim doesn't charge. There are no in-app purchases, no token rewards, and no promise of money. Saving a run on-chain uses a small network fee paid from your wallet, which MiniKlaim pays when you can't. The wallet is how the game knows it is you.",
+      "Playing is free. You pay only for what you choose: badges, NFTs, recording past the daily limit, and the weekly challenge entry. Part of each entry goes to the prize. The prize is drawn among the players who entered and completed the missions. If nobody does, it carries over to the next challenge.",
     "terms.use.h": "Acceptable use",
     "terms.use.body":
-      "Do not spam runs, do not impersonate other players in your runner name, do not abuse the API. The maintainer may remove accounts that break these rules.",
+      "Do not spam runs, fake your movement, impersonate other players in your runner name, or abuse the API. Each player gets one entry per challenge, across all their linked wallets. We may remove accounts that break these rules and keep them out of the draws.",
     "terms.changes.h": "Changes",
     "terms.changes.body":
       'These terms can change. If they do, the "last updated" date above gets bumped. Continued use after a change counts as acceptance.',
@@ -2335,7 +2335,7 @@ export const dictionaries = {
       "Llaves privadas ni frases semilla. La autenticación se hace en tu wallet del navegador; nunca vemos secretos.",
     "privacy.public.h": "Qué es público",
     "privacy.public.body":
-      "La propiedad de cuadras, los nombres de jugador, los totales de rutas y la tabla son visibles para cualquiera que abra la app. Si no quieres un identificador público, no pongas un nombre de jugador; la app mostrará tu dirección abreviada. Las entradas a retos, los premios y las cuadras guardadas están en la blockchain de Celo, que cualquiera puede leer y nadie puede borrar.",
+      "La propiedad de cuadras, los nombres de jugador, los totales de rutas y la tabla son visibles para cualquiera que abra la app. Si no quieres un identificador público, no pongas un nombre de jugador; la app mostrará tu dirección abreviada. Las entradas a retos, los premios, las rutas registradas, los NFT y las insignias están en la blockchain de Celo, que cualquiera puede leer y nadie puede borrar.",
     "privacy.deletion.h": "Eliminación",
     "privacy.deletion.before": "Para borrar tus datos, escribe a",
     "privacy.deletion.after":
@@ -2352,19 +2352,19 @@ export const dictionaries = {
     "terms.title": "Términos",
     "terms.what.h": "Qué es",
     "terms.what.body":
-      "MiniKlaim es un juego de mapa hecho por hobby. Conectas una wallet, cruzas cuadras en un mapa y las cuadras son tuyas hasta que alguien más las reclame.",
+      "MiniKlaim es un juego de mapa hecho por hobby. Conectas una wallet, cruzas cuadras en un mapa y las cuadras son tuyas hasta que otro jugador se las lleve.",
     "terms.noWarranty.h": "Sin garantía",
     "terms.noWarranty.body":
       "El servicio se ofrece tal cual. No prometemos que funcione, que siga funcionando, que no se pierdan tus rutas, ni que te proteja del calor, frío, tráfico, perros u otros peligros del mundo real. Corre seguro.",
     "terms.safety.h": "Seguridad",
     "terms.safety.body":
       "Pon atención a lo que te rodea. El juego te muestra un mapa; la calle es la verdad. No corras mirando el celular. No corras a zonas peligrosas solo porque una cuadra se ve tentadora.",
-    "terms.noMoney.h": "Sin plata",
+    "terms.noMoney.h": "Pagos",
     "terms.noMoney.body":
-      "MiniKlaim no cobra. No hay compras dentro de la app, ni recompensas en tokens, ni promesa de plata. Guardar una ruta on-chain usa una pequeña comisión de red que se paga desde tu billetera, y MiniKlaim la paga cuando tú no puedes. La wallet sirve para saber que eres tú.",
+      "Jugar es gratis. Solo pagas lo que elijas: insignias, NFT, registrar cuando pasas el límite diario y la entrada al reto semanal. Una parte de cada entrada va al premio. El premio se sortea entre los inscritos que cumplieron las misiones. Si nadie cumple, se acumula para el próximo reto.",
     "terms.use.h": "Uso aceptable",
     "terms.use.body":
-      "No hagas spam de rutas, no suplantes a otros jugadores con tu nombre, no abuses de la API. El mantenedor puede retirar cuentas que rompan estas reglas.",
+      "No hagas spam de rutas, no falsees tu movimiento, no suplantes a otros jugadores con tu nombre y no abuses de la API. Es una entrada por jugador en cada reto, contando todas tus wallets vinculadas. Podemos retirar cuentas que rompan estas reglas y dejarlas fuera de los sorteos.",
     "terms.changes.h": "Cambios",
     "terms.changes.body":
       'Estos términos pueden cambiar. Si lo hacen, la fecha de "última actualización" de arriba se actualiza. Seguir usando la app después de un cambio cuenta como aceptación.',
