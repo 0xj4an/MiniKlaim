@@ -258,32 +258,26 @@ export function PendingClaimPrompt({
     };
     const lang = locale === "es" ? "es" : "en";
     const now = new Date();
-    // Sooner first, so the player sees which one to wait for (Design).
-    const rows = (
+    // One line only, the sooner of the two (0xj4an 2026-12-27: notices too
+    // big, too much text): when free claims come back, or when the blocks
+    // save on their own.
+    const soonest = (
       [
-        { key: "claim.capped.freeAt", iso: cap.freesAt },
-        { key: "claim.capped.autoAt", iso: cap.autoMintAt },
+        { key: "claim.capped.freeAgain", iso: cap.freesAt },
+        { key: "claim.capped.savedAt", iso: cap.autoMintAt },
       ] as const
     )
       .map((r) => ({ ...r, when: capWhen(r.iso, lang, now, words), at: Date.parse(r.iso ?? "") }))
       .filter((r) => r.when !== null)
-      .sort((a, b) => a.at - b.at)
-      // "Or ..." only reads right as the second row (QA on #828).
-      .map((r, i) =>
-        i === 0 && r.key === "claim.capped.autoAt"
-          ? { ...r, key: "claim.capped.autoAtFirst" as const }
-          : r,
-      );
-    // No free claim coming back to wait for: the body only says they save.
-    const autoOnly = rows.length === 1 && rows[0].key === "claim.capped.autoAtFirst";
+      .sort((a, b) => a.at - b.at)[0];
     return (
       <div
-        className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+        className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-4 sm:items-center"
         onClick={closeCap}
       >
         <div
           role="status"
-          className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-6 text-center shadow-2xl"
+          className="relative w-full max-w-sm rounded-2xl bg-mk-surface p-4 text-left shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <CloseButton
@@ -291,27 +285,22 @@ export function PendingClaimPrompt({
             label={t("claim.capped.ok")}
             className="absolute top-3 right-3"
           />
-          <HexCheck className="mx-auto h-8 w-8 text-mk-guard-chip" />
-          <p className="mt-3 px-6 text-base font-bold text-balance text-mk-text">
+          {/* Three steps, 20 / 14 / 13 (Design type scale, 0xj4an 2026-12-27). */}
+          <p className="pr-10 font-display text-[20px] leading-6 font-extrabold text-balance text-mk-text">
             {t("claim.capped.title")}
           </p>
-          <p className="mt-2 text-sm text-pretty text-mk-sub">
-            {t(autoOnly ? "claim.capped.bodyAutoOnly" : "claim.capped.body")}
-          </p>
-          {rows.length > 0 && (
-            <dl className="mt-4 space-y-1 rounded-xl bg-mk-well px-4 py-3 text-left text-[13px]">
-              {rows.map((r) => (
-                <div key={r.key} className="flex justify-between gap-3">
-                  <dt className="leading-snug text-mk-sub">{t(r.key)}</dt>
-                  <dd className="shrink-0 font-semibold whitespace-nowrap text-mk-text">{r.when}</dd>
-                </div>
-              ))}
-            </dl>
+          {soonest && (
+            <p className="mt-2 text-[14px] leading-5 text-mk-sub">
+              {t(soonest.key).split("{when}")[0]}
+              <span className="font-semibold whitespace-nowrap text-mk-text">{soonest.when}</span>
+              {t(soonest.key).split("{when}")[1]}
+            </p>
           )}
           <button
             type="button"
             onClick={closeCap}
-            className="mk-btn mt-5 w-full px-4"
+            className="mk-btn mk-btn-sm mt-3 w-full px-4"
+            style={{ minHeight: "2.5rem", fontSize: "1rem" }}
           >
             {t("claim.capped.ok")}
           </button>
@@ -325,13 +314,13 @@ export function PendingClaimPrompt({
               // to the claim card, whose tap would only get 429 again.
               onClick={() => void runClaim(false)}
               disabled={state === "pending"}
-              className="mt-2 w-full py-2 text-sm font-medium text-balance text-mk-sub underline underline-offset-2 disabled:opacity-60"
+              className="mt-2 min-h-8 w-full text-center text-[13px] text-mk-sub underline underline-offset-2 disabled:opacity-60"
             >
               {state === "pending" ? t("pendingClaim.pending") : t("claim.capped.payNow")}
             </button>
           )}
           {state === "error" && (
-            <p className="mt-2 text-center text-xs text-mk-danger">{t("pendingClaim.error")}</p>
+            <p className="mt-1 text-center text-xs text-mk-danger">{t("pendingClaim.error")}</p>
           )}
         </div>
       </div>
