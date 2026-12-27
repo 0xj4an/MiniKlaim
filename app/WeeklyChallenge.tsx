@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { LATER_RANK, queuedFetch } from "@/lib/client/apiQueue";
 import { Icon } from "@/app/Icon";
 import { fetchRetrying503 } from "@/lib/http/fetchRetry";
@@ -855,9 +856,17 @@ export function WeeklyChallenge({
               badgeLabel={t("challenge.m.badgeChip")}
               onClaim={(id) => askClaim("sheet", id)}
             />
-            <p className="text-center text-xs text-mk-sub">
-              {t(hasMissions ? "challenge.ruleMissions" : "challenge.rule")}
-            </p>
+            {hasMissions ? (
+              <MkMore
+                variant="note"
+                line={t("challenge.ruleMissionsShort")}
+                more={t("challenge.ruleMissions")}
+              />
+            ) : (
+              <p className="text-center text-[13px] text-mk-sub">
+                {t("challenge.rule")}
+              </p>
+            )}
           </div>
 
           {data?.player?.free && (
@@ -959,14 +968,22 @@ export function WeeklyChallenge({
             // Entries are open all week, but this player can no longer meet
             // every mission before the close: no button, so nobody pays for
             // an entry with no chance. The server refuses it too.
-            <div className="flex flex-col items-center gap-1 rounded-2xl border border-mk-warn-edge bg-mk-warn px-4 py-3">
-              <p className="text-center text-sm font-semibold text-mk-warn-text">
-                {data?.player?.reach && !data.player.reach.ok
-                  ? t("challenge.outOfTime")
-                      .replace("{need}", String(data.player.reach.need))
-                      .replace("{left}", String(data.player.reach.left))
-                  : t("challenge.outOfTimeShort")}
-              </p>
+            <div className="flex flex-col items-center gap-1 rounded-2xl border border-mk-warn-edge bg-mk-warn px-4 py-1.5">
+              {data?.player?.reach && !data.player.reach.ok ? (
+                <MkMore
+                  variant="inline"
+                  tone="inherit"
+                  className="w-full font-semibold text-mk-warn-text"
+                  line={t("challenge.outOfTimeLine")}
+                  more={t("challenge.outOfTime")
+                    .replace("{need}", String(data.player.reach.need))
+                    .replace("{left}", String(data.player.reach.left))}
+                />
+              ) : (
+                <p className="text-center text-sm font-semibold text-mk-warn-text">
+                  {t("challenge.outOfTimeShort")}
+                </p>
+              )}
             </div>
           ) : entriesOpen && playerMissing && !playerGaveUp && state === "idle" ? (
             // B101: whether this wallet already entered is unknown for a
@@ -1015,13 +1032,20 @@ export function WeeklyChallenge({
                 </p>
               )}
               {address && (
-                <p className="text-center text-xs text-mk-sub">
-                  {needsApproval
-                    ? t("challenge.approveWhy")
-                        .replace("{approve}", approveLabel)
-                        .replace("{amount}", price)
-                    : t("challenge.oneTap").replace("{amount}", price)}
-                </p>
+                needsApproval ? (
+                  // Amounts stay in the line; the why goes behind the tap.
+                  <MkMore
+                    variant="note"
+                    line={t("challenge.approveWhyShort")
+                      .replace("{approve}", approveLabel)
+                      .replace("{amount}", price)}
+                    more={t("challenge.approveWhy")}
+                  />
+                ) : (
+                  <p className="text-center text-[13px] text-mk-sub">
+                    {t("challenge.oneTap").replace("{amount}", price)}
+                  </p>
+                )
               )}
               <button
                 type="button"
@@ -1040,11 +1064,14 @@ export function WeeklyChallenge({
                       : t("challenge.enter").replace("{amount}", price)}
               </button>
               {state === "rejected" && (
-                <p className="text-center text-xs text-mk-warn-text">
-                  {t("challenge.approveRejected")
+                <MkMore
+                  variant="note"
+                  tone="warn"
+                  line={t("challenge.approveRejectedShort")}
+                  more={t("challenge.approveRejected")
                     .replace("{approve}", approveLabel)
                     .replace("{amount}", price)}
-                </p>
+                />
               )}
               {state === "error" && (
                 <p className="text-center text-xs text-mk-danger">

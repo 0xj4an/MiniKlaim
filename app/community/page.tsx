@@ -183,12 +183,12 @@ function Leaderboard({
       <p className="text-center text-xs font-semibold text-mk-sub">
         {t("community.leaderboard.header")}
       </p>
-      <p className="mb-1 text-center text-[12px] text-mk-sub">
+      <p className="mb-1 text-center text-[13px] text-mk-sub">
         {t("community.leaderboard.colors")}
       </p>
       {showPinned && (
         <div className="mb-1 flex flex-col gap-0.5 rounded-md border border-mk-line bg-mk-me-tint px-2 py-1.5">
-          <span className="text-[12px] font-semibold uppercase tracking-wide text-mk-orange-text">
+          <span className="text-[13px] font-semibold uppercase tracking-wide text-mk-orange-text">
             {t("community.myRank")}
           </span>
           <div className="flex items-center gap-2 font-semibold text-mk-text">

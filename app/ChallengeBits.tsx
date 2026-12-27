@@ -320,7 +320,7 @@ export function MissionRows({
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="text-[15px] leading-snug font-medium text-mk-text">
                     {m.icon !== "run" && badgeLabel && (
-                      <span className="mr-1.5 inline-block rounded-full bg-mk-well px-2 py-0.5 align-[1px] text-[11px] leading-none font-semibold text-mk-sub">
+                      <span className="mr-1.5 inline-block rounded-full bg-mk-well px-2 py-0.5 align-[1px] text-[12px] leading-none font-semibold text-mk-sub">
                         {badgeLabel}
                       </span>
                     )}

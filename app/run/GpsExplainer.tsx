@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { useLocale } from "@/lib/i18n";
 
 /**
@@ -19,13 +20,16 @@ export function GpsExplainer({ onAllow }: { onAllow: () => void }) {
       >
         <p
           id="gps-explainer-title"
-          className="text-base font-bold text-mk-text"
+          className="mk-title text-mk-text"
         >
           {t("run.gps.explain.title")}
         </p>
-        <p className="mt-3 text-sm text-mk-sub">
-          {t("run.gps.explain.body")}
-        </p>
+        <MkMore
+          variant="inline"
+          className="mt-2"
+          line={t("run.gps.explain.bodyShort")}
+          more={t("run.gps.explain.body")}
+        />
         <p className="mt-2 text-sm text-mk-sub">
           {t("run.gps.explain.privacy")}
         </p>

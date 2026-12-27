@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { Icon } from "@/app/Icon";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -79,12 +80,14 @@ export function ChallengeReminder({
           label={t("challenge.reminder.later")}
           className="absolute top-3 right-3"
         />
-        <p className="px-8 text-center text-base font-bold text-mk-text">
+        <p className="px-8 text-center mk-title text-mk-text">
           <Icon name="cup" className="mr-1 inline h-5 w-5 align-[-4px] text-mk-sun-deep" />
           {t("challenge.reminder.title")}
         </p>
-        <p className="mt-2 text-center text-sm text-mk-sub">
-          {t(
+        <MkMore
+          variant="inline"
+          className="mt-1"
+          line={t(
             missions
               ? one
                 ? "challenge.reminder.bodyMissions.one"
@@ -95,7 +98,10 @@ export function ChallengeReminder({
           )
             .replace("{n}", String(standing.missing))
             .replace("{m}", String(total))}
-        </p>
+          more={t(
+            missions ? "challenge.reminder.whyMissions" : "challenge.reminder.why",
+          )}
+        />
         <p className="mt-2 text-center text-sm font-medium text-mk-text">
           {t(
             claim
