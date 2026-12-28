@@ -257,7 +257,9 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
         </>
       ) : (
         otherLeft === 0 &&
-        unrecorded === 0 && (
+        unrecorded === 0 &&
+        // Stolen blocks waiting on a paused move are not NFTs yet (QA, PR 867).
+        !(status.steal?.movesPaused && status.steal.ready > 0) && (
           <p className="text-center text-xs text-mk-sub">
             {t("me.nfts.allMinted")}
           </p>
