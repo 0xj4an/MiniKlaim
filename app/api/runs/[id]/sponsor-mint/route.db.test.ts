@@ -125,7 +125,7 @@ describe.skipIf(!db)("/api/runs/:id/sponsor-mint, slow receipt (database)", () =
     await db!.insert(runHolds).values({ runId: RUN, reason: "test case", heldBy: "test" });
     const res = await call(POST, "POST");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, minted: 0, capped: false, deferred: true, autoMintAt: null });
+    expect(await res.json()).toEqual({ ok: true, minted: 0, capped: false, deferred: true, held: true, autoMintAt: null });
     expect(sponsorRunHexes).not.toHaveBeenCalled();
   });
 });

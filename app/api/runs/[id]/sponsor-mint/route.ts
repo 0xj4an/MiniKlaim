@@ -91,11 +91,13 @@ export async function POST(
     return NextResponse.json({ error: "already in progress" }, { status: 409 });
   }
   if (await isRunHeld(db, id)) {
-    // On a Trust and Safety hold (B073): the relayer sends nothing. Same
-    // answer as a deferred claim, so the client neither errors nor hands the
-    // bill to the player; no autoMintAt, because nothing is promised.
+    // On a Trust and Safety hold (B073): the relayer sends nothing. Read as
+    // a deferred claim, so the client neither errors nor hands the bill to
+    // the player; no autoMintAt, because nothing is promised. `held` lets the
+    // client skip the "today's free claims are used" note and keep offering
+    // the player's other runs.
     log.info("sponsor mint held", { runId: id });
-    return NextResponse.json({ ok: true, minted: 0, capped: false, deferred: true, autoMintAt: null });
+    return NextResponse.json({ ok: true, minted: 0, capped: false, deferred: true, held: true, autoMintAt: null });
   }
 
   inFlight.add(id);

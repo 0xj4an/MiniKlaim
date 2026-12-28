@@ -16,8 +16,8 @@ const log = createLogger("script:run-hold");
  *   npx tsx scripts/run-hold.ts --run <uuid> --reason "<case or report path>" --by trust-and-safety [--write]
  *   npx tsx scripts/run-hold.ts --release --run <uuid> [--write]
  *
- * The reason is stored and printed: a case note or report path, never a
- * wallet or a player's name.
+ * The reason and --by are stored and printed: a case note or report path and
+ * a role, never a wallet or a player's name.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -73,8 +73,8 @@ async function main() {
       log.error("a hold needs --reason and --by");
       process.exit(1);
     }
-    if (/0x[0-9a-f]{40}/i.test(reason)) {
-      log.error("the reason must not carry a wallet address");
+    if (/0x[0-9a-f]{40}/i.test(reason) || /0x[0-9a-f]{40}/i.test(by)) {
+      log.error("the reason and --by must not carry a wallet address");
       process.exit(1);
     }
     if (write) {
