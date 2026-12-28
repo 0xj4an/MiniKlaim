@@ -35,6 +35,20 @@ export async function mergeCrewInto(
     UPDATE players SET referred_by_player = NULL
     WHERE id::text = ${into} AND referred_by_player::text = ${from}`);
 
+  // A recruit of the old half who itself invited the kept half cannot follow:
+  // it would be recruited by the player it recruited. It leaves the crew,
+  // which is what the foreign key would have done.
+  const loops = await rows<{ id: string }>(
+    q,
+    sql`
+    UPDATE players AS y SET referred_by_player = NULL
+    FROM players k
+    WHERE k.id::text = ${into} AND y.id = k.referred_by_player
+      AND y.referred_by_player::text = ${from}
+    RETURNING y.id::text AS id`,
+  );
+  if (loops.length) log.info("crew recruit dropped, it invited the kept player", { count: loops.length });
+
   const moved = await rows<{ id: string }>(
     q,
     sql`

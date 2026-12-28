@@ -91,6 +91,18 @@ describe.skipIf(!url)("crew ties survive a wallet link (one player, many wallets
     const [k2] = await client!`select referred_by_player from players where id = ${kept2}`;
     expect(k2.referred_by_player).toBeNull();
 
+    // The old half recruited the one who invited the kept half: that recruit
+    // leaves the crew instead of making a loop, and the kept invite stays.
+    const old4 = await player();
+    const y = await player(old4, "wa");
+    const kept4 = await player(y, "x");
+    const r4 = await mergeCrewInto(db, old4, kept4);
+    expect(r4.recruits).toBe(0);
+    const [yy] = await client!`select referred_by_player from players where id = ${y}`;
+    expect(yy.referred_by_player).toBeNull();
+    const [k4] = await client!`select referred_by_player::text as by from players where id = ${kept4}`;
+    expect(k4.by).toBe(y);
+
     // A kept half with its own invite keeps it.
     const a = await player();
     const b = await player();
