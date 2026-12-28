@@ -33,11 +33,13 @@ let rendering = 0;
 let peak = 0;
 const renders = vi.fn();
 let busy = false;
+let broken = false;
 vi.mock("@/lib/onchain/blockArtRender", async () => {
   const { RenderBusyError } = await import("@/lib/onchain/artRenderPool");
   return {
     renderBlockArt: async () => {
       if (busy) throw new RenderBusyError();
+      if (broken) throw new Error("worker exited");
       renders();
       peak = Math.max(peak, ++rendering);
       await new Promise((r) => setTimeout(r, 2));
@@ -53,7 +55,7 @@ vi.mock("@/lib/onchain/blockArt", () => ({
   blockArtFonts: async () => [],
 }));
 
-const { GET } = await import("./route");
+const { GET, FAILED_RETRY_AFTER_S } = await import("./route");
 const { GET: META } = await import("../route");
 const { resetHexArtCache } = await import("@/lib/onchain/hexArtCache");
 const {
@@ -95,6 +97,7 @@ beforeEach(() => {
   rendering = 0;
   peak = 0;
   busy = false;
+  broken = false;
 });
 
 describe("block image route", () => {
@@ -161,6 +164,19 @@ describe("block image route", () => {
     const again = await call(GET, cells[2]);
     expect(again.status).toBe(200);
     expect(renders).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed render answers 503 no-store with Retry-After, is not cached, and a later ask renders (B112)", async () => {
+    broken = true;
+    const res = await call(GET, cells[3]);
+    expect(res.status).toBe(503);
+    expect(Number(res.headers.get("retry-after"))).toBe(FAILED_RETRY_AFTER_S);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(saves).not.toHaveBeenCalled();
+    broken = false;
+    const again = await call(GET, cells[3]);
+    expect(again.status).toBe(200);
+    expect(again.headers.get("content-type")).toBe("image/png");
   });
 
   it("renders again once the city is known, with the short cache before", async () => {

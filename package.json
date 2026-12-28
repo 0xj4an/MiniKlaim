@@ -30,7 +30,9 @@
     "league:review": "tsx scripts/league-review.ts",
     "crew:week": "tsx scripts/crew-week.ts",
     "crew:review": "tsx scripts/crew-review.ts",
-    "challenges:settle": "node scripts/settle-busy-minute.mjs || tsx scripts/challenges.ts settle --execute",
+    "challenges:settle": "node scripts/settle-busy-minute.mjs || if [ -f dist/challenges.mjs ]; then nice -n 10 node dist/challenges.mjs settle --execute; else nice -n 10 tsx scripts/challenges.ts settle --execute; fi",
+    "challenges:settle:tsx": "tsx scripts/challenges.ts settle --execute",
+    "build:scripts": "node scripts/build-scripts.mjs",
     "free-track": "tsx scripts/free-track.ts",
     "db:backfill-cities": "tsx scripts/backfill-cities.ts"
   },
