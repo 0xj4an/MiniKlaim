@@ -14,6 +14,7 @@ import { type ChainKey, getChain } from "@/lib/onchain/chains";
 import { signerAddresses } from "@/lib/onchain/signer";
 import { createLogger } from "@/lib/logger";
 import { rekeyLeagueQuietly } from "@/lib/league/rekey";
+import { mergeCrewInto } from "@/lib/crew/merge";
 
 const log = createLogger("players");
 
@@ -157,18 +158,26 @@ export async function addressesForPlayers(
 /**
  * Delete a player row if no wallets point at it anymore. Called after
  * `redeemLinkCode` moves the last wallet off the old player, to keep
- * `players` clean. Returns whether it was deleted.
+ * `players` clean. Its crew ties (who invited it, whom it invited) move to
+ * `successor`, the player its wallet joined, first. Returns whether it was
+ * deleted.
  */
-async function cleanupOrphanPlayer(playerId: string): Promise<boolean> {
+async function cleanupOrphanPlayer(
+  playerId: string,
+  successor: string,
+): Promise<boolean> {
   const remaining = await db
     .select({ address: playerWallets.address })
     .from(playerWallets)
     .where(eq(playerWallets.playerId, playerId))
     .limit(1);
   if (remaining.length > 0) return false;
-  // An unused link code of the old player would block the delete (no cascade).
-  await db.delete(linkCodes).where(eq(linkCodes.playerId, playerId));
-  await db.delete(players).where(eq(players.id, playerId));
+  await db.transaction(async (tx) => {
+    await mergeCrewInto(tx, playerId, successor);
+    // An unused link code of the old player would block the delete (no cascade).
+    await tx.delete(linkCodes).where(eq(linkCodes.playerId, playerId));
+    await tx.delete(players).where(eq(players.id, playerId));
+  });
   log.info("orphan player deleted", { playerId });
   return true;
 }
@@ -354,7 +363,7 @@ export async function redeemLinkCode(
       });
     await db.delete(linkCodes).where(eq(linkCodes.code, code));
 
-    const orphaned = priorPlayer ? await cleanupOrphanPlayer(priorPlayer) : false;
+    const orphaned = priorPlayer ? await cleanupOrphanPlayer(priorPlayer, codePlayer) : false;
     // The league rows of the wallet's old key (its address, or a player that
     // is now gone) follow it to the code's player. A prior player that keeps
     // other wallets keeps its rows.
