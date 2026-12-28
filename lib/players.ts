@@ -166,6 +166,8 @@ async function cleanupOrphanPlayer(playerId: string): Promise<boolean> {
     .where(eq(playerWallets.playerId, playerId))
     .limit(1);
   if (remaining.length > 0) return false;
+  // An unused link code of the old player would block the delete (no cascade).
+  await db.delete(linkCodes).where(eq(linkCodes.playerId, playerId));
   await db.delete(players).where(eq(players.id, playerId));
   log.info("orphan player deleted", { playerId });
   return true;
