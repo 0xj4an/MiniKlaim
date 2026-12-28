@@ -9,6 +9,7 @@ import {
   isDryRunWeek,
   isPodium,
   levelsFor,
+  noviceFloorApplies,
   planGroups,
   rankGroup,
   weekBounds,
@@ -44,6 +45,12 @@ describe("weeks", () => {
   it("treats weeks before 2026-12-21 as the team's dry run", () => {
     expect(isDryRunWeek("2026-12-14")).toBe(true);
     expect(isDryRunWeek("2026-12-21")).toBe(false);
+  });
+
+  it("keeps experienced players out of novice from the week of 2027-01-04", () => {
+    expect(noviceFloorApplies("2026-12-21")).toBe(false);
+    expect(noviceFloorApplies("2026-12-28")).toBe(false);
+    expect(noviceFloorApplies("2027-01-04")).toBe(true);
   });
 });
 

@@ -31,6 +31,21 @@ export const PODIUM = 3;
 export const FIRST_REAL_WEEK = "2026-12-21";
 /** The first week built at all. No league exists before it. */
 export const FIRST_LEAGUE_WEEK = "2026-12-21";
+/**
+ * Novice is for new players (T&S 2026-12-28): a player with this many
+ * counted blocks before the week, over all their linked wallets, is seated
+ * at bronze or higher when they join mid-week, never in novice. A returning
+ * veteran with no play in the last 4 weeks used to land in novice and take
+ * its podium (12-21: 4,000+ blocks, 2nd and 1st in novice groups).
+ */
+export const NOVICE_MAX_BLOCKS = 500;
+/** The first week that rule seats; earlier weeks keep their seats. */
+export const NOVICE_FLOOR_FROM = "2027-01-04";
+
+/** Whether a mid-week join in this week follows the novice rule. */
+export function noviceFloorApplies(weekStart: string): boolean {
+  return weekStart >= NOVICE_FLOOR_FROM;
+}
 
 const DAY_MS = 86_400_000;
 
