@@ -84,6 +84,19 @@ export async function rekeyLeague(
     [...from, toKey].map((k) => sql`${k}`),
     sql`, `,
   );
+  // Most key changes are a new wallet with no league rows: skip the locks,
+  // which would make a player request wait out a Monday build in flight.
+  const any = await rows<{ one: number }>(
+    database,
+    sql`
+    SELECT 1 AS one FROM league_members
+    WHERE member_key IN (${sql.join(
+      from.map((k) => sql`${k}`),
+      sql`, `,
+    )}) AND week_start >= ${since}
+    LIMIT 1`,
+  );
+  if (any.length === 0) return { moved: 0, dropped: 0, actions: [] };
   const work = database.transaction(async (tx) => {
     // The Monday build's lock first (so a build in flight lands before we
     // read), then the lock a mid-week join takes, so no row lands under
