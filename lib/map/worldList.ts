@@ -96,6 +96,13 @@ type WorldShared = {
   scan: ReturnType<typeof createSharedCache<WorldScan>>;
   live: Live | null;
   lastMode: "full" | "changes" | "unchanged" | null;
+  /**
+   * True while the boot warm has built the list but is still tidying up
+   * (`warmWorldList`): the container is not ready until it is done. Here
+   * and not in a module `let`, because the warm runs in instrumentation's
+   * copy of this module and /api/ready reads the routes' copy.
+   */
+  settling: boolean;
 };
 const SHARED_KEY = Symbol.for("miniklaim.worldList");
 const holder = globalThis as unknown as Record<symbol, WorldShared | undefined>;
@@ -105,6 +112,7 @@ const shared: WorldShared = (holder[SHARED_KEY] ??= {
   }),
   live: null,
   lastMode: null,
+  settling: false,
 });
 const scanShared = shared.scan;
 
@@ -148,14 +156,8 @@ type Live = {
  * the list was built (26 Nov 2026).
  */
 export function worldListWarm(): boolean {
-  return shared.live !== null && !settling;
+  return shared.live !== null && !shared.settling;
 }
-
-/**
- * True while the boot warm has built the list but is still tidying up
- * (`warmWorldList`): the container is not ready until it is done.
- */
-let settling = false;
 
 /** Test hooks. `expire` makes the next call refresh, as the TTL would. */
 export const worldStateForTests = {
@@ -163,6 +165,7 @@ export const worldStateForTests = {
   forget(): void {
     shared.live = null;
     shared.lastMode = null;
+    shared.settling = false;
     scanShared.clear();
   },
   expire(): void {
@@ -539,12 +542,12 @@ export async function warmWorldList(): Promise<void> {
   // "started and failed". Without this line the only evidence of a failed
   // warm is a slow first request, which is what it is meant to prevent.
   log.warn("world list warm started");
-  settling = true;
+  shared.settling = true;
   // One build fills the grouped list and every thinned one.
   try {
     await worldScan();
   } catch (e) {
-    settling = false;
+    shared.settling = false;
     log.warn("world list warm incomplete", {
       ms: Date.now() - started,
       message: e instanceof Error ? e.message : String(e),
@@ -559,7 +562,7 @@ export async function warmWorldList(): Promise<void> {
     // The boot read's garbage, collected while no player is routed here.
     gcMs = fullGc();
   } finally {
-    settling = false;
+    shared.settling = false;
   }
   log.warn("world list warm", {
     ms: Date.now() - started,
