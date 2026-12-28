@@ -40,8 +40,6 @@ docker run -d --name miniklaim-pg \
   chikeozulumba/postgres-postgis-h3
 ```
 
-(This is the same image Railway uses in production.)
-
 **Homebrew / apt**:
 
 ```bash
@@ -153,10 +151,6 @@ Run `npm run db:push` to apply the schema, or `npm run db:migrate` if you have l
 ### `viem returns "Missing or invalid parameters" on multicall`
 
 You've probably added a `multicall` call with `allowFailure: true` but missed `authorizationList: undefined`. viem 2.x requires it explicitly. See existing usages in `lib/onchain/rewards.ts` and `lib/onchain/badges.ts`.
-
-### `preDeployCommand failed` in Railway build
-
-Migration order matters. If Railway's DB is behind, apply the missing migrations manually with `npm run db:migrate` connected to that DB.
 
 ### MiniPay shows blank screen
 

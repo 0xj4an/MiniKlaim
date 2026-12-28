@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { type TranslationKey, useLocale } from "@/lib/i18n";
 import { HEX_COLORS, LEVEL_DARK } from "@/lib/map/hexColors";
 import { type LevelRange, levelRangeLabel } from "@/lib/runs/levelRange";
@@ -82,13 +83,13 @@ export function RunBreakdown({
             key: "free",
             n: free,
             color: HEX_COLORS.run,
-            label: word("run.breakdown.free", free),
+            label: word("run.tally.free", free),
           },
           {
             key: "stolen",
             n: stolen,
             color: STOLEN,
-            label: word("run.breakdown.stolen", stolen),
+            label: word("run.tally.stolen", stolen),
           },
         ].filter((row) => row.n > 0)
       : [];
@@ -120,63 +121,40 @@ export function RunBreakdown({
   ].filter((row) => row.n > 0);
   if (captured.length === 0 && levels.length === 0) return null;
 
-  // The second section's title names only what happened, so a run with
-  // nothing but reinforces does not read "reinforcements and attacks".
-  const levelsTitle =
-    reinforced > 0 && attacked > 0
-      ? t("run.breakdown.levels")
-      : reinforced > 0
-        ? word("run.breakdown.levels.reinforced", reinforced)
-        : word("run.breakdown.levels.attacked", attacked);
-
   return (
-    <>
-      {captured.length > 0 && <Rows rows={captured} className="mt-1" />}
+    <div className="mt-1.5">
+      {captured.length > 0 && <Row rows={captured} className="py-0.5" />}
       {levels.length > 0 && (
-        <div className="mt-2">
-          <p className="flex items-baseline gap-1.5 text-mk-text">
-            <span className="mk-num text-[1.625rem] leading-none">
-              {reinforced + attacked}
+        // Not blocks gained, so never in the same row as the captured ones.
+        <MkMore
+          variant="inline"
+          line={<Row rows={levels} />}
+          more={levels.map((row) => (
+            <span key={row.key} className="block">
+              {row.n} {row.label} {row.note}
             </span>
-            <span className="mk-title text-lg leading-none">{levelsTitle}</span>
-          </p>
-          <Rows rows={levels} className="mt-0.5" />
-        </div>
+          ))}
+        />
       )}
-    </>
+    </div>
   );
 }
 
-function Rows({ rows, className }: { rows: Row[]; className: string }) {
+function Row({ rows, className = "" }: { rows: Row[]; className?: string }) {
   return (
-    <ul className={className}>
+    <span className={`flex flex-wrap items-baseline gap-x-4 ${className}`}>
       {rows.map((row) => (
-        <li key={row.key} className="flex items-baseline gap-2 py-[3px]">
-          <svg
-            aria-hidden
-            width={11}
-            height={11}
-            viewBox="0 0 100 100"
-            className="shrink-0"
-          >
+        <span key={row.key} className="flex items-baseline gap-1.5">
+          <svg aria-hidden width={11} height={11} viewBox="0 0 100 100" className="shrink-0">
             <polygon
               points="50,5 89,27.5 89,72.5 50,95 11,72.5 11,27.5"
               fill={row.color}
             />
           </svg>
-          <span className="min-w-0 flex-1 text-[15px] leading-snug text-mk-text">
-            <span className="mk-num mr-1.5 text-[1.1875rem] leading-none">
-              {row.n}
-            </span>
-            <span className="font-semibold">{row.label}</span>
-            {/* Lighter and smaller, so it reads on as one phrase: "2
-                reforzadas tuyas, suben a nivel 3". */}
-            {row.note && (
-              <span className="text-[13px] text-mk-sub"> {row.note}</span>
-            )}
-          </span>
-        </li>
+          <span className="mk-num text-[1.1875rem] leading-5 text-mk-text">{row.n}</span>
+          <span className="text-[15px] leading-5 text-mk-text">{row.label}</span>
+        </span>
       ))}
-    </ul>
+    </span>
   );
 }

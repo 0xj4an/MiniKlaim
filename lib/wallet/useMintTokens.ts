@@ -11,7 +11,11 @@ import { getChain } from "@/lib/onchain/chains";
 import { heldFeeAdaptersForWallet, walletPaysGasInToken } from "@/lib/wallet/feeSupport";
 import { nativeOnlyHeaders } from "@/lib/onchain/sponsorHeaders";
 import { latestRunTokenFor, RUN_TOKEN_HEADER } from "@/lib/wallet/runTokens";
-import { HEXES_MINT_TOKENS_ABI } from "@/lib/onchain/hexesAbi";
+import {
+  HEXES_MINT_TOKENS_ABI,
+  HEXES_MINT_TOKENS_V4_ABI,
+  MINT_VOUCHER_CLIENT_VERSION,
+} from "@/lib/onchain/hexesAbi";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import {
   affordableCount,
@@ -51,6 +55,11 @@ export type TokenStatus = {
   smallBatch: number | null;
   /** What each offered batch costs the player, in dollars. */
   quotes: MintQuote[];
+  /**
+   * Hexes v4 (stolen-block NFTs move on convert). Null or absent while the
+   * flag is off: then the screen is the same as before.
+   */
+  steal?: StealCounts | null;
   /** Free NFTs left today for a player who cannot pay. Absent on old servers. */
   sponsor?: { available: boolean; freeToday: number };
   /**
@@ -66,7 +75,24 @@ export type TokenStatus = {
   };
 };
 
+/** GET tokens `steal` (Hexes v4). */
+export type StealCounts = {
+  /** Days a player must hold a block before its NFT moves to them. */
+  holdDays: number;
+  /** This wallet's blocks whose NFT is elsewhere and can move here now. */
+  ready: number;
+  /** Same, still inside the wait. */
+  waiting: number;
+  /** When the first waiting one is ready (ISO), or null. */
+  nextReadyAt: string | null;
+  /** NFTs in this wallet of blocks the player lost. */
+  lostHeld: number;
+};
+
 type Voucher = {
+  /** 4: sign with the v4 overload (holders). Absent: the v2 form. */
+  version?: 4;
+  holders?: Address[];
   h3Ids: string[];
   nonce: string;
   deadline: string;
@@ -83,6 +109,8 @@ export type MintTokensState =
   | "rejected"
   | "no_fee"
   | "refused"
+  /** The server wants a newer app for this convert (Hexes v4). */
+  | "outdated"
   | "error";
 
 /**
@@ -130,10 +158,23 @@ export function useMintTokens(address: Address | null) {
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(limit ? { limit } : {}),
+            // This client can send the v4 overload, so the server may sign
+            // a v4 voucher (an older open app gets v2 or a 409).
+            body: JSON.stringify({
+              voucherVersion: MINT_VOUCHER_CLIENT_VERSION,
+              ...(limit ? { limit } : {}),
+            }),
           },
         );
         if (res.status === 409) {
+          const why = (await res.json().catch(() => ({}))) as {
+            reason?: string;
+          };
+          if (why.reason === "client_update") {
+            track("nft_mint_failed", { reason: "client_update" });
+            setState("outdated");
+            return;
+          }
           setState("idle");
           setRefresh((n) => n + 1);
           return;
@@ -155,16 +196,32 @@ export function useMintTokens(address: Address | null) {
       try {
         const chain = getChain(chainKey);
         const held = heldFeeAdaptersForWallet(chain.feeCurrencies, balances);
-        const data = encodeFunctionData({
-          abi: HEXES_MINT_TOKENS_ABI,
-          functionName: "mintTokens",
-          args: [
-            voucher.h3Ids.map((h) => BigInt(h)),
-            BigInt(voucher.nonce),
-            BigInt(voucher.deadline),
-            voucher.signature,
-          ],
-        });
+        const ids = voucher.h3Ids.map((h) => BigInt(h));
+        // A v4 voucher only verifies against the v4 overload, and a v2 one
+        // only against the v2 form: follow the server's `version`.
+        const data =
+          voucher.version === 4 && voucher.holders
+            ? encodeFunctionData({
+                abi: HEXES_MINT_TOKENS_V4_ABI,
+                functionName: "mintTokens",
+                args: [
+                  ids,
+                  voucher.holders,
+                  BigInt(voucher.nonce),
+                  BigInt(voucher.deadline),
+                  voucher.signature,
+                ],
+              })
+            : encodeFunctionData({
+                abi: HEXES_MINT_TOKENS_ABI,
+                functionName: "mintTokens",
+                args: [
+                  ids,
+                  BigInt(voucher.nonce),
+                  BigInt(voucher.deadline),
+                  voucher.signature,
+                ],
+              });
         ({ result: txHash } = await sendWithFeeFallback(held, (fee) =>
           walletClient.sendTransaction({
             to: voucher.contract,

@@ -1,5 +1,7 @@
 # Ciudades - Approach Simplificado
 
+> Historical note from October 2026, kept as written. Production no longer runs on Railway.
+
 ## 🎯 CAMBIOS REALIZADOS
 
 ### Problema Original

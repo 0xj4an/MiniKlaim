@@ -8,11 +8,17 @@ Live: [www.miniklaim.fun](https://www.miniklaim.fun)
 
 ## How it works
 
-The world is a grid of ~13-meter hexagons (H3 resolution 12). When you start a run, the app tracks your GPS path and claims every hex you pass through. Any mode of movement counts - walk, run, bike, drive, fly. Claimed hexes are recorded on Celo in one approval per run, and you can turn yours into ERC-721 NFTs from your profile whenever you like. If another player crosses a hex you own, it becomes theirs (an NFT moves with it). The only way to take it back is to go there yourself.
+The world is a grid of hexagons about 20 meters across (H3 resolution 12). When you start a run, the app follows your GPS path, and every free hex you cross is yours at that moment. Any way of moving counts - walk, run, bike, drive, fly - as long as you pick the one you use: each has its own top speed.
 
-Achievements (First Steps, Mayor, Marathon, and 52 more) are tracked as soulbound ERC-1155 badges across 8 categories.
+Hexes have levels, 1 to 10. Your own pass raises a hex one level, a rival's pass lowers it one, and at level 1 the rival's pass takes it. Each player can act on a hex once a day, and a hex its owner does not visit loses a level every 30 days, never going below 1.
 
-Recording a run on-chain is paid by the project's relayer whenever it can, so most players never see a fee. Turning blocks into NFTs is the player's own purchase: the app shows the fee before you sign, offers a batch your balance covers when the whole one does not, and mints up to 100 a day for free when you cannot pay at all. When you do sign a transaction, the fee can be paid in USDm, USDC, or USDT via Celo fee abstraction.
+When you finish, the run is recorded on Celo. That is a public record of what you captured, not a condition for owning it. From your profile you can turn hexes into ERC-721 NFTs whenever you like. Today an NFT moves with its hex when a rival's run is recorded.
+
+Beside the map there is a free weekly league of about 30 players of your level, crews of the players you invite, a paid weekly challenge with a prize draw, and a badge for finishing the same missions without paying.
+
+Achievements (First Steps, Mayor, Marathon and many more) are soulbound ERC-1155 badges. The list lives in [`lib/onchain/badgeCatalog.ts`](lib/onchain/badgeCatalog.ts).
+
+Recording a run is paid by the project's relayer, up to 10,000 hexes per player a day in production. Past that the player can pay to record the rest at once, or wait about a day for the relayer to do it. Turning blocks into NFTs is the player's own purchase: the app shows the fee before you sign, offers a batch your balance covers when the whole one does not, and mints up to 100 a day for free when you cannot pay at all. When you do sign a transaction, the fee can be paid in USDm, USDC, or USDT via Celo fee abstraction.
 
 ## Documentation
 
@@ -75,7 +81,9 @@ contracts/          Foundry workspace (Solidity, tests, deploy scripts)
 lib/
   wallet/           Wallet detection + wagmi hooks
   onchain/          Contract clients (viem)
-  runs/             Run validation + streak calculation
+  runs/             Run validation, hex levels, speed limits, streaks
+  league/ crew/     Weekly league and crew rules
+  help/             What the in-app Help page lists
   db/               Drizzle schema + migrations
   map/              H3 hex helpers, MapLibre config
   i18n*.ts          EN / ES strings
@@ -90,10 +98,10 @@ docs/               Public documentation
 
 Two token contracts per chain, live and verified on Celo mainnet and Soneium mainnet:
 
-- `MiniKlaimHexes` - territory record per H3 hex; a hex becomes an ERC-721 token when its owner mints it (v2, Oct 2026; every hex settled before then is already a token).
+- `MiniKlaimHexes` - territory record per H3 hex. On Celo a hex becomes an ERC-721 token when its owner mints it (since v2, Oct 2026; every hex settled before then is already a token). Soneium still runs v1, where every recorded hex is a token.
 - `MiniKlaimBadges` - ERC-1155 soulbound achievements.
 
-A third, `MiniKlaimClaimRouter`, settles a whole run in one wallet approval and is live on Celo mainnet. `MiniKlaimRewards` is written and tested but dormant.
+A third, `MiniKlaimClaimRouter`, settles a whole run in one wallet approval and is live on Celo mainnet. `MiniKlaimDrops`, also live on Celo, takes weekly challenge entries and pays prizes. `MiniKlaimRewards` is written and tested but dormant.
 
 Addresses, deploy provenance, roles and the upgrade model live in one place so they cannot drift: **[docs/CONTRACTS.md](docs/CONTRACTS.md)**. Deploying or upgrading anything goes through **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
 
@@ -102,7 +110,6 @@ Addresses, deploy provenance, roles and the upgrade model live in one place so t
 The game is live and in daily use. What is known to be incomplete, so nobody has to rediscover it:
 
 - **Runs stop recording when the app goes to the background.** Browsers and in-wallet webviews do not deliver GPS to a page you cannot see. The fix is native background location in the wallet; requested from MiniPay in [celo-org/minipay#46](https://github.com/celo-org/minipay/issues/46), with iOS location inside MiniPay in [#44](https://github.com/celo-org/minipay/issues/44).
-- **Linking two wallets to one player is waiting on MiniPay.** The flow is built and documented in [docs/API.md](docs/API.md#cross-wallet-linking); the redemption step needs a wallet capability MiniPay does not offer yet.
 - **The relayer has a floor.** Below a set balance it stops paying for run claims, players pay their own gas until it is funded again, and an alert fires. `/api/health` reports the balance and whether claims are being sponsored.
 - **The server occasionally pauses for one to seven seconds.** Measured, and ruled out so far: our own code blocking, garbage collection, and swap. Still under investigation.
 - **`MiniKlaimRewards` is written and tested but not deployed.** See [docs/CONTRACTS.md](docs/CONTRACTS.md).

@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  canSharePicture,
   inviteDestUrl,
   mentionsUs,
   sendInvite,
   shareIntentUrl,
+  sharePicture,
   shareSheetOrCopy,
+  shareTo,
   startInvite,
   whatsappUrl,
 } from "@/lib/client/share";
@@ -182,5 +185,108 @@ describe("sendInvite", () => {
     expect(inviteDestUrl("tg", "a & b", "https://x.y/?ref=a&src=tg")).toBe(
       "https://t.me/share/url?url=https%3A%2F%2Fx.y%2F%3Fref%3Da%26src%3Dtg&text=a%20%26%20b",
     );
+  });
+});
+
+// The run's share sheet (27 Dec 2026): one button per app that a web page can
+// open, and the system menu, with the run's picture, for the rest.
+describe("shareTo", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const url = "https://miniklaim.fun/r/1?ref=ana";
+  const clipboard = () => ({ writeText: vi.fn(async (_text: string) => undefined) });
+
+  it("opens each app inside the tap, with its own src", async () => {
+    const open = vi.fn((_href: string, _target?: string) => ({ opener: {} }));
+    vi.stubGlobal("window", { open });
+    vi.stubGlobal("navigator", { clipboard: clipboard() });
+    for (const channel of ["whatsapp", "telegram", "x", "facebook"] as const) {
+      const sent = shareTo(channel, "I ran", url);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(await sent).toBe("intent");
+      const href = decodeURIComponent(String(open.mock.calls[0][0]));
+      const [host, src] = {
+        whatsapp: ["https://wa.me/", "wa"],
+        telegram: ["https://t.me/share/url", "tg"],
+        x: ["https://x.com/intent/post", "x"],
+        facebook: ["https://www.facebook.com/sharer/", "fb"],
+      }[channel];
+      expect(href.startsWith(host)).toBe(true);
+      expect(href).toContain(`ref=ana&src=${src}`);
+      open.mockClear();
+    }
+  });
+
+  it("copies the text and opens Instagram where there is no system menu", async () => {
+    const order: string[] = [];
+    const open = vi.fn((_href: string) => {
+      order.push("open");
+      return { opener: {} };
+    });
+    const writeText = vi.fn(async (_text: string) => {
+      order.push("copy");
+    });
+    vi.stubGlobal("window", { open });
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    expect(await shareTo("instagram", "I ran", url)).toBe("copied");
+    expect(open.mock.calls[0][0]).toBe("https://www.instagram.com/");
+    expect(order).toEqual(["copy", "open"]);
+  });
+
+  it("does not claim a copy when the clipboard refuses", async () => {
+    vi.stubGlobal("window", { open: vi.fn(() => ({ opener: {} })) });
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: vi.fn(async () => Promise.reject(new Error("denied"))) },
+    });
+    expect(await shareTo("instagram", "I ran", url)).toBe("intent");
+  });
+
+  it("copies the link without opening anything", async () => {
+    const open = vi.fn();
+    const clip = clipboard();
+    vi.stubGlobal("window", { open });
+    vi.stubGlobal("navigator", { clipboard: clip });
+    expect(await shareTo("copy", "I ran", url)).toBe("copied");
+    expect(clip.writeText.mock.calls[0][0]).toContain("src=copy");
+    expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe("sharePicture", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const url = "https://miniklaim.fun/r/1?ref=ana";
+  const file = new File(["png"], "miniklaim-run.png", { type: "image/png" });
+
+  it("gives the menu the picture alone and leaves the text to paste", async () => {
+    const order: string[] = [];
+    const share = vi.fn(async (_data: ShareData) => void order.push("share"));
+    const writeText = vi.fn(async (_text: string) => void order.push("copy"));
+    vi.stubGlobal("navigator", { share, clipboard: { writeText } });
+    expect(await sharePicture(file, "I ran", url)).toEqual({ method: "sheet", paste: true });
+    expect(order).toEqual(["share", "copy"]);
+    expect(share.mock.calls[0][0]).toEqual({ files: [file] });
+    expect(writeText.mock.calls[0][0]).toContain("I ran https://miniklaim.fun/r/1");
+  });
+
+  it("counts a closed menu as handled", async () => {
+    const share = vi.fn(async () => Promise.reject(new DOMException("closed", "AbortError")));
+    vi.stubGlobal("navigator", { share, clipboard: { writeText: vi.fn(async () => undefined) } });
+    expect(await sharePicture(file, "I ran", url)).toEqual({ method: "sheet", paste: false });
+    expect(share).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the text and link when the menu refuses the picture", async () => {
+    const share = vi.fn(async (data: ShareData) => {
+      if (data.files) throw new DOMException("no", "NotAllowedError");
+    });
+    vi.stubGlobal("navigator", { share, clipboard: { writeText: vi.fn(async () => undefined) } });
+    expect(await sharePicture(file, "I ran", url)).toEqual({ method: "sheet", paste: false });
+    expect(share.mock.calls[1][0].url).toContain("/r/1");
+  });
+
+  it("knows when the browser cannot take a picture", () => {
+    vi.stubGlobal("navigator", {});
+    expect(canSharePicture(file)).toBe(false);
+    vi.stubGlobal("navigator", { canShare: (d: ShareData) => !!d.files?.length });
+    expect(canSharePicture(file)).toBe(true);
   });
 });

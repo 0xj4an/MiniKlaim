@@ -52,6 +52,19 @@ const HEXES_ABI = [
     ],
     outputs: [],
   },
+  // Hexes v4 overload: also moves each token from the holder named for it
+  // (skipped when that holder changed). viem picks the overload by arity.
+  {
+    type: "function",
+    name: "mintTokensFor",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "player", type: "address" },
+      { name: "h3Ids", type: "uint256[]" },
+      { name: "holders", type: "address[]" },
+    ],
+    outputs: [],
+  },
   {
     type: "function",
     name: "ownerOf",
@@ -220,16 +233,29 @@ export async function mintTokensForBatch(
   player: Address,
   h3Ids: string[],
   chainKey: ChainKey = DEFAULT_CHAIN_KEY,
+  // Hexes v4 only: who holds each hex now (zero for no token). With it the
+  // call also moves stolen-block NFTs to `player`; without it, it only mints.
+  holders?: Address[],
 ): Promise<MintTokensForResult> {
   if (!isReady(chainKey)) return { ok: false, reason: "not-configured" };
   if (h3Ids.length === 0) return { ok: false, reason: "empty" };
+  if (holders && holders.length !== h3Ids.length) {
+    return { ok: false, reason: "error", error: "holders length mismatch" };
+  }
   const { hexesAddress, chain } = getChain(chainKey);
   try {
-    const data = encodeFunctionData({
-      abi: HEXES_ABI,
-      functionName: "mintTokensFor",
-      args: [player, h3Ids.map(h3ToTokenId)],
-    });
+    const ids = h3Ids.map(h3ToTokenId);
+    const data = holders
+      ? encodeFunctionData({
+          abi: HEXES_ABI,
+          functionName: "mintTokensFor",
+          args: [player, ids, holders],
+        })
+      : encodeFunctionData({
+          abi: HEXES_ABI,
+          functionName: "mintTokensFor",
+          args: [player, ids],
+        });
     // Serialised with every other relayer send: they share the nonce.
     const txHash = await sendRelayerTx(chain, hexesAddress, data);
     const receipt = await hexesPublicClient(chainKey).waitForTransactionReceipt({
