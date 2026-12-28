@@ -1,5 +1,6 @@
 "use client";
 
+import { InviteCodeField } from "@/app/me/InviteCodeField";
 import { MkMore } from "@/app/MkMore";
 import { Icon } from "@/app/Icon";
 import { withRef } from "@/lib/client/ref";
@@ -81,6 +82,7 @@ export function RunSummaryModal({
   username,
   askName,
   address,
+  inviteCodeOpen = false,
   onClose,
   onClaim,
 }: {
@@ -89,6 +91,8 @@ export function RunSummaryModal({
   /** The server said this wallet has no name yet (not just "no answer"). */
   askName: boolean;
   address: string | null;
+  /** "Who invited you?" can still be answered: asked after the first run. */
+  inviteCodeOpen?: boolean;
   onClose: () => void;
   onClaim?: () => Promise<ClaimAllOutcome>;
 }) {
@@ -446,6 +450,13 @@ export function RunSummaryModal({
                 : "run.summary.first.hookEmpty",
             )}
           </p>
+        )}
+        {/* The invite fallback (Product 12-28): a link lost on the way into
+        MiniPay can be named here, right after the first run. */}
+        {firstRun && inviteCodeOpen && address && (
+          <div className="mt-3">
+            <InviteCodeField address={address} />
+          </div>
         )}
         {/* What the run did, a line per kind of thing: see RunBreakdown. */}
         <RunBreakdown

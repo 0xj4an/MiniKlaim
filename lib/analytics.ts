@@ -94,7 +94,26 @@ type EventMap = {
     ref?: boolean;
   };
   /** The server recorded who referred this new player. */
-  referral_saved: { src: RefSrc };
+  /** `source`: a shared link (with its `src`) or an @name typed in the invite field. */
+  referral_saved: { src?: RefSrc; source: "link" | "code" };
+  /**
+   * The invite field on Tu (who invited you, as an @name) was sent. The name
+   * is not sent; `result` is the answer: saved, not saved (one answer for
+   * every refusal, on purpose), too many tries, phone not proven, or failed.
+   */
+  referral_code_entered: {
+    result: "saved" | "not-saved" | "rate-limited" | "proof-needed" | "error";
+  };
+  /**
+   * An app load that came through "Open in MiniPay" on a shared page
+   * (?via=handoff), to count the handoffs that arrive. `in_minipay`: it
+   * opened inside MiniPay, not in another browser.
+   */
+  minipay_handoff_opened: {
+    page: "run" | "profile" | "crew" | "other";
+    has_ref: boolean;
+    in_minipay: boolean;
+  };
   /**
    * The play button on a public shared page (/r run, /p profile). `target`
    * says where it went: into MiniPay from outside, or home inside it. `ref`:

@@ -245,7 +245,8 @@ export function UsernameBlock({
         <button
           type="submit"
           disabled={isSaving || !input.trim() || issue !== null}
-          className="mk-btn mk-btn-sm mk-btn-ink shrink-0 px-3 whitespace-nowrap"
+          // In a card the button is as wide as the invite field's under it.
+          className={`mk-btn mk-btn-sm mk-btn-ink shrink-0 px-3 whitespace-nowrap ${inCard ? "min-w-36" : ""}`}
         >
           {isSaving
             ? t("me.username.saving")
@@ -273,7 +274,9 @@ export function UsernameBlock({
       <div
         id="username-help"
         aria-live="polite"
-        className="flex max-w-[20rem] flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[13px]"
+        className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] ${
+          inCard ? "justify-start text-left" : "max-w-[20rem] justify-center text-center"
+        }`}
       >
         {issueText ? (
           <>

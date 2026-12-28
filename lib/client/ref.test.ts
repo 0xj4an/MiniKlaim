@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  isHandoff,
+  withHandoff,
+  withoutHandoff,
   REF_TTL_MS,
   activeRef,
   activeVisit,
@@ -137,5 +140,20 @@ describe("minipayBrowseUrl", () => {
     expect(minipayBrowseUrl("https://miniklaim.fun/p/ana?ref=ana")).toBe(
       "https://link.minipay.xyz/browse?url=https%3A%2F%2Fminiklaim.fun%2Fp%2Fana%3Fref%3Dana",
     );
+  });
+});
+
+describe("handoff", () => {
+  it("marks, reads and drops via=handoff, keeping ref and src", () => {
+    const url = withHandoff("https://miniklaim.fun/c/ada?ref=ada&src=wa");
+    expect(new URL(url).searchParams.get("ref")).toBe("ada");
+    expect(new URL(url).searchParams.get("src")).toBe("wa");
+    expect(isHandoff(new URL(url).search)).toBe(true);
+    expect(withoutHandoff(url)).toBe("https://miniklaim.fun/c/ada?ref=ada&src=wa");
+  });
+
+  it("is not a handoff without the mark", () => {
+    expect(isHandoff("?ref=ada")).toBe(false);
+    expect(isHandoff("?via=other")).toBe(false);
   });
 });

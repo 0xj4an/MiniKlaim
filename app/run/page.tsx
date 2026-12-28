@@ -138,7 +138,7 @@ import {
 import { scheduleQueueSweep } from "@/lib/client/queueSweepRunner";
 import { buildDiffers, claimReload, liveBuild } from "@/lib/runs/staleClient";
 import { useLinkedAddresses } from "@/lib/wallet/useLinkedAddresses";
-import { needsFirstName } from "@/lib/wallet/fetchUser";
+import { inviteCodeOpen, needsFirstName } from "@/lib/wallet/fetchUser";
 import { useUser } from "@/lib/wallet/useUser";
 import { useWallet } from "@/lib/wallet/useWallet";
 import { GeoStatusBanner, type GeoStatus } from "./GeoStatusBanner";
@@ -3273,6 +3273,7 @@ export default function RunPage() {
           username={user?.username ?? null}
           askName={needsFirstName(userStatus, user)}
           address={address ?? null}
+          inviteCodeOpen={inviteCodeOpen(userStatus, user)}
           onClose={() => setLastFinishedRun(null)}
           onClaim={async () => {
             const outcome = await claim(lastFinishedRun.id);

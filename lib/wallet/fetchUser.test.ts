@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchUser, needsFirstName, USER_FETCH_TRIES } from "./fetchUser";
+import { fetchUser, inviteCodeOpen, needsFirstName, USER_FETCH_TRIES } from "./fetchUser";
 import type { User } from "./useUser";
 
 const named: User = { address: "0xabc", username: "runner", createdAt: "2026-12-01T00:00:00Z", lastRunAt: null };
@@ -63,5 +63,27 @@ describe("needsFirstName", () => {
     expect(needsFirstName("unknown", null)).toBe(false);
     expect(needsFirstName("loading", null)).toBe(false);
     expect(needsFirstName("idle", null)).toBe(false);
+  });
+});
+
+describe("inviteCodeOpen", () => {
+  const u = (open?: boolean) => ({
+    address: "0xa",
+    username: null,
+    createdAt: "2026-12-28T00:00:00Z",
+    lastRunAt: null,
+    ...(open === undefined ? {} : { inviteCodeOpen: open }),
+  });
+  it("is open for a wallet the server has no row for yet", () => {
+    expect(inviteCodeOpen("known", null)).toBe(true);
+  });
+  it("follows the server's flag otherwise", () => {
+    expect(inviteCodeOpen("known", u(true))).toBe(true);
+    expect(inviteCodeOpen("known", u(false))).toBe(false);
+    expect(inviteCodeOpen("known", u())).toBe(false);
+  });
+  it("is closed while the profile is unknown", () => {
+    expect(inviteCodeOpen("loading", null)).toBe(false);
+    expect(inviteCodeOpen("unknown", null)).toBe(false);
   });
 });

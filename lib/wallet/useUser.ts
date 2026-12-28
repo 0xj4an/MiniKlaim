@@ -15,6 +15,8 @@ export type User = {
   username: string | null;
   createdAt: string;
   lastRunAt: string | null;
+  /** "Who invited you?" can still be answered (Backend: 2nd run day, once, no crew). */
+  inviteCodeOpen?: boolean;
 };
 
 export type SetUsernameResult = {
