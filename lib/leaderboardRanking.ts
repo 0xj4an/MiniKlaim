@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { processShared } from "@/lib/processShared";
 import { createSharedCache } from "@/lib/sharedCache";
 
 export type RankedRow = {
@@ -39,9 +40,14 @@ export type Ranking = {
  */
 const TTL_MS = 30_000;
 
-const cache = createSharedCache<Ranking>(TTL_MS, {
-  serveStaleWhileRevalidating: true,
-});
+// On globalThis (lib/processShared): the map's colours, the boot warm and
+// the leaderboard route read it from different copies of this module, and
+// each copy built the whole ranking again (28 Dec 2026).
+const cache = processShared("leaderboardRanking.all", () =>
+  createSharedCache<Ranking>(TTL_MS, {
+    serveStaleWhileRevalidating: true,
+  }),
+);
 
 export function clearRankingCache(): void {
   cache.clear();
