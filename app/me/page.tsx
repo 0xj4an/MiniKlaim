@@ -102,6 +102,9 @@ export default function MePage() {
   const naming = isConnected && needsFirstName(userInfo.status, userInfo.user);
   // B093: a player who already holds blocks sees them first, and the name is
   // the next step under the map. With no blocks the name is all there is.
+  // Backend says while "who invited you?" can still be answered (through
+  // the player's 2nd run day, once, not in a crew).
+  const inviteOpen = userInfo.user?.inviteCodeOpen === true;
   const namingWithBlocks =
     naming && !!stats && !isWrongChain && stats.hexesOwned > 0;
   const recentRuns = useUserRuns(
@@ -153,16 +156,31 @@ export default function MePage() {
         <>
           {/* While stats load, a nameless player waits for them, so the name
           field does not jump down under the map once they come in. */}
-          {!(naming && (!statsReady || namingWithBlocks)) && (
-            <div className="flex flex-col items-center gap-1">
-              <UsernameBlock userInfo={userInfo} />
-              {/* A new player names who invited them, when the link did not make it. */}
-              {naming && address && (
-                <div className="mt-3 flex w-full justify-center">
+          {naming && statsReady && !namingWithBlocks ? (
+            // The name step, then who invited them: one left-aligned column,
+            // same field sizes (Design on #874).
+            <section className="flex w-full flex-col gap-1">
+              <p className="text-sm text-mk-sub">{t("me.username.pick")}</p>
+              <UsernameBlock userInfo={userInfo} inCard />
+              <p className="text-[13px] text-mk-sub">{t("me.naming.hint")}</p>
+              {inviteOpen && address && (
+                <div className="mt-4">
                   <InviteCodeField address={address} />
                 </div>
               )}
-            </div>
+            </section>
+          ) : (
+            !naming && (
+              <div className="flex flex-col items-center gap-1">
+                <UsernameBlock userInfo={userInfo} />
+                {/* A new player names who invited them, when the link did not make it. */}
+                {inviteOpen && address && (
+                  <div className="mt-4 w-full max-w-sm">
+                    <InviteCodeField address={address} />
+                  </div>
+                )}
+              </div>
+            )
           )}
 
           {naming && !namingWithBlocks && !statsReady ? (
@@ -179,18 +197,14 @@ export default function MePage() {
                   {t("me.naming.cardBody")}
                 </p>
                 <UsernameBlock userInfo={userInfo} inCard />
-                {address && (
-                  <div className="mt-3">
+                {inviteOpen && address && (
+                  <div className="mt-4">
                     <InviteCodeField address={address} />
                   </div>
                 )}
               </section>
             </>
-          ) : naming ? (
-            <p className="text-center text-sm text-mk-sub">
-              {t("me.naming.hint")}
-            </p>
-          ) : !statsReady ? (
+          ) : naming ? null : !statsReady ? (
             <MeSkeleton />
           ) : (
             <>

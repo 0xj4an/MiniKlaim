@@ -3249,6 +3249,7 @@ export default function RunPage() {
           username={user?.username ?? null}
           askName={needsFirstName(userStatus, user)}
           address={address ?? null}
+          inviteCodeOpen={user?.inviteCodeOpen === true}
           onClose={() => setLastFinishedRun(null)}
           onClaim={async () => {
             const outcome = await claim(lastFinishedRun.id);

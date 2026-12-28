@@ -88,7 +88,7 @@ export function InviteCodeField({ address }: { address: string }) {
         <button
           type="submit"
           disabled={sending || !code.trim() || result?.kind === "rate-limited"}
-          className="mk-btn mk-btn-sm mk-btn-ink shrink-0 px-3 whitespace-nowrap"
+          className="mk-btn mk-btn-sm mk-btn-ink min-w-36 shrink-0 px-3 whitespace-nowrap"
         >
           {t("invite.code.confirm")}
         </button>
