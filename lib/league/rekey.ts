@@ -85,7 +85,12 @@ export async function rekeyLeague(
     sql`, `,
   );
   const work = database.transaction(async (tx) => {
-    // The lock a mid-week join takes, so none lands under either key meanwhile.
+    // The Monday build's lock first (so a build in flight lands before we
+    // read), then the lock a mid-week join takes, so no row lands under
+    // either key meanwhile. Neither the build nor a join takes the other.
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext(${`league:${week}`}))`,
+    );
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${`league-join:${week}`}))`,
     );
