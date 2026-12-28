@@ -6,6 +6,7 @@ import {
   diskRadiusMeters,
   hexesInBounds,
   mergeHexes,
+  mergeWaitingReason,
   OWN_LIST_MAX_AGE_MS,
   patchRows,
   placeHexes,
@@ -231,5 +232,22 @@ describe("patchRows", () => {
   test("nothing changed returns the same array, untouched", () => {
     const rows: ClaimedHexRow[] = [{ h3: A, owner: other, ownerUsername: null }];
     expect(patchRows(rows, new Map(), same)).toBe(rows);
+  });
+});
+
+describe("mergeWaitingReason (B111)", () => {
+  test("a pan is not replaced by a batch answer", () => {
+    expect(mergeWaitingReason("move", "claimed")).toBe("move");
+  });
+  test("a pan replaces a waiting batch answer", () => {
+    expect(mergeWaitingReason("claimed", "move")).toBe("move");
+  });
+  test("same reason stays", () => {
+    expect(mergeWaitingReason("claimed", "claimed")).toBe("claimed");
+    expect(mergeWaitingReason("move", "move")).toBe("move");
+  });
+  test("fresh wins over both", () => {
+    expect(mergeWaitingReason("move", "fresh")).toBe("fresh");
+    expect(mergeWaitingReason("fresh", "claimed")).toBe("fresh");
   });
 });
