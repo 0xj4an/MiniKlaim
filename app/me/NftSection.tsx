@@ -54,7 +54,8 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
   // With Hexes v4 on, blocks whose NFT is ready to move here are converted by
   // the same button, so they count with the recorded ones (one number for one
   // action). Blocks still waiting out the hold count only in the total.
-  const convertible = status.recorded + (status.steal?.ready ?? 0);
+  const convertible =
+    status.recorded + (status.steal && !status.steal.movesPaused ? status.steal.ready : 0);
   if (convertible === 0 && status.tokens === 0 && others.length === 0 && !status.steal?.lostHeld) {
     return null;
   }
@@ -293,6 +294,11 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
       {state === "error" && (
         <p className="text-center text-xs text-mk-danger">{t("me.nfts.error")}</p>
       )}
+      {state === "paused" && (
+        <p className="text-center text-[13px] text-mk-warn-text">
+          {t("me.nfts.steal.paused")}
+        </p>
+      )}
       {state === "outdated" && (
         <p className="text-center text-[13px] text-mk-warn-text">
           {t("me.nfts.outdated")}
@@ -346,10 +352,12 @@ function StealNotes({
   const more: string[] = [];
   if (steal.ready > 0)
     more.push(
-      t(steal.ready === 1 ? "me.nfts.steal.ready.one" : "me.nfts.steal.ready").replace(
-        "{r}",
-        groupNumber(steal.ready, locale),
-      ),
+      steal.movesPaused
+        ? t("me.nfts.steal.paused")
+        : t(steal.ready === 1 ? "me.nfts.steal.ready.one" : "me.nfts.steal.ready").replace(
+            "{r}",
+            groupNumber(steal.ready, locale),
+          ),
     );
   if (steal.waiting > 0 && date) {
     const key: TranslationKey =

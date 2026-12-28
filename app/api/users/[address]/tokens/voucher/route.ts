@@ -12,7 +12,7 @@ import {
   splitByToken,
   tokenlessOwnedWhere,
 } from "@/lib/onchain/mintTokens";
-import { markFoundTokens, pickV4Batch, stealCounts } from "@/lib/onchain/mintV4";
+import { markFoundTokens, pickV4Batch, stealCounts, stealMovesOn } from "@/lib/onchain/mintV4";
 import { MINT_TOKENS_MAX, parseMintLimit } from "@/lib/onchain/sponsorRules";
 import { addressesForPlayer } from "@/lib/players";
 
@@ -34,6 +34,12 @@ export const dynamic = "force-dynamic";
  * token (zero for none), and the player's own convert moves the stolen ones
  * that have waited NFT_STEAL_HOLD_DAYS (lib/onchain/mintV4.ts). Answer:
  * `{ version: 4, h3Ids, holders, nonce, deadline, signature, ... }`.
+ *
+ * A batch that moves no NFT is signed as a v2 voucher even then: the v2
+ * `mintTokens` mints the same blocks (it skips any that has a token, so it can
+ * never take one), and MiniPay accepts it, while it refuses the new
+ * 5-argument call (28 Dec 2026). Moves also wait for NFT_STEAL_MOVES=on; with
+ * it off, a player with only stolen blocks ready gets a 409 `moves_paused`.
  *
  * Only for a client that asks for it (`{ voucherVersion: 4 }` in the body):
  * an app opened before the update would send a v4 voucher to the old
@@ -61,6 +67,7 @@ export async function POST(
   const clientV4 = body?.voucherVersion === 4;
 
   if (v4 && clientV4) {
+    const moves = stealMovesOn();
     let picked: Awaited<ReturnType<typeof pickV4Batch>>;
     try {
       picked = await pickV4Batch(db as never, {
@@ -68,6 +75,7 @@ export async function POST(
         linked: await addressesForPlayer(lower),
         chainKey,
         max: limit ?? MINT_TOKENS_MAX,
+        moves,
       });
     } catch (e) {
       log.warn("ownerOf check failed", {
@@ -78,7 +86,29 @@ export async function POST(
       return NextResponse.json({ error: "chain read failed" }, { status: 503 });
     }
     if (picked.h3Ids.length === 0) {
+      if (!moves && (await stealCounts(db as never, lower, await addressesForPlayer(lower))).ready > 0) {
+        return NextResponse.json(
+          { error: "moving stolen NFTs is paused", reason: "moves_paused" },
+          { status: 409 },
+        );
+      }
       return NextResponse.json({ error: "nothing to mint" }, { status: 409 });
+    }
+    if (picked.moving === 0) {
+      // Only new NFTs: the v2 form, which MiniPay accepts.
+      const v2 = await signMintTokensVoucher(lower as Address, picked.h3Ids, chainKey);
+      if (!v2) {
+        return NextResponse.json({ error: "voucher unavailable" }, { status: 503 });
+      }
+      log.info("mint voucher issued", {
+        player: lower,
+        count: picked.h3Ids.length,
+        minting: picked.minting,
+        chainKey,
+        v4: true,
+        form: "v2",
+      });
+      return NextResponse.json(v2);
     }
     // Signed right after the holders were read (Reviewer, PR 837).
     const voucher = await signMintTokensV4Voucher(

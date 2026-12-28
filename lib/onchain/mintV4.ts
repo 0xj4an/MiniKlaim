@@ -58,8 +58,21 @@ function readyWhere(holdDays: number) {
   return or(heldLongEnough(holdDays), gt(hexTokenHolders.updatedAt, hexes.claimedAt));
 }
 
+/**
+ * Whether a convert may move a stolen block's NFT (`NFT_STEAL_MOVES=on`).
+ * Off by default: moving one needs the 5-argument v4 `mintTokens`, and MiniPay
+ * answered "Permission denied" to it on 28 Dec 2026 (7 tries, 0 mints, from
+ * 03:08Z to 10:52Z), so it waits until MiniPay allows that method. Blocks with
+ * no NFT convert either way, through the v2 call that MiniPay accepts.
+ */
+export function stealMovesOn(): boolean {
+  return (process.env.NFT_STEAL_MOVES ?? "").trim().toLowerCase() === "on";
+}
+
 export type StealCounts = {
   holdDays: number;
+  /** True while NFT_STEAL_MOVES is off: `ready` ones cannot move yet. */
+  movesPaused: boolean;
   /** Stolen blocks whose NFT can be converted now. */
   ready: number;
   /** Stolen blocks still inside the wait. */
@@ -94,6 +107,7 @@ export async function stealCounts(
   const next = own?.nextReadyAt ? new Date(own.nextReadyAt).toISOString() : null;
   return {
     holdDays,
+    movesPaused: !stealMovesOn(),
     ready: own?.ready ?? 0,
     waiting: own?.waiting ?? 0,
     nextReadyAt: next,
@@ -180,10 +194,12 @@ type ChainSplit = typeof splitByToken;
  */
 export async function pickV4Batch(
   db: Db,
-  args: { lower: string; linked: string[]; chainKey: ChainKey; max: number },
+  args: { lower: string; linked: string[]; chainKey: ChainKey; max: number; moves?: boolean },
   split: ChainSplit = splitByToken,
 ): Promise<V4Batch> {
   const { lower, linked, chainKey, max } = args;
+  // With moves off only blocks with no NFT are taken (stealMovesOn).
+  const moves = args.moves ?? stealMovesOn();
   const holdDays = stealHoldDays();
   const linkedSet = new Set(linked.map((a) => a.toLowerCase()));
   linkedSet.add(lower);
@@ -208,7 +224,7 @@ export async function pickV4Batch(
     .innerJoin(hexTokenHolders, eq(hexTokenHolders.h3Id, hexes.h3Id))
     .where(and(stolenWhere(lower, linkedList), readyWhere(holdDays)))
     .orderBy(hexes.claimedAt)
-    .limit(max);
+    .limit(moves ? max : 0);
 
   // A row marked tokenless can still have a token (a v1 token, or a marker
   // behind): then the wait applies to it like to any stolen block.
@@ -234,7 +250,7 @@ export async function pickV4Batch(
     out.holders.push(zeroAddress);
     out.minting += 1;
   }
-  for (const e of chain.existing) {
+  for (const e of moves ? chain.existing : []) {
     if (out.h3Ids.length >= max) break;
     const owner = e.owner.toLowerCase();
     if (linkedSet.has(owner)) continue;
