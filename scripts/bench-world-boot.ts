@@ -18,7 +18,8 @@ import postgres from "postgres";
  * anything else is refused, so it never touches a real table. The
  * measurement runs in a fresh process, as a boot does. It prints one JSON
  * line and exits 2 when a stall after the container would be ready is
- * over 2 s, the Engineering Lead's bar.
+ * over 2 s, the Engineering Lead's bar, or when the first leaderboard call
+ * after ready takes 1 s or more.
  */
 
 const arg = (name: string, fallback: number) => {
@@ -30,6 +31,7 @@ const OWNERS = arg("--owners", 3_707);
 const AFTER_S = arg("--after", 30);
 const CITIES = 1_900;
 const STALL_BAR_MS = 2_000;
+const LEADERBOARD_BAR_MS = 1_000;
 
 const owner = (i: number) => `0x${i.toString(16).padStart(40, "0")}`;
 
@@ -111,6 +113,12 @@ async function measure(): Promise<void> {
   // Loaded first, as in a built server: under tsx a first import is a
   // compile, which would show up as a stall of the warm.
   await import("@/lib/leaderboardPage");
+  // A second copy of the page module, as a production build has one per
+  // server chunk: the route reads this copy while the warm filled the
+  // first. Its first call must be served from what the warm built.
+  const routeCopy = (await import(
+    "../lib/leaderboardPage.ts?route-copy" as string
+  )) as typeof import("@/lib/leaderboardPage");
   stallMs = 0;
   const cpu = process.cpuUsage();
   const started = performance.now();
@@ -127,6 +135,10 @@ async function measure(): Promise<void> {
     heapMb: Math.round(process.memoryUsage().heapUsed / 1e6),
   };
 
+  const lbStarted = performance.now();
+  await routeCopy.getLeaderboardTop();
+  const firstLeaderboardMs = Math.round(performance.now() - lbStarted);
+
   // What players would feel: the minutes after the container is ready.
   // One tick first, so the last pause of the warm is counted with the warm.
   await new Promise((r) => setTimeout(r, 60));
@@ -142,8 +154,12 @@ async function measure(): Promise<void> {
     gcMs: Math.round(gcMs),
     gcMaxMs: Math.round(gcMaxMs),
   };
-  console.log(JSON.stringify({ blocks: BLOCKS, owners: OWNERS, boot, after }));
-  process.exit(boot.ready && after.maxStallMs <= STALL_BAR_MS ? 0 : 2);
+  console.log(
+    JSON.stringify({ blocks: BLOCKS, owners: OWNERS, boot, firstLeaderboardMs, after }),
+  );
+  const ok =
+    boot.ready && after.maxStallMs <= STALL_BAR_MS && firstLeaderboardMs < LEADERBOARD_BAR_MS;
+  process.exit(ok ? 0 : 2);
 }
 
 async function main() {

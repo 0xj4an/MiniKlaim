@@ -25,6 +25,7 @@ import {
 import { ownerNameMap } from "@/lib/ownerNames";
 import { fullGc } from "@/lib/server/fullGc";
 import { busySection } from "@/lib/server/stallSource";
+import { processShared } from "@/lib/processShared";
 import { createSharedCache } from "@/lib/sharedCache";
 
 const log = createLogger("map:worldList");
@@ -55,9 +56,13 @@ export const WORLD_TTL_MS = 15 * 60_000;
 
 export type WorldShape = "flat" | "owners";
 
-const worldShared = createSharedCache<PackedJson>(WORLD_TTL_MS, {
-  serveStaleWhileRevalidating: true,
-});
+// On globalThis (lib/processShared): one packed copy per process, not one
+// per server chunk that imports this module.
+const worldShared = processShared("worldList.packed", () =>
+  createSharedCache<PackedJson>(WORLD_TTL_MS, {
+    serveStaleWhileRevalidating: true,
+  }),
+);
 
 /**
  * The grouped list and every thinned list, from one read of the table.
@@ -103,6 +108,10 @@ type WorldShared = {
    * copy of this module and /api/ready reads the routes' copy.
    */
   settling: boolean;
+  /** The boot warm, once started: a second call waits for the same one. */
+  warm: Promise<void> | null;
+  /** The boot warm gave up (the read failed). /api/ready then uses the short ceiling. */
+  warmFailed: boolean;
 };
 const SHARED_KEY = Symbol.for("miniklaim.worldList");
 const holder = globalThis as unknown as Record<symbol, WorldShared | undefined>;
@@ -113,6 +122,8 @@ const shared: WorldShared = (holder[SHARED_KEY] ??= {
   live: null,
   lastMode: null,
   settling: false,
+  warm: null,
+  warmFailed: false,
 });
 const scanShared = shared.scan;
 
@@ -159,6 +170,12 @@ export function worldListWarm(): boolean {
   return shared.live !== null && !shared.settling;
 }
 
+/** What /api/ready needs: warm, still warming, or the warm gave up. */
+export function worldWarmState(): "warm" | "warming" | "failed" {
+  if (worldListWarm()) return "warm";
+  return shared.warmFailed ? "failed" : "warming";
+}
+
 /** Test hooks. `expire` makes the next call refresh, as the TTL would. */
 export const worldStateForTests = {
   /** Forget what is in memory, as a restart would. */
@@ -166,6 +183,8 @@ export const worldStateForTests = {
     shared.live = null;
     shared.lastMode = null;
     shared.settling = false;
+    shared.warm = null;
+    shared.warmFailed = false;
     scanShared.clear();
   },
   expire(): void {
@@ -536,7 +555,15 @@ export function thinnedWorldList(res: WorldThinRes): Promise<PackedJson> {
  * leaderboard page and runs a full collection, both of which used to land
  * on players in the first minutes after a deploy.
  */
-export async function warmWorldList(): Promise<void> {
+export function warmWorldList(): Promise<void> {
+  // Once per process: a second call (another copy of this module, a retry)
+  // waits for the warm in progress instead of starting one whose `finally`
+  // would say ready while the first is still collecting.
+  shared.warm ??= runWarm();
+  return shared.warm;
+}
+
+async function runWarm(): Promise<void> {
   const started = Date.now();
   // Logged before the work, so the logs tell "never started" apart from
   // "started and failed". Without this line the only evidence of a failed
@@ -548,6 +575,7 @@ export async function warmWorldList(): Promise<void> {
     await worldScan();
   } catch (e) {
     shared.settling = false;
+    shared.warmFailed = true;
     log.warn("world list warm incomplete", {
       ms: Date.now() - started,
       message: e instanceof Error ? e.message : String(e),

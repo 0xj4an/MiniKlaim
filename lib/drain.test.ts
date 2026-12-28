@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { COLD_MAX_S, readiness } from "./drain";
+import { COLD_HARD_MAX_S, COLD_MAX_S, readiness } from "./drain";
 
 describe("readiness", () => {
   it("is ready once warm and not draining", () => {
-    expect(readiness({ draining: false, warm: true, uptimeS: 5 })).toEqual({ ready: true });
+    expect(readiness({ draining: false, warm: true, uptimeS: 5 })).toEqual({
+      ready: true,
+      via: "warm",
+    });
   });
 
   it("waits for the world list on a fresh container", () => {
@@ -20,9 +23,23 @@ describe("readiness", () => {
     });
   });
 
-  it("lets a container in after the ceiling even if the list never built", () => {
-    expect(readiness({ draining: false, warm: false, uptimeS: COLD_MAX_S })).toEqual({
+  it("lets a container whose warm failed in after the short ceiling", () => {
+    expect(
+      readiness({ draining: false, warm: false, failed: true, uptimeS: COLD_MAX_S }),
+    ).toEqual({ ready: true, via: "failed-ceiling" });
+  });
+
+  it("keeps a slow warm out past the short ceiling (90 s under load, 28 Dec 2026)", () => {
+    expect(readiness({ draining: false, warm: false, uptimeS: COLD_MAX_S + 30 })).toEqual({
+      ready: false,
+      reason: "warming",
+    });
+  });
+
+  it("lets a warm that never ends in after the hard ceiling", () => {
+    expect(readiness({ draining: false, warm: false, uptimeS: COLD_HARD_MAX_S })).toEqual({
       ready: true,
+      via: "ceiling",
     });
   });
 

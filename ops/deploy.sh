@@ -344,10 +344,10 @@ drain() {
   fi
 }
 
-# Longer than COLD_MAX_S in lib/drain.ts (150 s), after which a container
-# reports ready even if its world list never built. Never fails the deploy:
-# past this it carries on, as before.
-WAIT_READY_S="${WAIT_READY_S:-170}"
+# Longer than COLD_HARD_MAX_S in lib/drain.ts (300 s), after which a
+# container reports ready even if its warm has not finished. Never fails the
+# deploy: past this it carries on, as before.
+WAIT_READY_S="${WAIT_READY_S:-320}"
 wait_ready() {
   local name="$1" ip i
   ip="$(docker inspect -f '{{.NetworkSettings.Networks.shared.IPAddress}}' "$name" 2>/dev/null || true)"
@@ -359,7 +359,7 @@ wait_ready() {
     fi
     sleep 2
   done
-  echo "    $name not ready after ${WAIT_READY_S}s, carrying on (it lets itself in at 150s)"
+  echo "    $name not ready after ${WAIT_READY_S}s, carrying on (it lets itself in at 300s)"
 }
 
 echo "==> up (rolling: standby, then primary)"
@@ -375,6 +375,9 @@ drain miniklaim
 docker compose up -d --no-deps miniklaim
 wait_serving miniklaim
 warm miniklaim
+# Caddy keeps sending everything to the standby until the primary's
+# /api/ready says yes; waiting here only puts that moment in the deploy log.
+wait_ready miniklaim
 docker compose up -d --no-deps miniklaim-retry-unminted miniklaim-finalize-orphans miniklaim-challenges
 
 # A NEXT_PUBLIC_* that reached the container but not the build is silent and
