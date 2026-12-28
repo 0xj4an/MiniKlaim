@@ -78,7 +78,8 @@ export async function register() {
     // done now so the first plane claim after a deploy does not pay it.
     try {
       const { airportIndex } = await import("./lib/runs/airportNear");
-      airportIndex();
+      const { busySection } = await import("./lib/server/stallSource");
+      await busySection("boot:airports", airportIndex);
     } catch (e) {
       createLogger("runs:airportNear").warn("airports warm could not start", {
         message: e instanceof Error ? e.message : String(e),
