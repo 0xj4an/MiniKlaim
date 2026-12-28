@@ -1,5 +1,6 @@
 "use client";
 
+import { isOnlyRun } from "./firstRun";
 import { MkMore, type MkMoreTone } from "@/app/MkMore";
 import { TreasureFound, type FoundTreasure } from "@/app/TreasureFound";
 import { originFromHeaders } from "@/lib/net/responseOrigin";
@@ -606,6 +607,15 @@ export default function RunPage() {
   // first-run summary (B093) both read this one.
   const ranHereRef = useRef(false);
   const runIsFirstRef = useRef(false);
+  // A run started before the profile answered may still be the first (Lead
+  // 2026-12-28: runIsFirstRef read false then, so 4 first runs sent no start
+  // cells). Such a run samples its fixes like a first run; at Finish it
+  // counts as first once the profile says so, and while it is still unknown
+  // the cells go anyway: the server checks first run itself (not_first).
+  const runMaybeFirstRef = useRef(false);
+  const profileKnownRef = useRef(false);
+  const lastRunAtRef = useRef<string | null>(null);
+  const runStartedAtRef = useRef<string | null>(null);
   // Gate any wallet-dependent UI so SSR and first-client-render emit the
   // same tree. Without this the wallet badge appears on SSR (cookie state)
   // but not on the first client render, shifting siblings and forcing
@@ -634,7 +644,9 @@ export default function RunPage() {
   const firstRun = userStatus === "known" && !user?.lastRunAt;
   useEffect(() => {
     firstRunRef.current = firstRun;
-  }, [firstRun]);
+    profileKnownRef.current = userStatus === "known";
+    lastRunAtRef.current = user?.lastRunAt ?? null;
+  }, [firstRun, userStatus, user?.lastRunAt]);
 
   // Hold the map until we know where the player is. Opening on a city and
   // then jumping across the planet pulls the fat low-zoom tiles. Fresh
@@ -1788,6 +1800,10 @@ export default function RunPage() {
       );
       setRunId(data.id);
       runIsFirstRef.current = firstRunRef.current && !ranHereRef.current;
+      runMaybeFirstRef.current =
+        !ranHereRef.current &&
+        (firstRunRef.current || !profileKnownRef.current);
+      runStartedAtRef.current = data.startedAt;
       ranHereRef.current = true;
       runH3Ref.current = new Set();
       reinforcedH3Ref.current = new Set();
@@ -1862,8 +1878,15 @@ export default function RunPage() {
       const pending = claimQueueRef.current.length;
       // B104: a first run that captured nothing sends the blocks its fixes
       // fell in, so the server can grant the start block.
+      if (runMaybeFirstRef.current && !runIsFirstRef.current)
+        runIsFirstRef.current =
+          profileKnownRef.current &&
+          isOnlyRun(lastRunAtRef.current, runStartedAtRef.current);
+      const sendStartCells =
+        runIsFirstRef.current ||
+        (runMaybeFirstRef.current && !profileKnownRef.current);
       const startCells =
-        runIsFirstRef.current && runH3Ref.current.size === 0
+        sendStartCells && runH3Ref.current.size === 0
           ? pickStartCells(startCellsRef.current)
           : [];
       const res = await fetch(`/api/runs/${id}/finish`, {
@@ -2188,7 +2211,7 @@ export default function RunPage() {
           if (typeof accuracy === "number" && Number.isFinite(accuracy)) {
             const stepped = Math.max(5, Math.round(accuracy / 5) * 5);
             setAccuracyM((cur) => (cur === stepped ? cur : stepped));
-            if (runIdRef.current && runIsFirstRef.current) {
+            if (runIdRef.current && runMaybeFirstRef.current) {
               startCellsRef.current = addSample(startCellsRef.current, {
                 h3: latLngToCell(latitude, longitude, HEX_RESOLUTION),
                 accuracyM: Math.round(accuracy),

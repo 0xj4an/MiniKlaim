@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@/app/Icon";
+import { CloseButton } from "@/app/CloseButton";
 import { HexCheck, HexRing } from "@/app/Hex";
 import { useEffect, useRef, useState } from "react";
 import { BadgeArt } from "@/app/BadgeGroups";
@@ -53,6 +54,7 @@ export function Sheet({
   closeLabel,
   labelledBy,
   topGap,
+  close = "icon",
   children,
 }: {
   open: boolean;
@@ -60,6 +62,12 @@ export function Sheet({
   closeLabel: string;
   /** Id of the element that names the dialog. */
   labelledBy?: string;
+  /**
+   * The header close: "icon" (default), "round" (the 32 px grey round X of
+   * CloseButton), or "none" when the sheet's own link is the only way out
+   * (the backdrop and Escape still close it).
+   */
+  close?: SheetClose;
   /**
    * Let the sheet rise to this many px from the top of the screen instead
    * of stopping under the home band (a sheet whose action must fit).
@@ -87,11 +95,14 @@ export function Sheet({
       closeLabel={closeLabel}
       labelledBy={labelledBy}
       topGap={topGap}
+      close={close}
     >
       {children}
     </SheetPanel>
   );
 }
+
+export type SheetClose = "icon" | "round" | "none";
 
 /** Bottom edge of the Home band in px, or null when it is not on screen. */
 function bandBottom(): number | null {
@@ -117,12 +128,14 @@ function SheetPanel({
   closeLabel,
   labelledBy,
   topGap,
+  close,
   children,
 }: {
   onClose: () => void;
   closeLabel: string;
   labelledBy?: string;
   topGap?: number;
+  close: SheetClose;
   children: React.ReactNode;
 }) {
   const [maxHeight] = useState(() =>
@@ -132,12 +145,14 @@ function SheetPanel({
   );
   const [scrolled, setScrolled] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    closeRef.current?.focus();
+    // Without a header close, focus the dialog itself.
+    (closeRef.current ?? dialogRef.current)?.focus();
     return () => prev?.focus();
   }, []);
   return (
@@ -150,6 +165,8 @@ function SheetPanel({
         className="sheet-fade absolute inset-0 bg-black/40"
       />
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
@@ -165,26 +182,34 @@ function SheetPanel({
         >
           <span />
           <span className="h-1.5 w-11 justify-self-center rounded-full bg-mk-line" />
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label={closeLabel}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-mk-sub"
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              aria-hidden
+          {close === "icon" ? (
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={onClose}
+              aria-label={closeLabel}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-mk-sub"
             >
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                aria-hidden
+              >
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          ) : close === "round" ? (
+            <span className="flex h-11 w-11 items-center justify-center">
+              <CloseButton ref={closeRef} onClick={onClose} label={closeLabel} />
+            </span>
+          ) : (
+            <span />
+          )}
         </div>
         <div
           onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}

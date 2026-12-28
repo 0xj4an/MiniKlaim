@@ -19,6 +19,13 @@ const log = createLogger("analytics");
 // source of truth for what shows up in PostHog. Property naming: snake_case,
 // noun-first, past tense verb ("run_finished" not "finish_run"), booleans
 // prefixed with is_/has_. Keep property sets small (<10) and avoid PII.
+/**
+ * Where the guided GPS wait opened: "start" is Start tapped without a fix
+ * (B092), "finish" is Finish tapped on a first run that has no fix and no
+ * block yet (C2, week plan 2026-12-28).
+ */
+export type GpsWaitVia = "start" | "finish";
+
 type EventMap = {
   // Auth / onboarding.
   wallet_connected: {
@@ -127,16 +134,17 @@ type EventMap = {
   crew_board_shown: { crews: number };
   /** Move mode chosen on /run, and whether this wallet has run before. */
   run_mode_picked: { mode: string; first_run: boolean };
-  /** First run, Start tapped without an accurate fix: the coach sheet. */
   /**
    * B092 guided GPS wait, opened by Start without an accurate fix (it
    * replaced first_run_coach and the 12 s disabled Start). `acc` is metres
    * in 5 m steps, null before any fix; `ms` is time since it opened.
    */
-  gps_wait_shown: { acc: number | null; first_run: boolean };
-  gps_wait_ready: { ms: number; acc: number | null };
-  gps_wait_anyway: { ms: number; acc: number | null };
-  gps_wait_cancel: { ms: number };
+  gps_wait_shown: { acc: number | null; first_run: boolean; via?: GpsWaitVia };
+  gps_wait_ready: { ms: number; acc: number | null; via?: GpsWaitVia };
+  /** via "finish": the player ended the run with no blocks anyway. */
+  gps_wait_anyway: { ms: number; acc: number | null; via?: GpsWaitVia };
+  /** via "finish": the player chose to keep looking (the run goes on). */
+  gps_wait_cancel: { ms: number; via?: GpsWaitVia };
   /**
    * Once per /run visit: the first unmet Start condition when the player
    * tapped the disabled button (`tap`) or left without starting (`leave`).
