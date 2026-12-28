@@ -8,6 +8,15 @@ vi.mock("@/lib/onchain/playerHeldBadges", () => ({
     return [...held];
   }),
 }));
+let walletReads = 0;
+let walletFails = false;
+vi.mock("@/lib/onchain/badges", () => ({
+  onchainBadgeIdsHeldOrThrow: vi.fn(async () => {
+    walletReads++;
+    if (walletFails) throw new Error("rpc down");
+    return [...held];
+  }),
+}));
 vi.mock("@/lib/players", () => ({
   addressesForPlayer: vi.fn(async (a: string) => [
     a,
@@ -15,7 +24,7 @@ vi.mock("@/lib/players", () => ({
   ]),
 }));
 
-const { heldBadgeIds, expectBadgeClaim, clearHeldBadges } =
+const { heldBadgeIds, walletHeldBadgeIds, expectBadgeClaim, clearHeldBadges } =
   await import("./heldBadgesCache");
 const A = "0xAbC0000000000000000000000000000000000001";
 const B = "0x00000000000000000000000000000000000000b2";
@@ -25,6 +34,8 @@ const settle = () => new Promise((r) => setImmediate(r));
 describe("held badges copy", () => {
   beforeEach(() => {
     reads = 0;
+    walletReads = 0;
+    walletFails = false;
     held = [1];
     clearHeldBadges();
   });
@@ -88,5 +99,32 @@ describe("held badges copy", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("one wallet's list: read once within the minute, kept apart from the player list", async () => {
+    await walletHeldBadgeIds(A);
+    await walletHeldBadgeIds(A.toLowerCase());
+    expect(walletReads).toBe(1);
+    await heldBadgeIds(A, "celo");
+    expect(reads).toBe(1);
+    expect(walletReads).toBe(1);
+  });
+
+  it("one wallet's list: a failed chain read rejects and is not kept", async () => {
+    walletFails = true;
+    await expect(walletHeldBadgeIds(A)).rejects.toThrow("rpc down");
+    walletFails = false;
+    expect(await walletHeldBadgeIds(A)).toEqual([1]);
+    expect(walletReads).toBe(2);
+  });
+
+  it("one wallet's list: after the player's own claim, every linked wallet reads the chain", async () => {
+    await walletHeldBadgeIds(A);
+    await walletHeldBadgeIds(B);
+    await expectBadgeClaim(A);
+    held = [1, 9];
+    expect(await walletHeldBadgeIds(A)).toEqual([1, 9]);
+    expect(await walletHeldBadgeIds(B)).toEqual([1, 9]);
+    expect(walletReads).toBe(4);
   });
 });

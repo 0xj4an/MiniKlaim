@@ -71,6 +71,7 @@ vi.mock("@/lib/players", () => ({
 
 let GET: (request: Request) => Promise<Response>;
 let clearPublicPart: () => void;
+let clearHeldBadges: () => void;
 let publicStaleUsable: typeof import("./route").publicStaleUsable;
 const ask = () => GET(new Request(`http://test/api/challenges/current?address=${A}`));
 
@@ -80,6 +81,7 @@ describe("GET /api/challenges/current, deadlines", () => {
     process.env.CHALLENGE_PART_BUDGET_MS = "100";
     process.env.CHALLENGE_PLAYER_BUDGET_MS = "250";
     ({ GET, clearPublicPart, publicStaleUsable } = await import("./route"));
+    ({ clearHeldBadges } = await import("@/lib/onchain/heldBadgesCache"));
   });
   afterAll(() => {
     delete process.env.CHALLENGE_ROUTE_BUDGET_MS;
@@ -94,6 +96,7 @@ describe("GET /api/challenges/current, deadlines", () => {
     challengeReads = 0;
     closesInMs = 86_400_000;
     clearPublicPart();
+    clearHeldBadges();
     vi.restoreAllMocks();
   });
 

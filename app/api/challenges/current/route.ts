@@ -30,7 +30,7 @@ import {
   badgeProgress,
   eligibleFromStats,
 } from "@/lib/onchain/badgeEligibility";
-import { onchainBadgeIdsHeldOrThrow } from "@/lib/onchain/badges";
+import { walletHeldBadgeIds } from "@/lib/onchain/heldBadgesCache";
 import { ownerNameMap } from "@/lib/ownerNames";
 import { addressesForPlayer } from "@/lib/players";
 import { displayBadgeStats } from "@/lib/onchain/displayBadgeStats";
@@ -295,7 +295,7 @@ async function playerPart(
     orNull(
       parts.time(
         "held",
-        Promise.all(linked.map((w) => onchainBadgeIdsHeldOrThrow(w as Address))).then((lists) =>
+        Promise.all(linked.map((w) => walletHeldBadgeIds(w))).then((lists) =>
           Array.from(new Set(lists.flat())),
         ),
       ),
