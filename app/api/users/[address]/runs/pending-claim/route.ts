@@ -64,6 +64,8 @@ async function getPendingClaim(
         SELECT 1 FROM hexes h
         WHERE h.run_id = r.id AND h.minted_at IS NULL
       )
+      -- A run on a Trust and Safety hold is not offered for a claim (B073).
+      AND NOT EXISTS (SELECT 1 FROM run_holds rh WHERE rh.run_id = r.id)
     ORDER BY r.ended_at DESC
     LIMIT 20
   `);

@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { latLngToCell } from "h3-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { hexes, runs, sponsoredMints, users } from "@/lib/db/schema";
+import { hexes, runHolds, runs, sponsoredMints, users } from "@/lib/db/schema";
 
 // The pending-claim list tells the client whether a claim tap can be free
 // today, and when the backlog pass mints the run by itself. CI has no
@@ -43,6 +43,7 @@ describe.skipIf(!db)("GET /api/users/:address/runs/pending-claim (database)", ()
   const clean = async () => {
     await db!.delete(hexes).where(inArray(hexes.h3Id, cells));
     await db!.delete(sponsoredMints).where(eq(sponsoredMints.userAddress, A));
+    await db!.delete(runHolds).where(eq(runHolds.runId, RUN));
     await db!.delete(runs).where(eq(runs.id, RUN));
   };
   beforeEach(async () => {
@@ -76,5 +77,11 @@ describe.skipIf(!db)("GET /api/users/:address/runs/pending-claim (database)", ()
     const body = await list();
     expect(body.freeLeft).toBe(1000);
     expect(body.freesAt).toBeNull();
+  });
+
+  it("leaves out a run on a Trust and Safety hold (B073)", async () => {
+    expect((await list()).runs.map((r) => r.id)).toEqual([RUN]);
+    await db!.insert(runHolds).values({ runId: RUN, reason: "test case", heldBy: "test" });
+    expect((await list()).runs).toEqual([]);
   });
 });

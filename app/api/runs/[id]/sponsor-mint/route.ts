@@ -24,6 +24,7 @@ import {
   sponsorSentWaitMs,
 } from "@/lib/onchain/sponsorRules";
 import { addressesForPlayer } from "@/lib/players";
+import { isRunHeld } from "@/lib/runs/runHolds";
 
 const log = createLogger("api:runs:sponsor-mint");
 
@@ -88,6 +89,13 @@ export async function POST(
   }
   if (inFlight.has(id)) {
     return NextResponse.json({ error: "already in progress" }, { status: 409 });
+  }
+  if (await isRunHeld(db, id)) {
+    // On a Trust and Safety hold (B073): the relayer sends nothing. Same
+    // answer as a deferred claim, so the client neither errors nor hands the
+    // bill to the player; no autoMintAt, because nothing is promised.
+    log.info("sponsor mint held", { runId: id });
+    return NextResponse.json({ ok: true, minted: 0, capped: false, deferred: true, autoMintAt: null });
   }
 
   inFlight.add(id);

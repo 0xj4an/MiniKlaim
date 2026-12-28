@@ -808,3 +808,21 @@ export const hexTokenHolders = pgTable(
   // The /me line "NFTs in your wallet of blocks you lost" reads by holder.
   (t) => [index("hex_token_holders_holder_idx").on(t.holder)],
 );
+
+/**
+ * Runs Trust and Safety put on hold (B073). A held run's unminted blocks are
+ * not paid for by the relayer: the backlog pass and the retry cron skip it,
+ * and a sponsored claim answers "deferred" without sending a tx. The blocks
+ * stay the player's in the game; nothing else changes. Written only by
+ * scripts/run-hold.ts; releasing a run deletes its row, and the next backlog
+ * pass settles it as usual.
+ */
+export const runHolds = pgTable("run_holds", {
+  // No foreign key, like the other tables: the migration stays a new empty
+  // table and never locks runs.
+  runId: uuid("run_id").primaryKey(),
+  // Short case note or report path. Never a wallet or a player's name.
+  reason: text("reason").notNull(),
+  heldBy: text("held_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

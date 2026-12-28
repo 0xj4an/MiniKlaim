@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { latLngToCell } from "h3-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { hexes, runs, sponsoredMints, users } from "@/lib/db/schema";
+import { hexes, runHolds, runs, sponsoredMints, users } from "@/lib/db/schema";
 import type { SponsorRunResult } from "@/lib/onchain/sponsor";
 import { hashRunToken, RUN_TOKEN_HEADER } from "@/lib/onchain/sponsorRules";
 
@@ -63,6 +63,7 @@ describe.skipIf(!db)("/api/runs/:id/sponsor-mint, slow receipt (database)", () =
   const clean = async () => {
     await db!.delete(hexes).where(inArray(hexes.h3Id, cells));
     await db!.delete(sponsoredMints).where(eq(sponsoredMints.userAddress, A));
+    await db!.delete(runHolds).where(eq(runHolds.runId, RUN));
     await db!.delete(runs).where(eq(runs.id, RUN));
   };
   beforeEach(async () => {
@@ -118,5 +119,13 @@ describe.skipIf(!db)("/api/runs/:id/sponsor-mint, slow receipt (database)", () =
   it("GET needs the run token", async () => {
     expect((await call(GET, "GET", null)).status).toBe(403);
     expect((await call(GET, "GET", "someone-else")).status).toBe(403);
+  });
+
+  it("a run on a Trust and Safety hold answers deferred and the relayer sends nothing (B073)", async () => {
+    await db!.insert(runHolds).values({ runId: RUN, reason: "test case", heldBy: "test" });
+    const res = await call(POST, "POST");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, minted: 0, capped: false, deferred: true, autoMintAt: null });
+    expect(sponsorRunHexes).not.toHaveBeenCalled();
   });
 });

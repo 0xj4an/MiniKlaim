@@ -83,6 +83,8 @@ async function main() {
     FROM runs r
     JOIN hexes h ON h.run_id = r.id AND h.minted_at IS NULL
     WHERE r.ended_at IS NOT NULL
+      -- Trust and Safety holds wait for the hold to lift (B073).
+      AND NOT EXISTS (SELECT 1 FROM run_holds rh WHERE rh.run_id = r.id)
       AND (
         (r.mint_status = 'sponsor_failed' AND r.mint_status_at < ${cutoff})
         OR (
