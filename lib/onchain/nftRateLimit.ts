@@ -27,6 +27,31 @@ export const NFT_BURST = 10;
 export const NFT_IMAGE_RATE_PER_S = 0.5;
 export const NFT_IMAGE_BURST = 4;
 
+/**
+ * One bucket for every caller together (B106f). On 12-27/28 an indexer
+ * rotated addresses, so the per-IP limit no longer held it back: the
+ * metadata route went from 110 to 6,603 calls in 24 h, and player p95 rose
+ * from 1.05 to 1.89 s in those hours. Answers served from memory (a block's
+ * kept JSON or card) do not take from it, so a repeat ask stays cheap and is
+ * never refused by it. Only the reads and renders behind them do.
+ */
+export const NFT_GLOBAL_RATE_PER_S = 4;
+export const NFT_GLOBAL_BURST = 40;
+/** Cold renders across every caller: the card costs a worker render. */
+export const NFT_GLOBAL_IMAGE_RATE_PER_S = 1;
+export const NFT_GLOBAL_IMAGE_BURST = 8;
+/**
+ * Requests a browser marks as coming from our own pages (Sec-Fetch-Site
+ * same-origin) take from their own global bucket, so an indexer flood can
+ * never starve the app. The header is set by the browser, not by page code;
+ * a script could fake it, which only moves it to this bucket, still limited
+ * per IP.
+ */
+export const NFT_OWN_RATE_PER_S = 10;
+export const NFT_OWN_BURST = 50;
+
+const GLOBAL_KEY = "all";
+
 const bucket = processShared("nftRateLimit", () =>
   createTokenBucket(NFT_RATE_PER_S, NFT_BURST),
 );
@@ -34,6 +59,37 @@ const bucket = processShared("nftRateLimit", () =>
 const imageBucket = processShared("nftImageRateLimit", () =>
   createTokenBucket(NFT_IMAGE_RATE_PER_S, NFT_IMAGE_BURST),
 );
+
+const globalBucket = processShared("nftGlobalRateLimit", () =>
+  createTokenBucket(NFT_GLOBAL_RATE_PER_S, NFT_GLOBAL_BURST),
+);
+const globalImageBucket = processShared("nftGlobalImageRateLimit", () =>
+  createTokenBucket(NFT_GLOBAL_IMAGE_RATE_PER_S, NFT_GLOBAL_IMAGE_BURST),
+);
+const ownBucket = processShared("nftOwnRateLimit", () =>
+  createTokenBucket(NFT_OWN_RATE_PER_S, NFT_OWN_BURST),
+);
+
+/** Whether the browser says this request came from one of our own pages. */
+export function fromOwnPage(request: Request): boolean {
+  return request.headers.get("sec-fetch-site") === "same-origin";
+}
+
+/**
+ * The shared limit across every caller, checked after the per-IP one and
+ * after any answer from memory: a 429 when the server is already doing as
+ * many of these reads as it should, otherwise null.
+ */
+export function nftGlobalLimited(request: Request, now = Date.now()): Response | null {
+  if (fromOwnPage(request)) return refuse(ownBucket.take(GLOBAL_KEY, now));
+  return refuse(globalBucket.take(GLOBAL_KEY, now));
+}
+
+/** The global limit, then the global one for cold renders. */
+export function nftGlobalImageLimited(request: Request, now = Date.now()): Response | null {
+  if (fromOwnPage(request)) return refuse(ownBucket.take(GLOBAL_KEY, now));
+  return refuse(globalBucket.take(GLOBAL_KEY, now)) ?? refuse(globalImageBucket.take(GLOBAL_KEY, now));
+}
 
 /** A 429 when this caller is over the limit, otherwise null. */
 export function nftRateLimited(request: Request, now = Date.now()): Response | null {
@@ -50,7 +106,10 @@ function limited(
   request: Request,
   now: number,
 ): Response | null {
-  const { ok, retryAfterMs } = b.take(limitKey(clientIp(request)), now);
+  return refuse(b.take(limitKey(clientIp(request)), now));
+}
+
+function refuse({ ok, retryAfterMs }: { ok: boolean; retryAfterMs: number }): Response | null {
   if (ok) return null;
   const retryAfter = String(Math.max(1, Math.ceil(retryAfterMs / 1000)));
   return NextResponse.json(
@@ -63,4 +122,7 @@ function limited(
 export function resetNftRateLimit(): void {
   bucket.reset();
   imageBucket.reset();
+  globalBucket.reset();
+  globalImageBucket.reset();
+  ownBucket.reset();
 }

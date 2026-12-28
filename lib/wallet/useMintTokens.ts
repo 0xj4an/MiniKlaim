@@ -79,6 +79,8 @@ export type TokenStatus = {
 export type StealCounts = {
   /** Days a player must hold a block before its NFT moves to them. */
   holdDays: number;
+  /** Moving stolen NFTs is paused (server NFT_STEAL_MOVES off). Absent on old servers. */
+  movesPaused?: boolean;
   /** This wallet's blocks whose NFT is elsewhere and can move here now. */
   ready: number;
   /** Same, still inside the wait. */
@@ -111,6 +113,8 @@ export type MintTokensState =
   | "refused"
   /** The server wants a newer app for this convert (Hexes v4). */
   | "outdated"
+  /** Only stolen blocks are left and moving their NFTs is paused. */
+  | "paused"
   | "error";
 
 /**
@@ -173,6 +177,11 @@ export function useMintTokens(address: Address | null) {
           if (why.reason === "client_update") {
             track("nft_mint_failed", { reason: "client_update" });
             setState("outdated");
+            return;
+          }
+          if (why.reason === "moves_paused") {
+            track("nft_mint_failed", { reason: "moves_paused" });
+            setState("paused");
             return;
           }
           setState("idle");

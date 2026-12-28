@@ -22,6 +22,7 @@ import { DROPS_ABI, DROPS_READ_ABI, dropsPublicClient, reconcilePendingClaims, s
 import { DROP_TOKENS, type DropTokenSymbol, dropsAddress, dropTokenByAddress } from "../lib/drops/config";
 import { dropIdToUint } from "../lib/drops/ids";
 import { onchainBadgeIdsHeldOrThrow } from "../lib/onchain/badges";
+import { withBlockRetry } from "../lib/onchain/blockRetry";
 import { addressesForPlayer } from "../lib/players";
 import { completersOf, weeksToBuild, writeWeek } from "../lib/freeTrack/store";
 import { freeBuildRetryMs } from "../lib/freeTrack/rules";
@@ -82,6 +83,8 @@ if (!url) throw new Error("DATABASE_URL not set");
 const client = postgres(url, { prepare: false, max: 2 });
 const db = drizzle(client);
 const pub = dropsPublicClient();
+/** Block by number, retried once if the node has not seen it yet. */
+const blockAt = (blockNumber: bigint) => withBlockRetry(() => pub.getBlock({ blockNumber }));
 
 const [cmd, arg, ...rest] = process.argv.slice(2);
 const args = [arg, ...rest];
@@ -104,10 +107,10 @@ async function blockAtTime(at: Date): Promise<bigint> {
   let hi = latest.number;
   let lo = hi - (latest.timestamp - target) - 3600n;
   if (lo < 0n) lo = 0n;
-  while ((await pub.getBlock({ blockNumber: lo })).timestamp > target) lo -= 3600n;
+  while ((await blockAt(lo)).timestamp > target) lo -= 3600n;
   while (lo < hi) {
     const mid = (lo + hi) / 2n;
-    if ((await pub.getBlock({ blockNumber: mid })).timestamp < target) lo = mid + 1n;
+    if ((await blockAt(mid)).timestamp < target) lo = mid + 1n;
     else hi = mid;
   }
   return lo;
@@ -299,7 +302,7 @@ async function draw(id: string) {
     console.log("sync", JSON.stringify(await syncEntries(db, c, deposit, from, to)));
   }
   const closeBlock = preview ? latest : await blockAtTime(c.closesAt);
-  const seed = (await pub.getBlock({ blockNumber: closeBlock })).hash as Hex;
+  const seed = (await blockAt(closeBlock)).hash as Hex;
   const entries = await db.select().from(challengeEntries).where(eq(challengeEntries.challengeId, c.id));
 
   const { qualified, detail } = await qualifiedNow(

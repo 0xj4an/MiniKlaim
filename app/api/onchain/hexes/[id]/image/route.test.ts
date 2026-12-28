@@ -33,11 +33,13 @@ let rendering = 0;
 let peak = 0;
 const renders = vi.fn();
 let busy = false;
+let broken = false;
 vi.mock("@/lib/onchain/blockArtRender", async () => {
   const { RenderBusyError } = await import("@/lib/onchain/artRenderPool");
   return {
     renderBlockArt: async () => {
       if (busy) throw new RenderBusyError();
+      if (broken) throw new Error("worker exited");
       renders();
       peak = Math.max(peak, ++rendering);
       await new Promise((r) => setTimeout(r, 2));
@@ -53,18 +55,29 @@ vi.mock("@/lib/onchain/blockArt", () => ({
   blockArtFonts: async () => [],
 }));
 
-const { GET } = await import("./route");
+const { GET, FAILED_RETRY_AFTER_S } = await import("./route");
 const { GET: META } = await import("../route");
 const { resetHexArtCache } = await import("@/lib/onchain/hexArtCache");
-const { resetNftRateLimit, NFT_BURST, NFT_IMAGE_BURST } = await import(
+const {
+  resetNftRateLimit,
+  NFT_BURST,
+  NFT_IMAGE_BURST,
+  NFT_GLOBAL_BURST,
+  NFT_GLOBAL_IMAGE_BURST,
+} = await import(
   "@/lib/onchain/nftRateLimit"
 );
 const { h3ToTokenId } = await import("@/lib/onchain/hexes");
 
-const call = (route: typeof GET, h3: string, ip = "203.0.113.7") =>
-  route(new Request("http://x", { headers: { "x-forwarded-for": ip } }), {
+const call = (route: typeof GET, h3: string, ip = "203.0.113.7", own = false) =>
+  route(
+    new Request("http://x", {
+      headers: { "x-forwarded-for": ip, ...(own ? { "sec-fetch-site": "same-origin" } : {}) },
+    }),
+    {
     params: Promise.resolve({ id: h3ToTokenId(h3).toString() }),
-  });
+    },
+  );
 
 const cells = Array.from({ length: 60 }, (_, i) =>
   latLngToCell(6.5 + i * 0.001, 3.4, 12),
@@ -84,6 +97,7 @@ beforeEach(() => {
   rendering = 0;
   peak = 0;
   busy = false;
+  broken = false;
 });
 
 describe("block image route", () => {
@@ -99,11 +113,45 @@ describe("block image route", () => {
     expect(dbReads).toHaveBeenCalledTimes(1);
   });
 
-  it("a burst of distinct blocks all answer 200, each rendered once", async () => {
-    // One caller each: the per-IP limits are tested on their own below.
+  it("cold cards from rotating addresses stop at the global limit with Retry-After (B106f)", async () => {
+    // One caller each, as an indexer that rotates addresses: the per-IP
+    // limit never trips, the global one does.
     const res = await Promise.all(cells.map((h3, i) => call(GET, h3, `198.51.100.${i}`)));
-    expect(res.every((r) => r.status === 200)).toBe(true);
-    expect(renders).toHaveBeenCalledTimes(cells.length);
+    const ok = res.filter((r) => r.status === 200);
+    const refused = res.filter((r) => r.status === 429);
+    expect(ok).toHaveLength(NFT_GLOBAL_IMAGE_BURST);
+    expect(refused).toHaveLength(cells.length - NFT_GLOBAL_IMAGE_BURST);
+    expect(Number(refused[0].headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
+    expect(refused[0].headers.get("cache-control")).toBe("no-store");
+    expect(renders).toHaveBeenCalledTimes(NFT_GLOBAL_IMAGE_BURST);
+  });
+
+  it("a kept card answers from memory even past the global limit (B106f)", async () => {
+    const first = await call(GET, cells[50], "198.51.100.200");
+    expect(first.status).toBe(200);
+    await Promise.all(cells.slice(0, 20).map((h3, i) => call(GET, h3, `198.51.100.${i}`)));
+    const again = await call(GET, cells[50], "198.51.100.201");
+    expect(again.status).toBe(200);
+    expect(again.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(renders).toHaveBeenCalledTimes(NFT_GLOBAL_IMAGE_BURST);
+  });
+
+  it("our own pages take from their own bucket while indexers are refused (B106f)", async () => {
+    await Promise.all(cells.slice(0, 30).map((h3, i) => call(GET, h3, `198.51.100.${i}`)));
+    expect((await call(GET, cells[40], "198.51.100.99")).status).toBe(429);
+    const own = await call(GET, cells[41], "203.0.113.50", true);
+    expect(own.status).toBe(200);
+  });
+
+  it("metadata reads from rotating addresses stop at the global limit, kept JSON still answers (B106f)", async () => {
+    const warm = await call(META, cells[55], "198.51.100.210");
+    expect(warm.status).toBe(200);
+    const res = await Promise.all(
+      cells.slice(0, 50).map((h3, i) => call(META, h3, `198.51.100.${i}`)),
+    );
+    expect(res.filter((r) => r.status === 429).length).toBeGreaterThan(0);
+    expect(res.filter((r) => r.status === 200).length).toBeLessThanOrEqual(NFT_GLOBAL_BURST);
+    expect((await call(META, cells[55], "198.51.100.211")).status).toBe(200);
   });
 
   it("a full render queue answers 503 with Retry-After, and a later ask renders (B106e)", async () => {
@@ -116,6 +164,19 @@ describe("block image route", () => {
     const again = await call(GET, cells[2]);
     expect(again.status).toBe(200);
     expect(renders).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed render answers 503 no-store with Retry-After, is not cached, and a later ask renders (B112)", async () => {
+    broken = true;
+    const res = await call(GET, cells[3]);
+    expect(res.status).toBe(503);
+    expect(Number(res.headers.get("retry-after"))).toBe(FAILED_RETRY_AFTER_S);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(saves).not.toHaveBeenCalled();
+    broken = false;
+    const again = await call(GET, cells[3]);
+    expect(again.status).toBe(200);
+    expect(again.headers.get("content-type")).toBe("image/png");
   });
 
   it("renders again once the city is known, with the short cache before", async () => {

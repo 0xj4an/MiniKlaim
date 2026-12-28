@@ -43,6 +43,18 @@ export function viewportNeedsWorld(radiusMeters: number): boolean {
  */
 export type RefreshReason = "move" | "fresh" | "claimed";
 
+/**
+ * The reason a waiting refresh keeps when another ask joins it (B111).
+ * "move" wins over "claimed": a claimed refresh skips the download when the
+ * disk came in under 10 s ago, so letting a batch answer replace a pan would
+ * leave the panned view undrawn for up to 10 s. "fresh" never waits, but wins
+ * if it ever does.
+ */
+export function mergeWaitingReason(waiting: RefreshReason, next: RefreshReason): RefreshReason {
+  const rank = (r: RefreshReason) => (r === "fresh" ? 2 : r === "move" ? 1 : 0);
+  return rank(next) >= rank(waiting) ? next : waiting;
+}
+
 /** How old the player's own block list may get before it is asked for again. */
 export const OWN_LIST_MAX_AGE_MS = 10 * 60_000;
 

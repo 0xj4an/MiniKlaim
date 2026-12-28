@@ -322,6 +322,15 @@ export function keptMeta(h3: string): MetaEntry | undefined {
 }
 
 /**
+ * The kept card of a block that has its city, if any: answered from memory,
+ * without the database or a render (B106f serves it before the global limit).
+ */
+export function keptArt(h3: string): ArtEntry | undefined {
+  const mem = holder().art.get(`${h3}|${HEX_ART_VERSION}`);
+  return mem?.city ? mem : undefined;
+}
+
+/**
  * The metadata JSON of a block, built once and kept in memory once the block
  * has its city (it never changes after that, as for the image). Before the
  * city it is built each time from the minute-long row cache.
