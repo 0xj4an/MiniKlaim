@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { HEX_ART_VERSION } from "@/lib/onchain/blockArt";
 import { blockMeta, keptMeta, missingKind, nftRow } from "@/lib/onchain/hexArtCache";
 import { tokenIdToH3 } from "@/lib/onchain/hexes";
-import { nftRateLimited } from "@/lib/onchain/nftRateLimit";
+import { nftGlobalLimited, nftRateLimited } from "@/lib/onchain/nftRateLimit";
 
 /**
  * ERC-721 metadata for a block. `MiniKlaimHexes.tokenURI(id)` returns
@@ -20,7 +20,8 @@ import { nftRateLimited } from "@/lib/onchain/nftRateLimit";
  * yet) or ten (never recorded) so a repeat ask does not reach the database
  * (B106d). The JSON of a block with
  * its city is kept in memory and cached like its image. Callers are limited
- * per IP (lib/onchain/nftRateLimit).
+ * per IP, and what is not answered from memory also across every caller
+ * (lib/onchain/nftRateLimit).
  */
 /**
  * A block with no token yet can be minted any minute, and an indexer that
@@ -52,6 +53,9 @@ export async function GET(
   if (kept) {
     return new Response(kept.body, { headers: FIXED_HEADERS });
   }
+  // Past memory, a read: limited across every caller too (B106f).
+  const busy = nftGlobalLimited(request);
+  if (busy) return busy;
   const row = h3 ? await nftRow(h3) : null;
   if (!h3 || !row) return notFound(h3);
 
