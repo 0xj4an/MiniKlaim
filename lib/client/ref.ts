@@ -108,6 +108,31 @@ export function withSrc(url: string, src: RefSrc): string {
   return u.toString();
 }
 
+/**
+ * Marks a page URL as handed over from another browser to MiniPay, so the
+ * app can count the opens that arrive (`minipay_handoff_opened`). A URL
+ * parameter only: nothing is stored.
+ */
+export const HANDOFF_VIA = "handoff";
+
+export function withHandoff(url: string): string {
+  const u = new URL(url);
+  u.searchParams.set("via", HANDOFF_VIA);
+  return u.toString();
+}
+
+/** The page was opened through a handoff link (`?via=handoff`). */
+export function isHandoff(search: string): boolean {
+  return new URLSearchParams(search).get("via") === HANDOFF_VIA;
+}
+
+/** The same URL without `via`, so a reload or a shared copy is not counted again. */
+export function withoutHandoff(url: string): string {
+  const u = new URL(url);
+  u.searchParams.delete("via");
+  return u.toString();
+}
+
 /** Opens `url` inside MiniPay (its in-app browser) from any other browser. */
 export function minipayBrowseUrl(url: string): string {
   return `https://link.minipay.xyz/browse?url=${encodeURIComponent(url)}`;

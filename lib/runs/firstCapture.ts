@@ -16,7 +16,7 @@ import {
 const log = createLogger("runs:first-capture");
 
 export type FirstCapture =
-  | { granted: true; h3: string; reason: "start_hex" | "nearest_free" }
+  | { granted: true; h3: string; reason: "start_hex" | "nearest_free"; accuracyM: number }
   | { granted: false; reason: SkipReason };
 
 type EndedRun = {
@@ -33,7 +33,10 @@ type EndedRun = {
  * the block it started in, or the nearest free one within 2 rings. Taken
  * from nobody, level 1, a normal block from then on. Called by /finish
  * before it answers, so the phone sees the block and settles it like any
- * other. Returns null when the run captured something (nothing to do).
+ * other. Returns null when the run captured something, or when it is not
+ * the player's first finished run: nothing to do, and the finish answer then
+ * carries no firstCapture, so the phone's first_capture event counts first
+ * runs only (it read 99 of 106 "not_first" from players' later empty runs).
  *
  * Never throws: on any failure the run stays as it is.
  */
@@ -45,12 +48,13 @@ export async function grantFirstCapture(
   if (run.hexesClaimed > 0) return null;
   try {
     const result = await decide(run, cells, now);
+    if (result.granted === false && result.reason === "not_first") return null;
     // warn, not info: production drops info (lib/logger.ts), and without
     // these lines nobody can tell why a first run got no block. Only the
     // outcome and the reason, no run, wallet or block: it is one line per
     // new player's first empty run, so the volume stays small.
     if (result.granted) {
-      log.warn("first_capture_granted", { reason: result.reason });
+      log.warn("first_capture_granted", { reason: result.reason, accuracyM: result.accuracyM });
     } else {
       log.warn("first_capture_skipped", { reason: result.reason });
     }
@@ -120,7 +124,9 @@ async function decide(run: EndedRun, cells: StartCell[] | null, now: Date): Prom
         userAddress: run.userAddress,
         playerKey: [...mine].sort()[0],
         h3Id: pick,
-        reason,
+        // The kind and the start fix's accuracy, for T&S's 50-100 m review:
+        // "start_hex:73m". No new column on an existing table.
+        reason: `${reason}:${Math.round(checked.accuracyM)}m`,
         createdAt: now,
       })
       .onConflictDoNothing()
@@ -148,5 +154,5 @@ async function decide(run: EndedRun, cells: StartCell[] | null, now: Date): Prom
     throw err;
   });
   if (!done) return { granted: false, reason: "lost_race" };
-  return { granted: true, h3: pick, reason };
+  return { granted: true, h3: pick, reason, accuracyM: Math.round(checked.accuracyM) };
 }

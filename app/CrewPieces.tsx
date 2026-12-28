@@ -5,6 +5,7 @@ import { Icon } from "@/app/Icon";
 import { InviteSheet, type InviteSurface } from "@/app/InviteSheet";
 import { track } from "@/lib/analytics";
 import { hasShareSheet, shareTo, startInvite } from "@/lib/client/share";
+import { crewInviteText } from "@/lib/crew/inviteText";
 import { crewInviteUrl } from "@/lib/crew/view";
 import { useCrew } from "@/lib/crew/useCrew";
 import { useLocale } from "@/lib/i18n";
@@ -36,7 +37,7 @@ function useInvite(surface: InviteSurface, userInfo?: UseUser) {
     }
     // No await before this: the share sheet needs the tap.
     const method = await startInvite(
-      t("crew.invite.text"),
+      crewInviteText(t, username),
       crewInviteUrl(window.location.origin, username),
     );
     track("crew_invite_tapped", { surface, action: "invite", method, share_api: sheet });

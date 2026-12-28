@@ -6,6 +6,7 @@ import { recordInstall } from "@/lib/installRecord";
 import { getChain } from "@/lib/onchain/chains";
 import { requestHasOwnerKey } from "@/lib/ownerKey";
 import { ensurePlayer } from "@/lib/players";
+import { forgetUserRead } from "@/lib/profile/userReadCache";
 import { referralClickedAt, referralSource } from "@/lib/referralInput";
 import { saveReferral } from "@/lib/referrals";
 
@@ -54,6 +55,8 @@ export async function POST(
   if (result.saved || result.reason === "already-set") {
     await recordInstall(playerId, installHash(body.installId));
   }
+  // GET /api/users/[address] carries inviteCodeOpen: drop its kept copy.
+  if (result.saved) await forgetUserRead(lower);
   // At warn so production keeps it (its floor is warn): with log.info the
   // only trace of every refused referral was gone, which hid B016-share-2
   // for days. No wallet and no name in the line, only the outcome.

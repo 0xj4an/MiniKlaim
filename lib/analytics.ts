@@ -19,6 +19,13 @@ const log = createLogger("analytics");
 // source of truth for what shows up in PostHog. Property naming: snake_case,
 // noun-first, past tense verb ("run_finished" not "finish_run"), booleans
 // prefixed with is_/has_. Keep property sets small (<10) and avoid PII.
+/**
+ * Where the guided GPS wait opened: "start" is Start tapped without a fix
+ * (B092), "finish" is Finish tapped on a first run that has no fix and no
+ * block yet (C2, week plan 2026-12-28).
+ */
+export type GpsWaitVia = "start" | "finish";
+
 type EventMap = {
   // Auth / onboarding.
   wallet_connected: {
@@ -87,7 +94,26 @@ type EventMap = {
     ref?: boolean;
   };
   /** The server recorded who referred this new player. */
-  referral_saved: { src: RefSrc };
+  /** `source`: a shared link (with its `src`) or an @name typed in the invite field. */
+  referral_saved: { src?: RefSrc; source: "link" | "code" };
+  /**
+   * The invite field on Tu (who invited you, as an @name) was sent. The name
+   * is not sent; `result` is the answer: saved, not saved (one answer for
+   * every refusal, on purpose), too many tries, phone not proven, or failed.
+   */
+  referral_code_entered: {
+    result: "saved" | "not-saved" | "rate-limited" | "proof-needed" | "error";
+  };
+  /**
+   * An app load that came through "Open in MiniPay" on a shared page
+   * (?via=handoff), to count the handoffs that arrive. `in_minipay`: it
+   * opened inside MiniPay, not in another browser.
+   */
+  minipay_handoff_opened: {
+    page: "run" | "profile" | "crew" | "other";
+    has_ref: boolean;
+    in_minipay: boolean;
+  };
   /**
    * The play button on a public shared page (/r run, /p profile). `target`
    * says where it went: into MiniPay from outside, or home inside it. `ref`:
@@ -127,16 +153,17 @@ type EventMap = {
   crew_board_shown: { crews: number };
   /** Move mode chosen on /run, and whether this wallet has run before. */
   run_mode_picked: { mode: string; first_run: boolean };
-  /** First run, Start tapped without an accurate fix: the coach sheet. */
   /**
    * B092 guided GPS wait, opened by Start without an accurate fix (it
    * replaced first_run_coach and the 12 s disabled Start). `acc` is metres
    * in 5 m steps, null before any fix; `ms` is time since it opened.
    */
-  gps_wait_shown: { acc: number | null; first_run: boolean };
-  gps_wait_ready: { ms: number; acc: number | null };
-  gps_wait_anyway: { ms: number; acc: number | null };
-  gps_wait_cancel: { ms: number };
+  gps_wait_shown: { acc: number | null; first_run: boolean; via?: GpsWaitVia };
+  gps_wait_ready: { ms: number; acc: number | null; via?: GpsWaitVia };
+  /** via "finish": the player ended the run with no blocks anyway. */
+  gps_wait_anyway: { ms: number; acc: number | null; via?: GpsWaitVia };
+  /** via "finish": the player chose to keep looking (the run goes on). */
+  gps_wait_cancel: { ms: number; via?: GpsWaitVia };
   /**
    * Once per /run visit: the first unmet Start condition when the player
    * tapped the disabled button (`tap`) or left without starting (`leave`).
@@ -377,9 +404,11 @@ type EventMap = {
    */
   /**
    * B104: the finish answer's firstCapture on a first run. `sent` is how
-   * many startCells the phone sent. No block id: granted and why only.
+   * many startCells the phone sent, `accuracyM` the start fix's accuracy
+   * on a grant (T&S reviews the 50-100 m ones). No block id. Only first
+   * runs: the server sends no firstCapture for a player's later runs.
    */
-  first_capture: { granted: boolean; reason: string; sent: number };
+  first_capture: { granted: boolean; reason: string; sent: number; accuracyM?: number };
   run_queue_dropped: {
     reason: "late_window_closed" | "forbidden" | "ended" | "no_token";
     count: number;
@@ -484,6 +513,12 @@ type EventMap = {
   challenge_enter_blocked: { challenge: string; reason: "balance" | "no-funds"; balance: string };
   /** B095: tapped "Deposit USDT in MiniPay" from that state. */
   add_cash_tapped: { challenge: string; balance: string };
+  /**
+   * Back in the app after an add-cash tap (once per tap); the challenge
+   * sheet opens on it. `reload`: MiniPay reloaded the app on the way back.
+   * None of these after a tap means the tab's memory of it was lost.
+   */
+  add_cash_returned: { challenge: string; reload: boolean };
   /** B095: entered the challenge after an add-cash tap in this tab. */
   entered_after_add_cash: { challenge: string };
   /** B060 free weekly track line seen on the challenge card. */

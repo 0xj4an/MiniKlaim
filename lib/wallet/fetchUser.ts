@@ -58,6 +58,17 @@ export async function fetchUser(
  * the wallet has none: while loading or when the answer never came, a named
  * player must not see "Choose your name".
  */
+/**
+ * "Who invited you?" can be answered: the server's flag, or a wallet the
+ * server knows nothing about yet (no row; Backend counts it as open). The
+ * profile is not read again after the owner key creates the row, so
+ * waiting for the flag hid the field on a new wallet's first visit (QA 874).
+ */
+export function inviteCodeOpen(status: UserStatus, user: User | null): boolean {
+  if (status !== "known") return false;
+  return user === null || user.inviteCodeOpen === true;
+}
+
 export function needsFirstName(status: UserStatus, user: User | null): boolean {
   return status === "known" && !user?.username;
 }
