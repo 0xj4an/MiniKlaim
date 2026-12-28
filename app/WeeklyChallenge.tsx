@@ -24,6 +24,7 @@ import {
   forgetAddCash,
   formatTokenAmount,
   rememberAddCash,
+  takeAddCashReturn,
   wentToAddCash,
 } from "@/lib/challenges/addCash";
 import { comebackDue } from "@/lib/challenges/comeback";
@@ -265,11 +266,23 @@ export function WeeklyChallenge({
       afterAddCash.current = true;
       checkOnBack.current = true;
     }
+    // Back from MiniPay's add cash after a reload: open the sheet, so the
+    // player lands on Enter instead of the home screen (17 taps, 2 entries,
+    // 12-28). Once per tap.
+    if (takeAddCashReturn(challengeId)) {
+      track("add_cash_returned", { challenge: challengeId, reload: true });
+      queueMicrotask(() => setOpen(true));
+    }
     // Any return while the card says "short" reads again, not only after
     // our add-cash link: USDT can arrive by a transfer or a deposit made
     // elsewhere, and a no-funds tap can be RPC lag (Reviewer on #679).
     const onBack = () => {
       if (document.visibilityState !== "visible") return;
+      // Back from add cash without a reload: the same landing.
+      if (afterAddCash.current && takeAddCashReturn(challengeId)) {
+        track("add_cash_returned", { challenge: challengeId, reload: false });
+        setOpen(true);
+      }
       if (!shortRef.current) return;
       checkOnBack.current = true;
       refreshFundsRef.current();
@@ -310,6 +323,16 @@ export function WeeklyChallenge({
     setBackBalance(have);
     refreshFundsRef.current();
   }, [balanceRaw, c]);
+  // The cash arrived: bring Enter into view (the sheet can open scrolled
+  // above it), so the next tap is the entry.
+  const enterRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (backBalance === null || !open) return;
+    const id = window.requestAnimationFrame(() =>
+      enterRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    );
+    return () => window.cancelAnimationFrame(id);
+  }, [backBalance, open]);
   // The toast lives 6 s once the sheet shows it: after a reload on the way
   // back the sheet starts closed, and the toast waits for it.
   useEffect(() => {
@@ -1048,6 +1071,7 @@ export function WeeklyChallenge({
                 )
               )}
               <button
+                ref={enterRef}
                 type="button"
                 onClick={() => void enter()}
                 disabled={

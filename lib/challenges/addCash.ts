@@ -95,6 +95,23 @@ export function wentToAddCash(challengeId: string, now = Date.now(), s = store()
   }
 }
 
+/**
+ * The first look after the tap: true once, so the app opens the challenge
+ * sheet on the way back from MiniPay (Enter ready when the cash arrived)
+ * and never again for the same tap. Kept in the same entry, no new key.
+ */
+export function takeAddCashReturn(challengeId: string, now = Date.now(), s = store()): boolean {
+  if (!wentToAddCash(challengeId, now, s)) return false;
+  try {
+    const v = JSON.parse(s?.getItem(KEY) ?? "{}") as { shown?: boolean };
+    if (v.shown) return false;
+    s?.setItem(KEY, JSON.stringify({ ...v, shown: true }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function forgetAddCash(s = store()): void {
   try {
     s?.removeItem(KEY);

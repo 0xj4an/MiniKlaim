@@ -5,6 +5,7 @@ import {
   forgetAddCash,
   formatTokenAmount,
   rememberAddCash,
+  takeAddCashReturn,
   wentToAddCash,
 } from "./addCash";
 
@@ -69,5 +70,18 @@ describe("add-cash memory (B095)", () => {
     rememberAddCash("w51", 1_000, s);
     forgetAddCash(s);
     expect(wentToAddCash("w51", 2_000, s)).toBe(false);
+  });
+  it("opens the sheet on the first look back only", () => {
+    const s = memory();
+    expect(takeAddCashReturn("w51", 2_000, s)).toBe(false);
+    rememberAddCash("w51", 1_000, s);
+    expect(takeAddCashReturn("w52", 2_000, s)).toBe(false);
+    expect(takeAddCashReturn("w51", 2_000, s)).toBe(true);
+    expect(takeAddCashReturn("w51", 3_000, s)).toBe(false);
+    // Still known as "went to add cash", for the entry event.
+    expect(wentToAddCash("w51", 3_000, s)).toBe(true);
+    // A new tap opens it again.
+    rememberAddCash("w51", 4_000, s);
+    expect(takeAddCashReturn("w51", 5_000, s)).toBe(true);
   });
 });
