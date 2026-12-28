@@ -6,7 +6,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics";
 import { pendingRef } from "@/lib/client/ref";
-import { submitReferral } from "@/lib/client/referral";
+import {
+  REFERRAL_RETRY_MS,
+  REFERRAL_TRIES,
+  submitReferral,
+} from "@/lib/client/referral";
 import { groupNumber } from "@/lib/formatNumber";
 import { useFirstVisit } from "@/lib/useFirstVisit";
 import { useGlobalStats } from "@/lib/useGlobalStats";
@@ -100,12 +104,32 @@ export function HomeClient({
   // run, often away from Home, and never-named players were never sent
   // (0 of 7 referral landings saved by 12-25, B016-share-2).
   const walletReady = mounted && isConnected && !isWrongChain;
+  // A 403 (owner key not issued yet), a 5xx or no network keeps the ref:
+  // try again a few times in this open, further apart each time, instead of
+  // waiting for the next app load (B113).
   const referralSentRef = useRef(false);
+  const referralTriesRef = useRef(0);
+  const referralTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [referralRetry, setReferralRetry] = useState(0);
   useEffect(() => {
     if (!walletReady || showOnboarding || !address || referralSentRef.current) return;
     referralSentRef.current = true;
-    void submitReferral(address);
-  }, [walletReady, showOnboarding, address]);
+    void submitReferral(address).then((done) => {
+      if (done) return;
+      referralTriesRef.current += 1;
+      if (referralTriesRef.current >= REFERRAL_TRIES) return;
+      referralTimerRef.current = setTimeout(() => {
+        referralSentRef.current = false;
+        setReferralRetry((n) => n + 1);
+      }, REFERRAL_RETRY_MS * referralTriesRef.current);
+    });
+  }, [walletReady, showOnboarding, address, referralRetry]);
+  useEffect(
+    () => () => {
+      if (referralTimerRef.current) clearTimeout(referralTimerRef.current);
+    },
+    [],
+  );
 
   // Auto-navigate to /run once the wallet is ready after the user tapped the
   // sign-in CTA. Skips the intermediate "Run" button-tap so the whole flow
