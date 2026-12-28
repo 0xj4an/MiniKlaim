@@ -62,13 +62,34 @@ async function build(): Promise<LeaderboardEntry[]> {
   // users, runs or hexes differ from their lowercase form) and the list is
   // lowercased above, so wrapping the column only kept Postgres off the
   // index: the users lookups were full scans of the table on every build.
+  // A player is one player however many wallets they link: each row's
+  // figures add up every wallet of the listed player, as its rank does.
+  // `owners` maps each listed (display) address to itself and every wallet
+  // sharing its player_id, through player_wallets only (see countriesQ).
+  const owners = sql`
+    page AS (
+      SELECT u.address AS display_address
+      FROM users u
+      WHERE u.address IN (${list})
+    ),
+    owners AS (
+      SELECT p.display_address, p.display_address AS owner_address
+      FROM page p
+      UNION
+      SELECT p.display_address, pw2.address AS owner_address
+      FROM page p
+      JOIN player_wallets pw ON pw.address = p.display_address
+      JOIN player_wallets pw2 ON pw2.player_id = pw.player_id
+    )`;
+
   const runCountsQ = db.execute(sql`
+    WITH ${owners}
     SELECT
-      user_address AS address,
+      o.display_address AS address,
       COUNT(*)::int AS count
-    FROM runs
-    WHERE user_address IN (${list})
-    GROUP BY user_address
+    FROM owners o
+    JOIN runs r ON r.user_address = o.owner_address
+    GROUP BY o.display_address
   `);
 
   // Every country the player holds, fullest first. Linked wallets count
@@ -118,37 +139,40 @@ async function build(): Promise<LeaderboardEntry[]> {
   // rather than computed: an exact one costs a pass over the player's hexes
   // and nothing on this page shows it.
   const badgeStatsQ = db.execute(sql`
-    WITH player_stats AS (
+    WITH ${owners},
+    player_stats AS (
       SELECT
-        h.owner_address,
-        -- h3_id is the primary key, so COUNT(*) is the same number without the
-        -- distinct sort (780 ms to 270 ms for the top-100 page on prod data).
+        o.display_address,
+        -- h3_id is the primary key and a block has one owner, so COUNT(*) is
+        -- the same number without the distinct sort (780 ms to 270 ms for
+        -- the top-100 page on prod data).
         COUNT(*)::int AS hex_count,
         COUNT(DISTINCT h.country)::int AS country_count
-      FROM hexes h
-      WHERE h.owner_address IN (${list})
-      GROUP BY h.owner_address
+      FROM owners o
+      JOIN hexes h ON h.owner_address = o.owner_address
+      GROUP BY o.display_address
     ),
     run_stats AS (
       SELECT
-        r.user_address,
+        o.display_address,
         COUNT(*)::int AS total_runs,
         MAX(r.hexes_claimed)::int AS best_run_hexes,
         MAX(r.distance_meters)::int AS best_distance,
         SUM(r.distance_meters)::int AS lifetime_distance
-      FROM runs r
-      WHERE r.user_address IN (${list})
-      GROUP BY r.user_address
+      FROM owners o
+      JOIN runs r ON r.user_address = o.owner_address
+      GROUP BY o.display_address
     ),
     user_stats AS (
       SELECT
-        u.address,
-        u.conquests
-      FROM users u
-      WHERE u.address IN (${list})
+        o.display_address,
+        SUM(u.conquests)::int AS conquests
+      FROM owners o
+      JOIN users u ON u.address = o.owner_address
+      GROUP BY o.display_address
     )
     SELECT
-      ps.owner_address AS address,
+      ps.display_address AS address,
       COALESCE(ps.hex_count, 0) AS hex_count,
       COALESCE(ps.country_count, 0) AS country_count,
       COALESCE(rs.total_runs, 0) AS total_runs,
@@ -157,8 +181,8 @@ async function build(): Promise<LeaderboardEntry[]> {
       COALESCE(rs.lifetime_distance, 0) AS lifetime_distance,
       COALESCE(us.conquests, 0) AS conquests
     FROM player_stats ps
-    LEFT JOIN run_stats rs ON rs.user_address = ps.owner_address
-    LEFT JOIN user_stats us ON us.address = ps.owner_address
+    LEFT JOIN run_stats rs ON rs.display_address = ps.display_address
+    LEFT JOIN user_stats us ON us.display_address = ps.display_address
   `);
 
   // Every wallet linked to each listed player, so a map can paint all of a
