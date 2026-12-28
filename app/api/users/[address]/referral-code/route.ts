@@ -7,6 +7,7 @@ import { clientIp } from "@/lib/net/clientIp";
 import { getChain } from "@/lib/onchain/chains";
 import { requestHasOwnerKey } from "@/lib/ownerKey";
 import { ensurePlayer } from "@/lib/players";
+import { forgetUserRead } from "@/lib/profile/userReadCache";
 import { saveCodeReferral } from "@/lib/referralCode";
 import { noteFailedCode, playerMayTryCode, takeCodeTry } from "@/lib/referralCodeRateLimit";
 
@@ -58,6 +59,8 @@ export async function POST(
   if (result.saved || result.reason === "already-set") {
     await recordInstall(playerId, installHash(body.installId));
   }
+  // GET /api/users/[address] carries inviteCodeOpen: drop its kept copy.
+  if (result.saved) await forgetUserRead(lower);
   // At warn so production keeps it; no wallet and no name, only the outcome.
   // inviter-cap is the T&S "log and refuse" case.
   log.warn("referral-code", { ...result });

@@ -91,12 +91,7 @@ export async function saveCodeReferral(
     .limit(1);
   if (!counted) return { saved: false, reason: "inviter-no-runs" };
 
-  const mineRuns = await database
-    .select({ startedAt: runs.startedAt, timeZone: runs.timeZone })
-    .from(runs)
-    .innerJoin(playerWallets, eq(playerWallets.address, runs.userAddress))
-    .where(eq(playerWallets.playerId, mine.playerId));
-  if (tooLate(mineRuns, now)) return { saved: false, reason: "too-late" };
+  if (tooLate(await runsOf(database, mine.playerId), now)) return { saved: false, reason: "too-late" };
 
   const [today] = await database
     .select({ n: sql<number>`count(*)::int` })
@@ -123,6 +118,39 @@ export async function saveCodeReferral(
   return updated.length > 0 ? { saved: true, reason: "saved" } : { saved: false, reason: "already-set" };
 }
 
+/** Start time and zone of every run of the player, across linked wallets. */
+async function runsOf(database: Db, playerId: string) {
+  return database
+    .select({ startedAt: runs.startedAt, timeZone: runs.timeZone })
+    .from(runs)
+    .innerJoin(playerWallets, eq(playerWallets.address, runs.userAddress))
+    .where(eq(playerWallets.playerId, playerId));
+}
+
+/**
+ * Whether the app should offer the invite code field (GET /api/users/[address]
+ * inviteCodeOpen): the player has no inviter yet and is inside the run-day
+ * window, the same checks saveCodeReferral makes on the player's side. The
+ * checks on the inviter (name, own name, loop, counted run, daily cap) need
+ * the typed name, so a POST can still answer saved false.
+ */
+export async function inviteCodeOpen(
+  database: Db,
+  address: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const [mine] = await database
+    .select({ playerId: playerWallets.playerId, referredBy: players.referredByPlayer })
+    .from(playerWallets)
+    .innerJoin(players, eq(players.id, playerWallets.playerId))
+    .where(eq(playerWallets.address, address.toLowerCase()))
+    .limit(1);
+  // No player row yet: a brand-new wallet, and its first save makes one.
+  if (!mine) return true;
+  if (mine.referredBy) return false;
+  return !tooLate(await runsOf(database, mine.playerId), now);
+}
+
 /**
  * True once the player is past the end of their 2nd different run day, or
  * has runs on more than 2 days. Each run's day is cut in its own time zone
@@ -140,4 +168,3 @@ export function tooLate(
   const latest = sorted[sorted.length - 1];
   return localDay(now.getTime(), latest.timeZone) > days[CODE_MAX_RUN_DAYS - 1];
 }
-

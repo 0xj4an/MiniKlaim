@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { firstCaptureGrants, playerWallets, players, runs, users } from "@/lib/db/schema";
-import { CODE_INVITES_PER_DAY, saveCodeReferral } from "@/lib/referralCode";
+import { CODE_INVITES_PER_DAY, inviteCodeOpen, saveCodeReferral } from "@/lib/referralCode";
 
 // TEST_DATABASE_URL=postgresql://... npx vitest run lib/referralCode
 const url = process.env.TEST_DATABASE_URL;
@@ -72,7 +72,6 @@ describe.skipIf(!db)("saveCodeReferral (database)", () => {
   });
   afterAll(async () => {
     if (db) await cleanup();
-    await client?.end();
   });
 
   it("saves a typed name for a brand-new player, as source code with the typed time", async () => {
@@ -150,4 +149,38 @@ describe.skipIf(!db)("saveCodeReferral (database)", () => {
       await db!.delete(players).where(inArray(players.id, extra));
     }
   });
+});
+
+describe.skipIf(!db)("inviteCodeOpen (database)", () => {
+  beforeEach(async () => {
+    await cleanup();
+    ids = {
+      inviter: await player([INVITER, INVITER_2ND], "code_inviter"),
+      friend: await player([FRIEND], "code_friend"),
+    };
+  });
+  afterAll(async () => {
+    if (db) await cleanup();
+  });
+
+  it("is open for a wallet with no player yet and for a player with no runs", async () => {
+    expect(await inviteCodeOpen(db!, FRESH)).toBe(true);
+    expect(await inviteCodeOpen(db!, FRIEND)).toBe(true);
+  });
+
+  it("closes with the same run-day rule as the save", async () => {
+    await run(FRIEND, new Date("2026-12-27T10:00:00Z"), 5);
+    await run(FRIEND, new Date("2026-12-28T09:00:00Z"), 3);
+    expect(await inviteCodeOpen(db!, FRIEND, new Date("2026-12-28T23:00:00Z"))).toBe(true);
+    expect(await inviteCodeOpen(db!, FRIEND, new Date("2026-12-29T00:30:00Z"))).toBe(false);
+  });
+
+  it("closes once the player has an inviter", async () => {
+    await db!.update(players).set({ referredByPlayer: ids.inviter }).where(inArray(players.id, [ids.friend]));
+    expect(await inviteCodeOpen(db!, FRIEND)).toBe(false);
+  });
+});
+
+afterAll(async () => {
+  await client?.end();
 });

@@ -7,11 +7,19 @@ import { createLogger } from "@/lib/logger";
 import { getChain, parseChainKey } from "@/lib/onchain/chains";
 import { addressesForPlayer, usernameForAddress } from "@/lib/players";
 import { userRead } from "@/lib/profile/userReadCache";
+import { inviteCodeOpen } from "@/lib/referralCode";
 
 const log = createLogger("api:users:address");
 
 type UserAnswer = {
-  user: { address: string; username: string | null; createdAt: unknown; lastRunAt: string | null } | null;
+  user: {
+    address: string;
+    username: string | null;
+    createdAt: unknown;
+    lastRunAt: string | null;
+    /** Offer the invite code field (lib/referralCode.ts inviteCodeOpen). */
+    inviteCodeOpen: boolean;
+  } | null;
 };
 
 export const dynamic = "force-dynamic";
@@ -64,6 +72,7 @@ async function build(lower: string, chainId: number): Promise<UserAnswer> {
     .from(runs)
     .where(inArray(runs.userAddress, linked));
   const lastRunAt = last?.at ? new Date(last.at).toISOString() : null;
+  const codeOpen = await inviteCodeOpen(db, lower);
 
   return {
     user: {
@@ -71,6 +80,7 @@ async function build(lower: string, chainId: number): Promise<UserAnswer> {
       username,
       createdAt: u?.createdAt ?? new Date().toISOString(),
       lastRunAt,
+      inviteCodeOpen: codeOpen,
     },
   };
 }
