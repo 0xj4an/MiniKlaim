@@ -3,9 +3,9 @@ import { cellToLatLng } from "h3-js";
 import { NextResponse } from "next/server";
 import { BUSY_RETRY_AFTER_S, RenderBusyError } from "@/lib/onchain/artRenderPool";
 import { renderBlockArt } from "@/lib/onchain/blockArtRender";
-import { blockArtPng, missingKind } from "@/lib/onchain/hexArtCache";
+import { blockArtPng, keptArt, missingKind } from "@/lib/onchain/hexArtCache";
 import { tokenIdToH3 } from "@/lib/onchain/hexes";
-import { nftImageRateLimited } from "@/lib/onchain/nftRateLimit";
+import { nftGlobalImageLimited, nftImageRateLimited } from "@/lib/onchain/nftRateLimit";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger("hexImage");
@@ -65,6 +65,11 @@ export async function GET(
   const { id } = await params;
   const h3 = tokenIdToH3(id);
   if (!h3) return notFound(null);
+  // A kept card costs nothing: answer it before the global limit (B106f).
+  const kept = keptArt(h3);
+  if (kept) return pngResponse(kept.png, true);
+  const busy = nftGlobalImageLimited(request);
+  if (busy) return busy;
   let art;
   try {
     art = await blockArtPng(h3, (place) => {
@@ -82,12 +87,14 @@ export async function GET(
   }
   if (!art) return notFound(h3);
 
-  return new Response(art.png as BodyInit, {
+  return pngResponse(art.png, !!art.city);
+}
+
+function pngResponse(png: Uint8Array, fixed: boolean): Response {
+  return new Response(png as BodyInit, {
     headers: {
       "Content-Type": "image/png",
-      "Cache-Control": art.city
-        ? "public, max-age=31536000, immutable"
-        : "public, max-age=3600",
+      "Cache-Control": fixed ? "public, max-age=31536000, immutable" : "public, max-age=3600",
     },
   });
 }
