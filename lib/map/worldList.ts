@@ -23,6 +23,7 @@ import {
   type WorldThinRes,
 } from "@/lib/map/worldThin";
 import { ownerNameMap } from "@/lib/ownerNames";
+import { fullGc } from "@/lib/server/fullGc";
 import { busySection } from "@/lib/server/stallSource";
 import { createSharedCache } from "@/lib/sharedCache";
 
@@ -95,6 +96,13 @@ type WorldShared = {
   scan: ReturnType<typeof createSharedCache<WorldScan>>;
   live: Live | null;
   lastMode: "full" | "changes" | "unchanged" | null;
+  /**
+   * True while the boot warm has built the list but is still tidying up
+   * (`warmWorldList`): the container is not ready until it is done. Here
+   * and not in a module `let`, because the warm runs in instrumentation's
+   * copy of this module and /api/ready reads the routes' copy.
+   */
+  settling: boolean;
 };
 const SHARED_KEY = Symbol.for("miniklaim.worldList");
 const holder = globalThis as unknown as Record<symbol, WorldShared | undefined>;
@@ -104,6 +112,7 @@ const shared: WorldShared = (holder[SHARED_KEY] ??= {
   }),
   live: null,
   lastMode: null,
+  settling: false,
 });
 const scanShared = shared.scan;
 
@@ -147,7 +156,7 @@ type Live = {
  * the list was built (26 Nov 2026).
  */
 export function worldListWarm(): boolean {
-  return shared.live !== null;
+  return shared.live !== null && !shared.settling;
 }
 
 /** Test hooks. `expire` makes the next call refresh, as the TTL would. */
@@ -156,6 +165,7 @@ export const worldStateForTests = {
   forget(): void {
     shared.live = null;
     shared.lastMode = null;
+    shared.settling = false;
     scanShared.clear();
   },
   expire(): void {
@@ -342,7 +352,12 @@ async function readWhole(read: ReadTiming): Promise<WorldState> {
   return state;
 }
 
-/** Rows per slice. 5,000 is 2 ms to group and 11 ms to thin. */
+/**
+ * Rows per slice. 5,000 is 2 ms to group and 11 ms to thin. Smaller slices
+ * were tried for the boot read (28 Dec 2026): 2,000 cut no hold on a quiet
+ * host and added a round trip per slice, which on a loaded host is what
+ * the read waits on most.
+ */
 const WORLD_BATCH = 5_000;
 
 /**
@@ -516,6 +531,10 @@ export function thinnedWorldList(res: WorldThinRes): Promise<PackedJson> {
  * dropped. This is the only evidence that the warm happened at all, and a
  * startup step you cannot see in the logs is one you cannot trust. It is one
  * line per boot.
+ *
+ * /api/ready stays false until this returns: after the list it warms the
+ * leaderboard page and runs a full collection, both of which used to land
+ * on players in the first minutes after a deploy.
  */
 export async function warmWorldList(): Promise<void> {
   const started = Date.now();
@@ -523,15 +542,67 @@ export async function warmWorldList(): Promise<void> {
   // "started and failed". Without this line the only evidence of a failed
   // warm is a slow first request, which is what it is meant to prevent.
   log.warn("world list warm started");
+  shared.settling = true;
   // One build fills the grouped list and every thinned one.
   try {
     await worldScan();
   } catch (e) {
+    shared.settling = false;
     log.warn("world list warm incomplete", {
       ms: Date.now() - started,
       message: e instanceof Error ? e.message : String(e),
     });
     return;
   }
-  log.warn("world list warm", { ms: Date.now() - started });
+  const builtMs = Date.now() - started;
+  let leaderboardMs: number | null = null;
+  let gcMs: number | null = null;
+  try {
+    leaderboardMs = await warmLeaderboard();
+    // The boot read's garbage, collected while no player is routed here.
+    gcMs = fullGc();
+  } finally {
+    shared.settling = false;
+  }
+  log.warn("world list warm", {
+    ms: Date.now() - started,
+    builtMs,
+    leaderboardMs,
+    gcMs: gcMs === null ? null : Math.round(gcMs),
+  });
+}
+
+/** Longest the boot waits for the leaderboard before saying ready. */
+const LEADERBOARD_WARM_MAX_MS = 20_000;
+
+/**
+ * The leaderboard page, built once before the container is ready: its
+ * first call after a deploy took 6.4 s (28 Dec 2026, after #881), paid by
+ * whichever player opened the board first. The ranking under it is
+ * already built for the map's colours, so this is the page's own queries.
+ * A slow or failing build does not hold the boot past
+ * LEADERBOARD_WARM_MAX_MS; the board then builds on its first call, as
+ * before. Returns the ms it took, or null when it did not finish.
+ */
+async function warmLeaderboard(): Promise<number | null> {
+  const started = Date.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const { getLeaderboardTop } = await import("@/lib/leaderboardPage");
+    const done = await Promise.race([
+      getLeaderboardTop().then(() => true),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), LEADERBOARD_WARM_MAX_MS);
+        timer.unref?.();
+      }),
+    ]);
+    return done ? Date.now() - started : null;
+  } catch (e) {
+    log.warn("leaderboard warm failed", {
+      message: e instanceof Error ? e.message : String(e),
+    });
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }

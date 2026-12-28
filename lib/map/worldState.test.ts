@@ -10,6 +10,7 @@ import {
   blocksInBox,
   createWorldState,
   fastParent,
+  parentKey,
   fullReadSawAll,
   slotOf,
   startFullRead,
@@ -212,6 +213,35 @@ describe("parent cells by bit arithmetic", () => {
       }
     }
     expect(checked).toBeGreaterThan(122 * 40);
+  });
+
+  it("gives one number per parent cell, and a different one for another parent", () => {
+    // Blocks spread over every base cell and, around one city, over many
+    // neighbouring parents: the number and the parent's id must agree both ways.
+    const ids: string[] = [];
+    for (const base of getRes0Cells()) {
+      const [lat, lng] = cellToLatLng(base);
+      ids.push(latLngToCell(lat + 0.001, lng + 0.001, 12));
+    }
+    for (let i = 0; i < 400; i++) {
+      ids.push(latLngToCell(6.2 + (i % 20) * 0.05, -75.6 + Math.floor(i / 20) * 0.05, 12));
+    }
+    for (const res of [2, 3, 4, 7]) {
+      const byKey = new Map<number, string>();
+      const byParent = new Map<string, number>();
+      for (const id of ids) {
+        const [hi, lo] = halvesOf(id);
+        const key = parentKey(hi, lo, res);
+        const parent = fastParent(hi, lo, res);
+        expect(key).not.toBeNull();
+        expect(byKey.get(key!) ?? parent).toBe(parent);
+        expect(byParent.get(parent!) ?? key).toBe(key);
+        byKey.set(key!, parent!);
+        byParent.set(parent!, key!);
+      }
+      expect(byKey.size).toBeGreaterThan(res === 7 ? 300 : 100);
+    }
+    expect(parentKey(0, 0, 4)).toBeNull();
   });
 
   it("leaves to h3-js what is not a finer cell", () => {

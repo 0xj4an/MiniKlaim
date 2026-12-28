@@ -51,6 +51,11 @@ export type WorldState = {
   /** Parent cells at `res`. Index 0 is "": an id h3 could not parse. */
   parents: string[];
   parentIndex: Map<string, number>;
+  /**
+   * The same parents by a number made from the id's bits (`parentKey`):
+   * the common case finds its parent without building a string.
+   */
+  parentByKey: Map<number, number>;
   /** id -> slot, see `lookup`. */
   table: SlotTable;
   /**
@@ -59,6 +64,8 @@ export type WorldState = {
    * A block never moves, only its owner changes.
    */
   spatial: Map<string, SpatialCell>;
+  /** The same cells by `parentKey` at SPATIAL_RES. */
+  spatialByKey: Map<number, SpatialCell>;
 };
 
 export const SPATIAL_RES = 7;
@@ -86,8 +93,10 @@ export function createWorldState(res: WorldThinRes): WorldState {
     ownerIndex: new Map(),
     parents: [""],
     parentIndex: new Map([["", 0]]),
+    parentByKey: new Map(),
     table: createTable(START_SLOTS * 2),
     spatial: new Map(),
+    spatialByKey: new Map(),
   };
 }
 
@@ -240,6 +249,36 @@ export function fastParent(hi: number, lo: number, res: number): string | null {
   return h.toString(16) + l.toString(16).padStart(8, "0");
 }
 
+/**
+ * `fastParent` as a small integer, without the string. Every parent at
+ * `res` has the same mode and resolution fields, and its digits past `res`
+ * are all 7s, so what tells two parents apart is the base cell and the
+ * digits up to `res`: the 20 low bits of the high half and, at res 6 and 7,
+ * the top bits of the low half. That fits in 28 bits, so a Map keyed by it
+ * stays on small integers. Null where `fastParent` is, and past res 7.
+ */
+export function parentKey(hi: number, lo: number, res: number): number | null {
+  const mode = (hi >>> 27) & 0xf;
+  const own = (hi >>> 20) & 0xf;
+  if (mode !== 1 || own < res || res > 7) return null;
+  const bits = (15 - res) * 3;
+  const top = hi & 0xfffff;
+  if (bits >= 32) return top >>> (bits - 32);
+  return top * 2 ** (32 - bits) + (lo >>> bits);
+}
+
+/** Index of a block's parent at the state's resolution. */
+function parentSlot(state: WorldState, h3: string, k: [number, number] | null): number {
+  const key = k ? parentKey(k[0], k[1], state.res) : null;
+  if (key === null) return intern(state.parentIndex, state.parents, parentOf(h3, state.res, k));
+  let i = state.parentByKey.get(key);
+  if (i === undefined) {
+    i = intern(state.parentIndex, state.parents, parentOf(h3, state.res, k));
+    state.parentByKey.set(key, i);
+  }
+  return i;
+}
+
 function parentOf(h3: string, res: number, k: [number, number] | null): string {
   if (k) {
     const fast = fastParent(k[0], k[1], res);
@@ -254,10 +293,29 @@ function parentOf(h3: string, res: number, k: [number, number] | null): string {
   }
 }
 
+/** The res-7 cell a block is filed in, found by number when it can be. */
+function spatialCell(h3: string, k: [number, number] | null, map: WorldState): SpatialCell | null {
+  const num = k ? parentKey(k[0], k[1], SPATIAL_RES) : null;
+  if (num !== null) {
+    const known = map.spatialByKey.get(num);
+    if (known) return known;
+  }
+  const key = parentOf(h3, SPATIAL_RES, k);
+  if (key === "") return null;
+  let cell = map.spatial.get(key);
+  if (!cell) {
+    const [clat, clng] = cellToLatLng(key);
+    cell = { lat: clat, lng: clng, slots: [] };
+    map.spatial.set(key, cell);
+  }
+  if (num !== null) map.spatialByKey.set(num, cell);
+  return cell;
+}
+
 function fileSpatially(state: WorldState, slot: number, k: [number, number] | null): void {
   const h3 = state.h3[slot];
-  const key = parentOf(h3, SPATIAL_RES, k);
-  if (key === "") return;
+  const cell = spatialCell(h3, k, state);
+  if (!cell) return;
   let lat: number;
   let lng: number;
   try {
@@ -267,12 +325,6 @@ function fileSpatially(state: WorldState, slot: number, k: [number, number] | nu
   }
   state.lat[slot] = lat;
   state.lng[slot] = lng;
-  let cell = state.spatial.get(key);
-  if (!cell) {
-    const [clat, clng] = cellToLatLng(key);
-    cell = { lat: clat, lng: clng, slots: [] };
-    state.spatial.set(key, cell);
-  }
   cell.slots.push(slot);
 }
 
@@ -282,8 +334,16 @@ export function applyRows(
   rows: readonly Pick<ClaimedHexRow, "h3" | "owner">[],
 ): number {
   let changed = 0;
+  // Rows come in table order, where one run's blocks sit together: the same
+  // owner is usually the one before, which skips hashing the address again.
+  let lastAddress: string | null = null;
+  let lastOwner = 0;
   for (const row of rows) {
-    const owner = intern(state.ownerIndex, state.owners, row.owner);
+    if (row.owner !== lastAddress) {
+      lastOwner = intern(state.ownerIndex, state.owners, row.owner);
+      lastAddress = row.owner;
+    }
+    const owner = lastOwner;
     const k = halves(row.h3);
     const known = lookup(state.table, row.h3, k);
     if (known >= 0) {
@@ -297,11 +357,11 @@ export function applyRows(
     grow(state, slot + 1);
     state.h3.push(row.h3);
     state.owner[slot] = owner;
-    const parent = parentOf(row.h3, state.res, k);
-    state.parent[slot] = intern(state.parentIndex, state.parents, parent);
+    const parent = parentSlot(state, row.h3, k);
+    state.parent[slot] = parent;
     insert(state, row.h3, k, slot);
     state.size += 1;
-    if (parent !== "") fileSpatially(state, slot, k);
+    if (parent !== 0) fileSpatially(state, slot, k);
     changed += 1;
   }
   return changed;
