@@ -175,6 +175,23 @@ export function RunControls({
     startedRef.current = true;
     onStart();
   }, [onStart]);
+  // C2 (week plan 2026-12-28): a first run still searching with no block
+  // does not end at 0 on Finish. The guided wait opens over the run; a good
+  // fix closes it and the run goes on, or the player ends it anyway.
+  const [finishWaitOpen, setFinishWaitOpen] = useState(false);
+  const holdFinish =
+    firstRun &&
+    capture.kind === "searching" &&
+    hexCount === 0 &&
+    reinforcedCount === 0 &&
+    attackedCount === 0;
+  const finish = useCallback(() => {
+    if (holdFinish) {
+      setFinishWaitOpen(true);
+      return;
+    }
+    onFinish();
+  }, [holdFinish, onFinish]);
   const startFromWait = useCallback(() => {
     setWaitOpen(false);
     start();
@@ -336,30 +353,45 @@ export function RunControls({
     );
   }
   return (
-    <div
-      className="absolute right-3 left-3 z-20 mx-auto flex max-w-md flex-col items-center gap-2.5"
-      style={{ bottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
-    >
-      {!(hideReadyHint && capture.kind === "ready") && (
-        <CaptureLine capture={capture} startTime={runStartTime} />
+    <>
+      {finishWaitOpen && (
+        <GpsWaitSheet
+          during
+          fixReady={fixReady}
+          accuracyM={accuracyM}
+          firstRun={firstRun}
+          onStart={(how) => {
+            setFinishWaitOpen(false);
+            if (how === "anyway") onFinish();
+          }}
+          onCancel={() => setFinishWaitOpen(false)}
+        />
       )}
-      <ElapsedBanner
-        startTime={runStartTime}
-        hexCount={hexCount}
-        stolenCount={stolenCount}
-        reinforcedCount={reinforcedCount}
-        attackedCount={attackedCount}
-        distanceMeters={distanceMeters}
-      />
-      <button
-        onClick={onFinish}
-        disabled={isBusy}
-        className="mk-btn mk-btn-ink w-full px-6"
-        aria-label={t("run.finish.button")}
+      <div
+        className="absolute right-3 left-3 z-20 mx-auto flex max-w-md flex-col items-center gap-2.5"
+        style={{ bottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
       >
-        {isBusy ? t("run.finish.finishing") : t("run.finish.button")}
-      </button>
-    </div>
+        {!(hideReadyHint && capture.kind === "ready") && (
+          <CaptureLine capture={capture} startTime={runStartTime} />
+        )}
+        <ElapsedBanner
+          startTime={runStartTime}
+          hexCount={hexCount}
+          stolenCount={stolenCount}
+          reinforcedCount={reinforcedCount}
+          attackedCount={attackedCount}
+          distanceMeters={distanceMeters}
+        />
+        <button
+          onClick={finish}
+          disabled={isBusy}
+          className="mk-btn mk-btn-ink w-full px-6"
+          aria-label={t("run.finish.button")}
+        >
+          {isBusy ? t("run.finish.finishing") : t("run.finish.button")}
+        </button>
+      </div>
+    </>
   );
 }
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "@/app/ChallengeBits";
 import { Icon } from "@/app/Icon";
-import { track } from "@/lib/analytics";
+import { type GpsWaitVia, track } from "@/lib/analytics";
 import { useLocale } from "@/lib/i18n";
 
 /** Accuracy the capture gate needs (app/run/page.tsx, lib/runs/validation). */
@@ -27,11 +27,17 @@ const GOAL_AT = 0.85;
  * after 20 s (12 s after the first run). Replaces the first-run coach (#514), for every player.
  *
  * The close X, the backdrop and Escape all mean Cancel.
+ *
+ * `during`: the same wait inside a first run that has no fix and no block,
+ * opened by Finish (C2, week plan 2026-12-28: every 0-block first run in a
+ * week ended while still "searching"). Closing means keep looking, the run
+ * goes on; a good fix closes it by itself; "End without blocks" finishes.
  */
 export function GpsWaitSheet({
   fixReady,
   accuracyM,
   firstRun,
+  during = false,
   onStart,
   onCancel,
 }: {
@@ -39,10 +45,13 @@ export function GpsWaitSheet({
   /** Latest accuracy in metres (5 m steps); null before any fix. */
   accuracyM: number | null;
   firstRun: boolean;
+  /** Opened from Finish during a run, not from Start. */
+  during?: boolean;
   onStart: (how: "ready" | "anyway") => void;
   onCancel: () => void;
 }) {
   const { t } = useLocale();
+  const via: GpsWaitVia = during ? "finish" : "start";
   const openedAt = useRef(Date.now());
   const firstAcc = useRef<number | null>(accuracyM);
   if (firstAcc.current === null && accuracyM !== null)
@@ -59,7 +68,13 @@ export function GpsWaitSheet({
   });
 
   useEffect(() => {
-    track("gps_wait_shown", { acc: accuracyM, first_run: firstRun });
+    track("gps_wait_shown", { acc: accuracyM, first_run: firstRun, via });
+    // From Finish the player has already waited through the run: ending
+    // without blocks is offered at once.
+    if (during) {
+      setAnywayShown(true);
+      return;
+    }
     const id = window.setTimeout(
       () => setAnywayShown(true),
       firstRun ? ANYWAY_AFTER_MS.firstRun : ANYWAY_AFTER_MS.later,
@@ -77,15 +92,16 @@ export function GpsWaitSheet({
       track("gps_wait_ready", {
         ms: Date.now() - openedAt.current,
         acc: accRef.current,
+        via,
       });
       onStartRef.current("ready");
     }, READY_HOLD_MS);
     return () => window.clearTimeout(id);
-  }, [fixReady]);
+  }, [fixReady, via]);
 
   const cancel = () => {
     if (startedRef.current) return;
-    track("gps_wait_cancel", { ms: Date.now() - openedAt.current });
+    track("gps_wait_cancel", { ms: Date.now() - openedAt.current, via });
     onCancel();
   };
   const anyway = () => {
@@ -94,6 +110,7 @@ export function GpsWaitSheet({
     track("gps_wait_anyway", {
       ms: Date.now() - openedAt.current,
       acc: accuracyM,
+      via,
     });
     onStart("anyway");
   };
@@ -126,7 +143,7 @@ export function GpsWaitSheet({
     <Sheet
       open
       onClose={cancel}
-      closeLabel={t("run.wait.cancel")}
+      closeLabel={t(during ? "run.wait.keepLooking" : "run.wait.cancel")}
       labelledBy="gps-wait-title"
       topGap={72}
     >
@@ -140,7 +157,9 @@ export function GpsWaitSheet({
               <Icon name="pin" className="text-mk-guard h-6 w-6" />
               {t("run.wait.readyTitle")}
             </h2>
-            <p className="text-mk-sub text-[15px]">{t("run.wait.starting")}</p>
+            <p className="text-mk-sub text-[15px]">
+              {t(during ? "run.wait.counting" : "run.wait.starting")}
+            </p>
             {accuracyM !== null && (
               <span className="bg-mk-guard-tint text-mk-guard-text flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold">
                 <Icon name="check" className="h-3.5 w-3.5" strokeWidth={2.6} />
@@ -159,10 +178,10 @@ export function GpsWaitSheet({
             className="mk-title text-mk-text flex items-center gap-2 text-[1.5rem] leading-tight"
           >
             <Icon name="pin" className="text-mk-orange-text h-6 w-6" />
-            {t("run.wait.title")}
+            {t(during ? "run.wait.duringTitle" : "run.wait.title")}
           </h2>
           <p className="text-mk-sub mt-1 text-[15px] leading-snug text-pretty">
-            {t("run.wait.body")}
+            {t(during ? "run.wait.duringBody" : "run.wait.body")}
           </p>
           <div className="mk-well mt-4 p-3">
             <div className="flex items-baseline justify-between">
@@ -215,21 +234,45 @@ export function GpsWaitSheet({
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={cancel}
-            className="mk-btn mk-btn-ghost mk-btn-sm mt-4 w-full px-4"
-          >
-            {t("run.wait.cancel")}
-          </button>
-          {anywayShown && (
-            <button
-              type="button"
-              onClick={anyway}
-              className="text-mk-sub mx-auto mt-2 py-1 text-[13px] underline"
-            >
-              {t("run.wait.anyway")}
-            </button>
+          {during ? (
+            <>
+              <button
+                type="button"
+                onClick={cancel}
+                className="mk-btn mt-4 w-full px-4"
+              >
+                {t("run.wait.keepLooking")}
+              </button>
+              <button
+                type="button"
+                onClick={anyway}
+                className="text-mk-sub mx-auto mt-2 py-1 text-[13px] underline"
+              >
+                {t("run.wait.endAnyway")}
+              </button>
+            </>
+          ) : (
+            // The run starts by itself: Cancel is a quiet link, not a
+            // button that reads as the next step (62 of 134 cancelled, a
+            // third of them within 5 s, while ready came at a median 6 s).
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5">
+              <button
+                type="button"
+                onClick={cancel}
+                className="text-mk-sub py-1 text-[13px] underline"
+              >
+                {t("run.wait.cancel")}
+              </button>
+              {anywayShown && (
+                <button
+                  type="button"
+                  onClick={anyway}
+                  className="text-mk-sub py-1 text-[13px] underline"
+                >
+                  {t("run.wait.anyway")}
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>
