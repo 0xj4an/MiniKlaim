@@ -22,7 +22,7 @@ const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
 let GET: (request: Request, ctx: { params: Promise<{ address: string }> }) => Promise<Response>;
 
 type Body = {
-  runs: Array<{ id: string; pendingHexes: number; mintStatus: string | null; autoMintAt: string }>;
+  runs: Array<{ id: string; pendingHexes: number; mintStatus: string | null; autoMintAt: string | null }>;
   freeLeft: number;
   freesAt: string | null;
 };
@@ -79,9 +79,11 @@ describe.skipIf(!db)("GET /api/users/:address/runs/pending-claim (database)", ()
     expect(body.freesAt).toBeNull();
   });
 
-  it("leaves out a run on a Trust and Safety hold (B073)", async () => {
-    expect((await list()).runs.map((r) => r.id)).toEqual([RUN]);
+  it("keeps a run on a Trust and Safety hold, the player can still pay, but promises no auto mint (B073)", async () => {
+    expect((await list()).runs[0].autoMintAt).not.toBeNull();
     await db!.insert(runHolds).values({ runId: RUN, reason: "test case", heldBy: "test" });
-    expect((await list()).runs).toEqual([]);
+    const body = await list();
+    expect(body.runs.map((r) => r.id)).toEqual([RUN]);
+    expect(body.runs[0].autoMintAt).toBeNull();
   });
 });

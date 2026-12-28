@@ -813,7 +813,8 @@ export const hexTokenHolders = pgTable(
  * Runs Trust and Safety put on hold (B073). A held run's unminted blocks are
  * not paid for by the relayer: the backlog pass and the retry cron skip it,
  * and a sponsored claim answers "deferred" without sending a tx. The blocks
- * stay the player's in the game; nothing else changes. Written only by
+ * stay the player's in the game, and the player can still pay their own
+ * claim (pending-claim lists the run, with no autoMintAt). Written only by
  * scripts/run-hold.ts; releasing a run deletes its row, and the next backlog
  * pass settles it as usual.
  */
