@@ -6,9 +6,13 @@ import type { ClaimedHexRow } from "@/lib/map/claimedView";
 import { breathe } from "@/lib/breathe";
 import { groupByOwner, ownersJson } from "@/lib/map/worldHexes";
 import {
+  applyFullReadRows,
   applyRows,
   blocksInBox,
   createWorldState,
+  fullReadSawAll,
+  startFullRead,
+  typedBytes,
   viewOf,
   type Box,
   type WorldState,
@@ -19,6 +23,7 @@ import {
   type WorldThinRes,
 } from "@/lib/map/worldThin";
 import { ownerNameMap } from "@/lib/ownerNames";
+import { busySection } from "@/lib/server/stallSource";
 import { createSharedCache } from "@/lib/sharedCache";
 
 const log = createLogger("map:worldList");
@@ -157,6 +162,8 @@ export const worldStateForTests = {
     scanShared.clear();
   },
   lastMode: () => shared.lastMode,
+  /** The state held now, to tell a read in place from a rebuild. */
+  state: () => shared.live?.state ?? null,
   /** Pretend the last whole read was this long ago. */
   ageFullRead(ms: number): void {
     if (shared.live) shared.live.fullAt -= ms;
@@ -199,7 +206,7 @@ function worldScan(): Promise<WorldScan> {
     const read: ReadTiming = { waitMs: 0, workMs: 0, maxHoldMs: 0 };
     // A top-ten block wins its cell: those ten colours are the only thing
     // distinguishing the world map from a grey smear.
-    const top = await topOwners();
+    const top = await busySection("worldList:ranking", topOwners);
     const topKey = [...top].sort().join(",");
     const rank = (owner: string) => (top.has(owner.toLowerCase()) ? 1 : 0);
 
@@ -208,8 +215,8 @@ function worldScan(): Promise<WorldScan> {
     let state: WorldState;
     let fullAt = started;
     const prev = shared.live;
-    const head = await readChanges(
-      prev && started - prev.fullAt < FULL_READ_EVERY_MS ? prev.sinceMs : null,
+    const head = await busySection("worldList:changes", () =>
+      readChanges(prev && started - prev.fullAt < FULL_READ_EVERY_MS ? prev.sinceMs : null),
     );
     if (prev && started - prev.fullAt < FULL_READ_EVERY_MS) {
       changed = applyRows(prev.state, head.rows);
@@ -237,38 +244,61 @@ function worldScan(): Promise<WorldScan> {
         logBuild(started, { mode: "unchanged", count: state.size });
         return prev.scan;
       }
+    } else if (prev) {
+      // The whole read every six hours goes into the state already held:
+      // a known block with the same owner costs a lookup, not h3 maths and
+      // a new object, and the collector does not get a second world to
+      // walk while the first is still live. Only a block that left the
+      // table (nothing deletes one today) needs a state from scratch.
+      const into = prev.state;
+      const mark = startFullRead(into);
+      await busySection("worldList:read", () =>
+        eachWorldBatch((rows) => {
+          changed += applyFullReadRows(into, mark, rows);
+        }, read),
+      );
+      if (fullReadSawAll(into, mark)) {
+        state = into;
+      } else {
+        log.warn("world state held blocks the table no longer has, reading it again", {
+          inMemory: into.size,
+          seen: mark.count,
+        });
+        state = await readWhole(read);
+        changed = state.size;
+      }
     } else {
-      state = createWorldState(THIN_FINE_TO_COARSE[0]);
-      await eachWorldBatch((rows) => {
-        applyRows(state, rows);
-      }, read);
+      state = await readWhole(read);
+      changed = state.size;
     }
     const readDone = Date.now();
 
-    const view = await viewOf(state, rank, breathe);
+    const view = await busySection("worldList:view", () => viewOf(state, rank, breathe));
     const groups = view.groups;
     const count = state.size;
-    const names = await ownerNameMap(groups.keys());
+    const names = await busySection("worldList:names", () => ownerNameMap(groups.keys()));
     for (const g of groups.values()) {
       g.ownerUsername = names.get(g.owner) ?? null;
     }
-    const owners = packJsonText(await ownersJson([...groups.values()]));
-
-    const thin = {} as Record<WorldThinRes, PackedJson>;
-    let rows = view.finest;
-    for (const res of THIN_FINE_TO_COARSE) {
-      if (res !== THIN_FINE_TO_COARSE[0]) {
-        const coarser = createThinner(res, rank);
-        coarser.add(rows);
-        rows = coarser.rows();
+    const { owners, thin } = await busySection("worldList:pack", async () => {
+      const owners = packJsonText(await ownersJson([...groups.values()]));
+      const thin = {} as Record<WorldThinRes, PackedJson>;
+      let rows = view.finest;
+      for (const res of THIN_FINE_TO_COARSE) {
+        if (res !== THIN_FINE_TO_COARSE[0]) {
+          const coarser = createThinner(res, rank);
+          coarser.add(rows);
+          rows = coarser.rows();
+        }
+        for (const r of rows) r.ownerUsername = names.get(r.owner) ?? null;
+        // The header counts every captured block, not the dots drawn, so the
+        // real total travels with the thinned list.
+        thin[res] = packJsonText(
+          await ownersJson(groupByOwner(rows), { total: count }),
+        );
       }
-      for (const r of rows) r.ownerUsername = names.get(r.owner) ?? null;
-      // The header counts every captured block, not the dots drawn, so the
-      // real total travels with the thinned list.
-      thin[res] = packJsonText(
-        await ownersJson(groupByOwner(rows), { total: count }),
-      );
-    }
+      return { owners, thin };
+    });
     // Where the seconds went. waitMs is waiting for rows (Postgres, and the
     // driver turning them into objects), workMs is filing them, tailMs is
     // everything after the read, maxHoldMs is the longest the read went
@@ -295,9 +325,21 @@ function worldScan(): Promise<WorldScan> {
       tailMs: Date.now() - readDone,
       maxHoldMs: Math.round(read.maxHoldMs),
       cpuMs: Math.round((cpu.user + cpu.system) / 1000),
+      typedMb: Math.round(typedBytes(state) / 1e5) / 10,
     });
     return scan;
   });
+}
+
+/** A state from scratch: every block read and filed. */
+async function readWhole(read: ReadTiming): Promise<WorldState> {
+  const state = createWorldState(THIN_FINE_TO_COARSE[0]);
+  await busySection("worldList:read", () =>
+    eachWorldBatch((rows) => {
+      applyRows(state, rows);
+    }, read),
+  );
+  return state;
 }
 
 /** Rows per slice. 5,000 is 2 ms to group and 11 ms to thin. */

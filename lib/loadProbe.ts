@@ -1,4 +1,5 @@
 import { createLogger } from "@/lib/logger";
+import { noteGc, watchStalls } from "@/lib/server/stallSource";
 
 /**
  * One line a minute that says where request time goes when the app is slow.
@@ -239,6 +240,7 @@ export async function startLoadProbe(): Promise<void> {
       if (gcPauses.length >= 10_000) break;
       const kind = (entry as unknown as { detail?: { kind?: number } | null }).detail?.kind;
       gcPauses.push({ ms: entry.duration, kind: kind ?? 0 });
+      noteGc(entry.startTime, entry.duration);
     }
   });
   try {
@@ -246,6 +248,9 @@ export async function startLoadProbe(): Promise<void> {
   } catch {
     // No gc entries on this runtime: the fields stay at zero.
   }
+
+  // Each stall over half a second, with the named work and GC inside it.
+  watchStalls((fields) => log.warn("loop stall", fields));
 
   const probe = setInterval(() => {
     if (busy) return;

@@ -22,22 +22,41 @@ import type { WorldThinRes } from "@/lib/map/worldThin";
  * computed once per block instead of once per rebuild), and takes changes
  * a few rows at a time.
  *
- * Blocks are filed under their parent cell at the finest resolution the
- * world map thins to, so picking each cell's winner is a walk with no
- * maths in it.
+ * Compact since Dec 2026 (B111a). At 1.16M blocks the old shape (a Map of
+ * Maps, plus six JS arrays per res-7 cell) held about 220 MB on prod and
+ * 409 MB in a 1.2M-block bench, and the collector walked all of it: minor
+ * GC took 3 to 6 s a minute after a boot. Now every block is a slot, and
+ * everything about a slot but its id lives in typed arrays the collector
+ * does not walk:
+ * - `owner[slot]` / `parent[slot]`: indexes into small interned tables;
+ * - `lat[slot]` / `lng[slot]`: its centre, worked out once;
+ * - the id -> slot lookup is an open-addressing table over the id's two
+ *   32-bit halves, not a Map of 1.2M strings;
+ * - Web Mercator positions are worked out when a view needs them, from
+ *   lat/lng (a few multiplications), instead of being stored.
  */
 export type WorldState = {
   res: WorldThinRes;
-  /** parent cell -> block -> owner. "" holds ids h3 could not parse. */
-  cells: Map<string, Map<string, string>>;
+  /** Blocks held. */
   size: number;
-  /** One string per owner instead of one per row (~40 bytes x 640k). */
-  owners: Map<string, string>;
+  /** Block id per slot. */
+  h3: string[];
+  owner: Uint32Array;
+  parent: Uint32Array;
+  lat: Float64Array;
+  lng: Float64Array;
+  /** Interned owners: slot -> owner index -> address. */
+  owners: string[];
+  ownerIndex: Map<string, number>;
+  /** Parent cells at `res`. Index 0 is "": an id h3 could not parse. */
+  parents: string[];
+  parentIndex: Map<string, number>;
+  /** id -> slot, see `lookup`. */
+  table: SlotTable;
   /**
    * Where every block is, filed by its res-7 cell (about 5 km2), so the run
    * map can ask for what is on screen instead of the whole world (P184).
-   * Positions are worked out once per block, when it is first seen: a
-   * block never moves, only its owner changes, and that lives in `cells`.
+   * A block never moves, only its owner changes.
    */
   spatial: Map<string, SpatialCell>;
 };
@@ -45,48 +64,187 @@ export type WorldState = {
 export const SPATIAL_RES = 7;
 
 export type SpatialCell = {
-  /** The block's parent at `state.res`, the key into `cells`. */
-  parent: string;
   /** The res-7 cell's centre, to skip a whole cell far from the view. */
   lat: number;
   lng: number;
-  h3: string[];
-  lats: number[];
-  lngs: number[];
-  /** Web Mercator position as a share of the world, for cutting dots. */
-  xs: number[];
-  ys: number[];
+  /** Slots of the blocks in this cell. */
+  slots: number[];
 };
 
+const START_SLOTS = 1 << 12;
+
 export function createWorldState(res: WorldThinRes): WorldState {
-  return { res, cells: new Map(), size: 0, owners: new Map(), spatial: new Map() };
+  return {
+    res,
+    size: 0,
+    h3: [],
+    owner: new Uint32Array(START_SLOTS),
+    parent: new Uint32Array(START_SLOTS),
+    lat: new Float64Array(START_SLOTS),
+    lng: new Float64Array(START_SLOTS),
+    owners: [],
+    ownerIndex: new Map(),
+    parents: [""],
+    parentIndex: new Map([["", 0]]),
+    table: createTable(START_SLOTS * 2),
+    spatial: new Map(),
+  };
 }
 
-function fileSpatially(state: WorldState, h3: string, parent: string): void {
-  let key: string;
-  let lat: number;
-  let lng: number;
-  try {
-    key = cellToParent(h3, SPATIAL_RES);
-    [lat, lng] = cellToLatLng(h3);
-  } catch {
+// ---------------------------------------------------------------------------
+// id -> slot. An h3 id is 64 bits written as up to 16 hex digits. It is split
+// into two 32-bit halves and hashed into an open-addressing table. An id that
+// is not hex (a malformed row) falls back to a small Map.
+
+type SlotTable = {
+  hi: Uint32Array;
+  lo: Uint32Array;
+  /** slot + 1; 0 = empty. */
+  slot: Int32Array;
+  mask: number;
+  used: number;
+  odd: Map<string, number>;
+};
+
+function createTable(capacity: number): SlotTable {
+  let cap = 1;
+  while (cap < capacity) cap <<= 1;
+  return {
+    hi: new Uint32Array(cap),
+    lo: new Uint32Array(cap),
+    slot: new Int32Array(cap),
+    mask: cap - 1,
+    used: 0,
+    odd: new Map(),
+  };
+}
+
+const HEX = /^[0-9a-fA-F]{1,16}$/;
+
+/** The id's two halves, or null when it is not an h3-shaped hex string. */
+function halves(id: string): [number, number] | null {
+  if (!HEX.test(id)) return null;
+  const cut = Math.max(0, id.length - 8);
+  const hi = cut === 0 ? 0 : parseInt(id.slice(0, cut), 16) >>> 0;
+  const lo = parseInt(id.slice(cut), 16) >>> 0;
+  return [hi, lo];
+}
+
+function hashOf(hi: number, lo: number): number {
+  let h = Math.imul(lo ^ Math.imul(hi, 0x9e3779b1), 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+function lookup(t: SlotTable, id: string, k = halves(id)): number {
+  if (!k) return t.odd.get(id) ?? -1;
+  const [hi, lo] = k;
+  let i = hashOf(hi, lo) & t.mask;
+  for (;;) {
+    const s = t.slot[i];
+    if (s === 0) return -1;
+    if (t.hi[i] === hi && t.lo[i] === lo) return s - 1;
+    i = (i + 1) & t.mask;
+  }
+}
+
+function placeKey(t: SlotTable, hi: number, lo: number, slot: number): void {
+  let i = hashOf(hi, lo) & t.mask;
+  while (t.slot[i] !== 0) i = (i + 1) & t.mask;
+  t.hi[i] = hi;
+  t.lo[i] = lo;
+  t.slot[i] = slot + 1;
+}
+
+function insert(
+  state: WorldState,
+  id: string,
+  k: [number, number] | null,
+  slot: number,
+): void {
+  if (!k) {
+    state.table.odd.set(id, slot);
     return;
   }
-  let cell = state.spatial.get(key);
-  if (!cell) {
-    const [clat, clng] = cellToLatLng(key);
-    cell = { parent, lat: clat, lng: clng, h3: [], lats: [], lngs: [], xs: [], ys: [] };
-    state.spatial.set(key, cell);
+  let t = state.table;
+  // Keep the table at most 60% full, so probes stay short.
+  if ((t.used + 1) * 5 > (t.mask + 1) * 3) {
+    const grown = createTable((t.mask + 1) * 2);
+    grown.odd = t.odd;
+    for (let i = 0; i <= t.mask; i++) {
+      if (t.slot[i] !== 0) {
+        placeKey(grown, t.hi[i], t.lo[i], t.slot[i] - 1);
+        grown.used += 1;
+      }
+    }
+    state.table = grown;
+    t = grown;
   }
-  const unit = toUnitWorld([lng, lat]);
-  cell.h3.push(h3);
-  cell.lats.push(lat);
-  cell.lngs.push(lng);
-  cell.xs.push(unit.x);
-  cell.ys.push(unit.y);
+  placeKey(t, k[0], k[1], slot);
+  t.used += 1;
 }
 
-function parentOf(h3: string, res: WorldThinRes): string {
+/** Slot of a block id, or -1. Exported for tests. */
+export function slotOf(state: WorldState, id: string): number {
+  return lookup(state.table, id);
+}
+
+// ---------------------------------------------------------------------------
+
+function grow(state: WorldState, need: number): void {
+  if (need <= state.owner.length) return;
+  let cap = state.owner.length;
+  while (cap < need) cap *= 2;
+  const widen = <T extends Uint32Array | Float64Array>(a: T, make: (n: number) => T): T => {
+    const b = make(cap);
+    b.set(a);
+    return b;
+  };
+  state.owner = widen(state.owner, (n) => new Uint32Array(n));
+  state.parent = widen(state.parent, (n) => new Uint32Array(n));
+  state.lat = widen(state.lat, (n) => new Float64Array(n));
+  state.lng = widen(state.lng, (n) => new Float64Array(n));
+}
+
+function intern(index: Map<string, number>, list: string[], value: string): number {
+  let i = index.get(value);
+  if (i === undefined) {
+    i = list.length;
+    list.push(value);
+    index.set(value, i);
+  }
+  return i;
+}
+
+/**
+ * The parent of a cell at `res` by bit arithmetic on its two halves, or
+ * null when the id does not look like a cell of a finer resolution (then
+ * h3-js decides). Same answer as `cellToParent` for a valid cell (a test
+ * holds them together): the resolution field is set to `res` and every
+ * digit past it to 7. `cellToParent` was a third of a whole read's time.
+ */
+export function fastParent(hi: number, lo: number, res: number): string | null {
+  const mode = (hi >>> 27) & 0xf;
+  const own = (hi >>> 20) & 0xf;
+  if (mode !== 1 || own < res) return null;
+  const bits = (15 - res) * 3;
+  let h = ((hi & ~(0xf << 20)) | (res << 20)) >>> 0;
+  let l = lo >>> 0;
+  if (bits >= 32) {
+    l = 0xffffffff;
+    h = (h | ((1 << (bits - 32)) - 1)) >>> 0;
+  } else if (bits > 0) {
+    l = (l | ((1 << bits) - 1)) >>> 0;
+  }
+  return h.toString(16) + l.toString(16).padStart(8, "0");
+}
+
+function parentOf(h3: string, res: number, k: [number, number] | null): string {
+  if (k) {
+    const fast = fastParent(k[0], k[1], res);
+    if (fast !== null) return fast;
+  }
   try {
     return cellToParent(h3, res);
   } catch {
@@ -96,6 +254,28 @@ function parentOf(h3: string, res: WorldThinRes): string {
   }
 }
 
+function fileSpatially(state: WorldState, slot: number, k: [number, number] | null): void {
+  const h3 = state.h3[slot];
+  const key = parentOf(h3, SPATIAL_RES, k);
+  if (key === "") return;
+  let lat: number;
+  let lng: number;
+  try {
+    [lat, lng] = cellToLatLng(h3);
+  } catch {
+    return;
+  }
+  state.lat[slot] = lat;
+  state.lng[slot] = lng;
+  let cell = state.spatial.get(key);
+  if (!cell) {
+    const [clat, clng] = cellToLatLng(key);
+    cell = { lat: clat, lng: clng, slots: [] };
+    state.spatial.set(key, cell);
+  }
+  cell.slots.push(slot);
+}
+
 /** Record these rows. Returns how many changed anything (new, or new owner). */
 export function applyRows(
   state: WorldState,
@@ -103,27 +283,67 @@ export function applyRows(
 ): number {
   let changed = 0;
   for (const row of rows) {
-    let owner = state.owners.get(row.owner);
-    if (owner === undefined) {
-      owner = row.owner;
-      state.owners.set(owner, owner);
+    const owner = intern(state.ownerIndex, state.owners, row.owner);
+    const k = halves(row.h3);
+    const known = lookup(state.table, row.h3, k);
+    if (known >= 0) {
+      // Known block: no h3 maths, just its owner.
+      if (state.owner[known] === owner) continue;
+      state.owner[known] = owner;
+      changed += 1;
+      continue;
     }
-    const parent = parentOf(row.h3, state.res);
-    let blocks = state.cells.get(parent);
-    if (!blocks) {
-      blocks = new Map();
-      state.cells.set(parent, blocks);
-    }
-    const prev = blocks.get(row.h3);
-    if (prev === owner) continue;
-    if (prev === undefined) {
-      state.size += 1;
-      if (parent !== "") fileSpatially(state, row.h3, parent);
-    }
-    blocks.set(row.h3, owner);
+    const slot = state.size;
+    grow(state, slot + 1);
+    state.h3.push(row.h3);
+    state.owner[slot] = owner;
+    const parent = parentOf(row.h3, state.res, k);
+    state.parent[slot] = intern(state.parentIndex, state.parents, parent);
+    insert(state, row.h3, k, slot);
+    state.size += 1;
+    if (parent !== "") fileSpatially(state, slot, k);
     changed += 1;
   }
   return changed;
+}
+
+/**
+ * Marks which slots a whole read of the table has seen, so the read can be
+ * applied to the state in place (only new blocks and new owners cost
+ * anything) and still notice a block the table no longer has.
+ */
+export type FullReadMark = { seen: Uint8Array; count: number };
+
+export function startFullRead(state: WorldState): FullReadMark {
+  return { seen: new Uint8Array(Math.max(state.size, 1)), count: 0 };
+}
+
+/** `applyRows` for a whole read: also marks every row's slot as seen. */
+export function applyFullReadRows(
+  state: WorldState,
+  mark: FullReadMark,
+  rows: readonly Pick<ClaimedHexRow, "h3" | "owner">[],
+): number {
+  const changed = applyRows(state, rows);
+  for (const row of rows) {
+    const slot = lookup(state.table, row.h3);
+    if (slot < 0) continue;
+    if (slot >= mark.seen.length) {
+      const wider = new Uint8Array(Math.max(slot + 1, mark.seen.length * 2));
+      wider.set(mark.seen);
+      mark.seen = wider;
+    }
+    if (mark.seen[slot] === 0) {
+      mark.seen[slot] = 1;
+      mark.count += 1;
+    }
+  }
+  return changed;
+}
+
+/** True when the read saw every block held, so nothing left the table. */
+export function fullReadSawAll(state: WorldState, mark: FullReadMark): boolean {
+  return mark.count === state.size;
 }
 
 export type WorldView = {
@@ -146,43 +366,45 @@ export async function viewOf(
   rank: (owner: string) => number,
   breathe: () => Promise<void>,
 ): Promise<WorldView> {
+  const groupOf: (WorldOwnerGroup | undefined)[] = new Array(state.owners.length);
+  const ownerRank = new Float64Array(state.owners.length).fill(NaN);
+  const bestSlot = new Int32Array(state.parents.length).fill(-1);
+  const bestRank = new Float64Array(state.parents.length);
   const groups = new Map<string, WorldOwnerGroup>();
-  const ranks = new Map<string, number>();
+  // Sized at the start: the tables above are, and only worldScan, which
+  // is single-flight, adds blocks.
+  const size = state.size;
+  for (let slot = 0; slot < size; slot++) {
+    const o = state.owner[slot];
+    let g = groupOf[o];
+    if (!g) {
+      const owner = state.owners[o];
+      g = { owner, ownerUsername: null, h3: [] };
+      groupOf[o] = g;
+      groups.set(owner, g);
+    }
+    const h3 = state.h3[slot];
+    g.h3.push(h3);
+    const p = state.parent[slot];
+    if (p !== 0) {
+      let score = ownerRank[o];
+      if (Number.isNaN(score)) {
+        score = rank(state.owners[o]);
+        ownerRank[o] = score;
+      }
+      const b = bestSlot[p];
+      if (b < 0 || score > bestRank[p] || (score === bestRank[p] && h3 < state.h3[b])) {
+        bestSlot[p] = slot;
+        bestRank[p] = score;
+      }
+    }
+    if ((slot + 1) % BREATHE_EVERY === 0) await breathe();
+  }
   const finest: ClaimedHexRow[] = [];
-  let walked = 0;
-  for (const [parent, blocks] of state.cells) {
-    let bestH3: string | null = null;
-    let bestOwner = "";
-    let bestRank = -Infinity;
-    for (const [h3, owner] of blocks) {
-      let g = groups.get(owner);
-      if (!g) {
-        g = { owner, ownerUsername: null, h3: [] };
-        groups.set(owner, g);
-      }
-      g.h3.push(h3);
-      if (parent === "") continue;
-      let score = ranks.get(owner);
-      if (score === undefined) {
-        score = rank(owner);
-        ranks.set(owner, score);
-      }
-      if (
-        score > bestRank ||
-        (score === bestRank && bestH3 !== null && h3 < bestH3)
-      ) {
-        bestH3 = h3;
-        bestOwner = owner;
-        bestRank = score;
-      }
-    }
-    if (bestH3 !== null) {
-      finest.push({ h3: bestH3, owner: bestOwner, ownerUsername: null });
-    }
-    walked += blocks.size;
-    if (walked >= BREATHE_EVERY) {
-      walked = 0;
-      await breathe();
+  for (let p = 1; p < bestSlot.length; p++) {
+    const b = bestSlot[p];
+    if (b >= 0) {
+      finest.push({ h3: state.h3[b], owner: state.owners[state.owner[b]], ownerUsername: null });
     }
   }
   finest.sort((a, b) => (a.h3 < b.h3 ? -1 : a.h3 > b.h3 ? 1 : 0));
@@ -234,76 +456,85 @@ export function blocksInBox(
   const cos = Math.max(0.2, Math.abs(Math.cos((midLat * Math.PI) / 180)));
   const padLng = SPATIAL_REACH_DEG / cos;
   const rows: Array<{ h3: string; owner: string }> = [];
-  const best = new Map<number, { h3: string; owner: string; rank: number }>();
-  const ranks = new Map<string, number>();
+  const best = new Map<number, { slot: number; rank: number }>();
+  const ranks = new Map<number, number>();
   let scanned = 0;
   let truncated = false;
-  const rankOf = (owner: string) => {
-    let score = ranks.get(owner);
+  const rankOf = (o: number) => {
+    let score = ranks.get(o);
     if (score === undefined) {
-      score = q.rank(owner);
-      ranks.set(owner, score);
+      score = q.rank(state.owners[o]);
+      ranks.set(o, score);
     }
     return score;
   };
-  const offer = (h3: string, owner: string, ux: number, uy: number, score: number) => {
-    const key = dotBinKeyUnit(ux, uy, q.dotZoom as number);
+  const offer = (slot: number, score: number) => {
+    const unit = toUnitWorld([state.lng[slot], state.lat[slot]]);
+    const key = dotBinKeyUnit(unit.x, unit.y, q.dotZoom as number);
     const prev = best.get(key);
-    if (prev && (score < prev.rank || (score === prev.rank && h3 >= prev.h3))) return;
-    best.set(key, { h3, owner, rank: score });
+    if (prev && (score < prev.rank || (score === prev.rank && state.h3[slot] >= state.h3[prev.slot]))) {
+      return;
+    }
+    best.set(key, { slot, rank: score });
   };
   // Below CELL_PICK_BELOW_ZOOM a dot is bigger than a res-7 cell, so each
   // cell offers one candidate before the dots are cut. The run map asks the
   // thinned world list for those zooms instead (a view of the world here is
-  // a walk of all 640k blocks, ~120 ms); this keeps the route safe if asked.
+  // a walk of every block); this keeps the route safe if asked.
   // The dots can differ from the phone's thinning only along cell edges.
   const pickPerCell = q.dotZoom !== null && q.dotZoom < CELL_PICK_BELOW_ZOOM;
   for (const cell of state.spatial.values()) {
     if (cell.lat < south - SPATIAL_REACH_DEG || cell.lat > north + SPATIAL_REACH_DEG) continue;
     if (!inRanges(cell.lng, ranges, padLng)) continue;
-    const owners = state.cells.get(cell.parent);
-    if (!owners) continue;
     if (pickPerCell) {
       let pick = -1;
-      let pickOwner = "";
       let pickRank = -Infinity;
-      for (let i = 0; i < cell.h3.length; i++) {
-        const lat = cell.lats[i];
-        if (lat < south || lat > north || !inRanges(cell.lngs[i], ranges, 0)) continue;
-        const owner = owners.get(cell.h3[i]);
-        if (owner === undefined) continue;
+      for (const slot of cell.slots) {
+        const lat = state.lat[slot];
+        if (lat < south || lat > north || !inRanges(state.lng[slot], ranges, 0)) continue;
         scanned += 1;
-        const score = rankOf(owner);
-        if (score > pickRank || (score === pickRank && cell.h3[i] < cell.h3[pick])) {
-          pick = i;
-          pickOwner = owner;
+        const score = rankOf(state.owner[slot]);
+        if (score > pickRank || (score === pickRank && state.h3[slot] < state.h3[pick])) {
+          pick = slot;
           pickRank = score;
         }
       }
-      if (pick >= 0) offer(cell.h3[pick], pickOwner, cell.xs[pick], cell.ys[pick], pickRank);
+      if (pick >= 0) offer(pick, pickRank);
       continue;
     }
-    for (let i = 0; i < cell.h3.length; i++) {
-      const lat = cell.lats[i];
-      const lng = cell.lngs[i];
-      if (lat < south || lat > north || !inRanges(lng, ranges, 0)) continue;
-      const h3 = cell.h3[i];
-      const owner = owners.get(h3);
-      if (owner === undefined) continue;
+    for (const slot of cell.slots) {
+      const lat = state.lat[slot];
+      if (lat < south || lat > north || !inRanges(state.lng[slot], ranges, 0)) continue;
       scanned += 1;
       if (q.dotZoom === null) {
         if (rows.length >= q.limit) {
           truncated = true;
           continue;
         }
-        rows.push({ h3, owner });
+        rows.push({ h3: state.h3[slot], owner: state.owners[state.owner[slot]] });
         continue;
       }
-      offer(h3, owner, cell.xs[i], cell.ys[i], rankOf(owner));
+      offer(slot, rankOf(state.owner[slot]));
     }
   }
   if (q.dotZoom !== null) {
-    for (const b of best.values()) rows.push({ h3: b.h3, owner: b.owner });
+    for (const b of best.values()) {
+      rows.push({ h3: state.h3[b.slot], owner: state.owners[state.owner[b.slot]] });
+    }
   }
   return { rows, scanned, truncated };
+}
+
+/** Bytes held by the typed arrays and tables, for the load line. */
+export function typedBytes(state: WorldState): number {
+  const t = state.table;
+  return (
+    state.owner.byteLength +
+    state.parent.byteLength +
+    state.lat.byteLength +
+    state.lng.byteLength +
+    t.hi.byteLength +
+    t.lo.byteLength +
+    t.slot.byteLength
+  );
 }

@@ -179,6 +179,7 @@ describe.skipIf(!db)("world list kept up to date from changes", () => {
     const after = await owners();
     expect(worldStateForTests.lastMode()).toBe("full");
     expect(after.of(THIEF)?.h3).toEqual([mine[0]]);
+    expect(after.of(NAMED)?.h3).toHaveLength(mine.length - 1);
   });
 
   it("reads the table again once the last whole read is old", async () => {
@@ -190,10 +191,14 @@ describe.skipIf(!db)("world list kept up to date from changes", () => {
     expect(worldStateForTests.lastMode()).not.toBe("full");
     // A change made behind `claimed_at`'s back: only a whole read sees it.
     await client!`update hexes set owner_address = ${THIEF} where h3_id = ${mine[1]}`;
+    const held = worldStateForTests.state();
     worldStateForTests.ageFullRead(FULL_READ_EVERY_MS + 1);
     worldStateForTests.expire();
     const after = await owners();
     expect(worldStateForTests.lastMode()).toBe("full");
     expect(after.of(THIEF)?.h3).toContain(mine[1]);
+    expect(after.of(NAMED)?.h3).not.toContain(mine[1]);
+    // Applied to the state already held, not a second one built beside it.
+    expect(worldStateForTests.state()).toBe(held);
   });
 });
