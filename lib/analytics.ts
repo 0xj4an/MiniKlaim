@@ -513,6 +513,12 @@ type EventMap = {
   challenge_enter_blocked: { challenge: string; reason: "balance" | "no-funds"; balance: string };
   /** B095: tapped "Deposit USDT in MiniPay" from that state. */
   add_cash_tapped: { challenge: string; balance: string };
+  /**
+   * Back in the app after an add-cash tap (once per tap); the challenge
+   * sheet opens on it. `reload`: MiniPay reloaded the app on the way back.
+   * None of these after a tap means the tab's memory of it was lost.
+   */
+  add_cash_returned: { challenge: string; reload: boolean };
   /** B095: entered the challenge after an add-cash tap in this tab. */
   entered_after_add_cash: { challenge: string };
   /** B060 free weekly track line seen on the challenge card. */

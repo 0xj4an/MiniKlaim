@@ -24,6 +24,7 @@ import {
   forgetAddCash,
   formatTokenAmount,
   rememberAddCash,
+  takeAddCashReturn,
   wentToAddCash,
 } from "@/lib/challenges/addCash";
 import { comebackDue } from "@/lib/challenges/comeback";
@@ -252,6 +253,8 @@ export function WeeklyChallenge({
   // Set by the add-cash tap (or found in sessionStorage after MiniPay
   // reloaded the app), cleared once the player enters.
   const afterAddCash = useRef(false);
+  // The sheet was opened by a return from add cash (see takeAddCashReturn).
+  const [backFromCash, setBackFromCash] = useState(false);
   // The next card read after coming back decides the toast.
   const checkOnBack = useRef(false);
   const [backBalance, setBackBalance] = useState<bigint | null>(null);
@@ -265,11 +268,27 @@ export function WeeklyChallenge({
       afterAddCash.current = true;
       checkOnBack.current = true;
     }
+    // Back from MiniPay's add cash after a reload: open the sheet, so the
+    // player lands on Enter instead of the home screen (17 taps, 2 entries,
+    // 12-28). Once per tap.
+    if (takeAddCashReturn(challengeId)) {
+      track("add_cash_returned", { challenge: challengeId, reload: true });
+      queueMicrotask(() => {
+        setOpen(true);
+        setBackFromCash(true);
+      });
+    }
     // Any return while the card says "short" reads again, not only after
     // our add-cash link: USDT can arrive by a transfer or a deposit made
     // elsewhere, and a no-funds tap can be RPC lag (Reviewer on #679).
     const onBack = () => {
       if (document.visibilityState !== "visible") return;
+      // Back from add cash without a reload: the same landing.
+      if (afterAddCash.current && takeAddCashReturn(challengeId)) {
+        track("add_cash_returned", { challenge: challengeId, reload: false });
+        setOpen(true);
+        setBackFromCash(true);
+      }
       if (!shortRef.current) return;
       checkOnBack.current = true;
       refreshFundsRef.current();
@@ -310,6 +329,27 @@ export function WeeklyChallenge({
     setBackBalance(have);
     refreshFundsRef.current();
   }, [balanceRaw, c]);
+  // The cash arrived: bring Enter into view (the sheet can open scrolled
+  // above it), so the next tap is the entry.
+  const enterRef = useRef<HTMLButtonElement>(null);
+  // Still short on the way back: show "X more" with the deposit button
+  // whole, instead of the top of the sheet (Design on #875).
+  const shortBlockRef = useRef<HTMLDivElement>(null);
+  const shortNow = shortfall !== null || state === "no-funds";
+  useEffect(() => {
+    if (!backFromCash || !open || !shortNow) return;
+    const id = window.requestAnimationFrame(() =>
+      shortBlockRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    );
+    return () => window.cancelAnimationFrame(id);
+  }, [backFromCash, open, shortNow]);
+  useEffect(() => {
+    if (backBalance === null || !open) return;
+    const id = window.requestAnimationFrame(() =>
+      enterRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    );
+    return () => window.cancelAnimationFrame(id);
+  }, [backBalance, open]);
   // The toast lives 6 s once the sheet shows it: after a reload on the way
   // back the sheet starts closed, and the toast waits for it.
   useEffect(() => {
@@ -994,7 +1034,7 @@ export function WeeklyChallenge({
             // B095: not enough USDT. No red, no dead Enter: what they have,
             // what is missing, and the way to add it. Unknown balance keeps
             // Enter; a tap that then fails with no funds lands here.
-            <div className="flex flex-col items-center gap-2">
+            <div ref={shortBlockRef} className="flex flex-col items-center gap-2">
               <p className="text-center text-sm font-semibold text-mk-text">
                 {shortfall
                   ? t("challenge.short.have")
@@ -1048,6 +1088,7 @@ export function WeeklyChallenge({
                 )
               )}
               <button
+                ref={enterRef}
                 type="button"
                 onClick={() => void enter()}
                 disabled={
