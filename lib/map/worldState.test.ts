@@ -1,10 +1,20 @@
-import { cellToLatLng, latLngToCell } from "h3-js";
+import { cellToLatLng, cellToParent, getRes0Cells, latLngToCell } from "h3-js";
 import { describe, expect, it } from "vitest";
 import type { ClaimedHexRow } from "@/lib/map/claimedView";
 import { groupByOwner } from "@/lib/map/worldHexes";
 import { thinToParents } from "@/lib/map/worldThin";
 import { thinForDots } from "@/lib/map/runDots";
-import { applyRows, blocksInBox, createWorldState, viewOf } from "./worldState";
+import {
+  applyFullReadRows,
+  applyRows,
+  blocksInBox,
+  createWorldState,
+  fastParent,
+  fullReadSawAll,
+  slotOf,
+  startFullRead,
+  viewOf,
+} from "./worldState";
 
 const A = "0x00000000000000000000000000000000000000a1";
 const B = "0x00000000000000000000000000000000000000b2";
@@ -114,12 +124,12 @@ describe("blocks in a box", () => {
 
   it("files every block once, with its position", () => {
     let n = 0;
-    for (const c of state.spatial.values()) n += c.h3.length;
+    for (const c of state.spatial.values()) n += c.slots.length;
     expect(n).toBe(all.length);
     // A steal moves no block.
     applyRows(state, [{ h3: all[0].h3, owner: C }]);
     let m = 0;
-    for (const c of state.spatial.values()) m += c.h3.length;
+    for (const c of state.spatial.values()) m += c.slots.length;
     expect(m).toBe(all.length);
     applyRows(state, [{ h3: all[0].h3, owner: all[0].owner }]);
   });
@@ -177,5 +187,65 @@ describe("blocks in a box", () => {
     });
     expect(rows.length).toBe(50);
     expect(truncated).toBe(true);
+  });
+});
+
+describe("parent cells by bit arithmetic", () => {
+  const halvesOf = (id: string): [number, number] => [
+    parseInt(id.slice(0, id.length - 8), 16) >>> 0,
+    parseInt(id.slice(-8), 16) >>> 0,
+  ];
+
+  it("matches h3-js for every parent resolution, over the whole globe", () => {
+    // A block in each of the 122 base cells (pentagons included), at
+    // several resolutions, against every coarser parent.
+    let checked = 0;
+    for (const base of getRes0Cells()) {
+      const [lat, lng] = cellToLatLng(base);
+      for (const res of [7, 9, 12, 15]) {
+        const cell = latLngToCell(lat + 0.001, lng + 0.001, res);
+        const [hi, lo] = halvesOf(cell);
+        for (let p = 0; p <= res; p++) {
+          expect(fastParent(hi, lo, p)).toBe(cellToParent(cell, p));
+          checked += 1;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(122 * 40);
+  });
+
+  it("leaves to h3-js what is not a finer cell", () => {
+    const cell = latLngToCell(6.2, -75.6, 5);
+    const [hi, lo] = halvesOf(cell);
+    expect(fastParent(hi, lo, 7)).toBeNull();
+    expect(fastParent(0, 0, 4)).toBeNull();
+  });
+});
+
+describe("a whole read applied in place", () => {
+  it("costs only the new blocks and owners, and notices a block that left", () => {
+    const state = createWorldState(4);
+    const rows = world(300);
+    applyRows(state, rows);
+    const before = state.size;
+    // Same table, one steal, two new blocks.
+    const later = rows.map((r, i) => (i === 5 ? { ...r, owner: C === r.owner ? A : C } : r));
+    const fresh = [
+      { h3: latLngToCell(-1.29, 36.82, 12), owner: A },
+      { h3: latLngToCell(6.52, 3.37, 12), owner: B },
+    ];
+    const mark = startFullRead(state);
+    const changed =
+      applyFullReadRows(state, mark, later.slice(0, 150)) +
+      applyFullReadRows(state, mark, [...later.slice(150), ...fresh]);
+    expect(changed).toBe(3);
+    expect(state.size).toBe(before + 2);
+    expect(fullReadSawAll(state, mark)).toBe(true);
+    expect(slotOf(state, fresh[1].h3)).toBe(before + 1);
+
+    // A read that misses a block says so, so the caller can rebuild.
+    const short = startFullRead(state);
+    applyFullReadRows(state, short, later.slice(1));
+    expect(fullReadSawAll(state, short)).toBe(false);
   });
 });
