@@ -13,6 +13,7 @@ import { linkCodes, playerWallets, players, users } from "@/lib/db/schema";
 import { type ChainKey, getChain } from "@/lib/onchain/chains";
 import { signerAddresses } from "@/lib/onchain/signer";
 import { createLogger } from "@/lib/logger";
+import { rekeyLeagueQuietly } from "@/lib/league/rekey";
 
 const log = createLogger("players");
 
@@ -34,10 +35,13 @@ export async function ensurePlayer(
   if (w) return w.playerId;
 
   const [p] = await db.insert(players).values({}).returning({ id: players.id });
-  await db
+  const added = await db
     .insert(playerWallets)
     .values({ address: lower, chainId, playerId: p.id, isPrimary: true })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ address: playerWallets.address });
+  // The wallet's league rows were under its address until now.
+  if (added.length > 0) await rekeyLeagueQuietly([lower], p.id);
   return p.id;
 }
 
@@ -153,17 +157,18 @@ export async function addressesForPlayers(
 /**
  * Delete a player row if no wallets point at it anymore. Called after
  * `redeemLinkCode` moves the last wallet off the old player, to keep
- * `players` clean.
+ * `players` clean. Returns whether it was deleted.
  */
-async function cleanupOrphanPlayer(playerId: string): Promise<void> {
+async function cleanupOrphanPlayer(playerId: string): Promise<boolean> {
   const remaining = await db
     .select({ address: playerWallets.address })
     .from(playerWallets)
     .where(eq(playerWallets.playerId, playerId))
     .limit(1);
-  if (remaining.length > 0) return;
+  if (remaining.length > 0) return false;
   await db.delete(players).where(eq(players.id, playerId));
   log.info("orphan player deleted", { playerId });
+  return true;
 }
 
 const CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -347,9 +352,11 @@ export async function redeemLinkCode(
       });
     await db.delete(linkCodes).where(eq(linkCodes.code, code));
 
-    if (priorPlayer && priorPlayer !== codePlayer) {
-      await cleanupOrphanPlayer(priorPlayer);
-    }
+    const orphaned = priorPlayer ? await cleanupOrphanPlayer(priorPlayer) : false;
+    // The league rows of the wallet's old key (its address, or a player that
+    // is now gone) follow it to the code's player. A prior player that keeps
+    // other wallets keeps its rows.
+    await rekeyLeagueQuietly(orphaned && priorPlayer ? [lower, priorPlayer] : [lower], codePlayer);
 
     log.info("wallet linked", { address: lower, chainKey, txHash });
     return { ok: true };
