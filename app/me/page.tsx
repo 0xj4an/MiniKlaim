@@ -28,7 +28,7 @@ import {
   type EvaluatedBadge,
 } from "@/lib/onchain/badgeCatalog";
 import { type Balance, useBalances } from "@/lib/wallet/useBalances";
-import { needsFirstName } from "@/lib/wallet/fetchUser";
+import { inviteCodeOpen, needsFirstName } from "@/lib/wallet/fetchUser";
 import { useUser } from "@/lib/wallet/useUser";
 import { useUserRuns } from "@/lib/wallet/useUserRuns";
 import {
@@ -104,7 +104,7 @@ export default function MePage() {
   // the next step under the map. With no blocks the name is all there is.
   // Backend says while "who invited you?" can still be answered (through
   // the player's 2nd run day, once, not in a crew).
-  const inviteOpen = userInfo.user?.inviteCodeOpen === true;
+  const inviteOpen = inviteCodeOpen(userInfo.status, userInfo.user);
   const namingWithBlocks =
     naming && !!stats && !isWrongChain && stats.hexesOwned > 0;
   const recentRuns = useUserRuns(
