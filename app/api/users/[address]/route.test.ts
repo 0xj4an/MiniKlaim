@@ -19,6 +19,7 @@ vi.mock("@/lib/players", () => ({
   },
   addressesForPlayer: async (a: string) => [a],
 }));
+vi.mock("@/lib/referralCode", () => ({ inviteCodeOpen: async () => true }));
 
 type Handler = (request: Request, ctx: { params: Promise<{ address: string }> }) => Promise<Response>;
 let GET: Handler;
@@ -47,6 +48,7 @@ describe("GET /api/users/:address, deadline", () => {
     const body = await res.json();
     expect(body.user.username).toBe("runner");
     expect(body.user.address).toBe(A);
+    expect(body.user.inviteCodeOpen).toBe(true);
   });
 
   it("answers 503 with no user field past the budget", async () => {
