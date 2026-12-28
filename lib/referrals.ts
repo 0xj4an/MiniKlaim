@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { playerWallets, players, runs, users } from "@/lib/db/schema";
 
@@ -20,7 +20,7 @@ export type ReferralResult = {
 /** A player made this long before the click still counts (clock drift, slow first load). */
 export const CREATED_BEFORE_CLICK_SLACK_MS = 5 * 60_000;
 
-/** A player with a run this recent is active and cannot join a crew (B016 v3). */
+/** A player with a run this close before the click is active and cannot join a crew (B016 v3). */
 export const ACTIVE_WITHIN_MS = 30 * 86_400_000;
 
 /**
@@ -28,9 +28,15 @@ export const ACTIVE_WITHIN_MS = 30 * 86_400_000;
  * crew. `ref` is the sharer's username. Saved once: the first one wins (no
  * switching), never for the sharer themself. Crew v1 (B016) rules:
  * - a click time is required (the client sends it, at most 7 days old);
- * - a player who ran in the last 30 days cannot join;
- * - a lapsed player (runs, but none in 30 days) can, and counts from the join;
- * - a player who never ran must have been made after the click.
+ * - a player who ran in the 30 days before the click cannot join;
+ * - a lapsed player (runs, but none in the 30 days before) can, and counts
+ *   from the join;
+ * - a player who never ran before the click must have been made after it.
+ * Only runs from before the click count: the friend's own first runs come
+ * after it, and the phone may send the ref only once they have started
+ * playing. Counting those runs refused every new player (0 saved of 7
+ * landings by 12-25, B016-share-2). The same 5 min of slack covers a phone
+ * clock that runs ahead of the server's.
  */
 export async function saveReferral(
   database: Db,
@@ -65,14 +71,19 @@ export async function saveReferral(
     .select({ address: playerWallets.address })
     .from(playerWallets)
     .where(eq(playerWallets.playerId, mine.playerId));
+  const before = new Date(params.clickedAt.getTime() - CREATED_BEFORE_CLICK_SLACK_MS);
   const [last] = await database
     .select({ startedAt: runs.startedAt })
     .from(runs)
-    .where(inArray(runs.userAddress, [address, ...wallets.map((w) => w.address.toLowerCase())]))
+    .where(
+      and(
+        inArray(runs.userAddress, [address, ...wallets.map((w) => w.address.toLowerCase())]),
+        lt(runs.startedAt, before),
+      ),
+    )
     .orderBy(desc(runs.startedAt))
     .limit(1);
-  const now = params.now ?? new Date();
-  if (last && last.startedAt.getTime() > now.getTime() - ACTIVE_WITHIN_MS) {
+  if (last && last.startedAt.getTime() > params.clickedAt.getTime() - ACTIVE_WITHIN_MS) {
     return { saved: false, reason: "has-runs" };
   }
   if (

@@ -1,3 +1,4 @@
+import { forgetAllDisplayBadgeStats } from "@/lib/onchain/displayBadgeStats";
 import { forgetAllUserReads } from "@/lib/profile/userReadCache";
 import { NextResponse } from "next/server";
 import type { Hex } from "viem";
@@ -34,6 +35,8 @@ export async function POST(request: Request) {
   if (result.ok) {
     // A link changes which name the linked wallets show.
     forgetAllUserReads();
+    // And the challenge card's badge stats, which count every linked wallet.
+    forgetAllDisplayBadgeStats();
     return NextResponse.json({ ok: true });
   }
   const reason = result.reason ?? "error";

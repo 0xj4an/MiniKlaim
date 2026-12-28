@@ -28,28 +28,9 @@ export function screenName(pathname: string): string {
   return "other";
 }
 
-/** Routes whose next segment is a parameter: app/api/<path>/[param]. */
-const PARAM_UNDER: Record<string, string> = {
-  "/api/challenges": "[id]",
-  "/api/profile": "[username]",
-  "/api/users": "[address]",
-  "/api/runs": "[id]",
-  "/api/onchain/badges": "[id]",
-  "/api/onchain/hexes": "[id]",
-  "/api/league": "[groupId]",
-};
-const FIXED = new Set(["/api/challenges/current", "/api/league/me", "/api/league/result"]);
-
-/** `/api/users/0x.../badges?x=1` as `/api/users/[address]/badges`. */
-export function apiRoute(pathname: string): string {
-  let route = "";
-  for (const seg of (pathname.split("?")[0] ?? "").split("/").filter(Boolean)) {
-    const param = FIXED.has(`${route}/${seg}`) ? undefined : PARAM_UNDER[route];
-    // A route folder is lowercase words; anything else is data.
-    route += `/${param ?? (/^[a-z][a-z-]*$/.test(seg) ? seg : "[id]")}`;
-  }
-  return route || "/";
-}
+// Kept in lib/net/apiRoute so the middleware can use it without the
+// dictionaries this module loads.
+export { apiRoute } from "@/lib/net/apiRoute";
 
 /** Shorter fixed parts of a template match too much ("{n} km"). */
 const MIN_TEMPLATE_CHARS = 5;

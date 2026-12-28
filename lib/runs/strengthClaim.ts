@@ -202,11 +202,26 @@ export async function applyStrengthBatch(
           },
         });
     }
-    for (const [level, list] of reinforceByLevel) {
-      await tx
-        .update(hexes)
-        .set({ baseStrength: level, damage: 0, reinforcedAt: now })
-        .where(inArray(hexes.h3Id, list));
+    if (reinforceByLevel.size > 0) {
+      // One statement for every level, not one per level: each was a round
+      // trip inside the transaction, holding the row locks a little longer.
+      const reinforceIds: string[] = [];
+      const reinforceLevels: number[] = [];
+      for (const [level, list] of reinforceByLevel) {
+        for (const h3 of list) {
+          reinforceIds.push(h3);
+          reinforceLevels.push(level);
+        }
+      }
+      await tx.execute(sql`
+        update ${hexes}
+        set base_strength = v.level, damage = 0, reinforced_at = ${now.toISOString()}::timestamptz
+        from unnest(
+          array[${sql.join(reinforceIds.map((h3) => sql`${h3}`), sql`, `)}]::text[],
+          array[${sql.join(reinforceLevels.map((level) => sql`${level}`), sql`, `)}]::int[]
+        ) as v(h3_id, level)
+        where ${hexes.h3Id} = v.h3_id
+      `);
     }
     if (attacks.length > 0) {
       await tx

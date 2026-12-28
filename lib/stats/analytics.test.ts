@@ -98,7 +98,7 @@ describe("limitConcurrency (B023)", () => {
 });
 
 describe("warmAnalytics (B023)", () => {
-  it("waits 2 to 3 minutes before it builds", async () => {
+  it("waits 10 to 11 minutes before it builds", async () => {
     const { warmAnalytics } = await fresh();
     const waits: number[] = [];
     let builtBeforeWait = false;
@@ -110,8 +110,8 @@ describe("warmAnalytics (B023)", () => {
     });
     expect(builtBeforeWait).toBe(false);
     expect(waits).toHaveLength(1);
-    expect(waits[0]).toBeGreaterThanOrEqual(120_000);
-    expect(waits[0]).toBeLessThan(180_000);
+    expect(waits[0]).toBeGreaterThanOrEqual(600_000);
+    expect(waits[0]).toBeLessThan(660_000);
     expect(execute.mock.calls.length).toBeGreaterThan(0);
   });
 });

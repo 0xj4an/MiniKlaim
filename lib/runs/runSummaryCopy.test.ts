@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   emptyRunReason,
   noteTooFast,
+  runDropNotice,
   shareKind,
   shownDistanceMeters,
   startSpot,
@@ -123,5 +124,20 @@ describe("startSpot", () => {
   it("says nothing before the first fix or on a fresh block", () => {
     expect(startSpot({ here: null, strength: true, usedToday: used, mine })).toBeNull();
     expect(startSpot({ here: "8c60b4a3a1a17ff", strength: true, usedToday: used, mine })).toBeNull();
+  });
+});
+
+describe("runDropNotice", () => {
+  const drop = (reason: string) => ({ h3: `h-${reason}`, rejected: { reason } });
+  it("says nothing when no block was dropped for the mode", () => {
+    expect(runDropNotice([{ h3: "a" }, drop("gps-jump")])).toBeNull();
+  });
+  it("explains plane mode on the ground far from an airport (B114)", () => {
+    expect(runDropNotice([{ h3: "a" }, drop("plane-ground-far")])).toBe("run.planeGroundFar");
+  });
+  it("puts speed first", () => {
+    expect(runDropNotice([drop("plane-ground-far"), drop("too-fast-for-mode")])).toBe("run.modeTooFast");
+    expect(runDropNotice([drop("in-flight"), drop("plane-ground-far")])).toBe("run.modeTooFast");
+    expect(runDropNotice([drop("too-fast-for-mode"), drop("too-fast-on-foot")])).toBe("run.footTooFast");
   });
 });

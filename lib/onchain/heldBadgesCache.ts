@@ -33,6 +33,7 @@ const { cache, freshUntil } = processShared("heldBadges", () => ({
   cache: createSharedCache<number[]>(HELD_TTL_MS, {
     serveStaleWhileRevalidating: true,
     canServeStale: (_value, ageMs) => ageMs < HELD_STALE_MS,
+    keepStaleMs: HELD_STALE_MS,
   }),
   freshUntil: new Map<string, number>(),
 }));

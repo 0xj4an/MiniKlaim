@@ -6,6 +6,8 @@ import { getChain, parseChainKey } from "@/lib/onchain/chains";
 import { quoteMint, quoteMintGas } from "@/lib/onchain/mintFee";
 import { mintPlan } from "@/lib/onchain/mintPlan";
 import { mintTokensForAvailable } from "@/lib/onchain/hexes";
+import { isHexesV4 } from "@/lib/onchain/hexesV4";
+import { stealCounts } from "@/lib/onchain/mintV4";
 import { sponsoredLast24h } from "@/lib/onchain/sponsor";
 import { addressesForPlayer } from "@/lib/players";
 import {
@@ -28,6 +30,12 @@ export const dynamic = "force-dynamic";
  * counted one wallet: 23,166 NFTs under "28,759 blocks" looked like 5,593
  * blocks had gone missing (0xj4an, 23 Nov 2026). Minting stays per wallet:
  * `mintTokens` gives the token to the wallet that signs.
+ *
+ * `steal` is null until Hexes v4 is on (isHexesV4). Then: `ready`, this
+ * wallet's blocks whose NFT is in another player's wallet and can move here
+ * now (they are part of `nextBatch`); `waiting`, those still inside the
+ * NFT_STEAL_HOLD_DAYS wait, with `nextReadyAt` for the first one ("lista para
+ * NFT el <fecha>"); `lostHeld`, NFTs in this wallet of blocks the player lost.
  */
 export async function GET(
   request: Request,
@@ -65,14 +73,17 @@ export async function GET(
     .sort((a, b) => b.tokens + b.recorded - (a.tokens + a.recorded));
 
   const recorded = row?.recorded ?? 0;
-  const nextBatch = Math.min(recorded, MINT_TOKENS_MAX);
+  const steal = (await isHexesV4(chainKey)) ? await stealCounts(db as never, lower, linked) : null;
+  // What one convert takes: blocks with no NFT, plus stolen ones that waited.
+  const convertible = recorded + (steal?.ready ?? 0);
+  const nextBatch = Math.min(convertible, MINT_TOKENS_MAX);
   // The player pays this fee, so quote it before they tap. The small batch is
   // only offered when it is actually smaller than the whole lot.
   const counts = nextBatch > SMALL_BATCH ? [nextBatch, SMALL_BATCH] : [nextBatch];
   // What finishing the whole pile takes, not just the next tap. A player with
   // a big run had no way of knowing that minting is one signature per 700
   // blocks, so the third wallet popup read as a bug.
-  const plan = mintPlan(recorded);
+  const plan = mintPlan(convertible);
   const quotes = nextBatch > 0 ? await quoteMint(chainKey, counts) : [];
   const planQuote =
     plan.signatures > 1 ? await quoteMintGas(chainKey, plan.totalGas) : null;
@@ -90,7 +101,9 @@ export async function GET(
     enabled,
     sponsor: { available: sponsorAvailable, freeToday },
     recorded,
-    tokens: row?.tokens ?? 0,
+    steal,
+    // On v4 a block's NFT can sit in another wallet: count only the ones here.
+    tokens: Math.max(0, (row?.tokens ?? 0) - (steal ? steal.ready + steal.waiting : 0)),
     unrecorded: row?.unrecorded ?? 0,
     others,
     maxPerTx: MINT_TOKENS_MAX,

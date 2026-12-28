@@ -2,6 +2,7 @@
 
 import posthog, { type PostHog } from "posthog-js";
 import type { MoveMode } from "@/lib/runs/moveMode";
+import type { RefSrc } from "@/lib/client/ref";
 import { clientWalletHost } from "@/lib/client/walletHost";
 import {
   isBrowserNoise,
@@ -86,7 +87,7 @@ type EventMap = {
     ref?: boolean;
   };
   /** The server recorded who referred this new player. */
-  referral_saved: { src: "x" | "wa" | "fb" | "other" };
+  referral_saved: { src: RefSrc };
   /**
    * The play button on a public shared page (/r run, /p profile). `target`
    * says where it went: into MiniPay from outside, or home inside it. `ref`:
@@ -104,13 +105,23 @@ type EventMap = {
     invited?: number;
   };
   /**
-   * Invite (share sheet, else copy) or Post on X, and where it was tapped.
+   * Invite (WhatsApp, else share sheet, else copy) or Post on X, and where
+   * it was tapped.
    * action "copy" is the old copy-only Invite, before B016-share.
    */
   crew_invite_tapped: {
-    surface: "me" | "run_summary" | "challenge_win";
-    action: "invite" | "copy" | "x";
-    method: "copied" | "intent" | "sheet" | "none";
+    surface: "home" | "me" | "run_summary" | "challenge_win";
+    /**
+     * invite: the Invite button (method sheet, picker for our own sheet, or
+     * name when the name step opened first). dest: a destination in our own
+     * sheet (method opened, copied or none). x: Post on X.
+     */
+    action: "invite" | "dest" | "copy" | "x";
+    method: "copied" | "intent" | "sheet" | "picker" | "name" | "opened" | "none";
+    /** Our own sheet's destination (B016-share-3). */
+    dest?: "wa" | "tg" | "x" | "fb" | "copy";
+    /** Whether the browser had navigator.share when Invite was tapped. */
+    share_api?: boolean;
   };
   /** The public Top crews board on /stats was drawn. */
   crew_board_shown: { crews: number };
@@ -173,6 +184,8 @@ type EventMap = {
   // First batch of a run the server refused as too fast for a run on foot.
   run_foot_too_fast: { rejected: number };
   run_mode_too_fast: { rejected: number };
+  /** Plane mode dropped ground blocks far from an airport (B114). */
+  run_plane_ground_far: { rejected: number };
   run_finished: {
     duration_sec: number;
     blocks: number;
@@ -257,6 +270,18 @@ type EventMap = {
    */
   run_claim_player_pays: { reason: string };
   run_claim_failed: { trigger: string };
+  /**
+   * The pending-claim card found today's free claims used up and showed the
+   * cap note instead of a claim button (B030). `source` "pending": freeLeft
+   * was 0 on load; "claim_429": a claim came back 429 daily_cap. No wallet.
+   */
+  run_claim_capped: {
+    freeLeft: number;
+    freesAt: string | null;
+    source: "pending" | "claim_429";
+  };
+  /** A run finished past today's free limit: the finish sheet sent nothing and opened no wallet; the limit card offers the rest. */
+  run_finish_capped: { had_badges: boolean };
   /** The relayer's tx was sent but not mined within the 45 s wait (B084). */
   run_claim_confirming: { had_badges: boolean; trigger: string };
   /** claim-all/voucher needed more than one ask (202 pending, 5xx, lost). */
@@ -489,10 +514,14 @@ type EventMap = {
   };
   /**
    * The support form could not send. `status` 0: no answer at all, and then
-   * `error_name` / `error_message` say what threw (B032).
+   * `error_name` / `error_message` say what threw (B032). `status` -1 with
+   * `reason` "incomplete": the player tapped Send with fields still to fix,
+   * listed in `missing` (comma separated, form order).
    */
   support_failed: {
     status: number;
+    reason?: "incomplete";
+    missing?: string;
     screenshot: boolean;
     screenshot_kb?: number;
     online?: boolean;
@@ -743,6 +772,12 @@ type EventMap = {
     download_ms?: number;
     capped?: boolean;
   };
+  /**
+   * One of our API calls got a 5xx that our server did not make: the proxy
+   * in front of the phone gave up (lib/net/responseOrigin). These are not
+   * mailed from Sentry, so this event is where a rise shows (B115).
+   */
+  api_proxy_cut: { route: string; status: number; capped?: boolean };
   /** A link to the run map, from whichever screen it was on. */
   run_cta_tapped: { screen: string; control: string };
   /**
@@ -752,7 +787,7 @@ type EventMap = {
   referral_landing_viewed: {
     surface: "run" | "profile" | "other";
     has_ref: boolean;
-    src: "x" | "wa" | "fb" | "other" | "none";
+    src: RefSrc | "none";
   };
 
   // Misc.
@@ -765,10 +800,12 @@ type EventMap = {
   share_button_pressed: {
     /** run_summary_first: the first run's own Share, before the claim (B093). */
     surface: "run_summary" | "run_summary_first" | "profile";
-    channel?: "x" | "facebook" | "instagram" | "sheet";
+    channel?: "x" | "facebook" | "instagram" | "whatsapp" | "telegram" | "copy" | "sheet";
     /** What the run summary's caption is about. */
     kind?: "blocks" | "badges";
   };
+  /** The run's share sheet opened; share_button_pressed is the app picked in it. */
+  share_sheet_opened: { surface: "run_summary" | "run_summary_first"; menu: boolean };
   /** The "still no GPS" banner came up during a run. */
   run_gps_stuck_shown: { after_sec: number };
   /** Before Start: the block under the player will not count if they stay. */
@@ -776,7 +813,7 @@ type EventMap = {
   // Which path actually worked: web intent, system sheet, clipboard, none.
   share_result: {
     surface: "run_summary" | "run_summary_first" | "profile";
-    channel: "x" | "facebook" | "instagram" | "sheet";
+    channel: "x" | "facebook" | "instagram" | "whatsapp" | "telegram" | "copy" | "sheet";
     method: "intent" | "sheet" | "copied" | "none";
   };
 };

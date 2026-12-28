@@ -43,7 +43,8 @@ describe.skipIf(!client)("hex art store (hex_art)", () => {
     };
     expect((await mod.blockArtPng(H, render))?.png).toEqual(png);
     expect((await mod.blockArtPng(H2, render))?.city).toBeNull();
-    expect((await mod.blockArtPng(H3, render))?.city).toBe("Lagos");
+    // No token: not rendered at all (B106d).
+    expect(await mod.blockArtPng(H3, render)).toBeNull();
     // The write is fire and forget: wait for it.
     for (let i = 0; i < 50; i++) {
       const [r] =
@@ -63,7 +64,7 @@ describe.skipIf(!client)("hex art store (hex_art)", () => {
       throw new Error("must come from the store");
     });
     expect(again?.png).toEqual(png);
-    expect(renders).toBe(3);
+    expect(renders).toBe(2);
   });
 
   // Throwaway DB only: the prune cuts the whole table to 3 rows.

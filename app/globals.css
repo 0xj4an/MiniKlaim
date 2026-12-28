@@ -548,3 +548,28 @@ summary.mk-tile:active {
 main:has([data-settle-held]) .settle-after {
   visibility: hidden;
 }
+
+/* Type scale (BRAND.md, 0xj4an 2026-12-27: "no todo el texto debe llevar
+   mismo tamano"): display 28, title 20, body 15, detail 14, small 13, never
+   under 12. In a layer so color and alignment utilities still apply. */
+@layer components {
+  .mk-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.25rem;
+    line-height: 1.5rem;
+    text-wrap: balance;
+  }
+  .mk-body {
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+  }
+  .mk-detail {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .mk-small {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+}

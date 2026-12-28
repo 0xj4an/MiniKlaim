@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/nextjs";
 import { takeLimitedSlot, track, trackOnLeave } from "@/lib/analytics";
 import { apiRoute, elementName, screenName, textKey } from "@/lib/client/uiNames";
 import { reportServerError } from "@/lib/client/sentryReport";
+import { originFromTiming } from "@/lib/net/responseOrigin";
 import { noteRequest, noteScreen } from "@/lib/client/supportContext";
 import { ScreenVisit } from "@/lib/client/uiVisit";
 import { referralSource } from "@/lib/referralInput";
@@ -267,7 +268,7 @@ function onResource(entry: PerformanceEntry): void {
     end: res.responseEnd || res.startTime + res.duration,
   });
   if (status >= 500 && !REPORTED_ELSEWHERE.has(route)) {
-    reportServerError(route, status, "not-read");
+    reportServerError(route, status, "not-read", originFromTiming(res.serverTiming));
   }
   if (!foreground || res.duration < SLOW_API_MS) return;
   const slot = takeLimitedSlot("ui_api_slow");

@@ -167,7 +167,10 @@ ENV NEXT_PUBLIC_CELO_DROPS_ADDRESS=$NEXT_PUBLIC_CELO_DROPS_ADDRESS \
 # explicitly instead of inheriting whatever the limit implies.
 ENV NODE_OPTIONS=--max-old-space-size=1536
 
-COPY --from=builder /app/.next ./.next
+# Next writes its render cache under .next, so that is the one folder the app
+# user owns. Everything else stays root-owned: the server can read its own
+# code but not change it.
+COPY --chown=node:node --from=builder /app/.next ./.next
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/package.json ./package.json
@@ -188,6 +191,10 @@ COPY --from=builder /app/dist ./dist
 # dies in resolveTsPathsSync while `runs:finalize-orphans`, which only
 # uses relative imports, runs fine. Verified on the VPS, 29 Oct 2026.
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
+
+# Run as the image's unprivileged user (uid 1000), not as root. The cron
+# containers use this image too; what they write goes to /tmp.
+USER node
 
 EXPOSE 3000
 # Start Next directly, not through npm. With "npm start" npm is PID 1: on

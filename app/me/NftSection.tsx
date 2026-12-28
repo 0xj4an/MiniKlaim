@@ -1,8 +1,13 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { groupNumber } from "@/lib/formatNumber";
-import { useLocale } from "@/lib/i18n";
-import { type TokenStatus, useMintTokens } from "@/lib/wallet/useMintTokens";
+import { type TranslationKey, useLocale } from "@/lib/i18n";
+import {
+  type StealCounts,
+  type TokenStatus,
+  useMintTokens,
+} from "@/lib/wallet/useMintTokens";
 
 /**
  * Runs settle on-chain as records in one approval (Hexes v2). Here the player
@@ -46,7 +51,11 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
   const others = (status.others ?? []).filter(
     (w) => w.tokens > 0 || w.recorded > 0,
   );
-  if (status.recorded === 0 && status.tokens === 0 && others.length === 0) {
+  // With Hexes v4 on, blocks whose NFT is ready to move here are converted by
+  // the same button, so they count with the recorded ones (one number for one
+  // action). Blocks still waiting out the hold count only in the total.
+  const convertible = status.recorded + (status.steal?.ready ?? 0);
+  if (convertible === 0 && status.tokens === 0 && others.length === 0 && !status.steal?.lostHeld) {
     return null;
   }
   // Blocks from runs not claimed yet are on no chain, in any wallet.
@@ -55,7 +64,8 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
     (status.others ?? []).reduce((sum, w) => sum + w.unrecorded, 0);
   const total =
     status.tokens +
-    status.recorded +
+    convertible +
+    (status.steal?.waiting ?? 0) +
     unrecorded +
     others.reduce((sum, w) => sum + w.tokens + w.recorded, 0);
   const otherLeft = others.reduce((sum, w) => sum + w.recorded, 0);
@@ -77,13 +87,13 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
           its lines and the total at the bottom is the profile's number. */}
       <ul className="flex flex-col gap-1.5 text-left">
         <Line
-          n={status.tokens}
+          n={status.tokens + (status.steal?.lostHeld ?? 0)}
           label={t("me.nfts.row.tokens")}
           locale={locale}
         />
-        {status.recorded > 0 && (
+        {convertible > 0 && (
           <Line
-            n={status.recorded}
+            n={convertible}
             label={t("me.nfts.row.recorded")}
             locale={locale}
           />
@@ -135,6 +145,9 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
           </span>
         </li>
       </ul>
+      {status.steal && (
+        <StealNotes steal={status.steal} t={t} locale={locale} />
+      )}
       {otherLeft > 0 && (
         <p className="text-xs leading-snug text-mk-sub">
           {t("me.nfts.row.recordedOtherHint")}
@@ -143,9 +156,11 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
 
       {status.nextBatch > 0 ? (
         <>
-          <p className="text-center text-xs text-mk-sub">
-            {t("me.nfts.explain")}
-          </p>
+          <MkMore
+            variant="note"
+            line={t("me.nfts.explainShort")}
+            more={t("me.nfts.explain")}
+          />
           {freeToday > 0 ? (
             // No balance for the fee: the relayer mints up to 100 a day.
             <>
@@ -165,7 +180,7 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                       groupNumber(freeToday, locale),
                     )}
               </button>
-              <p className="text-center text-[12px] text-mk-sub">
+              <p className="text-center text-[13px] text-mk-sub">
                 {t("me.nfts.freeNote")}
               </p>
             </>
@@ -205,23 +220,37 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
                   )}
                 </button>
               )}
-              {status.plan && status.plan.signatures > 1 && (
-                <p className="text-center text-[12px] text-mk-sub">
-                  {(status.plan.usd === null
-                    ? t("me.nfts.planNoPrice")
-                    : t("me.nfts.plan").replace(
-                        "{usd}",
-                        status.plan.usd.toFixed(2),
+              {status.plan &&
+                status.plan.signatures > 1 &&
+                (() => {
+                  const plan = status.plan;
+                  const fill = (s: string) =>
+                    s
+                      .replace("{count}", groupNumber(convertible, locale))
+                      .replaceAll(
+                        "{signatures}",
+                        groupNumber(plan.signatures, locale),
                       )
-                  )
-                    .replace("{count}", groupNumber(status.recorded, locale))
-                    .replaceAll(
-                      "{signatures}",
-                      groupNumber(status.plan.signatures, locale),
-                    )
-                    .replace("{max}", groupNumber(status.maxPerTx, locale))}
-                </p>
-              )}
+                      .replace("{max}", groupNumber(status.maxPerTx, locale));
+                  // The price stays in plain sight; only the batching goes
+                  // behind the tap (Design, short line + tap for more).
+                  return plan.usd === null ? (
+                    <p className="text-center text-[13px] text-mk-sub">
+                      {fill(t("me.nfts.planNoPrice"))}
+                    </p>
+                  ) : (
+                    <MkMore
+                      variant="note"
+                      line={fill(
+                        t("me.nfts.planShort").replace(
+                          "{usd}",
+                          plan.usd.toFixed(2),
+                        ),
+                      )}
+                      more={fill(t("me.nfts.plan"))}
+                    />
+                  );
+                })()}
             </>
           )}
         </>
@@ -264,6 +293,11 @@ export function NftSection({ address }: { address: `0x${string}` | null }) {
       {state === "error" && (
         <p className="text-center text-xs text-mk-danger">{t("me.nfts.error")}</p>
       )}
+      {state === "outdated" && (
+        <p className="text-center text-[13px] text-mk-warn-text">
+          {t("me.nfts.outdated")}
+        </p>
+      )}
     </div>
   );
 }
@@ -285,5 +319,69 @@ function Line({
       </span>
       <span className="text-sm text-mk-sub">{label}</span>
     </li>
+  );
+}
+
+/**
+ * Hexes v4 notes (B116), only when the server sends `steal` (flag on): NFTs
+ * this wallet holds for blocks the player lost, and blocks of theirs whose
+ * NFT sits in another wallet. One short line each, the why behind the tap.
+ */
+function StealNotes({
+  steal,
+  t,
+  locale,
+}: {
+  steal: StealCounts;
+  t: (key: TranslationKey) => string;
+  locale: string;
+}) {
+  const d = String(steal.holdDays);
+  const elsewhere = steal.ready + steal.waiting;
+  const date = steal.nextReadyAt
+    ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(
+        new Date(steal.nextReadyAt),
+      )
+    : null;
+  const more: string[] = [];
+  if (steal.ready > 0)
+    more.push(
+      t(steal.ready === 1 ? "me.nfts.steal.ready.one" : "me.nfts.steal.ready").replace(
+        "{r}",
+        groupNumber(steal.ready, locale),
+      ),
+    );
+  if (steal.waiting > 0 && date) {
+    const key: TranslationKey =
+      steal.ready > 0
+        ? steal.waiting === 1
+          ? "me.nfts.steal.waiting.one"
+          : "me.nfts.steal.waiting"
+        : steal.waiting === 1
+          ? "me.nfts.steal.waitingAll.one"
+          : "me.nfts.steal.waitingAll";
+    more.push(t(key).replace("{date}", date).replace("{d}", d));
+  }
+  return (
+    <div className="flex flex-col">
+      {steal.lostHeld > 0 && (
+        <MkMore
+          variant="inline"
+          line={t(
+            steal.lostHeld === 1 ? "me.nfts.lost.line.one" : "me.nfts.lost.line",
+          ).replace("{n}", groupNumber(steal.lostHeld, locale))}
+          more={t("me.nfts.lost.more").replace("{d}", d)}
+        />
+      )}
+      {elsewhere > 0 && (
+        <MkMore
+          variant="inline"
+          line={t(
+            elsewhere === 1 ? "me.nfts.steal.line.one" : "me.nfts.steal.line",
+          ).replace("{n}", groupNumber(elsewhere, locale))}
+          more={more.join(" ")}
+        />
+      )}
+    </div>
   );
 }

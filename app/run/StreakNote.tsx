@@ -39,7 +39,7 @@ export function StreakNote({
   // screen said start one. Only a player with no streak is starting one.
   if (streak === 0) {
     return (
-      <p className="border-b border-mk-line py-2 text-[13px] leading-snug text-mk-sub">
+      <p className="mk-well w-full px-3 py-2 text-[13px] leading-snug text-mk-sub">
         {t("run.streak.start")}
       </p>
     );
@@ -47,7 +47,7 @@ export function StreakNote({
 
   if (!countedThisRun) {
     return (
-      <div className="border-b border-mk-line py-2">
+      <div className="mk-well w-full px-3 py-2">
         <p className="text-[15px] leading-tight font-medium text-mk-text">
           <Icon name="fire" className="mr-1 inline h-4 w-4 align-[-3px] text-mk-orange-text" />
           {t(streak === 1 ? "run.streak.today.one" : "run.streak.today").replace(
@@ -64,11 +64,11 @@ export function StreakNote({
 
   const tomorrow = streak + 1;
   const badgeDay = nextStreakBadge(streak);
-  const next = (badgeDay === tomorrow ? t("run.streak.nextBadge") : t("run.streak.next"))
+  const next = (badgeDay === tomorrow ? t("run.streak.nextBadgeShort") : t("run.streak.nextShort"))
     .replaceAll("{m}", String(tomorrow));
 
   return (
-    <div className="border-b border-mk-line py-2">
+    <div className="mk-well min-w-0 flex-1 px-3 py-2">
       <p className="text-[15px] leading-tight font-medium text-mk-text">
         <Icon name="fire" className="mr-1 inline h-4 w-4 align-[-3px] text-mk-orange-text" />
           {t(streak === 1 ? "run.streak.today.one" : "run.streak.today").replace(

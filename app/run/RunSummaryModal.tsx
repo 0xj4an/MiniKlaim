@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { Icon } from "@/app/Icon";
 import { withRef } from "@/lib/client/ref";
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +17,7 @@ import {
 } from "@/lib/runs/moveMode";
 import { BadgeArt } from "@/app/BadgeGroups";
 import { fixedNumber, groupNumber } from "@/lib/formatNumber";
-import { shareSheetOrCopy, shareTo } from "@/lib/client/share";
+import { hasShareSheet } from "@/lib/client/share";
 import { CrewInviteOffer } from "@/app/CrewPieces";
 import { badgeCopy } from "@/lib/onchain/badgeArt";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
@@ -27,6 +28,7 @@ import { useMintTokens } from "@/lib/wallet/useMintTokens";
 import { ChallengeMovedNote } from "./ChallengeRunBits";
 import { RunBreakdown } from "./RunBreakdown";
 import type { LevelRange } from "@/lib/runs/levelRange";
+import { ShareRunSheet } from "./ShareRunSheet";
 import { StreakNote } from "./StreakNote";
 import { STREAK_MIN_SERVER_METERS } from "@/lib/runs/streakMath";
 import { emptyRunReason, shareKind, tooFastLine } from "@/lib/runs/runSummaryCopy";
@@ -92,7 +94,7 @@ export function RunSummaryModal({
 }) {
   const { t, locale } = useLocale();
   const chainKey = useActiveChainKey();
-  const [phase, setPhase] = useState<"idle" | "pending" | "done" | "error">(
+  const [phase, setPhase] = useState<"idle" | "pending" | "done" | "capped" | "error">(
     "idle",
   );
   // Whether the relayer paid this claim, which the finish line says out loud.
@@ -122,7 +124,7 @@ export function RunSummaryModal({
     ? batchWithinFunds(tokenStatus.nextBatch, nftBatchUsd, feeFunds)
     : 0;
   const [badgeIds, setBadgeIds] = useState<number[] | null>(null);
-  const [shareNote, setShareNote] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
   const totalSec = Math.max(0, Math.floor(summary.durationMs / 1000));
   const m = Math.floor(totalSec / 60);
@@ -222,6 +224,12 @@ export function RunSummaryModal({
     setPhase("pending");
     try {
       const outcome = await onClaim();
+      if (outcome === "capped") {
+        // Past today's free limit: nothing sent, no wallet. Closing this
+        // sheet brings up the limit card with the price (PendingClaimPrompt).
+        setPhase("capped");
+        return;
+      }
       if (outcome !== "failed") {
         setSponsored(outcome === "sponsored");
         setDeferred(outcome === "deferred");
@@ -265,11 +273,56 @@ export function RunSummaryModal({
           sponsored
           ? t("run.summary.claimedFree")
           : t("run.summary.claimed")
-      : phase === "error"
+      : phase === "capped"
+        ? t("run.summary.capped")
+        : phase === "error"
         ? t("pendingClaim.error")
         : hasBadges
           ? t("run.summary.claimBoth")
           : t("run.summary.claim");
+
+  const shareSurface = firstWithBlocks ? "run_summary_first" : "run_summary";
+  // Beside the count when it fits there; a line of its own when it does not.
+  const shortLine =
+    phase === "idle" || phase === "pending"
+      ? canClaim ? t("run.summary.claiming") : null
+      : phase === "done" && !deferred && !confirming
+        ? t(hasBadges ? "run.summary.shortBoth" : sponsored ? "run.summary.shortFree" : "run.summary.short")
+        : null;
+  const claimNote =
+    summary.hexesClaimed > 0
+      ? phase === "capped" || phase === "error" || (phase === "done" && (deferred || confirming))
+        ? claimLine
+        : null
+      : hasBadges
+        ? claimLine
+        : null;
+
+  const actions = (
+    <>
+      {caption && (phase === "done" || phase === "capped" || firstWithBlocks) && (
+        <button
+          type="button"
+          onClick={() => {
+            track("share_sheet_opened", { surface: shareSurface, menu: hasShareSheet() });
+            setShareOpen(true);
+          }}
+          className="mk-btn mk-btn-sm mk-btn-ghost w-full gap-1.5 px-2"
+        >
+          <Icon name="share" className="h-[18px] w-[18px]" strokeWidth={2.2} />
+          {t("run.summary.share")}
+        </button>
+      )}
+      {(phase === "done" || phase === "capped") && (
+        <CrewInviteOffer
+          address={address}
+          username={username}
+          surface="run_summary"
+          bare
+        />
+      )}
+    </>
+  );
 
   return (
     <>
@@ -285,7 +338,9 @@ export function RunSummaryModal({
       <div
         className="absolute inset-0 z-20 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
         onClick={
-          phase === "done" || (previewReady && !canClaim) ? onClose : undefined
+          phase === "done" || phase === "capped" || (previewReady && !canClaim)
+            ? onClose
+            : undefined
         }
       >
       {/* Three parts: the close button and the last button never move, and
@@ -324,11 +379,14 @@ export function RunSummaryModal({
           )}
         </div>
         {summary.hexesClaimed > 0 && (
-          <div className="relative mt-2 flex items-end justify-between gap-3">
-          <div className="flex flex-col">
+          // The count and what became of it on the left; the two things to do
+          // with it, share and invite, in the space at its right.
+          <div className="relative mt-2 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col">
             {phase === "done" && (
               <ClaimBurst count={summary.hexesClaimed} />
             )}
+            <span className="flex items-center gap-3">
             <span
               className={`mk-num text-[4rem] leading-[0.9] text-mk-orange-text ${
                 phase === "done" ? "claim-count" : ""
@@ -336,7 +394,11 @@ export function RunSummaryModal({
             >
               {groupNumber(summary.hexesClaimed, locale)}
             </span>
-            <span className="mt-1 text-[15px] leading-tight text-mk-sub">
+            {firstWithBlocks && (
+              <BadgeArt id={FIRST_BLOCK_BADGE} unlocked size={48} />
+            )}
+            </span>
+            <span className="mt-1 text-[15px] leading-5 text-mk-text">
               {t(
                 summary.firstCapture && summary.hexesClaimed === 1
                   ? "run.summary.firstCapture"
@@ -344,18 +406,29 @@ export function RunSummaryModal({
                     ? "run.summary.yours.one"
                     : "run.summary.yours",
               )}
-              {/* "Your first block is yours" already names it. */}
-              {firstWithBlocks &&
-                !(summary.firstCapture && summary.hexesClaimed === 1) &&
-                ` · ${badgeCopy(FIRST_BLOCK_BADGE, locale).name}`}
             </span>
+            {shortLine && (
+              <span className="flex items-center gap-1 text-[13px] leading-[18px] text-mk-sub">
+                {phase === "done" && (
+                  <Icon name="check" className="h-4 w-4 shrink-0 text-mk-guard-text" strokeWidth={2.6} />
+                )}
+                {shortLine}
+              </span>
+            )}
           </div>
-          {firstWithBlocks && (
-            // The art only, its name sits under the count: the claim handles
-            // the mint, so nothing here promises it.
-            <BadgeArt id={FIRST_BLOCK_BADGE} unlocked size={56} />
-          )}
+          <div className="flex w-32 shrink-0 flex-col gap-3 pt-1">
+            {actions}
           </div>
+          </div>
+        )}
+        {/* Badges alone, no blocks: no count to sit beside. */}
+        {summary.hexesClaimed === 0 && phase === "done" && (
+          <div className="mt-2 grid auto-cols-fr grid-flow-col gap-2 empty:hidden">{actions}</div>
+        )}
+        {claimNote && (
+          <p className={`mt-2 text-[14px] leading-5 text-pretty ${phase === "error" ? "text-mk-danger" : "text-mk-sub"}`}>
+            {claimNote}
+          </p>
         )}
         {tooFast && (
           <p className="mt-2 text-[15px] leading-snug text-pretty text-mk-sub">
@@ -383,25 +456,18 @@ export function RunSummaryModal({
           reinforcedLevels={summary.reinforcedLevels}
           attackedLevels={summary.attackedLevels}
         />
-        {/* The run's own facts: three equal wells, 64 tall. */}
-        <div className="mt-2.5 grid grid-cols-3 gap-2">
+        {/* The run's own facts, in one well. */}
+        <div className="mk-well mt-2 grid h-[52px] grid-cols-3 items-center divide-x divide-mk-line">
           {(
             [
               [timeLabel, t("run.summary.time")],
               [distLabel, t("run.summary.dist")],
-              [speedLabel.replace(" km/h", ""), t("run.summary.speed")],
+              [speedLabel, t("run.summary.speedShort")],
             ] as const
           ).map(([value, label]) => (
-            <div
-              key={label}
-              className="mk-well flex h-16 flex-col items-center justify-center px-1"
-            >
-              <span className="mk-num text-xl leading-none text-mk-text">
-                {value}
-              </span>
-              <span className="mt-1 text-[12px] leading-none text-mk-sub">
-                {label}
-              </span>
+            <div key={label} className="flex flex-col items-center px-1">
+              <span className="mk-num text-lg leading-none text-mk-text">{value}</span>
+              <span className="mt-1 text-[13px] leading-none text-mk-sub">{label}</span>
             </div>
           ))}
         </div>
@@ -412,13 +478,26 @@ export function RunSummaryModal({
           // A run that only reinforced, or only passed blocks already used
           // today, ends with no claim step, and players wrote in asking how
           // to claim (support, 12 Nov 2026). Say there is nothing to claim.
-          <p className="mt-2 text-[15px] leading-snug text-mk-sub">
-            {emptyReason === null || reinforced > 0 || damaged > 0
-              ? t("run.summary.nothingNew")
-              : t(`run.summary.empty.${emptyReason}`)}
-          </p>
+          emptyReason !== null &&
+          reinforced === 0 &&
+          damaged === 0 &&
+          (emptyReason === "gps" || emptyReason === "repeat") ? (
+            // Why on one line, what to do behind the tap (Design).
+            <MkMore
+              variant="inline"
+              className="mt-1"
+              line={t(`run.summary.empty.${emptyReason}Short`)}
+              more={t(`run.summary.empty.${emptyReason}`)}
+            />
+          ) : (
+            <p className="mt-2 text-[15px] leading-snug text-mk-sub">
+              {emptyReason === null || reinforced > 0 || damaged > 0
+                ? t("run.summary.nothingNew")
+                : t(`run.summary.empty.${emptyReason}`)}
+            </p>
+          )
         )}
-        <div className="mt-2.5 border-t border-mk-line">
+        <div className="mt-2 flex flex-wrap gap-2">
         <StreakNote
           address={address}
           countedThisRun={
@@ -457,7 +536,7 @@ export function RunSummaryModal({
                 }
               >
                 <BadgeArt id={id} unlocked size={56} />
-                <span className="text-[12px] leading-tight font-semibold text-mk-text">
+                <span className="text-[13px] leading-tight font-semibold text-mk-text">
                   {badgeCopy(id, locale).name}
                 </span>
               </li>
@@ -469,29 +548,6 @@ export function RunSummaryModal({
             )}
           </ul>
         )}
-        {(summary.hexesClaimed > 0 || hasBadges) && (
-          <p
-            className={`mt-2.5 flex items-center gap-1.5 text-[13px] leading-tight ${
-              phase === "error" ? "text-mk-danger" : "text-mk-sub"
-            }`}
-          >
-            {phase === "done" && (
-              <svg
-                aria-hidden
-                viewBox="0 0 24 24"
-                className="h-4 w-4 shrink-0 text-mk-guard-text"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="m5 12.5 4.5 4.500L19 7" />
-              </svg>
-            )}
-            {claimLine}
-          </p>
-        )}
         {phase === "done" &&
           !nftDismissed &&
           tokenStatus?.enabled &&
@@ -499,9 +555,11 @@ export function RunSummaryModal({
             // One row: what it is, what it costs the player, and the two
             // answers. As a paragraph over two buttons it was the tallest
             // thing on the sheet.
-            <div className="mk-well mt-2.5 flex items-center gap-2 py-2 pr-1 pl-3">
-              <p className="min-w-0 flex-1 text-[13px] leading-tight text-mk-sub">
-                <span className="block text-sm font-semibold text-mk-text">
+            // Wraps: a long label ("Convertir 18 en NFT gratis") takes its own
+            // line instead of squeezing the text into a cut column at 360 px.
+            <div className="mk-well mt-2 flex items-center gap-2 py-2 pr-1 pl-3">
+              <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-pretty text-mk-sub">
+                <span className="block text-[15px] leading-5 font-semibold text-mk-text">
                   {t(
                     tokenStatus.recorded === 1
                       ? "run.summary.nftTitle.one"
@@ -511,18 +569,17 @@ export function RunSummaryModal({
                     groupNumber(tokenStatus.recorded, locale),
                   )}
                 </span>
+                {freeToday === 0 && nftFit > 0 && tokenStatus.recorded > summary.hexesClaimed && `${t("run.summary.nftAllRuns")} `}
                 {(() => {
                   // No balance for the fee: the relayer mints up to 100 a
                   // day. The summary only offered the paid mint, so a player
                   // with no fee money got a wallet refusal here (42 no_fee
                   // in 30 days to 23 Dec 2026) and never saw "free".
-                  if (freeToday > 0) return t("me.nfts.freeNote");
+                  if (freeToday > 0) return t("run.summary.nftFree");
                   if (nftFit < tokenStatus.nextBatch && nftBatchUsd != null) {
                     // Said before the wallet is asked: the balance is under
                     // the fee for this batch, so the wallet would refuse.
-                    return t("run.summary.nftShort")
-                      .replace("{funds}", (feeFunds ?? 0).toFixed(2))
-                      .replace("{usd}", nftBatchUsd.toFixed(2));
+                    return t(nftFit > 0 ? "run.summary.nftShort2" : "run.summary.nftNone").replace("{usd}", nftBatchUsd.toFixed(2));
                   }
                   const usd =
                     tokenStatus.plan?.usd ??
@@ -547,7 +604,7 @@ export function RunSummaryModal({
               </p>
               <button
                 type="button"
-                className="mk-btn mk-btn-sm mk-btn-ink shrink-0 px-3.5 disabled:opacity-60"
+                className="mk-btn mk-btn-sm mk-btn-ink ml-auto shrink-0 px-3 text-base disabled:opacity-60"
                 disabled={
                   (freeToday === 0 && nftFit === 0) ||
                   mintState === "fetching-voucher" ||
@@ -574,15 +631,11 @@ export function RunSummaryModal({
                 }}
               >
                 {mintState === "fetching-voucher" || mintState === "sending"
-                  ? t("me.nfts.minting")
+                  ? t("run.summary.nftSign")
                   : mintState === "confirming"
-                    ? t("me.nfts.confirming")
+                    ? t("run.summary.nftWait")
                     : freeToday > 0
-                      ? t(
-                          freeToday === 1
-                            ? "me.nfts.mintFree.one"
-                            : "me.nfts.mintFree",
-                        ).replace(
+                      ? t("run.summary.nftFreeGo").replace(
                           "{count}",
                           groupNumber(freeToday, locale),
                         )
@@ -706,61 +759,12 @@ export function RunSummaryModal({
             </Link>
           </div>
         )}
-        {(phase === "done" || firstWithBlocks) && shareNote && (
-          <p className="mt-2.5 text-[13px] leading-tight text-mk-sub">
-            {shareNote}
-          </p>
-        )}
-        {phase === "done" && summary.hexesClaimed > 0 && (
-          <CrewInviteOffer
-            address={address}
-            username={username}
-            surface="run_summary"
-          />
-        )}
-        {phase === "done" && caption && !firstWithBlocks && (
-          // The word and the three places on one line. The narrowest phones
-          // drop the word: the names say what the buttons are.
-          <div className="mt-2.5 flex items-center gap-2">
-            <span className="hidden shrink-0 text-sm font-medium text-mk-sub min-[350px]:block">
-              {t("run.summary.share")}
-            </span>
-            <button
-              type="button"
-              aria-label={`${t("run.summary.share")} X`}
-              onClick={() =>
-                void shareClaim("x", caption, username, t, setShareNote)
-              }
-              className="mk-btn mk-btn-sm mk-btn-ghost w-11 shrink-0 px-0"
-            >
-              X
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                void shareClaim("facebook", caption, username, t, setShareNote)
-              }
-              className="mk-btn mk-btn-sm mk-btn-ghost min-w-0 flex-1 px-1"
-            >
-              Facebook
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                void shareClaim("instagram", caption, username, t, setShareNote)
-              }
-              className="mk-btn mk-btn-sm mk-btn-ghost min-w-0 flex-1 px-1"
-            >
-              Instagram
-            </button>
-          </div>
-        )}
         </div>
         <div
           className="shrink-0 px-4 pt-2.5"
           style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
         >
-          {phase === "done" ? (
+          {phase === "done" || phase === "capped" ? (
             <button onClick={onClose} className="mk-btn w-full px-4">
               {t("run.summary.done")}
             </button>
@@ -785,23 +789,19 @@ export function RunSummaryModal({
               )}
             </button>
           ) : null}
-          {firstWithBlocks && caption && (
-            // B093: share on the first run goes through the system sheet
-            // first, like the crew invite (B016-share), so it reaches
-            // WhatsApp. One button, before and after the claim.
-            <button
-              type="button"
-              onClick={() =>
-                void shareFirstRun(caption, username, t, setShareNote)
-              }
-              className="mk-btn mk-btn-ghost mt-2 w-full px-4"
-            >
-              {t("run.summary.first.share")}
-            </button>
-          )}
         </div>
       </div>
     </div>
+    {shareOpen && caption && (
+      <ShareRunSheet
+        text={caption.text}
+        url={withRef(shareUrl(caption, username), username)}
+        picture={caption.path ? `${caption.path}/opengraph-image` : null}
+        kind={caption.kind}
+        surface={shareSurface}
+        onClose={() => setShareOpen(false)}
+      />
+    )}
     </>
   );
 }
@@ -894,66 +894,12 @@ function shareCaption(
   return { text, kind, path: summary.id ? `/r/${summary.id}` : null };
 }
 
-async function shareFirstRun(
-  caption: ShareCaption,
-  username: string | null,
-  t: (key: TranslationKey) => string,
-  setNote: (note: string | null) => void,
-): Promise<void> {
-  const origin =
-    typeof window !== "undefined"
-      ? window.location.origin
-      : "https://www.miniklaim.fun";
-  const url = caption.path
-    ? `${origin}${caption.path}`
-    : username
-      ? `${origin}/p/${username}`
-      : origin;
-  // No await before the sheet: navigator.share needs the tap.
-  const pending = shareSheetOrCopy(caption.text, withRef(url, username));
-  track("share_button_pressed", {
-    surface: "run_summary_first",
-    channel: "sheet",
-    kind: caption.kind,
-  });
-  const method = await pending;
-  track("share_result", { surface: "run_summary_first", channel: "sheet", method });
-  if (method === "copied") {
-    setNote(t("me.share.copiedPaste"));
-    window.setTimeout(() => setNote(null), 3000);
-  }
-}
-
-async function shareClaim(
-  channel: "x" | "facebook" | "instagram",
-  caption: ShareCaption | null,
-  username: string | null,
-  t: (key: TranslationKey) => string,
-  setNote: (note: string | null) => void,
-): Promise<void> {
-  if (!caption) return;
-  track("share_button_pressed", {
-    surface: "run_summary",
-    channel,
-    kind: caption.kind,
-  });
-  const origin =
-    typeof window !== "undefined"
-      ? window.location.origin
-      : "https://www.miniklaim.fun";
-  // A run links to its own page, whose preview is a picture of the run
-  // (app/r/[id]/opengraph-image). Badges link to the profile, as before.
-  const url = caption.path
-    ? `${origin}${caption.path}`
-    : username
-      ? `${origin}/p/${username}`
-      : origin;
-  const method = await shareTo(channel, caption.text, withRef(url, username));
-  track("share_result", { surface: "run_summary", channel, method });
-  if (method === "copied" || (method === "intent" && channel === "instagram")) {
-    setNote(t("me.share.copiedPaste"));
-    window.setTimeout(() => setNote(null), 3000);
-  } else if (method === "none") {
-    setNote(null);
-  }
+/**
+ * A run links to its own page, whose preview is a picture of the run
+ * (app/r/[id]/opengraph-image). Badges link to the profile.
+ */
+function shareUrl(caption: ShareCaption, username: string | null): string {
+  const origin = window.location.origin;
+  if (caption.path) return `${origin}${caption.path}`;
+  return username ? `${origin}/p/${username}` : origin;
 }

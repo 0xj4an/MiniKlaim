@@ -133,3 +133,23 @@ export function startSpot(input: {
   if (input.strength) return input.usedToday.has(input.here) ? "used" : null;
   return input.mine.has(input.here) ? "owned" : null;
 }
+
+export type RunDropNotice = "run.footTooFast" | "run.modeTooFast" | "run.planeGroundFar";
+
+/**
+ * Which run-screen notice a claim answer calls for, from the rows it dropped:
+ * too fast on foot, too fast for the picked mode (or flying without plane),
+ * or in plane mode a ground block far from any airport (plane-ground-far,
+ * B114). Speed comes first, since that is the one to fix. Null: none.
+ */
+export function runDropNotice(rows: readonly ClaimResultRow[]): RunDropNotice | null {
+  let mode = false;
+  let plane = false;
+  for (const row of rows) {
+    const reason = row.h3 ? row.rejected?.reason : undefined;
+    if (reason === "too-fast-on-foot") return "run.footTooFast";
+    if (reason === "too-fast-for-mode" || reason === "in-flight") mode = true;
+    else if (reason === "plane-ground-far") plane = true;
+  }
+  return mode ? "run.modeTooFast" : plane ? "run.planeGroundFar" : null;
+}

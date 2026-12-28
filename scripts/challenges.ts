@@ -10,6 +10,7 @@ import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { type Address, encodeFunctionData, type Hex, keccak256, parseAbi, parseUnits, toBytes } from "viem";
+import { pg as appPool } from "../lib/db";
 import { type Challenge, challengeEntries, challenges, dropFinds, drops } from "../lib/db/schema";
 import { blockAfter, drawWinners, prizePerWinner } from "../lib/challenges/math";
 import { missionRunsOf, missionsOf } from "../lib/challenges/missionRuns";
@@ -627,6 +628,14 @@ async function buildLeagueWeek(now: Date) {
   if (built) await report("league_week_built", { week, ms: Date.now() - started });
 }
 
+/** Rebuild the rank snapshot the profile reads (counts and time only). */
+async function buildRanks() {
+  const { buildRankSnapshot } = await import("../lib/rankSnapshot");
+  const started = Date.now();
+  const groups = await buildRankSnapshot(db);
+  console.log("rank snapshot built", JSON.stringify({ groups, ms: Date.now() - started }));
+}
+
 async function settle() {
   Sentry.init({ dsn: process.env.NEXT_PUBLIC_SENTRY_DSN, enabled: Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN) && execute });
   const pending = await db
@@ -664,6 +673,15 @@ async function settle() {
       console.log("fee recipient failed", e instanceof Error ? e.message : e);
       Sentry.captureException(e, { tags: { area: "challenge-settle", step: "fee-recipient" } });
     });
+    // The profile's rank reads this snapshot (lib/rankSnapshot). Not on a
+    // pass that draws or pays: those go first, and the next pass builds it.
+    // Never fatal: a snapshot past its age makes the profile rank live.
+    if (!pending.some((c) => c.status !== "open" || now >= c.closesAt)) {
+      await buildRanks().catch((e) => {
+        console.log("rank snapshot failed", e instanceof Error ? e.message : e);
+        Sentry.captureException(e, { tags: { area: "challenge-settle", step: "rank-snapshot" } });
+      });
+    }
   }
   const due = pending.filter((c) => c.status !== "open" || now >= c.closesAt);
   if (due.length === 0) return;
@@ -734,4 +752,10 @@ main()
     console.error(e instanceof Error ? e.message : e);
     process.exitCode = 1;
   })
-  .finally(() => client.end());
+  // Both pools, or the process never exits. The lib/ helpers this script
+  // calls (addressesForPlayer and friends) use lib/db's own pool, whose idle
+  // connections stay open forever: a dry draw of w50 on 24 Dec 2026 printed
+  // its result and then sat on four open Postgres sockets until killed. The
+  // settle loop is `settle; sleep 300`, so a pass that never exits stops
+  // every later pass until the container restarts.
+  .finally(() => Promise.all([client.end(), appPool.end()]));

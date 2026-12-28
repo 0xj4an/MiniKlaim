@@ -74,9 +74,20 @@ export async function register() {
         message: e instanceof Error ? e.message : String(e),
       });
     }
+    // The plane ground rule's airport table (B114): a 1 MB read and parse,
+    // done now so the first plane claim after a deploy does not pay it.
+    try {
+      const { airportIndex } = await import("./lib/runs/airportNear");
+      airportIndex();
+    } catch (e) {
+      createLogger("runs:airportNear").warn("airports warm could not start", {
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
     // /stats analytics takes 4 to 10 s to build: build it shortly after
     // boot too, so the first visitor after a deploy gets a copy at once
-    // (B023). It waits 2 to 3 minutes first and runs 2 queries at a time,
+    // (B023). It waits 10 to 11 minutes first (after the switchover and the
+    // first traffic) and runs 2 queries at a time,
     // so a switchover does not load the database. Not awaited.
     try {
       const { warmAnalytics } = await import("./lib/stats/analytics");

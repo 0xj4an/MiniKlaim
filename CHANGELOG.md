@@ -2,6 +2,35 @@
 
 All notable user-facing changes to MiniKlaim. Format loosely based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project does not use SemVer tags today, so entries are dated instead.
 
+## 2026-12-27
+
+### Changed
+
+- **Help is rewritten.** Every answer opens on a tap, and it now explains block levels, the speed limits, planes, what is free and what is not, the daily limit, NFTs, badges, the league, the weekly challenge and crews. The daily limits it prints are the ones the server applies. The welcome screen and the support answers say the same.
+- **Past the free daily limit, a player can record the rest now.** The card shows the price, or they can wait and it is recorded free later.
+- **Run notices take one line** and open on a tap.
+
+## 2026-12-26
+
+### Changed
+
+- **A run declared as a plane captures on the ground only within 5 km of an airport.** In the air nothing changes. The run screen says so.
+
+### Added
+
+- **Invite to your crew from home**, with one share flow everywhere.
+
+### Fixed
+
+- **The support form shows which topic is missing** when you tap Send.
+
+## 2026-12-25
+
+### Fixed
+
+- **New players who arrive with an invite link are saved to the crew that invited them.**
+- **The run map downloads one area at a time**, so a slow connection is not flooded.
+
 ## 2026-12-21
 
 ### Changed

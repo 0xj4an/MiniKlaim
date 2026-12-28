@@ -41,6 +41,25 @@ export function backoffSeconds(
 export const CLAIMED_REFRESH_MIN_MS = 10_000;
 
 /**
+ * Least time between two map downloads during a run, whatever asked for
+ * them, and never two at once. Each trigger had its own pause (4 s after a
+ * move, 10 s after a batch), but together, and with every new ask throwing
+ * away the answer still on its way, one phone sent 53 a minute on 12-21,
+ * 50 of them under 2 s apart. An ask inside the gap is not dropped: the
+ * last one runs when the gap ends.
+ */
+export const MAP_FETCH_MIN_GAP_MS = 2_500;
+
+/**
+ * How long until the next map download may start: 0 now, else the wait.
+ * A download in flight counts as just started.
+ */
+export function mapFetchWait(now: number, lastStartedAt: number, inFlight: boolean): number {
+  const since = inFlight ? 0 : now - lastStartedAt;
+  return Math.max(0, MAP_FETCH_MIN_GAP_MS - since);
+}
+
+/**
  * What the map did during a run, sent with `run_finished`.
  *
  * A player reported that zoomed out the blocks did not load, and there was

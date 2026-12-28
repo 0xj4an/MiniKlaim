@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { MAINTENANCE } from "@/lib/maintenance";
+import { limitPath } from "@/lib/net/apiRoute";
+import { clientIp, limitKey } from "@/lib/net/clientIp";
 import { hasBadRunId } from "@/lib/runs/runId";
+import { ORIGIN_MARK, selfTimed } from "@/lib/net/responseOrigin";
 
 const rateLimits = new Map<
   string,
@@ -17,7 +20,22 @@ setInterval(() => {
   }
 }, 300000);
 
+/**
+ * Every /api answer carries `Server-Timing: mk`, errors included, so the phone
+ * can tell our 5xx from one the proxy in front of it made (lib/net/responseOrigin).
+ * Routes that time themselves send `app;dur` instead: on a pass-through to
+ * them the middleware adds nothing, or Next would drop the route's entry.
+ */
 export function middleware(request: NextRequest) {
+  const res = handle(request);
+  const passThrough = res.headers.has("x-middleware-next");
+  if (!(passThrough && selfTimed(request.nextUrl.pathname))) {
+    res.headers.append("Server-Timing", ORIGIN_MARK);
+  }
+  return res;
+}
+
+function handle(request: NextRequest): NextResponse {
   const pathname = request.nextUrl.pathname;
 
   if (
@@ -48,21 +66,16 @@ export function middleware(request: NextRequest) {
     return NextResponse.json({ error: "maintenance" }, { status: 503 });
   }
 
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    request.headers.get("x-real-ip") ??
-    "unknown";
-
-  const key = `${ip}:${pathname}`;
-  const now = Date.now();
-  const limit = rateLimits.get(key);
-
   const isWrite =
     (pathname.includes("/claim") ||
       pathname.includes("/finish") ||
       pathname.includes("/voucher") ||
       pathname === "/api/runs") &&
     request.method !== "GET";
+
+  const key = `${limitKey(clientIp(request))}:${limitPath(pathname, isWrite)}`;
+  const now = Date.now();
+  const limit = rateLimits.get(key);
 
   const maxRequests = isWrite ? 30 : 60;
   const windowMs = 60000;

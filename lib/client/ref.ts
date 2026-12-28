@@ -14,9 +14,12 @@ export const REF_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Same shape the username route accepts, case folded. */
 const REF_RE = /^[a-z0-9_]{3,20}$/;
 
-/** Where the shared link was posted: X, WhatsApp or a share sheet, Facebook, anything else. */
-export type RefSrc = "x" | "wa" | "fb" | "other";
-const SRCS: readonly RefSrc[] = ["x", "wa", "fb", "other"];
+/**
+ * Where the shared link was posted: X, WhatsApp, Facebook, Telegram, a
+ * copied link, or anything else (the system share sheet).
+ */
+export type RefSrc = "x" | "wa" | "fb" | "tg" | "copy" | "other";
+const SRCS: readonly RefSrc[] = ["x", "wa", "fb", "tg", "copy", "other"];
 
 function toSrc(raw: unknown): RefSrc {
   return typeof raw === "string" && (SRCS as readonly string[]).includes(raw)

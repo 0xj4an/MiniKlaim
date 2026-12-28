@@ -159,3 +159,27 @@ export const CREW_PUBLIC_FROM = Date.parse("2026-12-21T00:00:00Z");
 export function crewsPublic(now: number): boolean {
   return now >= CREW_PUBLIC_FROM;
 }
+
+/**
+ * Whether Home shows Invite next to Capture (B016-share-3). Only from the
+ * first finished run: a player who has never run sees Capture alone, full
+ * width, since the first session is for the map (49% never open it). A
+ * player whose only run is still going has not finished one yet; while the
+ * run count is unknown that case waits too, so the button does not appear
+ * and vanish. The no-name case still applies after a run: Invite then opens
+ * the name step.
+ */
+export function showHomeInvite({
+  lastRunAt,
+  hasActiveRun,
+  totalRuns,
+}: {
+  lastRunAt: string | null | undefined;
+  hasActiveRun: boolean;
+  /** null while the player's stats load. */
+  totalRuns: number | null;
+}): boolean {
+  if (!lastRunAt) return false;
+  if (hasActiveRun) return totalRuns !== null && totalRuns > 1;
+  return true;
+}

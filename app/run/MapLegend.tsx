@@ -1,5 +1,6 @@
 "use client";
 
+import { MkMore } from "@/app/MkMore";
 import { useEffect, useState } from "react";
 import { CloseButton } from "@/app/CloseButton";
 import { Icon } from "@/app/Icon";
@@ -131,7 +132,7 @@ export function MapLegend({
                   {TOP_COLORS.map((color, i) => (
                     <span
                       key={color}
-                      className="flex h-6 w-6 items-center justify-center rounded-md text-[12px] font-bold text-white"
+                      className="flex h-6 w-6 items-center justify-center rounded-md text-[13px] font-bold text-white"
                       style={{ backgroundColor: `var(--mk-top-${i + 1})` }}
                     >
                       {i + 1}
@@ -152,11 +153,16 @@ export function MapLegend({
                   <li className="flex items-center gap-3">
                     <span
                       aria-hidden
-                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-mk-line text-[12px] font-bold text-mk-sub"
+                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-mk-line text-[13px] font-bold text-mk-sub"
                     >
                       ×3
                     </span>
-                    <span>{t("run.legend.times")}</span>
+                    <MkMore
+                      variant="inline"
+                      className="min-w-0 flex-1"
+                      line={t("run.legend.timesShort")}
+                      more={t("run.legend.times")}
+                    />
                   </li>
                   <li className="flex items-center gap-3">
                     <span

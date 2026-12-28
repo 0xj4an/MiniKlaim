@@ -13,6 +13,8 @@ import { withSrc } from "@/lib/client/ref";
  * lists the installed X, Facebook and Instagram apps.
  */
 export type ShareChannel = "x" | "facebook" | "instagram";
+/** Every way out of the run's share sheet; "sheet" is the system one. */
+export type RunShareChannel = ShareChannel | "whatsapp" | "telegram" | "copy" | "sheet";
 export type ShareMethod = "intent" | "sheet" | "copied" | "none";
 
 /** The game's account on X, without the "@". */
@@ -95,6 +97,104 @@ export async function shareSheetOrCopy(
   return (await copy(`${text} ${withSrc(url, "other")}`)) ? "copied" : "none";
 }
 
+/** Where our own invite sheet can send the link (B016-share-3). */
+// No SMS: nothing shows an sms: link opens from the MiniPay WebView yet.
+export type InviteDest = "wa" | "tg" | "x" | "fb" | "copy";
+export const INVITE_DESTS: readonly InviteDest[] = ["wa", "tg", "x", "fb", "copy"];
+
+/** WhatsApp's own link: opens the app with the message ready, no contact picked. */
+export function whatsappUrl(text: string, url: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
+}
+
+/**
+ * The link that opens one destination with the invite ready. `url` already
+ * carries its src. Copy has no link: it goes to the clipboard.
+ */
+export function inviteDestUrl(dest: Exclude<InviteDest, "copy">, text: string, url: string): string {
+  switch (dest) {
+    case "wa":
+      return whatsappUrl(text, url);
+    case "tg":
+      return `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+    case "x":
+      return shareIntentUrl("x", text, url);
+    case "fb":
+      return shareIntentUrl("facebook", text, url);
+  }
+}
+
+/**
+ * Starts a crew invite (B016-share-3). Chosen by what the browser can do,
+ * not by its user agent: where navigator.share exists (iPhone and others)
+ * the system sheet opens with every app the player has, and the link says
+ * src=other since any app may carry it. Where it does not (the Android
+ * MiniPay WebView) the answer is "picker": the caller opens our own sheet
+ * of destinations. Must be called straight from the click handler (no await
+ * before it): navigator.share needs the user gesture.
+ */
+export async function startInvite(text: string, url: string): Promise<"sheet" | "picker"> {
+  if (hasShareSheet() && (await systemSheet(text, withSrc(url, "other")))) return "sheet";
+  return "picker";
+}
+
+/**
+ * One destination from our invite sheet, inside its own tap: the app opens
+ * by window.open (the Android MiniPay WebView hands it to the app), or for
+ * Copy the clipboard. Each link carries its own src; "none" means
+ * window.open returned null (blocked), which the event records.
+ */
+export async function sendInvite(
+  dest: InviteDest,
+  text: string,
+  url: string,
+): Promise<"opened" | "copied" | "none"> {
+  if (dest === "copy") return (await copy(`${text} ${withSrc(url, "copy")}`)) ? "copied" : "none";
+  return openNow(inviteDestUrl(dest, text, withSrc(url, dest))) ? "opened" : "none";
+}
+
+/** Whether this browser has a system share sheet at all. */
+export function hasShareSheet(): boolean {
+  return typeof navigator !== "undefined" && "share" in navigator;
+}
+
+/** Whether this browser's share sheet takes the picture itself. */
+export function canSharePicture(file: File): boolean {
+  try {
+    return typeof navigator !== "undefined" && !!navigator.canShare?.({ files: [file] });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The run's picture alone to the system share sheet, with the text and link
+ * on the clipboard. Alone on purpose: WebKit drops the file when text comes
+ * with it (bug 251500), and Instagram is offered for pictures, not links.
+ * If the sheet refuses the file, the text and link go to it instead.
+ * `paste` says whether the text is really waiting on the clipboard.
+ */
+export async function sharePicture(
+  file: File,
+  text: string,
+  url: string,
+): Promise<{ method: ShareMethod; paste: boolean }> {
+  try {
+    // The sheet first and nothing awaited before it: it needs the tap.
+    const sharing = navigator.share({ files: [file] });
+    const copying = copy(`${text} ${withSrc(url, "other")}`);
+    await sharing;
+    return { method: "sheet", paste: await copying };
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") {
+      return { method: "sheet", paste: false };
+    }
+  }
+  return { method: await shareTo("sheet", text, url), paste: false };
+}
+
+const SRC = { x: "x", facebook: "fb", whatsapp: "wa", telegram: "tg" } as const;
+
 /**
  * Must be called straight from the click handler (no await before it).
  * A ref link gets `src=` for the path that carried it: x or fb for the web
@@ -102,19 +202,32 @@ export async function shareSheetOrCopy(
  * other for a copied caption.
  */
 export async function shareTo(
-  channel: ShareChannel,
+  channel: RunShareChannel,
   text: string,
   url: string,
 ): Promise<ShareMethod> {
-  if (channel !== "instagram") {
-    const intentUrl = withSrc(url, channel === "x" ? "x" : "fb");
+  if (channel === "copy") {
+    return (await copy(`${text} ${withSrc(url, "copy")}`)) ? "copied" : "none";
+  }
+  if (channel !== "instagram" && channel !== "sheet") {
+    const intentUrl = withSrc(url, SRC[channel]);
     // Open first: any await before window.open loses the user gesture.
-    if (openNow(shareIntentUrl(channel, text, intentUrl))) {
+    const href =
+      channel === "whatsapp" || channel === "telegram"
+        ? inviteDestUrl(channel === "whatsapp" ? "wa" : "tg", text, intentUrl)
+        : shareIntentUrl(channel, text, intentUrl);
+    if (openNow(href)) {
       void copy(`${text} ${intentUrl}`);
       return "intent";
     }
   }
-  // Instagram has no web share link; the sheet lists the app when installed.
+  if (channel === "instagram" && !hasShareSheet()) {
+    // No link opens a ready post: open Instagram, the text waits to be pasted.
+    // The copy starts first: once Instagram is in front the clipboard refuses.
+    const copying = copy(`${text} ${withSrc(url, "other")}`);
+    const opened = openNow("https://www.instagram.com/");
+    return (await copying) ? "copied" : opened ? "intent" : "none";
+  }
   if (await systemSheet(text, withSrc(url, "wa"))) return "sheet";
   return (await copy(`${text} ${withSrc(url, "other")}`)) ? "copied" : "none";
 }

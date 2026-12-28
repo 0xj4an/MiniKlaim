@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  showHomeInvite,
   CREW_PUBLIC_FROM,
   type CrewMember,
   crewCardView,
@@ -121,5 +122,22 @@ describe("crewsPublic", () => {
 describe("withCountRule", () => {
   it("fills the rule numbers", () => {
     expect(withCountRule("after {days} days in {weeks} weeks")).toBe("after 3 days in 2 weeks");
+  });
+});
+
+describe("showHomeInvite", () => {
+  const ran = "2026-12-25T10:00:00.000Z";
+  it("hides Invite until the first run", () => {
+    expect(showHomeInvite({ lastRunAt: null, hasActiveRun: false, totalRuns: 0 })).toBe(false);
+    expect(showHomeInvite({ lastRunAt: undefined, hasActiveRun: false, totalRuns: null })).toBe(false);
+  });
+  it("shows it once a run is done", () => {
+    expect(showHomeInvite({ lastRunAt: ran, hasActiveRun: false, totalRuns: null })).toBe(true);
+    expect(showHomeInvite({ lastRunAt: ran, hasActiveRun: false, totalRuns: 1 })).toBe(true);
+  });
+  it("waits while the only run is still going", () => {
+    expect(showHomeInvite({ lastRunAt: ran, hasActiveRun: true, totalRuns: 1 })).toBe(false);
+    expect(showHomeInvite({ lastRunAt: ran, hasActiveRun: true, totalRuns: null })).toBe(false);
+    expect(showHomeInvite({ lastRunAt: ran, hasActiveRun: true, totalRuns: 2 })).toBe(true);
   });
 });

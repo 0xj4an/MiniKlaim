@@ -1,6 +1,8 @@
 "use client";
 
+import { MkMore, type MkMoreTone } from "@/app/MkMore";
 import { TreasureFound, type FoundTreasure } from "@/app/TreasureFound";
+import { originFromHeaders } from "@/lib/net/responseOrigin";
 import { TreasureHeat } from "@/app/TreasureHeat";
 import { latLngToCell } from "h3-js";
 // Types only. The module itself is loaded per tier (v6 for gl2, 5.24
@@ -14,6 +16,8 @@ import { isMoveMode, type MoveMode, moveMode } from "@/lib/runs/moveMode";
 import { captureStatus } from "@/lib/runs/captureStatus";
 import {
   noteTooFast,
+  type RunDropNotice,
+  runDropNotice,
   GPS_STUCK_AFTER_MS,
   shownDistanceMeters,
   startSpot,
@@ -47,6 +51,7 @@ import { RUN_DOT_ZOOM, thinForDots, toPointCollection } from "@/lib/map/runDots"
 import {
   backoffSeconds,
   CLAIMED_REFRESH_MIN_MS,
+  mapFetchWait,
   mapRunProps,
   newMapRunStats,
   noteZoom,
@@ -399,6 +404,12 @@ export default function RunPage() {
   // near disk was last downloaded. See lib/map/refreshBackoff.
   const serverBackoffUntil = useRef(0);
   const lastDiskFetchAt = useRef(0);
+  // The map download gap (MAP_FETCH_MIN_GAP_MS): when the last one started,
+  // whether one is on its way, and the ask waiting for the gap to end.
+  const mapFetchStartedAt = useRef(0);
+  const mapFetchInFlight = useRef(false);
+  const mapFetchTrail = useRef<{ timer: number; reason: RefreshReason } | null>(null);
+  const refreshClaimedRef = useRef<(reason?: RefreshReason) => Promise<void>>(async () => {});
   // What the map did since the run started; sent with run_finished.
   const mapStatsRef = useRef(newMapRunStats());
   // Whether the camera keeps the player in the middle. A drag turns it off,
@@ -549,10 +560,10 @@ export default function RunPage() {
   }, [spot, runId]);
   // The server stopped capturing because this run moves faster than the mode
   // the player picked (too-fast-on-foot, too-fast-for-mode, or in the air
-  // without picking plane). Shown until 45 s pass without another one.
-  const [tooFast, setTooFast] = useState<"run.footTooFast" | "run.modeTooFast" | null>(
-    null,
-  );
+  // without picking plane), or, in plane mode, because a block on the
+  // ground is far from any airport (plane-ground-far, B114). Shown until
+  // 45 s pass without another one.
+  const [tooFast, setTooFast] = useState<RunDropNotice | null>(null);
   const [claimRefused, setClaimRefused] = useState(false);
   // The server closed this run's late window (410): what was queued is gone.
   const [claimLateClosed, setClaimLateClosed] = useState(false);
@@ -560,6 +571,7 @@ export default function RunPage() {
   const [foundTreasures, setFoundTreasures] = useState<FoundTreasure[]>([]);
   const footTooFastTimer = useRef<number | null>(null);
   const modeWarnedRef = useRef(false);
+  const planeGroundWarnedRef = useRef(false);
   const footWarnedRef = useRef(false);
   const [distanceMeters, setDistanceMeters] = useState(0);
   const [runStartTime, setRunStartTime] = useState<number | null>(null);
@@ -891,12 +903,44 @@ export default function RunPage() {
         window.clearTimeout(moveRefreshTimer.current);
         moveRefreshTimer.current = null;
       }
+      if (mapFetchTrail.current !== null) {
+        window.clearTimeout(mapFetchTrail.current.timer);
+        mapFetchTrail.current = null;
+      }
     },
     [],
   );
 
   const refreshClaimed = useCallback(
     async (reason: RefreshReason = "fresh") => {
+      // A new screen asks at once. Anything else waits out the gap, and
+      // the latest such ask runs when it ends; asking now would also throw
+      // away the answer still on its way (paintGen below).
+      if (reason !== "fresh") {
+        const wait = mapFetchWait(Date.now(), mapFetchStartedAt.current, mapFetchInFlight.current);
+        if (wait > 0) {
+          const trail = mapFetchTrail.current;
+          if (trail) {
+            trail.reason = reason;
+          } else {
+            const next = {
+              reason,
+              timer: window.setTimeout(() => {
+                mapFetchTrail.current = null;
+                void refreshClaimedRef.current(next.reason);
+              }, wait),
+            };
+            mapFetchTrail.current = next;
+          }
+          mapStatsRef.current.skipped += 1;
+          return;
+        }
+      }
+      // This download covers any ask still waiting, so drop it.
+      if (mapFetchTrail.current !== null) {
+        window.clearTimeout(mapFetchTrail.current.timer);
+        mapFetchTrail.current = null;
+      }
       const map = mapRef.current;
       // The grid tier has no map object, so the view comes from the canvas
       // instead. Without this the fetch returned early and the phones that
@@ -1003,6 +1047,8 @@ export default function RunPage() {
           return null;
         }
         stats.refreshes += 1;
+        mapFetchStartedAt.current = startedAt;
+        mapFetchInFlight.current = true;
         try {
           const res = await fetch(url);
           if (!res.ok) {
@@ -1025,7 +1071,7 @@ export default function RunPage() {
               backoffSeconds: seconds,
             });
             trackLimited("hexes_refresh_error", { status: res.status }, 10);
-            reportServerError(endpointLabel(url), res.status, res.headers.get("via"));
+            reportServerError(endpointLabel(url), res.status, res.headers.get("via"), originFromHeaders(res.headers));
             return null;
           }
           return rowsFromWorldResponse(await res.json());
@@ -1040,6 +1086,8 @@ export default function RunPage() {
             online: navigator.onLine,
           });
           return null;
+        } finally {
+          mapFetchInFlight.current = false;
         }
       };
 
@@ -1151,6 +1199,7 @@ export default function RunPage() {
     },
     [drawClaimed, dotRank],
   );
+  refreshClaimedRef.current = refreshClaimed;
 
   // Load the blocks already spent today, so the map can mark them before
   // the player walks onto one. A failure costs the marks and nothing else:
@@ -1323,7 +1372,7 @@ export default function RunPage() {
           count: batch.length,
         });
         track("batch_claim_error", { status: res.status, count: batch.length });
-        reportServerError("/api/runs/:id/claim", res.status, res.headers.get("via"));
+        reportServerError("/api/runs/:id/claim", res.status, res.headers.get("via"), originFromHeaders(res.headers));
       } else {
         const data = (await res.json()) as {
           results: ClaimResultRow[];
@@ -1347,6 +1396,7 @@ export default function RunPage() {
         noteTooFast(tooFastH3Ref.current, outcome.results);
         let footRejected = 0;
         let modeRejected = 0;
+        let planeGroundRejected = 0;
         // What this answer changed, written into the rows the phone holds
         // once the loop is done. See patchRows.
         const changes = new Map<string, RowChange>();
@@ -1360,6 +1410,7 @@ export default function RunPage() {
               row.rejected.reason === "in-flight"
             )
               modeRejected += 1;
+            else if (row.rejected.reason === "plane-ground-far") planeGroundRejected += 1;
             // Not counted: crossing it again later this run may still count.
             passedH3Ref.current.delete(row.h3);
             continue;
@@ -1402,13 +1453,19 @@ export default function RunPage() {
             (row) => row,
           );
         }
-        if (footRejected > 0 || modeRejected > 0) {
+        if (footRejected > 0 || modeRejected > 0 || planeGroundRejected > 0) {
           // 0xj4an, 11 Dec 2026: the player is told whenever blocks do not
-          // count because the run is faster than the mode they picked.
-          setTooFast(footRejected > 0 ? "run.footTooFast" : "run.modeTooFast");
+          // count because the run is faster than the mode they picked; and
+          // since B114 (26 Dec) when plane mode drops ground blocks far from
+          // an airport. Speed comes first: it is the one to fix.
+          setTooFast(runDropNotice(outcome.results));
           if (footTooFastTimer.current !== null)
             window.clearTimeout(footTooFastTimer.current);
           footTooFastTimer.current = window.setTimeout(() => setTooFast(null), 45_000);
+        }
+        if (planeGroundRejected > 0 && !planeGroundWarnedRef.current) {
+          planeGroundWarnedRef.current = true;
+          track("run_plane_ground_far", { rejected: planeGroundRejected });
         }
         if (modeRejected > 0 && !modeWarnedRef.current) {
           modeWarnedRef.current = true;
@@ -1678,6 +1735,13 @@ export default function RunPage() {
   // Nothing is preselected. Each run starts blank and stays blocked
   // until the player taps a mode.
   const [declaredMode, setDeclaredMode] = useState<MoveMode | null>(null);
+  // A drop notice (too fast, plane on the ground) is on screen. It is the
+  // only top banner then, and the bottom "GPS ready" line steps aside.
+  const dropNoticeUp = !!(runId && tooFast && declaredMode);
+  // Any top banner, not only a drop notice, takes the chip's place: its edge
+  // peeked out around the GPS, refused and closed banners (QA on #832).
+  const topNoticeUp =
+    dropNoticeUp || !!(runId && (gpsStuck || claimRefused || claimLateClosed));
   const declaredModeRef = useRef<MoveMode | null>(null);
   const pickMode = useCallback((m: MoveMode) => {
     declaredModeRef.current = m;
@@ -1744,6 +1808,7 @@ export default function RunPage() {
       setClaimLateClosed(false);
       footWarnedRef.current = false;
       modeWarnedRef.current = false;
+      planeGroundWarnedRef.current = false;
       lastPosRef.current = null;
       distAnchorRef.current = null;
       lastPosTsRef.current = 0;
@@ -2929,8 +2994,13 @@ export default function RunPage() {
           failure notice: the streets are missing on purpose and the player
           should not be left wondering whether the app is broken. */}
       {isGrid && !mapNoticeClosed && (
-        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-mk-surface/95 p-3 text-sm text-mk-text shadow-md">
-          <p className="flex-1">{t("map.gridNote")}</p>
+        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-1 rounded-md bg-mk-surface/95 py-0 pr-1 pl-3 text-mk-text shadow-md">
+          <MkMore
+            variant="inline"
+            className="min-w-0 flex-1"
+            line={t("map.gridNoteShort")}
+            more={t("map.gridNote")}
+          />
           <CloseButton
             onClick={() => {
               setMapNoticeClosed(true);
@@ -2940,8 +3010,13 @@ export default function RunPage() {
         </div>
       )}
       {mapUnavailable && !isGrid && !mapNoticeClosed && (
-        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-2 rounded-md bg-mk-surface/95 p-3 text-sm text-mk-text shadow-md">
-          <p className="flex-1">{t("map.webglFailed")}</p>
+        <div className="absolute inset-x-4 top-16 z-20 flex items-start gap-1 rounded-md bg-mk-surface/95 py-0 pr-1 pl-3 text-mk-text shadow-md">
+          <MkMore
+            variant="inline"
+            className="min-w-0 flex-1"
+            line={t("map.webglFailedShort")}
+            more={t("map.webglFailed")}
+          />
           <CloseButton
             onClick={() => {
               setMapNoticeClosed(true);
@@ -2962,18 +3037,22 @@ export default function RunPage() {
         </div>
       )}
       {mounted && isActive && (
-        <ChallengeRunChip
-          address={address ?? null}
-          blocks={hexCount}
-          stolen={stolenCount}
-        />
+        // One top banner at a time: a drop notice takes the chip's place.
+        // Hidden, not unmounted, so the chip keeps its data.
+        <div className={topNoticeUp ? "hidden" : undefined}>
+          <ChallengeRunChip
+            address={address ?? null}
+            blocks={hexCount}
+            stolen={stolenCount}
+          />
+        </div>
       )}
       <GeoStatusBanner
         status={geoStatus}
         lastError={geoLastError}
         priorPermission={geoPriorPermission}
         onRetry={retryLocation}
-        weakAccuracyM={runId ? weakAccuracyM : null}
+        weakAccuracyM={runId && !dropNoticeUp ? weakAccuracyM : null}
       />
       {mapTier !== null && mapTier !== "grid" && !mapUnavailable && (
         <button
@@ -3102,40 +3181,32 @@ export default function RunPage() {
         found={foundTreasures}
         onClose={() => setFoundTreasures([])}
       />
-      {runId && tooFast && declaredMode && (
-        <div
-          role="status"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-danger shadow-md"
-        >
-          {t(tooFast).replace(
-            "{mode}",
-            t(`run.move.${declaredMode}`).toLowerCase(),
-          )}
-        </div>
+      {dropNoticeUp && tooFast && declaredMode && (
+        <DropNotice
+          key={tooFast}
+          short={t(`${tooFast}Short`)}
+          full={t(tooFast)}
+          mode={t(`run.move.${declaredMode}`).toLowerCase()}
+        />
       )}
       {runId && gpsStuck && !tooFast && !claimRefused && !claimLateClosed && (
-        <div
-          role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border border-mk-warn-edge bg-mk-warn p-3 text-center text-xs font-medium text-mk-warn-text shadow-md"
-        >
-          {t("run.gps.stuck")}
-        </div>
+        <DropNotice
+          alert
+          tone="warn"
+          short={t("run.gps.stuckShort")}
+          full={t("run.gps.stuck")}
+        />
       )}
       {runId && claimRefused && (
-        <div
-          role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-danger shadow-md"
-        >
-          {t("run.claimRefused")}
-        </div>
+        <DropNotice alert short={t("run.claimRefusedShort")} full={t("run.claimRefused")} />
       )}
       {runId && claimLateClosed && !claimRefused && (
-        <div
-          role="alert"
-          className="absolute top-16 right-4 left-4 z-20 rounded-md border-2 border-mk-edge bg-mk-surface p-3 text-center text-xs font-medium text-mk-text shadow-md"
-        >
-          {t("run.lateClosed")}
-        </div>
+        <DropNotice
+          alert
+          tone="text"
+          short={t("run.lateClosedShort")}
+          full={t("run.lateClosed")}
+        />
       )}
       <RunControls
         canStart={!!canStart}
@@ -3147,6 +3218,7 @@ export default function RunPage() {
         isBusy={isBusy}
         hexCount={hexCount}
         capture={capture}
+        hideReadyHint={dropNoticeUp}
         stolenCount={stolenCount}
         reinforcedCount={reinforcedCount}
         attackedCount={attackedCount}
@@ -3228,4 +3300,36 @@ function renderPositionDot(
       },
     ],
   });
+}
+
+/**
+ * One short line over the map when blocks drop (0xj4an 2026-12-27: notices
+ * too big). A tap opens the full sentence with what to do (Design).
+ */
+function DropNotice({
+  short,
+  full,
+  mode = "",
+  tone = "danger",
+  alert = false,
+}: {
+  short: string;
+  full: string;
+  mode?: string;
+  tone?: MkMoreTone;
+  alert?: boolean;
+}) {
+  return (
+    <div
+      role={alert ? "alert" : "status"}
+      className="absolute top-16 right-4 left-4 z-20 flex justify-center"
+    >
+      <MkMore
+        variant="pill"
+        tone={tone}
+        line={short.replace("{mode}", mode)}
+        more={full.replace("{mode}", mode)}
+      />
+    </div>
+  );
 }

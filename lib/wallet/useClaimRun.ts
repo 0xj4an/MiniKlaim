@@ -9,7 +9,7 @@ import {
   postSponsorAndSettle,
   waitForClaimSettled,
 } from "@/lib/wallet/claimSettled";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { encodeFunctionData, type Address, type Hex } from "viem";
 import { useWalletClient } from "wagmi";
 import * as Sentry from "@sentry/nextjs";
@@ -32,7 +32,7 @@ import {
   shortfallHeaders,
 } from "@/lib/onchain/sponsorHeaders";
 import { walletPaysGasInToken } from "@/lib/wallet/feeSupport";
-import { isUserRejection } from "@/lib/wallet/playerFee";
+import { isUserRejection, playerHasNoFeeBalance } from "@/lib/wallet/playerFee";
 import { sendWithFeeFallback } from "@/lib/wallet/sendWithFees";
 import { useBalances } from "@/lib/wallet/useBalances";
 import { reportDeclined, runTokenHeaders } from "@/lib/wallet/runTokens";
@@ -41,6 +41,9 @@ import {
   sponsorRefusalFor,
   sponsorWantsPlayerToPay,
 } from "@/lib/wallet/sponsorOutcome";
+
+import { type ClaimCap, capFromRefusal } from "@/lib/runs/claimCap";
+import { type CapPay, pickCapPay } from "@/lib/runs/capPay";
 
 const log = createLogger("wallet:claimRun");
 
@@ -65,6 +68,12 @@ export type ClaimOutcome =
   /** The relayer's tx is sent but not mined within the wait (B084). */
   | "confirming"
   | "no-hexes"
+  /**
+   * Today's free claims are used up (429 daily_cap) and the caller asked to
+   * stop there (B030): no hand-over to the player's wallet, no retry. The
+   * backlog mints the run by itself. `cap` holds the server's times.
+   */
+  | "capped"
   | "failed";
 
 type Voucher = {
@@ -97,11 +106,16 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
   const { data: walletClient } = useWalletClient();
   const chainKey = useActiveChainKey();
   const balances = useBalances(address, enabled);
+  const lastCap = useRef<ClaimCap | null>(null);
+  // Past the daily free limit the card names the token it will charge
+  // (pickCapPay); the send then uses exactly that one, not its own order.
+  const forcedFee = useRef<{ adapter: Address | null } | null>(null);
 
   const sponsorFallback = useCallback(
     async (
       runId: string,
       shortfall = false,
+      stopOnCap = false,
     ): Promise<ClaimOutcome | "refused" | "player-pays"> => {
       // Before an error is shown, ask the server whether the relayer's tx
       // landed anyway (B081, same as useClaimAll). This path serves the
@@ -158,6 +172,20 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
         if (await isSponsorInProgress(res)) {
           log.info("sponsor already in progress", { runId });
           return "sponsored";
+        }
+        if (stopOnCap && res.status === 429) {
+          const cap = capFromRefusal(
+            res.status,
+            await res
+              .clone()
+              .json()
+              .catch(() => null),
+          );
+          if (cap) {
+            log.info("daily cap; claim stops", { runId });
+            lastCap.current = cap;
+            return "capped";
+          }
         }
         if (sponsorWantsPlayerToPay(res.status)) {
           log.info("sponsor hands the claim to the player", {
@@ -222,18 +250,18 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
   );
 
   const submit = useCallback(
-    async (runId: string): Promise<ClaimOutcome> => {
+    async (runId: string, stopOnCap: boolean): Promise<ClaimOutcome> => {
       const chain = getChain(chainKey);
       const contract = hexesAddress(chainKey);
       if (!walletClient || !address || !contract) {
         log.info("no wallet/contract; relayer mints", { runId });
-        return orFailed(await sponsorFallback(runId));
+        return orFailed(await sponsorFallback(runId, false, stopOnCap));
       }
 
       // The relayer first: the claim is free while it has the funds. Anything
       // other than a hand-over is final, including a 403 (this browser has no
       // run token, so the player's own voucher would be refused too).
-      const sponsored = await sponsorFallback(runId);
+      const sponsored = await sponsorFallback(runId, false, stopOnCap);
       if (sponsored !== "player-pays") return orFailed(sponsored);
 
       let voucher: Voucher;
@@ -255,14 +283,20 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
           runId,
           message: e instanceof Error ? e.message : String(e),
         });
-        return orFailed(await sponsorFallback(runId));
+        return orFailed(await sponsorFallback(runId, false, stopOnCap));
       }
 
       // Fee abstraction only where supported (Celo CIP-64). The relayer has
       // already been asked and handed the claim back, so there is nothing to
       // gain by asking it again here: the player pays, in a held stablecoin
       // if they have one and in CELO if they do not.
-      const held = heldFeeAdaptersForWallet(chain.feeCurrencies, balances);
+      const heldNow = heldFeeAdaptersForWallet(chain.feeCurrencies, balances);
+      const forced = forcedFee.current;
+      const held = !forced
+        ? heldNow
+        : forced.adapter
+          ? heldNow.filter((f) => f.adapter === forced.adapter)
+          : [];
       try {
         const data = encodeFunctionData({
           abi: HEXES_CLAIM_ABI,
@@ -273,16 +307,26 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
             voucher.signature,
           ],
         });
-        // Held stablecoins first, then CELO if they are too short.
-        const { result: txHash } = await sendWithFeeFallback(held, (fee) =>
-          walletClient.sendTransaction({
-            to: contract,
-            data: withAttribution(data),
-            chain: chain.chain,
-            account: address,
-            kzg: undefined,
-            ...(fee ? { feeCurrency: fee.adapter } : {}),
-          }),
+        // The card named a stablecoin and the wallet no longer holds it:
+        // fail here rather than charge another token than the one shown.
+        if (forced?.adapter && held.length === 0) {
+          throw new Error("fee token shown on the card is no longer held");
+        }
+        // Held stablecoins first, then CELO if they are too short. A
+        // stablecoin the card showed is the only try: no CELO behind it.
+        const { result: txHash } = await sendWithFeeFallback(
+          held,
+          (fee) =>
+            walletClient.sendTransaction({
+              to: contract,
+              data: withAttribution(data),
+              chain: chain.chain,
+              account: address,
+              kzg: undefined,
+              ...(fee ? { feeCurrency: fee.adapter } : {}),
+            }),
+          undefined,
+          forced?.adapter ? { native: false } : undefined,
         );
         log.info("claimRun submitted by player", { runId, chainKey, txHash });
         await fetch(`/api/runs/${runId}/claimed?chain=${chainKey}`, {
@@ -308,7 +352,7 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
         // pay after all. `shortfall` tells the server to skip its own
         // affordability check, which is the one thing that changed since it
         // handed the claim over a moment ago.
-        const retry = await sponsorFallback(runId, true);
+        const retry = await sponsorFallback(runId, true, stopOnCap);
         return orFailed(retry === "player-pays" ? "failed" : retry);
       }
     },
@@ -336,7 +380,10 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
    * event mid-approval cannot offer the player the same run a second time.
    */
   const claim = useCallback(
-    async (runId: string): Promise<ClaimOutcome> => {
+    async (
+      runId: string,
+      opts: { stopOnCap?: boolean; pay?: CapPay | null } = {},
+    ): Promise<ClaimOutcome> => {
       // The relayer's tx for this run was still confirming a moment ago,
       // maybe before a reload: claiming again now could make the player pay
       // for blocks the relayer is minting.
@@ -348,16 +395,68 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
       }
       markRunClaiming(runId);
       try {
-        const outcome = await submit(runId);
+        lastCap.current = null;
+        forcedFee.current = opts.pay ? { adapter: opts.pay.adapter } : null;
+        const outcome = await submit(runId, opts.stopOnCap === true);
         // Settled one way or another: nothing left to remember.
         if (outcome !== "confirming") clearRunConfirming(runId);
         return outcome;
       } finally {
+        forcedFee.current = null;
         clearRunClaiming(runId);
       }
     },
     [submit, chainKey],
   );
 
-  return { claim };
+  /** The server's times from the last "capped" answer (B030). */
+  const capInfo = useCallback(() => lastCap.current, []);
+
+  // Whether this player could send the claim themselves and pay the network
+  // fee: past the daily free cap that is the only way to get the blocks
+  // on-chain before the backlog does it (B030, same checks as badges B107).
+  const feeChain = getChain(chainKey);
+  const playerPays =
+    !!walletClient &&
+    !!address &&
+    !!hexesAddress(chainKey) &&
+    !balances.isLoading &&
+    !balances.isError &&
+    !playerHasNoFeeBalance(
+      feeChain.feeCurrencies.length,
+      heldFeeAdaptersForWallet(feeChain.feeCurrencies, balances).length,
+      balances,
+    );
+
+  // What recording a run past the daily free limit costs this wallet, and
+  // in which token; null when nothing it holds covers the fee (owner,
+  // 2026-12-27). Unlike playerPays this counts CELO, so CELO-only players
+  // and wallets that cannot pay gas in a token still get the button.
+  const capPayFor = useCallback(
+    (feeWei: bigint | null, rate: { numerator: bigint; denominator: bigint } | null) => {
+      if (feeWei === null || !walletClient || !address || !hexesAddress(chainKey)) return null;
+      if (balances.isLoading || balances.isError) return null;
+      return pickCapPay({
+        feeWei,
+        rate,
+        held: heldFeeAdaptersForWallet(getChain(chainKey).feeCurrencies, balances),
+        balances,
+        celo: balances.celo,
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- same memoized balance fields as submit
+    [
+      walletClient,
+      address,
+      chainKey,
+      balances.USDm,
+      balances.USDC,
+      balances.USDT,
+      balances.celo,
+      balances.isLoading,
+      balances.isError,
+    ],
+  );
+
+  return { claim, capInfo, playerPays, capPayFor };
 }
