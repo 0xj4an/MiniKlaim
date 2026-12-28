@@ -13,6 +13,8 @@ import {
   rankGroup,
   type ScoreRow,
   GROUP_MAX,
+  NOVICE_MAX_BLOCKS,
+  noviceFloorApplies,
   VOLUME_WEEKS,
   weekBounds,
 } from "@/lib/league/rules";
@@ -380,9 +382,52 @@ export async function ensureWeek(
 }
 
 /**
+ * Counted blocks a member brought before the week, over every wallet of
+ * the member's player (a wallet key counts just that wallet).
+ */
+export async function blocksBefore(q: Exec, weekStart: string, key: string): Promise<number> {
+  const start = weekBounds(weekStart).start.toISOString();
+  const [found] = await rows<{ blocks: number }>(
+    q,
+    sql`
+    SELECT COALESCE(sum(greatest(0, r.hexes_claimed + r.hexes_reinforced - r.late_after_close)), 0)::int AS blocks
+    FROM runs r
+    WHERE r.user_address IN (
+        SELECT w.address FROM player_wallets w WHERE w.player_id::text = ${key}
+        UNION SELECT ${key})
+      AND r.started_at < ${start} AND r.ended_at IS NOT NULL`,
+  );
+  return Number(found?.blocks ?? 0);
+}
+
+/**
+ * Where an experienced player who joins mid-week sits: the lowest Monday
+ * group (bronze or higher, or the single league) with room, else the
+ * smallest of them; the cap is a goal, not a refusal, as for promotions.
+ * Null when the week has no Monday group.
+ */
+async function experiencedSeat(q: Exec, weekStart: string): Promise<string | null> {
+  const found = await rows<{ id: string; n: number }>(
+    q,
+    sql`
+    SELECT g.id, count(m.member_key)::int AS n FROM league_groups g
+    LEFT JOIN league_members m ON m.group_id = g.id
+    WHERE g.week_start = ${weekStart} AND g.level <> 'novice'
+    GROUP BY g.id, g.level_rank, g.idx
+    ORDER BY g.level_rank DESC, g.idx DESC`,
+  );
+  const open = found.find((g) => Number(g.n) < GROUP_MAX);
+  if (open) return open.id;
+  if (found.length === 0) return null;
+  return found.reduce((a, b) => (Number(b.n) < Number(a.n) ? b : a)).id;
+}
+
+/**
  * Seat a player who ran this week but was not placed on Monday (first run
  * ever, or back after more than 4 weeks): into the single league while it
  * has room, else the first novice group with room, else a new novice group.
+ * From NOVICE_FLOOR_FROM a player with NOVICE_MAX_BLOCKS or more blocks
+ * before the week is never seated in novice (`experiencedSeat`).
  * Returns the group id.
  */
 export async function joinMidWeek(weekStart: string, key: string): Promise<string> {
@@ -393,6 +438,20 @@ export async function joinMidWeek(weekStart: string, key: string): Promise<strin
       sql`SELECT group_id FROM league_members WHERE week_start = ${weekStart} AND member_key = ${key}`,
     );
     if (member) return member.group_id;
+
+    if (
+      noviceFloorApplies(weekStart) &&
+      (await blocksBefore(tx, weekStart, key)) >= NOVICE_MAX_BLOCKS
+    ) {
+      const seat = await experiencedSeat(tx, weekStart);
+      if (seat) {
+        await tx.execute(sql`
+          INSERT INTO league_members (week_start, member_key, group_id)
+          VALUES (${weekStart}, ${key}, ${seat})`);
+        log.info("league mid-week join, experienced", { weekStart, groupId: seat });
+        return seat;
+      }
+    }
 
     const open = await rows<{ id: string }>(
       tx,

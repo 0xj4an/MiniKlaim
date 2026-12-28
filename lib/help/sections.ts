@@ -1,6 +1,6 @@
 import { COUNT_DAYS, COUNT_WINDOW_DAYS } from "@/lib/crew/rules";
 import type { TranslationKey } from "@/lib/i18nDict";
-import { GROUP_TARGET, PODIUM } from "@/lib/league/rules";
+import { GROUP_TARGET, NOVICE_MAX_BLOCKS, PODIUM } from "@/lib/league/rules";
 import { DECAY_DAYS, MAX_STRENGTH } from "@/lib/runs/hexStrength";
 import { DECLARED_MAX_KMH } from "@/lib/runs/moveMode";
 
@@ -95,6 +95,7 @@ export function helpValues(limits: HelpLimits): Record<string, number> {
     horse: DECLARED_MAX_KMH.horse,
     group: GROUP_TARGET,
     podium: PODIUM,
+    rookieMax: NOVICE_MAX_BLOCKS,
     crewDays: COUNT_DAYS,
     crewWindow: COUNT_WINDOW_DAYS,
   };

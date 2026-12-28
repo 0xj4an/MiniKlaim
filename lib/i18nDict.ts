@@ -966,7 +966,7 @@ export const dictionaries = {
     "about.faq.group.compete": "Compete",
     "about.faq.league.q": "How does the weekly league work?",
     "about.faq.league.a":
-      "It is free. You play against about {group} players of your level from Monday to Sunday (UTC), and the most blocks wins. The top {podium} move up.",
+      "It is free. You play against about {group} players of your level from Monday to Sunday (UTC), and the most blocks wins. The top {podium} move up. Rookies is only for new players: with {rookieMax} or more blocks in total, across all your wallets, you start in Bronze or higher.",
     "about.faq.challenge.q": "How does the weekly challenge work?",
     "about.faq.challenge.a":
       "Pay the entry and complete every mission before the week ends. The prize is drawn among the players who entered and completed the missions. If nobody does, it carries over to the next challenge. Without paying, the same missions get you a badge.",
@@ -2260,7 +2260,7 @@ export const dictionaries = {
     "about.faq.group.compete": "Compite",
     "about.faq.league.q": "¿Cómo funciona la liga semanal?",
     "about.faq.league.a":
-      "Es gratis. Juegas contra unos {group} jugadores de tu nivel de lunes a domingo (UTC) y gana quien haga más cuadras. Los {podium} primeros suben.",
+      "Es gratis. Juegas contra unos {group} jugadores de tu nivel de lunes a domingo (UTC) y gana quien haga más cuadras. Los {podium} primeros suben. Novatos es solo para jugadores nuevos: con {rookieMax} cuadras o más en total, entre todas tus wallets, empiezas en Bronce o más arriba.",
     "about.faq.challenge.q": "¿Cómo funciona el reto semanal?",
     "about.faq.challenge.a":
       "Paga la entrada y cumple todas las misiones antes de que acabe la semana. El premio se sortea entre los inscritos que cumplieron las misiones. Si nadie cumple, se acumula para el próximo reto. Sin pagar, con las mismas misiones consigues una insignia.",

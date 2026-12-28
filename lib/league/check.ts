@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { NOVICE_MAX_BLOCKS } from "@/lib/league/rules";
 
 type Exec = { execute: (q: SQL) => Promise<unknown> };
 
@@ -7,8 +8,11 @@ async function rows<T>(q: Exec, query: SQL): Promise<T[]> {
   return (await q.execute(query)) as unknown as T[];
 }
 
-/** Lifetime blocks from which a novice seat is flagged for Trust and Safety. */
-export const EXPERIENCED_BLOCKS = 1000;
+/**
+ * Lifetime blocks from which a novice seat is flagged: the same bar that
+ * keeps a player out of novice from 2027-01-04 (rules.ts NOVICE_MAX_BLOCKS).
+ */
+export const EXPERIENCED_BLOCKS = NOVICE_MAX_BLOCKS;
 
 export type SeatRow = {
   memberKey: string;

@@ -17,7 +17,11 @@ const wallet = (n: number) => `0x${"c".padStart(35, "0")}${String(n).padStart(5,
 const MANY = Array.from({ length: 45 }, (_, i) => wallet(i));
 const SMALL_SET = Array.from({ length: 12 }, (_, i) => wallet(500 + i));
 const NEWCOMER = wallet(900);
-const ALL = [...MANY, ...SMALL_SET, NEWCOMER];
+// Back after months away, 4,000 blocks before WEEK: none of them in the 4
+// weeks that seat on Monday, most of them on a second linked wallet.
+const RETURNER = wallet(901);
+const RETURNER_OLD = wallet(902);
+const ALL = [...MANY, ...SMALL_SET, NEWCOMER, RETURNER, RETURNER_OLD];
 
 /** A card read after the week is built: never "building". */
 function ready<T>(card: T | "building"): T {
@@ -39,6 +43,7 @@ async function cleanup() {
 
 describe.skipIf(!url)("weekly league build", () => {
   let player = "";
+  let returner = "";
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
     await cleanup();
@@ -50,11 +55,17 @@ describe.skipIf(!url)("weekly league build", () => {
     // Volume grows with the index: wallet 44 is the strongest.
     for (const [i, a] of MANY.entries()) await run(a, "2029-12-20T10:00:00Z", 10 + i * 10);
     for (const [i, a] of SMALL_SET.entries()) await run(a, "2030-12-28T10:00:00Z", 5 + i);
+    [{ id: returner }] = await client!`insert into players default values returning id`;
+    await client!`insert into player_wallets (address, chain_id, player_id, is_primary)
+      values (${RETURNER}, 42220, ${returner}, true), (${RETURNER_OLD}, 42220, ${returner}, false)`;
+    await run(RETURNER, "2029-08-03T10:00:00Z", 400);
+    await run(RETURNER_OLD, "2029-09-14T10:00:00Z", 3600);
   });
   afterAll(async () => {
     if (client) {
       await cleanup();
       if (player) await client`delete from players where id = ${player}`;
+      if (returner) await client`delete from players where id = ${returner}`;
       await client.end();
     }
   });
@@ -141,6 +152,23 @@ describe.skipIf(!url)("weekly league build", () => {
     expect(card).toMatchObject({ rank: 1, blocks: 4 });
   });
 
+  it("seats a returning 4,000-block player mid-week in the lowest Monday group, never in novice", async () => {
+    const { leagueCard } = await import("./read");
+    const { blocksBefore } = await import("./buildWeek");
+    const { db } = await import("@/lib/db");
+    expect(await blocksBefore(db, WEEK, returner)).toBe(4000);
+    const now = new Date("2030-01-10T12:00:00Z");
+    // A run with no blocks, so the podiums the later cases check stay as they are.
+    await run(RETURNER, "2030-01-10T11:00:00Z", 0);
+    const card = ready(await leagueCard(RETURNER, now));
+    // 45 players make two groups, diamond and gold: gold is the lowest one.
+    expect(card?.group.level).toBe("gold");
+    const seats = await client!`
+      select g.level from league_members m join league_groups g on g.id = m.group_id
+      where m.week_start = ${WEEK} and m.member_key = ${returner}`;
+    expect(seats).toEqual([{ level: "gold" }]);
+  });
+
   it("shows the board with '-' rows for members who did not run, and the player's name", async () => {
     const { leagueBoard, leagueCard } = await import("./read");
     await run(MANY[1], "2030-01-11T09:00:00Z", 3);
@@ -168,6 +196,8 @@ describe.skipIf(!url)("weekly league build", () => {
       [MANY[5], 1, 30],
       [MANY[6], 2, 22],
       [player, 3, 3],
+      // Ran with no blocks: ranked, no podium.
+      [returner, 4, 0],
     ]);
     const closed = await client!`select closed_at from league_weeks where week_start = ${WEEK}`;
     expect(closed[0].closed_at).not.toBeNull();
