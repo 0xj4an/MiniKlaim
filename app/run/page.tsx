@@ -38,6 +38,7 @@ import {
   diskCoversView,
   diskKForRadius,
   diskRadiusMeters,
+  mergeWaitingReason,
   patchRows,
   viewportNeedsWorld,
   rememberOwners,
@@ -921,7 +922,7 @@ export default function RunPage() {
         if (wait > 0) {
           const trail = mapFetchTrail.current;
           if (trail) {
-            trail.reason = reason;
+            trail.reason = mergeWaitingReason(trail.reason, reason);
           } else {
             const next = {
               reason,
