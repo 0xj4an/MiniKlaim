@@ -122,6 +122,14 @@ async function candidates(q: Exec, weekStart: string): Promise<{ key: string; vo
  * podiums, which the next week moves up.
  */
 async function closeWeek(q: Exec, weekStart: string): Promise<Promotion[]> {
+  const promotions = await writeFinalRanks(q, weekStart);
+  await q.execute(sql`UPDATE league_weeks SET closed_at = now() WHERE week_start = ${weekStart}`);
+  log.info("league week closed", { weekStart, podiums: promotions.length });
+  return promotions;
+}
+
+/** Rank every group of a week on its final scores and store the ranks. */
+async function writeFinalRanks(q: Exec, weekStart: string): Promise<Promotion[]> {
   const groups = await rows<{ id: string; level: Level }>(
     q,
     sql`SELECT id, level FROM league_groups WHERE week_start = ${weekStart}`,
@@ -146,9 +154,94 @@ async function closeWeek(q: Exec, weekStart: string): Promise<Promotion[]> {
       if (isPodium(r)) promotions.push({ key: r.key, finishedLevel: g.level });
     }
   }
-  await q.execute(sql`UPDATE league_weeks SET closed_at = now() WHERE week_start = ${weekStart}`);
-  log.info("league week closed", { weekStart, groups: groups.length, podiums: promotions.length });
   return promotions;
+}
+
+export type RankChange = {
+  key: string;
+  before: { rank: number | null; score: number | null };
+  after: { rank: number | null; score: number | null };
+};
+
+export type RescoreResult =
+  | { ok: true; changes: RankChange[]; podiumsBefore: number; podiumsAfter: number }
+  | { ok: false; reason: "not-closed" | "already-reviewed" };
+
+class DryRun extends Error {}
+
+/**
+ * Rank a closed week again, before its review, after its rows were fixed
+ * (scripts/league-rekey.ts merges a player's seats under one key). A week
+ * closed while a player's seat sat under an old key scored that seat 0: the
+ * runs had moved to the player's new key. Seats are not moved and the next
+ * week is not rebuilt; only ranks and scores are written. A reviewed week is
+ * refused: its badges are already counted. With `dryRun` it rolls back.
+ */
+export async function rescoreClosedWeek(
+  weekStart: string,
+  { dryRun = true, database = db }: { dryRun?: boolean; database?: typeof db } = {},
+): Promise<RescoreResult> {
+  let result: RescoreResult | undefined;
+  try {
+    await database.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`league:${weekStart}`}))`);
+      const [week] = await rows<{ closed_at: string | null; reviewed_at: string | null }>(
+        tx,
+        sql`SELECT closed_at, reviewed_at FROM league_weeks WHERE week_start = ${weekStart} FOR UPDATE`,
+      );
+      if (!week?.closed_at) {
+        result = { ok: false, reason: "not-closed" };
+        return;
+      }
+      if (week.reviewed_at) {
+        result = { ok: false, reason: "already-reviewed" };
+        return;
+      }
+      const read = () =>
+        rows<{ member_key: string; final_rank: number | null; score: number | null }>(
+          tx,
+          sql`SELECT member_key, final_rank, score FROM league_members WHERE week_start = ${weekStart}`,
+        );
+      const before = new Map((await read()).map((r) => [r.member_key, r]));
+      // A member with no run this week keeps no rank: clear them first.
+      await tx.execute(sql`
+        UPDATE league_members SET final_rank = NULL, score = NULL, days_played = NULL, reached_at = NULL
+        WHERE week_start = ${weekStart}`);
+      await writeFinalRanks(tx, weekStart);
+      const after = await read();
+      const changes: RankChange[] = [];
+      for (const a of after) {
+        const b = before.get(a.member_key);
+        if (b?.final_rank !== a.final_rank || b?.score !== a.score) {
+          changes.push({
+            key: a.member_key,
+            before: { rank: b?.final_rank ?? null, score: b?.score ?? null },
+            after: { rank: a.final_rank, score: a.score },
+          });
+        }
+      }
+      const podiums = (list: { final_rank: number | null; score: number | null }[]) =>
+        list.filter((r) => isPodium({ rank: r.final_rank, score: r.score ?? 0 })).length;
+      result = {
+        ok: true,
+        changes,
+        podiumsBefore: podiums([...before.values()]),
+        podiumsAfter: podiums(after),
+      };
+      if (dryRun) throw new DryRun();
+    });
+  } catch (err) {
+    if (!(err instanceof DryRun)) throw err;
+  }
+  if (result?.ok && !dryRun) {
+    log.info("league week ranked again", {
+      weekStart,
+      changed: result.changes.length,
+      podiumsBefore: result.podiumsBefore,
+      podiumsAfter: result.podiumsAfter,
+    });
+  }
+  return result as RescoreResult;
 }
 
 async function podiumsOf(q: Exec, weekStart: string): Promise<Promotion[]> {
