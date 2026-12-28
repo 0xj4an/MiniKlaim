@@ -1,5 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { stealHoldDays } from "./mintV4";
+import { stealHoldDays, stealMovesOn } from "./mintV4";
+
+describe("stealMovesOn", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is off unless set to on (MiniPay refused the v4 mintTokens, 28 Dec 2026)", () => {
+    vi.stubEnv("NFT_STEAL_MOVES", "");
+    expect(stealMovesOn()).toBe(false);
+    vi.stubEnv("NFT_STEAL_MOVES", "off");
+    expect(stealMovesOn()).toBe(false);
+    vi.stubEnv("NFT_STEAL_MOVES", " ON ");
+    expect(stealMovesOn()).toBe(true);
+  });
+});
 
 describe("stealHoldDays", () => {
   afterEach(() => {

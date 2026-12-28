@@ -75,7 +75,7 @@ export async function GET(
   const recorded = row?.recorded ?? 0;
   const steal = (await isHexesV4(chainKey)) ? await stealCounts(db as never, lower, linked) : null;
   // What one convert takes: blocks with no NFT, plus stolen ones that waited.
-  const convertible = recorded + (steal?.ready ?? 0);
+  const convertible = recorded + (steal && !steal.movesPaused ? steal.ready : 0);
   const nextBatch = Math.min(convertible, MINT_TOKENS_MAX);
   // The player pays this fee, so quote it before they tap. The small batch is
   // only offered when it is actually smaller than the whole lot.

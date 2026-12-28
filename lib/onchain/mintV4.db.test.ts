@@ -70,6 +70,8 @@ describe.skipIf(!db)("Hexes v4 convert pick (database)", () => {
   }, 30_000);
 
   beforeEach(async () => {
+    // The cases below are about the move rule itself; the switch has its own case.
+    vi.stubEnv("NFT_STEAL_MOVES", "on");
     const mine = Array.from({ length: 40 }, (_, i) => cell(i));
     await db!.delete(hexTokenHolders).where(inArray(hexTokenHolders.h3Id, mine));
     await db!.delete(hexes).where(inArray(hexes.ownerAddress, WALLETS));
@@ -217,6 +219,29 @@ describe.skipIf(!db)("Hexes v4 convert pick (database)", () => {
       chainOf({ [cell(10)]: THEM }) as never,
     );
     expect(pick.h3Ids.sort()).toEqual([cell(11), cell(12)]);
+  });
+
+  it("with NFT_STEAL_MOVES off takes only blocks with no NFT, and says moves are paused", async () => {
+    vi.stubEnv("NFT_STEAL_MOVES", "");
+    await block(15, { heldDays: 0 });
+    await block(16, { heldDays: 20, token: true, holder: THEM }); // ready, but moves are off
+    const pick = await mod.pickV4Batch(
+      db as never,
+      { lower: ME, linked, chainKey: "celo", max: 100 },
+      chainOf({ [cell(16)]: THEM }) as never,
+    );
+    expect(pick.h3Ids).toEqual([cell(15)]);
+    expect(pick.holders).toEqual([zeroAddress]);
+    expect(pick).toMatchObject({ minting: 1, moving: 0 });
+    expect(await mod.stealCounts(db as never, ME, linked)).toMatchObject({ ready: 1, movesPaused: true });
+    // A tokenless-marked block whose NFT turns out to sit elsewhere is not taken either.
+    await block(17, { heldDays: 20 });
+    const again = await mod.pickV4Batch(
+      db as never,
+      { lower: ME, linked, chainKey: "celo", max: 100 },
+      chainOf({ [cell(16)]: THEM, [cell(17)]: THEM }) as never,
+    );
+    expect(again.h3Ids).toEqual([cell(15)]);
   });
 
   it("NFT_STEAL_HOLD_DAYS=0 turns the wait off", async () => {

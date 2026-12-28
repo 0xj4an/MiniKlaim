@@ -722,6 +722,11 @@ export function RunSummaryModal({
                 )}
               </div>
             )}
+            {mintState === "paused" && (
+              <p role="status" className="mt-1.5 text-[13px] leading-tight text-mk-warn-text">
+                {t("me.nfts.steal.paused")}
+              </p>
+            )}
             {mintState === "refused" && (
               <p role="status" className="mt-1.5 text-[13px] leading-tight text-mk-warn-text">
                 {t("me.nfts.refused")}
