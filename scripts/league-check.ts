@@ -8,7 +8,7 @@ loadEnv();
  * wallets not counted), and experienced players seated as novices. Exits 2
  * when anything is listed, so the review stops until it is fixed or held.
  *
- * Run:  npx tsx scripts/league-check.ts --week YYYY-MM-DD [--blocks 1000]
+ * Run:  npx tsx scripts/league-check.ts --week YYYY-MM-DD [--blocks 500]
  * Env:  DATABASE_URL
  */
 async function main() {
