@@ -13,6 +13,7 @@ import {
   sendInvite,
   startInvite,
 } from "@/lib/client/share";
+import { crewInviteText } from "@/lib/crew/inviteText";
 import { crewInviteUrl, withCountRule } from "@/lib/crew/view";
 import { type TranslationKey, useLocale } from "@/lib/i18n";
 import type { UseUser } from "@/lib/wallet/useUser";
@@ -82,7 +83,7 @@ export function InviteSheet({
 
   const pick = async (dest: InviteDest, name: string) => {
     // No await before this: window.open needs the tap.
-    const method = await sendInvite(dest, t("crew.invite.text"), link(name));
+    const method = await sendInvite(dest, crewInviteText(t, name, dest), link(name));
     track("crew_invite_tapped", { surface, action: "dest", dest, method });
     if (dest === "copy") {
       if (method === "copied") setCopied(true);
@@ -91,7 +92,7 @@ export function InviteSheet({
   };
 
   const systemInvite = async (name: string) => {
-    const method = await startInvite(t("crew.invite.text"), link(name));
+    const method = await startInvite(crewInviteText(t, name), link(name));
     track("crew_invite_tapped", { surface, action: "invite", method, share_api: true });
     if (method === "sheet") onClose();
     else setPicker(true);
@@ -137,7 +138,7 @@ export function InviteSheet({
         ) : (
           <>
             <div className="mt-3 rounded-[14px] bg-mk-well px-3.5 py-3 text-sm leading-5">
-              {t("crew.invite.text")}
+              {crewInviteText(t, username)}
               <div className="mt-1 font-semibold break-all text-mk-orange-text">{shown(username)}</div>
             </div>
             {!picker ? (

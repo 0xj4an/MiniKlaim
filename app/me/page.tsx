@@ -40,6 +40,7 @@ import { useWallet } from "@/lib/wallet/useWallet";
 import { type TokenSymbol } from "@/lib/tokens";
 import { useGeoSummary } from "@/lib/wallet/useGeoSummary";
 import { LegalFooter } from "@/app/LegalFooter";
+import { InviteCodeField } from "@/app/me/InviteCodeField";
 import { UsernameBlock } from "@/app/me/UsernameBlock";
 
 // The card's own shape while the chunk loads, so the badges below do not
@@ -155,6 +156,12 @@ export default function MePage() {
           {!(naming && (!statsReady || namingWithBlocks)) && (
             <div className="flex flex-col items-center gap-1">
               <UsernameBlock userInfo={userInfo} />
+              {/* A new player names who invited them, when the link did not make it. */}
+              {naming && address && (
+                <div className="mt-3 flex w-full justify-center">
+                  <InviteCodeField address={address} />
+                </div>
+              )}
             </div>
           )}
 
@@ -172,6 +179,11 @@ export default function MePage() {
                   {t("me.naming.cardBody")}
                 </p>
                 <UsernameBlock userInfo={userInfo} inCard />
+                {address && (
+                  <div className="mt-3">
+                    <InviteCodeField address={address} />
+                  </div>
+                )}
               </section>
             </>
           ) : naming ? (

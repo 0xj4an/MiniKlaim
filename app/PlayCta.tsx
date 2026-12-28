@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { track } from "@/lib/analytics";
-import { minipayBrowseUrl } from "@/lib/client/ref";
+import { minipayBrowseUrl, withHandoff } from "@/lib/client/ref";
 import { useInMiniPay } from "@/lib/wallet/useInMiniPay";
 
 /**
@@ -11,6 +11,8 @@ import { useInMiniPay } from "@/lib/wallet/useInMiniPay";
  * WhatsApp or a browser, it opens this same page inside MiniPay, where the
  * game runs and the page's ?ref= is kept; inside MiniPay it is the plain link
  * home. Server markup is the plain link, so nothing differs on hydration.
+ * The MiniPay link carries ?via=handoff, so the app can count how many of
+ * those taps actually open in MiniPay.
  */
 export function PlayCta({
   page,
@@ -52,7 +54,7 @@ export function PlayCta({
   }
   return (
     <a
-      href={minipayBrowseUrl(here)}
+      href={minipayBrowseUrl(withHandoff(here))}
       className={className}
       onClick={() => tapped("minipay")}
     >

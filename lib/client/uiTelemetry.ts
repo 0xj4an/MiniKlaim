@@ -6,6 +6,8 @@ import { originFromTiming } from "@/lib/net/responseOrigin";
 import { noteRequest, noteScreen } from "@/lib/client/supportContext";
 import { ScreenVisit } from "@/lib/client/uiVisit";
 import { referralSource } from "@/lib/referralInput";
+import { isHandoff, withoutHandoff } from "@/lib/client/ref";
+import { isMiniPay } from "@/lib/minipay";
 
 /**
  * Measures how each screen behaves in the player's hands: what they tap, what
@@ -287,6 +289,7 @@ function onResource(entry: PerformanceEntry): void {
 function reportLanding(pathname: string): void {
   const query = new URLSearchParams(window.location.search);
   const hasRef = query.has("ref");
+  if (isHandoff(window.location.search)) reportHandoff(pathname, hasRef);
   const surface = pathname.startsWith("/r/")
     ? "run"
     : pathname.startsWith("/p/")
@@ -298,4 +301,28 @@ function reportLanding(pathname: string): void {
     has_ref: hasRef,
     src: referralSource(query.get("src")) ?? "none",
   });
+}
+
+/**
+ * A tap on "Open in MiniPay" from another browser landed (PlayCta adds
+ * ?via=handoff). Backend saw taps with nothing arriving in MiniPay; this
+ * counts the arrivals. `via` is dropped from the address bar afterwards.
+ */
+function reportHandoff(pathname: string, hasRef: boolean): void {
+  track("minipay_handoff_opened", {
+    page: pathname.startsWith("/r/")
+      ? "run"
+      : pathname.startsWith("/p/")
+        ? "profile"
+        : pathname.startsWith("/c/")
+          ? "crew"
+          : "other",
+    has_ref: hasRef,
+    in_minipay: isMiniPay(),
+  });
+  try {
+    window.history.replaceState(window.history.state, "", withoutHandoff(window.location.href));
+  } catch {
+    // Keep the URL as it is.
+  }
 }
