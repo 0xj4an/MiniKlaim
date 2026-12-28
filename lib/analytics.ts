@@ -377,9 +377,11 @@ type EventMap = {
    */
   /**
    * B104: the finish answer's firstCapture on a first run. `sent` is how
-   * many startCells the phone sent. No block id: granted and why only.
+   * many startCells the phone sent, `accuracyM` the start fix's accuracy
+   * on a grant (T&S reviews the 50-100 m ones). No block id. Only first
+   * runs: the server sends no firstCapture for a player's later runs.
    */
-  first_capture: { granted: boolean; reason: string; sent: number };
+  first_capture: { granted: boolean; reason: string; sent: number; accuracyM?: number };
   run_queue_dropped: {
     reason: "late_window_closed" | "forbidden" | "ended" | "no_token";
     count: number;

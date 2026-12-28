@@ -63,11 +63,31 @@ describe.skipIf(!url)("grantFirstCapture (B104)", () => {
     const { grantFirstCapture } = await import("./firstCapture");
     const run = await newRun(NEW);
     const got = await grantFirstCapture(run, cells());
-    expect(got).toEqual({ granted: true, h3: START, reason: "start_hex" });
+    expect(got).toEqual({ granted: true, h3: START, reason: "start_hex", accuracyM: 40 });
     const [hex] = await client!`select owner_address, run_id, base_strength from hexes where h3_id = ${START}`;
     expect(hex).toMatchObject({ owner_address: NEW, run_id: run.id, base_strength: 1 });
     const [r] = await client!`select hexes_claimed from runs where id = ${run.id}`;
     expect(r.hexes_claimed).toBe(1);
+  });
+
+  it("gives the block to a brand-new wallet: no player row, no linked wallet", async () => {
+    const { grantFirstCapture } = await import("./firstCapture");
+    // OTHER has a users row (as any wallet that opened the app) and nothing
+    // else: no player_wallets row, no earlier run (12-28: 9 such first runs).
+    const run = await newRun(OTHER);
+    const fixes = [
+      { h3: START, accuracyM: 130, ms: 0 },
+      { h3: START, accuracyM: 85, ms: 20_000 },
+      { h3: START, accuracyM: 90, ms: 40_000 },
+    ];
+    expect(await grantFirstCapture(run, fixes)).toEqual({
+      granted: true,
+      h3: START,
+      reason: "start_hex",
+      accuracyM: 85,
+    });
+    const [g] = await client!`select reason, player_key from first_capture_grants where run_id = ${run.id}`;
+    expect(g).toMatchObject({ reason: "start_hex:85m", player_key: OTHER });
   });
 
   it("takes nothing from anyone: an owned start gives the nearest free block", async () => {
@@ -83,10 +103,8 @@ describe.skipIf(!url)("grantFirstCapture (B104)", () => {
   it("is once per player: a linked wallet's earlier run counts", async () => {
     const { grantFirstCapture } = await import("./firstCapture");
     await newRun(LINKED);
-    expect(await grantFirstCapture(await newRun(NEW), cells())).toEqual({
-      granted: false,
-      reason: "not_first",
-    });
+    // Not a first run: no firstCapture at all, so the phone sends no event.
+    expect(await grantFirstCapture(await newRun(NEW), cells())).toBeNull();
   });
 
   it("gives no second block near one granted in the last 7 days", async () => {
@@ -133,7 +151,7 @@ describe.skipIf(!url)("grantFirstCapture (B104)", () => {
       { h3: START, accuracyM: 40, ms: 125_000 }, // 5 s past the run's 2 min, inside the slack
       { h3: START, accuracyM: 40, ms: 60_000 }, // out of order: sorted by ms
     ];
-    expect(await grantFirstCapture(run, skewed)).toEqual({ granted: true, h3: START, reason: "start_hex" });
+    expect(await grantFirstCapture(run, skewed)).toEqual({ granted: true, h3: START, reason: "start_hex", accuracyM: 40 });
   });
 
   it("grants when weak fixes jump further than 100 m", async () => {
@@ -150,6 +168,7 @@ describe.skipIf(!url)("grantFirstCapture (B104)", () => {
       granted: true,
       h3: START,
       reason: "start_hex",
+      accuracyM: 40,
     });
   });
 });

@@ -390,7 +390,7 @@ export const firstCaptureGrants = pgTable(
     // so two runs of one player finishing at once get one grant, not two.
     playerKey: text("player_key").notNull().unique(),
     h3Id: text("h3_id").notNull(),
-    // start_hex or nearest_free.
+    // start_hex or nearest_free, then the start fix's accuracy: "start_hex:73m".
     reason: text("reason").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
