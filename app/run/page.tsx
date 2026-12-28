@@ -1913,7 +1913,7 @@ export default function RunPage() {
         startedAt: string;
         endedAt: string;
         moveMode?: string | null;
-        firstCapture?: { granted: boolean; h3?: string; reason: string };
+        firstCapture?: { granted: boolean; h3?: string; reason: string; accuracyM?: number };
       };
       startCellsRef.current = [];
       if (data.firstCapture) {
@@ -1922,6 +1922,7 @@ export default function RunPage() {
           granted: data.firstCapture.granted,
           reason: data.firstCapture.reason,
           sent: startCells.length,
+          ...(data.firstCapture.accuracyM !== undefined ? { accuracyM: data.firstCapture.accuracyM } : {}),
         });
       }
       const durationMs =

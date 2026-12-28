@@ -9,9 +9,9 @@ const run = { startedAt: new Date(T0), endedAt: new Date(T0 + 10 * 60_000), decl
 const cell = (h3: string, accuracyM: number, s: number) => ({ h3, accuracyM, ms: s * 1000 });
 
 describe("checkStartCells (B104)", () => {
-  it("takes the first block with a fix of 50 m or better as the start", () => {
-    const cells = [cell(NEXT, 80, 5), cell(START, 40, 20), cell(NEXT, 35, 40)];
-    expect(checkStartCells(cells, run)).toEqual({ ok: true, start: START });
+  it("takes the first block with a fix of 100 m or better as the start", () => {
+    const cells = [cell(NEXT, 130, 5), cell(START, 80, 20), cell(NEXT, 35, 40)];
+    expect(checkStartCells(cells, run)).toEqual({ ok: true, start: START, accuracyM: 80 });
   });
 
   it("needs 3 fixes over at least 30 s", () => {
@@ -21,8 +21,8 @@ describe("checkStartCells (B104)", () => {
     ).toEqual({ ok: false, reason: "too_short" });
   });
 
-  it("needs one fix of 50 m or better", () => {
-    const cells = [cell(START, 60, 0), cell(START, 70, 20), cell(START, 90, 40)];
+  it("needs one fix of 100 m or better", () => {
+    const cells = [cell(START, 110, 0), cell(START, 120, 20), cell(START, 150, 40)];
     expect(checkStartCells(cells, run)).toEqual({ ok: false, reason: "no_fix" });
   });
 
@@ -70,7 +70,7 @@ describe("checkStartCells (B104)", () => {
     // About 270 m in 1 s on foot: past 100 m of jitter, inside 150 + 150 m.
     const near = latLngToCell(6.5244 + 0.00245, 3.3792, 12);
     const jump = [cell(START, 150, 0), cell(near, 150, 1), cell(START, 150, 2), cell(START, 40, 40)];
-    expect(checkStartCells(jump, run)).toEqual({ ok: true, start: START });
+    expect(checkStartCells(jump, run)).toEqual({ ok: true, start: START, accuracyM: 40 });
     // The same jump with two good fixes is refused.
     const sharp = [cell(START, 40, 0), cell(near, 40, 1), cell(START, 40, 2), cell(START, 40, 40)];
     expect(checkStartCells(sharp, run)).toEqual({ ok: false, reason: "bad_cells" });

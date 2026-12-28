@@ -19,7 +19,13 @@ export const FIRST_CAPTURE = {
   maxCells: 20,
   minCells: 3,
   minSpanMs: 30_000,
-  goodAccuracyM: 50,
+  /**
+   * The start fix must be this good. 100 m for the grant only (T&S
+   * 2026-12-28, after 2 of 7 real first runs had no fix at 50 m); normal
+   * captures keep their own accuracy rule. T&S compares the 50-100 m grants
+   * on 12-30 and 01-06, so the fix's accuracy is stored with each grant.
+   */
+  goodAccuracyM: 100,
   rings: 2,
   recentDays: 7,
   /**
@@ -71,7 +77,7 @@ const meters = (a: string, b: string) =>
 export function checkStartCells(
   cells: StartCell[] | null,
   run: { startedAt: Date; endedAt: Date; declaredMode: string | null },
-): { ok: true; start: string } | { ok: false; reason: SkipReason } {
+): { ok: true; start: string; accuracyM: number } | { ok: false; reason: SkipReason } {
   if (!cells || cells.length === 0) return { ok: false, reason: "no_cells" };
   const longest = run.endedAt.getTime() - run.startedAt.getTime() + FIRST_CAPTURE.clockSlackMs;
   for (const c of cells) {
@@ -97,5 +103,5 @@ export function checkStartCells(
   }
   const good = sorted.find((c) => c.accuracyM <= FIRST_CAPTURE.goodAccuracyM);
   if (!good) return { ok: false, reason: "no_fix" };
-  return { ok: true, start: good.h3 };
+  return { ok: true, start: good.h3, accuracyM: good.accuracyM };
 }
