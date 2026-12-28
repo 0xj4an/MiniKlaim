@@ -5,13 +5,16 @@ export function CloseButton({
   onClick,
   label = "Close",
   className = "",
+  ref,
 }: {
   onClick: () => void;
+  ref?: React.Ref<HTMLButtonElement>;
   label?: string;
   className?: string;
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
       aria-label={label}

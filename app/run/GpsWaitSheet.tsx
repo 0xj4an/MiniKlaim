@@ -146,6 +146,10 @@ export function GpsWaitSheet({
       closeLabel={t(during ? "run.wait.keepLooking" : "run.wait.cancel")}
       labelledBy="gps-wait-title"
       topGap={72}
+      // Design on #871: from Start the quiet Cancel link is the only exit,
+      // so the X does not invite an early cancel. During a run the X does
+      // what "Keep looking" does, so it stays.
+      close={during ? "round" : "none"}
     >
       <div className="grid">
         {fixReady && (
