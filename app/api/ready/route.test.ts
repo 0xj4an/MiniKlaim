@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DRAIN_FLAG } from "@/lib/drain";
 
 const warm = vi.hoisted(() => ({ value: true }));
-vi.mock("@/lib/map/worldList", () => ({ worldListWarm: () => warm.value }));
+vi.mock("@/lib/map/worldList", () => ({
+  worldWarmState: () => (warm.value ? "warm" : "warming"),
+}));
 
 import { GET } from "./route";
 
@@ -18,7 +20,7 @@ describe("/api/ready", () => {
     if (had) return;
     const res = GET();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ready: true });
+    expect(await res.json()).toEqual({ ready: true, via: "warm" });
   });
 
   it("asks for no new requests while the drain flag is there", async () => {

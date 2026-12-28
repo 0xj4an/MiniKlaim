@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getRanking } from "@/lib/leaderboardRanking";
 import { evaluateBadges, type BadgeStats } from "@/lib/onchain/badgeCatalog";
+import { processShared } from "@/lib/processShared";
 import { createSharedCache } from "@/lib/sharedCache";
 
 export type LeaderboardEntry = {
@@ -33,10 +34,17 @@ const TTL_MS = 30_000;
  *
  * Stale-while-revalidate is on. Without it exactly one request per TTL pays
  * the whole build, which is the slow load someone would still be reporting.
+ *
+ * On globalThis (lib/processShared): the boot warm fills it from
+ * instrumentation's copy of this module and the route reads its own copy.
+ * As a module-level cache the warm filled a Map no route read, and the
+ * first call after the 887 deploy still took 8.85 s (28 Dec 2026).
  */
-const cache = createSharedCache<LeaderboardEntry[]>(TTL_MS, {
-  serveStaleWhileRevalidating: true,
-});
+const cache = processShared("leaderboardPage.top", () =>
+  createSharedCache<LeaderboardEntry[]>(TTL_MS, {
+    serveStaleWhileRevalidating: true,
+  }),
+);
 
 export function clearLeaderboardPageCache(): void {
   cache.clear();
