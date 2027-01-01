@@ -221,7 +221,7 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
           .catch(() => null);
         if (sponsorHeld(body)) {
           log.info("sponsor claim held", { runId });
-          track("claim_deferred", { path: "two_tx" });
+          track("claim_deferred", { path: "two_tx", held: true });
           return "held";
         }
         if (sponsorDeferred(body)) {
