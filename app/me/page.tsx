@@ -105,6 +105,11 @@ export default function MePage() {
   // Backend says while "who invited you?" can still be answered (through
   // the player's 2nd run day, once, not in a crew).
   const inviteOpen = inviteCodeOpen(userInfo.status, userInfo.user);
+  // No invite field while the name is being picked: two name fields at once
+  // read as one (0 of 42 saves, 2027-01-01). Once the name is saved on this
+  // visit, "Did a friend invite you?" shows as a link under it.
+  const [justNamed, setJustNamed] = useState(false);
+  if (naming && !justNamed) setJustNamed(true);
   const namingWithBlocks =
     naming && !!stats && !isWrongChain && stats.hexesOwned > 0;
   const recentRuns = useUserRuns(
@@ -163,11 +168,6 @@ export default function MePage() {
               <p className="text-sm text-mk-sub">{t("me.username.pick")}</p>
               <UsernameBlock userInfo={userInfo} inCard />
               <p className="text-[13px] text-mk-sub">{t("me.naming.hint")}</p>
-              {inviteOpen && address && (
-                <div className="mt-4">
-                  <InviteCodeField address={address} />
-                </div>
-              )}
             </section>
           ) : (
             !naming && (
@@ -175,8 +175,8 @@ export default function MePage() {
                 <UsernameBlock userInfo={userInfo} />
                 {/* A new player names who invited them, when the link did not make it. */}
                 {inviteOpen && address && (
-                  <div className="mt-4 w-full max-w-sm">
-                    <InviteCodeField address={address} />
+                  <div className={`w-full max-w-sm ${justNamed ? "mt-1" : "mt-4"}`}>
+                    <InviteCodeField address={address} collapsed={justNamed} />
                   </div>
                 )}
               </div>
@@ -197,11 +197,6 @@ export default function MePage() {
                   {t("me.naming.cardBody")}
                 </p>
                 <UsernameBlock userInfo={userInfo} inCard />
-                {inviteOpen && address && (
-                  <div className="mt-4">
-                    <InviteCodeField address={address} />
-                  </div>
-                )}
               </section>
             </>
           ) : naming ? null : !statsReady ? (
