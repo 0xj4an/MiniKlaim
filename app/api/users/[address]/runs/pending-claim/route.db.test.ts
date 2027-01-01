@@ -15,14 +15,18 @@ const db = client ? drizzle(client) : null;
 
 const A = "0x00000000000000000000000000000000000b0300";
 const RUN = "b0300000-0000-4000-8000-000000000001";
+const OLDER = "b0300000-0000-4000-8000-000000000002";
 const TX = `0x${"cd".repeat(32)}`;
 const cells = [0, 1, 2].map((i) => latLngToCell(6.25, -75.57 + i * 0.0002, 12));
+const olderCells = [3, 4].map((i) => latLngToCell(6.25, -75.57 + i * 0.0002, 12));
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
 
 let GET: (request: Request, ctx: { params: Promise<{ address: string }> }) => Promise<Response>;
 
 type Body = {
   runs: Array<{ id: string; pendingHexes: number; mintStatus: string | null; autoMintAt: string | null }>;
+  pendingRuns: number;
+  pendingBlocks: number;
   freeLeft: number;
   freesAt: string | null;
 };
@@ -41,10 +45,10 @@ describe.skipIf(!db)("GET /api/users/:address/runs/pending-claim (database)", ()
   });
 
   const clean = async () => {
-    await db!.delete(hexes).where(inArray(hexes.h3Id, cells));
+    await db!.delete(hexes).where(inArray(hexes.h3Id, [...cells, ...olderCells]));
     await db!.delete(sponsoredMints).where(eq(sponsoredMints.userAddress, A));
-    await db!.delete(runHolds).where(eq(runHolds.runId, RUN));
-    await db!.delete(runs).where(eq(runs.id, RUN));
+    await db!.delete(runHolds).where(inArray(runHolds.runId, [RUN, OLDER]));
+    await db!.delete(runs).where(inArray(runs.id, [RUN, OLDER]));
   };
   beforeEach(async () => {
     await clean();
@@ -85,5 +89,28 @@ describe.skipIf(!db)("GET /api/users/:address/runs/pending-claim (database)", ()
     const body = await list();
     expect(body.runs.map((r) => r.id)).toEqual([RUN]);
     expect(body.runs[0].autoMintAt).toBeNull();
+  });
+
+  it("puts a held run last and leaves it out of the counts, with no held flag in the answer", async () => {
+    // The shape QA found on 895: the held run is the newest, an older run
+    // of the same player waits too.
+    await db!.insert(runs).values({
+      id: OLDER,
+      userAddress: A,
+      startedAt: hoursAgo(6),
+      endedAt: hoursAgo(5),
+      mintStatus: "declined",
+    });
+    await db!.insert(hexes).values(olderCells.map((h3Id) => ({ h3Id, ownerAddress: A, runId: OLDER })));
+
+    const before = await list();
+    expect(before.runs.map((r) => r.id)).toEqual([RUN, OLDER]);
+    expect([before.pendingRuns, before.pendingBlocks]).toEqual([2, 5]);
+
+    await db!.insert(runHolds).values({ runId: RUN, reason: "test case", heldBy: "test" });
+    const body = await list();
+    expect(body.runs.map((r) => r.id)).toEqual([OLDER, RUN]);
+    expect([body.pendingRuns, body.pendingBlocks]).toEqual([1, 2]);
+    for (const run of body.runs) expect(Object.keys(run)).not.toContain("held");
   });
 });
