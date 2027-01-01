@@ -38,6 +38,7 @@ import { useBalances } from "@/lib/wallet/useBalances";
 import { reportDeclined, runTokenHeaders } from "@/lib/wallet/runTokens";
 import {
   sponsorDeferred,
+  sponsorHeld,
   sponsorRefusalFor,
   sponsorWantsPlayerToPay,
 } from "@/lib/wallet/sponsorOutcome";
@@ -65,6 +66,11 @@ export type ClaimOutcome =
   | "sponsored"
   /** Over today's sponsor ceiling: kept, minted later (B071). */
   | "deferred"
+  /**
+   * The run is on a Trust and Safety hold (B073): nothing minted, nothing
+   * promised, and no effect on the player's other runs.
+   */
+  | "held"
   /** The relayer's tx is sent but not mined within the wait (B084). */
   | "confirming"
   | "no-hexes"
@@ -209,14 +215,16 @@ export function useClaimRun(address: `0x${string}` | null, enabled: boolean) {
           });
           return "failed";
         }
-        if (
-          sponsorDeferred(
-            await res
-              .clone()
-              .json()
-              .catch(() => null),
-          )
-        ) {
+        const body: unknown = await res
+          .clone()
+          .json()
+          .catch(() => null);
+        if (sponsorHeld(body)) {
+          log.info("sponsor claim held", { runId });
+          track("claim_deferred", { path: "two_tx" });
+          return "held";
+        }
+        if (sponsorDeferred(body)) {
           log.info("sponsor claim deferred to the backlog", { runId });
           track("claim_deferred", { path: "two_tx" });
           return "deferred";
