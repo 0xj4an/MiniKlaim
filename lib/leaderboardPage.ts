@@ -1,9 +1,8 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { getRanking } from "@/lib/leaderboardRanking";
+import { getRanking, type Ranking } from "@/lib/leaderboardRanking";
 import { evaluateBadges, type BadgeStats } from "@/lib/onchain/badgeCatalog";
 import { processShared } from "@/lib/processShared";
-import { createSharedCache } from "@/lib/sharedCache";
 
 export type LeaderboardEntry = {
   address: string;
@@ -21,15 +20,6 @@ export type LeaderboardEntry = {
 export const MAX_PAGE = 100;
 
 /**
- * The same age as the ranking it slices (RANKING_TTL_MS in
- * lib/leaderboardRanking; keep the two equal), so the
- * page and the pinned row come from rankings of the same age. 30 s before
- * 2027-01-01: the page's extras were 1.1 s of database time per rebuild
- * under load, per container, twice a minute.
- */
-const TTL_MS = 5 * 60_000;
-
-/**
  * The top page, enriched and shared.
  *
  * Caching the ranking took the endpoint from ~1.0 s to ~0.55 s and left a
@@ -39,30 +29,78 @@ const TTL_MS = 5 * 60_000;
  * built once and a smaller page is a slice of it: a page of 10 and a page of
  * 100 now cost the same nothing.
  *
- * Stale-while-revalidate is on. Without it exactly one request per TTL pays
- * the whole build, which is the slow load someone would still be reporting.
+ * Built once per ranking (lib/leaderboardRanking), not on a timer of its
+ * own, and kept with the ranking it came from, so the route places the
+ * pinned "me" row with that same ranking. With two timers the page rebuilt
+ * from the ranking's stale copy and then kept old rows for a whole TTL while
+ * the ranking moved on: at 5 minutes the board and the pinned row disagreed
+ * for 281 s (QA on 903). When the ranking is newer than the page, the old
+ * page and its ranking are served at once while the new page builds, so
+ * nobody waits and the two never disagree.
  *
  * On globalThis (lib/processShared): the boot warm fills it from
  * instrumentation's copy of this module and the route reads its own copy.
  * As a module-level cache the warm filled a Map no route read, and the
  * first call after the 887 deploy still took 8.85 s (28 Dec 2026).
  */
-const cache = processShared("leaderboardPage.top", () =>
-  createSharedCache<LeaderboardEntry[]>(TTL_MS, {
-    serveStaleWhileRevalidating: true,
-  }),
-);
+export type LeaderboardPage = { entries: LeaderboardEntry[]; ranking: Ranking };
+
+const state = processShared("leaderboardPage.byRanking", () => ({
+  page: null as LeaderboardPage | null,
+  building: null as Promise<LeaderboardPage> | null,
+  buildingFor: -1,
+  // Bumped by clear(): a build that started before it must not write back.
+  gen: 0,
+}));
 
 export function clearLeaderboardPageCache(): void {
-  cache.clear();
+  state.page = null;
+  state.building = null;
+  state.buildingFor = -1;
+  state.gen += 1;
+}
+
+/** The top page and the ranking it was built from. */
+export async function getLeaderboardPage(): Promise<LeaderboardPage> {
+  const ranking = await getRanking();
+  const page = state.page;
+  if (page && page.ranking.builtAt >= ranking.builtAt) return page;
+  const building = rebuild(ranking);
+  if (page) {
+    // Served without waiting; a failed build is retried by the next caller.
+    building.catch(() => {});
+    return page;
+  }
+  return building;
 }
 
 export async function getLeaderboardTop(): Promise<LeaderboardEntry[]> {
-  return cache.get("top", build);
+  return (await getLeaderboardPage()).entries;
 }
 
-async function build(): Promise<LeaderboardEntry[]> {
-  const ranking = await getRanking();
+function rebuild(ranking: Ranking): Promise<LeaderboardPage> {
+  if (state.building && state.buildingFor === ranking.builtAt) return state.building;
+  const gen = state.gen;
+  const started: Promise<LeaderboardPage> = build(ranking)
+    .then((entries) => {
+      const built = { entries, ranking };
+      if (state.gen === gen && (!state.page || state.page.ranking.builtAt <= ranking.builtAt)) {
+        state.page = built;
+      }
+      return built;
+    })
+    .finally(() => {
+      if (state.building === started) {
+        state.building = null;
+        state.buildingFor = -1;
+      }
+    });
+  state.building = started;
+  state.buildingFor = ranking.builtAt;
+  return started;
+}
+
+async function build(ranking: Ranking): Promise<LeaderboardEntry[]> {
   const rows = ranking.rows.slice(0, MAX_PAGE);
   if (rows.length === 0) return [];
 

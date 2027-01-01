@@ -6,7 +6,7 @@ vi.mock("@/lib/db", () => ({ db: { execute: (...a: unknown[]) => execute(...a) }
 const getRanking = vi.fn();
 vi.mock("@/lib/leaderboardRanking", () => ({ getRanking: () => getRanking() }));
 
-import { clearLeaderboardPageCache, getLeaderboardTop } from "./leaderboardPage";
+import { clearLeaderboardPageCache, getLeaderboardPage, getLeaderboardTop } from "./leaderboardPage";
 
 function ranked(n: number) {
   return Array.from({ length: n }, (_, i) => ({
@@ -62,5 +62,35 @@ describe("the shared leaderboard page", () => {
     });
     expect(await getLeaderboardTop()).toEqual([]);
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page with the ranking it came from, so the pinned row agrees (QA on 903)", async () => {
+    const old = { rows: ranked(3), byGroup: new Map(), groupOf: new Map(), builtAt: 1_000 };
+    getRanking.mockResolvedValue(old);
+    const first = await getLeaderboardPage();
+    expect(first.ranking).toBe(old);
+
+    // The ranking refreshed: "0x2" jumped to first.
+    const moved = [{ ...ranked(3)[2], rank: 1, hexCount: 5000 }, ...ranked(2).map((r) => ({ ...r, rank: r.rank + 1 }))];
+    const fresh = { rows: moved, byGroup: new Map(), groupOf: new Map(), builtAt: 2_000 };
+    getRanking.mockResolvedValue(fresh);
+    const held: Array<() => void> = [];
+    execute.mockImplementation(() => new Promise((r) => held.push(() => r([]))));
+    // Served at once: the old page together with the old ranking.
+    const during = await getLeaderboardPage();
+    expect(during).toBe(first);
+    expect(during.ranking).toBe(old);
+
+    held.forEach((r) => r());
+    await vi.waitFor(async () => expect((await getLeaderboardPage()).ranking).toBe(fresh));
+    const after = await getLeaderboardPage();
+    expect(after.entries[0]).toMatchObject({ address: "0x2", hexCount: 5000 });
+    expect(after.entries.map((e) => e.address)).toEqual(fresh.rows.map((r) => r.address));
+  });
+
+  it("builds one page per ranking, however many callers come", async () => {
+    await Promise.all([getLeaderboardPage(), getLeaderboardPage(), getLeaderboardPage()]);
+    await getLeaderboardPage();
+    expect(execute).toHaveBeenCalledTimes(4);
   });
 });
