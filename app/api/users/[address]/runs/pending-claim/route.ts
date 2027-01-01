@@ -56,7 +56,10 @@ async function getPendingClaim(
       ) AS "pendingHexes",
       r.pending_offers AS "offers",
       r.mint_status AS "mintStatus",
-      r.ended_at + make_interval(hours => ${BACKLOG_MIN_AGE_HOURS}) AS "autoMintAt"
+      -- A run on a Trust and Safety hold is not minted by the backlog pass
+      -- (B073): no time is promised. The player can still pay their own claim.
+      CASE WHEN EXISTS (SELECT 1 FROM run_holds rh WHERE rh.run_id = r.id) THEN NULL
+        ELSE r.ended_at + make_interval(hours => ${BACKLOG_MIN_AGE_HOURS}) END AS "autoMintAt"
     FROM runs r
     WHERE r.user_address = ${lower}
       AND r.ended_at IS NOT NULL

@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { latLngToCell } from "h3-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { hexes, runs, sponsoredMints, users } from "@/lib/db/schema";
+import { hexes, runHolds, runs, sponsoredMints, users } from "@/lib/db/schema";
 
 // The pending-claim list tells the client whether a claim tap can be free
 // today, and when the backlog pass mints the run by itself. CI has no
@@ -22,7 +22,7 @@ const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
 let GET: (request: Request, ctx: { params: Promise<{ address: string }> }) => Promise<Response>;
 
 type Body = {
-  runs: Array<{ id: string; pendingHexes: number; mintStatus: string | null; autoMintAt: string }>;
+  runs: Array<{ id: string; pendingHexes: number; mintStatus: string | null; autoMintAt: string | null }>;
   freeLeft: number;
   freesAt: string | null;
 };
@@ -43,6 +43,7 @@ describe.skipIf(!db)("GET /api/users/:address/runs/pending-claim (database)", ()
   const clean = async () => {
     await db!.delete(hexes).where(inArray(hexes.h3Id, cells));
     await db!.delete(sponsoredMints).where(eq(sponsoredMints.userAddress, A));
+    await db!.delete(runHolds).where(eq(runHolds.runId, RUN));
     await db!.delete(runs).where(eq(runs.id, RUN));
   };
   beforeEach(async () => {
@@ -76,5 +77,13 @@ describe.skipIf(!db)("GET /api/users/:address/runs/pending-claim (database)", ()
     const body = await list();
     expect(body.freeLeft).toBe(1000);
     expect(body.freesAt).toBeNull();
+  });
+
+  it("keeps a run on a Trust and Safety hold, the player can still pay, but promises no auto mint (B073)", async () => {
+    expect((await list()).runs[0].autoMintAt).not.toBeNull();
+    await db!.insert(runHolds).values({ runId: RUN, reason: "test case", heldBy: "test" });
+    const body = await list();
+    expect(body.runs.map((r) => r.id)).toEqual([RUN]);
+    expect(body.runs[0].autoMintAt).toBeNull();
   });
 });

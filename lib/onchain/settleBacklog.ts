@@ -51,6 +51,8 @@ export type SettleResult = {
  * (captureBatch appends it). Idempotent: every pass re-reads
  * `minted_at IS NULL`.
  *
+ * Runs on a Trust and Safety hold (run_holds, B073) are skipped.
+ *
  * Runs deferred by the daily ceiling (`sponsor_deferred`) are taken whatever
  * their age. With SPONSOR_DAILY_CELO_CAP set, the backlog spends from the
  * same ceiling: owners go oldest run first, an owner whose share of the day
@@ -68,6 +70,8 @@ export async function settleBacklog(
   // Blocks in a sponsor tx already sent are not sent again (B082); the retry
   // job settles those txs before this runs.
   const notInFlight = sql`NOT EXISTS (SELECT 1 FROM sponsor_pending_txs p WHERE h.h3_id = ANY(p.h3_ids))`;
+  // Runs Trust and Safety holds are not settled until the hold is lifted (B073).
+  const notHeld = sql`NOT EXISTS (SELECT 1 FROM run_holds rh WHERE rh.run_id = r.id)`;
   const ownerOrder =
     capWei === null ? sql`ORDER BY 2 DESC` : sql`ORDER BY MIN(r.ended_at) ASC`;
   const rowOrder =
@@ -78,6 +82,7 @@ export async function settleBacklog(
     WHERE h.minted_at IS NULL AND r.ended_at IS NOT NULL
       AND (r.ended_at < now() - ${opts.minAge}::interval OR r.mint_status = 'sponsor_deferred')
       AND ${notInFlight}
+      AND ${notHeld}
     GROUP BY 1 ${ownerOrder}`;
   const pending = owners.reduce((a, o) => a + o.n, 0);
   const result: SettleResult = { owners: owners.length, pending, settled: 0, txs: 0 };
@@ -119,6 +124,7 @@ export async function settleBacklog(
           AND r.ended_at IS NOT NULL
           AND (r.ended_at < now() - ${opts.minAge}::interval OR r.mint_status = 'sponsor_deferred')
           AND ${notInFlight}
+          AND ${notHeld}
         ${rowOrder} LIMIT ${limit}`;
       if (rows.length === 0) break;
       const ids = rows.map((r) => r.h3_id);
