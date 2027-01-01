@@ -787,6 +787,18 @@ export const rankSnapshot = pgTable("rank_snapshot", {
 });
 
 /**
+ * Site-wide figures built by the settle loop, one row per key, so the app
+ * does not run the aggregates itself. Key "analytics" is the /stats payload
+ * (lib/stats/analytics: writeAnalyticsSnapshot, readAnalyticsSnapshot),
+ * rebuilt every 15 minutes. The app builds live only when the row is missing.
+ */
+export const statsSnapshot = pgTable("stats_snapshot", {
+  key: text("key").primaryKey(),
+  payload: jsonb("payload").notNull(),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull(),
+});
+
+/**
  * Who holds each block NFT on-chain (Celo, the only chain whose Hexes
  * contract records). From Hexes v4 a recapture moves no token: the NFT stays
  * in the old owner's wallet until the new owner converts the block, so the
@@ -808,3 +820,22 @@ export const hexTokenHolders = pgTable(
   // The /me line "NFTs in your wallet of blocks you lost" reads by holder.
   (t) => [index("hex_token_holders_holder_idx").on(t.holder)],
 );
+
+/**
+ * Runs Trust and Safety put on hold (B073). A held run's unminted blocks are
+ * not paid for by the relayer: the backlog pass and the retry cron skip it,
+ * and a sponsored claim answers "deferred" without sending a tx. The blocks
+ * stay the player's in the game, and the player can still pay their own
+ * claim (pending-claim lists the run, with no autoMintAt). Written only by
+ * scripts/run-hold.ts; releasing a run deletes its row, and the next backlog
+ * pass settles it as usual.
+ */
+export const runHolds = pgTable("run_holds", {
+  // No foreign key, like the other tables: the migration stays a new empty
+  // table and never locks runs.
+  runId: uuid("run_id").primaryKey(),
+  // Short case note or report path. Never a wallet or a player's name.
+  reason: text("reason").notNull(),
+  heldBy: text("held_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

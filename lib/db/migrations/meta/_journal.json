@@ -330,6 +330,20 @@
       "when": 1798379672809,
       "tag": "0046_hex_token_holders",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798486024549,
+      "tag": "0047_run_holds",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798835447980,
+      "tag": "0048_stats_snapshot",
+      "breakpoints": true
     }
   ]
 }

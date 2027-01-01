@@ -31,6 +31,12 @@ export const dynamic = "force-dynamic";
  * SPONSOR_DAILY_HEX_CAP, never a number in the client) and, per run,
  * `feeWei`: what that claim costs in CELO wei, with `feeRate` to turn it into
  * a stablecoin amount. The chain is read only when the limit is spent.
+ *
+ * A run on a Trust and Safety hold (B073) stays in the list, so the player
+ * can still pay for it, but it goes last and is left out of `pendingRuns`
+ * and `pendingBlocks`: the home card offered it first on every visit (it is
+ * often the newest) and counted it. Nothing in the answer says a run is
+ * held (T&S wants the hold silent); the client reads the two counts.
  */
 async function getPendingClaim(
   _request: Request,
@@ -56,7 +62,11 @@ async function getPendingClaim(
       ) AS "pendingHexes",
       r.pending_offers AS "offers",
       r.mint_status AS "mintStatus",
-      r.ended_at + make_interval(hours => ${BACKLOG_MIN_AGE_HOURS}) AS "autoMintAt"
+      -- A run on a Trust and Safety hold is not minted by the backlog pass
+      -- (B073): no time is promised. The player can still pay their own claim.
+      CASE WHEN EXISTS (SELECT 1 FROM run_holds rh WHERE rh.run_id = r.id) THEN NULL
+        ELSE r.ended_at + make_interval(hours => ${BACKLOG_MIN_AGE_HOURS}) END AS "autoMintAt",
+      EXISTS (SELECT 1 FROM run_holds rh WHERE rh.run_id = r.id) AS "held"
     FROM runs r
     WHERE r.user_address = ${lower}
       AND r.ended_at IS NOT NULL
@@ -64,13 +74,23 @@ async function getPendingClaim(
         SELECT 1 FROM hexes h
         WHERE h.run_id = r.id AND h.minted_at IS NULL
       )
-    ORDER BY r.ended_at DESC
+    ORDER BY "held", r.ended_at DESC
     LIMIT 20
   `);
+  // `held` only orders and counts here; it never leaves the server.
+  const listed = (Array.isArray(rows) ? rows : []) as Array<Record<string, unknown>>;
+  const counted = listed.filter((r) => !r.held);
+  const pendingRuns = counted.length;
+  const pendingBlocks = counted.reduce((sum, r) => sum + Number(r.pendingHexes ?? 0), 0);
+  const visible = listed.map((row) => {
+    const r = { ...row };
+    delete r.held;
+    return r;
+  });
 
   log.debug("pending claim runs", {
     address: lower,
-    count: Array.isArray(rows) ? rows.length : 0,
+    count: visible.length,
   });
   const wallets = await addressesForPlayer(lower);
   const [used, freesAt] = await Promise.all([
@@ -79,15 +99,16 @@ async function getPendingClaim(
   ]);
   const freeLeft = remainingHexAllowance(used);
   const rate = freeLeft === 0 ? await claimFeeRate("celo") : null;
-  const runs =
-    rate && Array.isArray(rows)
-      ? (rows as Array<Record<string, unknown>>).map((r) => ({
-          ...r,
-          feeWei: claimFeeWei(Number(r.pendingHexes ?? 0), rate.gasPrice).toString(),
-        }))
-      : rows;
+  const runs = rate
+    ? visible.map((r) => ({
+        ...r,
+        feeWei: claimFeeWei(Number(r.pendingHexes ?? 0), rate.gasPrice).toString(),
+      }))
+    : visible;
   return NextResponse.json({
     runs,
+    pendingRuns,
+    pendingBlocks,
     freeLeft,
     freesAt: freesAt?.toISOString() ?? null,
     dailyCap: dailyHexCap(),

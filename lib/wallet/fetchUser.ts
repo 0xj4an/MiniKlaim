@@ -69,6 +69,20 @@ export function inviteCodeOpen(status: UserStatus, user: User | null): boolean {
   return user === null || user.inviteCodeOpen === true;
 }
 
+/**
+ * The user kept after a name save. The name route may answer without
+ * lastRunAt or inviteCodeOpen, so keep the loaded values. With no flag from
+ * either, the invite link stays hidden rather than guessed open: a link that
+ * then fails is worse than none.
+ */
+export function afterNameSave(prev: User | null, saved: User): User {
+  return {
+    ...saved,
+    lastRunAt: saved.lastRunAt ?? prev?.lastRunAt ?? null,
+    inviteCodeOpen: saved.inviteCodeOpen ?? prev?.inviteCodeOpen ?? false,
+  };
+}
+
 export function needsFirstName(status: UserStatus, user: User | null): boolean {
   return status === "known" && !user?.username;
 }

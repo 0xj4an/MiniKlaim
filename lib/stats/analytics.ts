@@ -32,6 +32,12 @@ export function limitConcurrency(max: number) {
   };
 }
 
+/**
+ * What the build needs of a database: the app's pool, or the settle loop's
+ * own (scripts/challenges.ts), which writes the snapshot below.
+ */
+export type AnalyticsDb = { execute: (query: SQL) => PromiseLike<unknown> };
+
 /** Aggregates of one build running against the database at the same time. */
 export const ANALYTICS_QUERY_CONCURRENCY = 2;
 
@@ -48,9 +54,9 @@ export const ANALYTICS_QUERY_CONCURRENCY = 2;
  *   plus contract addresses for Celoscan linkage.
  * - Country distribution (top 10 by hex count) for geography charts.
  */
-export async function computeAnalytics() {
+export async function computeAnalytics(database: AnalyticsDb = db) {
   const run = limitConcurrency(ANALYTICS_QUERY_CONCURRENCY);
-  const exec = (query: SQL) => run(() => db.execute(query));
+  const exec = (query: SQL) => run(() => Promise.resolve(database.execute(query)));
   const queries = await Promise.all([
     // Lifetime.
     exec(sql`SELECT COUNT(*)::int AS c FROM users`),
@@ -394,36 +400,125 @@ export type Analytics = Awaited<ReturnType<typeof computeAnalytics>> & {
  * traffic of about one call every 25 minutes, almost every visitor paid the
  * whole build: p50 4.7 s, p95 10.4 s in 48 h of access log (B023).
  *
- * Now one shared copy for 15 minutes, served stale while a new one builds,
+ * Then one shared copy for 15 minutes, served stale while a new one builds,
  * and built once at boot. Analytics (2026-12-22): live counters can lag up
  * to 5 min, totals and 7/30-day windows up to 15 min (they move well under
- * 1% in that time), retention and runs per day up to 6 h. With stale-while-
- * revalidate a served copy can be as old as the gap since the previous call
- * plus one build, which is the trade Analytics accepted: what mattered was
- * that nobody waits, and `computedAt` says how old the copy is.
+ * 1% in that time), retention and runs per day up to 6 h. `computedAt` says
+ * how old the copy is.
  *
- * The cache is held on globalThis: the server bundle loads this module once
- * for instrumentation.ts (the boot warm) and once for the route, and only
- * globalThis is shared between the two (same reason as lib/map/worldList).
+ * Since 2027-01-01 the app no longer builds it at all while the snapshot
+ * row exists: the settle loop builds it every 15 minutes in its own process
+ * and pool and writes it to stats_snapshot (writeAnalyticsSnapshot). Each
+ * container had been building it itself, 6 s of database time per build
+ * under load (COUNT DISTINCT over runs the biggest part), and the build's
+ * event loop time landed on player requests. The app reads the row (one
+ * primary key lookup, kept a minute) and builds live only when the row is
+ * missing: before the first pass after a deploy, or if the loop never wrote
+ * one. The live copy keeps its 15 minute cache.
+ *
+ * The caches are held on globalThis: the server bundle loads this module
+ * once for instrumentation.ts (the boot warm) and once for the route, and
+ * only globalThis is shared between the two (same reason as
+ * lib/map/worldList).
  */
 const ANALYTICS_TTL_MS = 15 * 60_000;
+/** How long the app keeps the row it read before it reads it again. */
+const SNAPSHOT_READ_TTL_MS = 60_000;
 const SHARED_KEY = Symbol.for("miniklaim.statsAnalytics");
-const holder = globalThis as unknown as Record<
-  symbol,
-  ReturnType<typeof createSharedCache<Analytics>> | undefined
->;
-const analyticsCache = (holder[SHARED_KEY] ??= createSharedCache<Analytics>(
-  ANALYTICS_TTL_MS,
-  { serveStaleWhileRevalidating: true },
-));
+type AnalyticsCaches = {
+  row: ReturnType<typeof createSharedCache<Analytics>>;
+  live: ReturnType<typeof createSharedCache<Analytics>>;
+};
+const holder = globalThis as unknown as Record<symbol, AnalyticsCaches | undefined>;
+const caches = (holder[SHARED_KEY] ??= {
+  row: createSharedCache<Analytics>(SNAPSHOT_READ_TTL_MS, { serveStaleWhileRevalidating: true }),
+  live: createSharedCache<Analytics>(ANALYTICS_TTL_MS, { serveStaleWhileRevalidating: true }),
+});
 
-async function build(): Promise<Analytics> {
+/** The stats_snapshot row the settle loop writes. */
+export const ANALYTICS_SNAPSHOT_KEY = "analytics";
+/** The settle loop rebuilds the row once it is this old (the old TTL). */
+export const ANALYTICS_SNAPSHOT_MAX_AGE_MS = ANALYTICS_TTL_MS;
+
+async function buildLive(): Promise<Analytics> {
   const value = await computeAnalytics();
   return { ...value, computedAt: new Date().toISOString() };
 }
 
+/**
+ * The snapshot row as the route serves it, or null when there is none. The
+ * contract addresses come from this process's env, not from the row.
+ */
+export async function readAnalyticsSnapshot(database: AnalyticsDb = db): Promise<Analytics | null> {
+  const rows = (await database.execute(sql`
+    SELECT payload, built_at AS "builtAt"
+    FROM stats_snapshot
+    WHERE key = ${ANALYTICS_SNAPSHOT_KEY}
+  `)) as unknown as Array<{ payload: Analytics; builtAt: Date | string }>;
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    ...r.payload,
+    hexesContract: hexesContractAddress(),
+    badgesContract: badgesContractAddress(),
+    computedAt: new Date(r.builtAt).toISOString(),
+  };
+}
+
+/**
+ * Build the analytics and write the snapshot row, when it is missing or at
+ * least ANALYTICS_SNAPSHOT_MAX_AGE_MS old. For the settle loop, with its own
+ * pool. Returns whether it built.
+ */
+export async function writeAnalyticsSnapshot(
+  database: AnalyticsDb,
+  maxAgeMs = ANALYTICS_SNAPSHOT_MAX_AGE_MS,
+): Promise<boolean> {
+  const ages = (await database.execute(sql`
+    SELECT (EXTRACT(EPOCH FROM now() - built_at) * 1000)::float8 AS "ageMs"
+    FROM stats_snapshot
+    WHERE key = ${ANALYTICS_SNAPSHOT_KEY}
+  `)) as unknown as Array<{ ageMs: number }>;
+  if (ages[0] && ages[0].ageMs < maxAgeMs) return false;
+  const value = await computeAnalytics(database);
+  await database.execute(sql`
+    INSERT INTO stats_snapshot (key, payload, built_at)
+    VALUES (${ANALYTICS_SNAPSHOT_KEY}, ${JSON.stringify(value)}::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET payload = EXCLUDED.payload, built_at = EXCLUDED.built_at
+  `);
+  return true;
+}
+
+/**
+ * A row this old means the settle loop stopped writing it (container down,
+ * every pass failing): treat it as missing and build live, as the app did
+ * before, instead of serving a frozen copy (Reviewer on 904). Three missed
+ * rebuilds.
+ */
+export const ANALYTICS_SNAPSHOT_STALE_MS = 3 * ANALYTICS_SNAPSHOT_MAX_AGE_MS;
+
+/** Whether the "row too old" warning went out since the last fresh row. */
+let warnedStale = false;
+
+async function build(): Promise<Analytics> {
+  // A failed read (the table not there yet during a deploy) is a missing row.
+  const row = await readAnalyticsSnapshot().catch(() => null);
+  if (row) {
+    const ageMs = Date.now() - Date.parse(row.computedAt);
+    if (ageMs <= ANALYTICS_SNAPSHOT_STALE_MS) {
+      warnedStale = false;
+      return row;
+    }
+    if (!warnedStale) {
+      warnedStale = true;
+      log.warn("analytics snapshot too old, building live", { ageMs: Math.round(ageMs) });
+    }
+  }
+  return caches.live.get("all", buildLive);
+}
+
 export function getAnalytics(): Promise<Analytics> {
-  return analyticsCache.get("all", build);
+  return caches.row.get("all", build);
 }
 
 const log = createLogger("stats:analytics");

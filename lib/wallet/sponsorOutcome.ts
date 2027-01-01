@@ -55,6 +55,17 @@ export function sponsorDeferred(body: unknown): boolean {
 }
 
 /**
+ * Whether a deferred sponsor-mint answer is a Trust and Safety hold (B073):
+ * the server answers `deferred: true, held: true` and mints nothing. Unlike
+ * a day-ceiling deferral it says nothing about the player's other runs, so
+ * the client neither shows the "today's free records are used" note nor
+ * stops offering them. The player sees no hold-specific copy.
+ */
+export function sponsorHeld(body: unknown): boolean {
+  return sponsorDeferred(body) && (body as { held?: unknown }).held === true;
+}
+
+/**
  * Why a sponsored badge mint was refused, for the prompt's copy and for
  * `badge_claim_failed`. `budget_cap` is the day's shared badge budget (every
  * player), `daily_cap` this wallet's own allowance. A 429 without a reason

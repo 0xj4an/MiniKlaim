@@ -639,6 +639,19 @@ async function buildRanks() {
   console.log("rank snapshot built", JSON.stringify({ groups, ms: Date.now() - started }));
 }
 
+/**
+ * The /stats payload the app reads (lib/stats/analytics), when its row is
+ * 15 minutes old or missing: about 22 aggregates, 2 at a time, on this
+ * process's pool instead of the app's.
+ */
+async function buildStats() {
+  const { writeAnalyticsSnapshot } = await import("../lib/stats/analytics");
+  const started = Date.now();
+  if (await writeAnalyticsSnapshot(db)) {
+    console.log("stats snapshot built", JSON.stringify({ ms: Date.now() - started }));
+  }
+}
+
 async function settle() {
   Sentry.init({ dsn: process.env.NEXT_PUBLIC_SENTRY_DSN, enabled: Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN) && execute });
   const pending = await db
@@ -683,6 +696,11 @@ async function settle() {
       await buildRanks().catch((e) => {
         console.log("rank snapshot failed", e instanceof Error ? e.message : e);
         Sentry.captureException(e, { tags: { area: "challenge-settle", step: "rank-snapshot" } });
+      });
+      // Same rule: /stats builds live only while the row is missing.
+      await buildStats().catch((e) => {
+        console.log("stats snapshot failed", e instanceof Error ? e.message : e);
+        Sentry.captureException(e, { tags: { area: "challenge-settle", step: "stats-snapshot" } });
       });
     }
   }
