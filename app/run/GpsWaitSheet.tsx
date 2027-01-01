@@ -115,6 +115,8 @@ export function GpsWaitSheet({
     onStart("anyway");
   };
 
+  // No fix yet, or a network-only one: the run would capture next to nothing.
+  const weak = accuracyM === null || accuracyM > 100;
   const fill =
     accuracyM === null
       ? 0
@@ -184,9 +186,23 @@ export function GpsWaitSheet({
             <Icon name="pin" className="text-mk-orange-text h-6 w-6" />
             {t(during ? "run.wait.duringTitle" : "run.wait.title")}
           </h2>
-          <p className="text-mk-sub mt-1 text-[15px] leading-snug text-pretty">
-            {t(during ? "run.wait.duringBody" : "run.wait.body")}
-          </p>
+          {during ? (
+            <p className="text-mk-sub mt-1 text-[15px] leading-snug text-pretty">
+              {t("run.wait.duringBody")}
+            </p>
+          ) : (
+            // From Start the body says what to do about the signal: almost
+            // every first run with 0 blocks started on network-only location
+            // (100 to 2,000 m) and kept it for the whole run (Backend on B104).
+            <p
+              className={`mt-1 text-[13px] leading-[18px] text-pretty ${
+                weak ? "text-mk-warn-text" : "text-mk-sub"
+              }`}
+              aria-live="polite"
+            >
+              {t(weak ? "run.wait.weak" : "run.wait.almost")}
+            </p>
+          )}
           <div className="mk-well mt-4 p-3">
             <div className="flex items-baseline justify-between">
               <span className="text-mk-sub text-[13px]">
@@ -260,6 +276,11 @@ export function GpsWaitSheet({
             // button that reads as the next step (62 of 134 cancelled, a
             // third of them within 5 s, while ready came at a median 6 s).
             <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5">
+              {anywayShown && (
+                <p className="text-mk-sub w-full text-center text-[13px] leading-[18px]">
+                  {t("run.wait.anywayNote")}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={cancel}
