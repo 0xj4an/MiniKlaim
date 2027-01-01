@@ -31,6 +31,7 @@ import {
   initMapTelemetry,
   mapRenderFailed,
   mapRenderReady,
+  mapRenderStarted,
   messageOf,
   resetMapTelemetry,
 } from "./mapTelemetry";
@@ -77,6 +78,7 @@ describe("initMapTelemetry", () => {
 
 describe("mapRenderFailed", () => {
   beforeEach(() => {
+    resetMapTelemetry();
     [track, captureException, forgetMapTier].forEach((m) => m.mockReset());
     [scope.setTag, scope.setFingerprint, scope.setContext].forEach((m) => m.mockReset());
   });
@@ -144,6 +146,46 @@ describe("mapRenderFailed", () => {
   it("keeps the tier when the tile host failed, which is not the GPU", () => {
     mapRenderFailed("gl2", "maplibre", "/community", "style", new Error("502"));
     expect(forgetMapTier).not.toHaveBeenCalled();
+  });
+
+  it("counts one failed render per map, not one per failed request", () => {
+    // Four tiles and the sprite failing together on one start were five
+    // events for one map (1 Jan 2027).
+    for (let i = 0; i < 5; i++) {
+      const e = new Error(`AJAXError: Failed to fetch (0): tile ${i}`);
+      mapRenderFailed("gl2", "maplibre", "/run", "style", e);
+    }
+    const counted = track.mock.calls.filter(([e]) => e === "map_render_failed");
+    expect(counted).toHaveLength(1);
+  });
+
+  it("still sends a later failure of the same map to Sentry", () => {
+    // A tile that failed, then the worker: one count, but the worker error
+    // must still reach Sentry (Reviewer on #898).
+    mapRenderFailed("gl2", "maplibre", "/run", "style", new Error("AJAXError: Failed to fetch (0)"));
+    const before = captureException.mock.calls.length;
+    mapRenderFailed(
+      "gl2",
+      "maplibre",
+      "/run",
+      "style",
+      new Error("Worker failed to load. Check that the worker URL is correct."),
+    );
+    expect(captureException.mock.calls.length).toBe(before + 1);
+    const counted = track.mock.calls.filter(([e]) => e === "map_render_failed");
+    expect(counted).toHaveLength(1);
+  });
+
+  it("counts again once the map starts over, and keeps maps apart", () => {
+    const e = new Error("Failed to fetch");
+    mapRenderFailed("gl2", "maplibre", "/run", "style", e);
+    mapRenderFailed("gl2", "maplibre", "/me", "style", e);
+    mapRenderStarted("gl2", "maplibre", "/run");
+    mapRenderFailed("gl2", "maplibre", "/run", "style", e);
+    const paths = track.mock.calls
+      .filter(([e]) => e === "map_render_failed")
+      .map(([, p]) => (p as { path: string }).path);
+    expect(paths).toEqual(["/run", "/me", "/run"]);
   });
 
   it("keeps the grid, since there is no lower tier to fall to", () => {
