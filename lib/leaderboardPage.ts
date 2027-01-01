@@ -20,7 +20,14 @@ export type LeaderboardEntry = {
 /** The largest page the route will serve, so one build covers every page. */
 export const MAX_PAGE = 100;
 
-const TTL_MS = 30_000;
+/**
+ * The same age as the ranking it slices (RANKING_TTL_MS in
+ * lib/leaderboardRanking; keep the two equal), so the
+ * page and the pinned row come from rankings of the same age. 30 s before
+ * 2027-01-01: the page's extras were 1.1 s of database time per rebuild
+ * under load, per container, twice a minute.
+ */
+const TTL_MS = 5 * 60_000;
 
 /**
  * The top page, enriched and shared.

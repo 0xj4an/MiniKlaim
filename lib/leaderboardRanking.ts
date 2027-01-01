@@ -37,14 +37,23 @@ export type Ranking = {
  * The ranking may lag by the TTL. For a leaderboard that is the right
  * trade: it was never transactional, and a player who just finished a run
  * sees their own blocks from their own stats, not from here.
+ *
+ * Five minutes, not 30 s (p95 work, 2027-01-01). Under load each rebuild is
+ * about 1.6 s of database time for the groups plus 0.4 s for the wallet
+ * map, and every container rebuilt both every 30 s while anyone had the
+ * board open. The settle loop's rank_snapshot cannot stand in: it is rebuilt
+ * 312 s apart at the median and up to 634 s (24 h of prod logs), so never
+ * within one 5 minute pass, and it holds counts only, not the display wallet
+ * the ties are broken on. The profile's own rank reads that snapshot first
+ * and is not affected by this value.
  */
-const TTL_MS = 30_000;
+export const RANKING_TTL_MS = 5 * 60_000;
 
 // On globalThis (lib/processShared): the map's colours, the boot warm and
 // the leaderboard route read it from different copies of this module, and
 // each copy built the whole ranking again (28 Dec 2026).
 const cache = processShared("leaderboardRanking.all", () =>
-  createSharedCache<Ranking>(TTL_MS, {
+  createSharedCache<Ranking>(RANKING_TTL_MS, {
     serveStaleWhileRevalidating: true,
   }),
 );

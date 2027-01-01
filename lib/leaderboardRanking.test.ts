@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const execute = vi.fn();
 vi.mock("@/lib/db", () => ({ db: { execute: (...a: unknown[]) => execute(...a) } }));
 
-import { clearRankingCache, getRanking, rankForCount } from "./leaderboardRanking";
+import { clearRankingCache, getRanking, RANKING_TTL_MS, rankForCount } from "./leaderboardRanking";
 
 function row(rank: number, addr: string, hexCount: number) {
   return { groupKey: addr, rank, address: addr, username: null, hexCount };
@@ -63,10 +63,18 @@ describe("the shared leaderboard ranking", () => {
     expect(byGroup.get(groupOf.get("0xb2")!)?.rank).toBe(2);
   });
 
+  it("keeps one ranking for five minutes", async () => {
+    vi.useFakeTimers();
+    const first = await getRanking();
+    vi.advanceTimersByTime(RANKING_TTL_MS - 1_000);
+    expect(await getRanking()).toBe(first);
+    expect(builds()).toBe(1);
+  });
+
   it("serves the expired ranking right away and refreshes behind it", async () => {
     vi.useFakeTimers();
     const first = await getRanking();
-    vi.advanceTimersByTime(31_000);
+    vi.advanceTimersByTime(RANKING_TTL_MS + 1_000);
     const second = await getRanking();
     // Same object: nobody waited for the rebuild.
     expect(second).toBe(first);

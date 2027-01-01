@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * first). Unlinked users behave exactly as before.
  *
  * Both the page and the pinned row are reads from a shared snapshot that is
- * rebuilt every 30 s in the background, so a request here does no database
+ * rebuilt every 5 minutes in the background, so a request here does no database
  * work at all. lib/leaderboardPage.ts has the measurements.
  */
 export async function GET(request: Request) {
