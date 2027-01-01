@@ -159,6 +159,23 @@ describe("mapRenderFailed", () => {
     expect(counted).toHaveLength(1);
   });
 
+  it("still sends a later failure of the same map to Sentry", () => {
+    // A tile that failed, then the worker: one count, but the worker error
+    // must still reach Sentry (Reviewer on #898).
+    mapRenderFailed("gl2", "maplibre", "/run", "style", new Error("AJAXError: Failed to fetch (0)"));
+    const before = captureException.mock.calls.length;
+    mapRenderFailed(
+      "gl2",
+      "maplibre",
+      "/run",
+      "style",
+      new Error("Worker failed to load. Check that the worker URL is correct."),
+    );
+    expect(captureException.mock.calls.length).toBe(before + 1);
+    const counted = track.mock.calls.filter(([e]) => e === "map_render_failed");
+    expect(counted).toHaveLength(1);
+  });
+
   it("counts again once the map starts over, and keeps maps apart", () => {
     const e = new Error("Failed to fetch");
     mapRenderFailed("gl2", "maplibre", "/run", "style", e);

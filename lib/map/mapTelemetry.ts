@@ -205,17 +205,19 @@ export function mapRenderFailed(
 
   log.error("map render failed", { tier, engine, path, stage, cause, message });
 
-  if (failed.has(path)) return;
-  failed.add(path);
-
-  track("map_render_failed", {
-    tier,
-    engine,
-    path,
-    stage,
-    cause,
-    message: message.slice(0, 200),
-  });
+  // Only the count is once per map: Sentry and the tier reset below still
+  // see every failure, so a worker error right after a failed tile is kept.
+  if (!failed.has(path)) {
+    failed.add(path);
+    track("map_render_failed", {
+      tier,
+      engine,
+      path,
+      stage,
+      cause,
+      message: message.slice(0, 200),
+    });
+  }
 
   // A phone that lost signal mid-run is not a bug anyone can fix, and it
   // would arrive for every player who runs through a tunnel. It stays a
