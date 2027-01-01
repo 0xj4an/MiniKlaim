@@ -70,15 +70,16 @@ export function inviteCodeOpen(status: UserStatus, user: User | null): boolean {
 }
 
 /**
- * The user kept after a name save. The name route answers without lastRunAt
- * or inviteCodeOpen, so keep the loaded values. With none loaded the wallet
- * is brand new, and the server offers a new wallet the invite code.
+ * The user kept after a name save. The name route may answer without
+ * lastRunAt or inviteCodeOpen, so keep the loaded values. With no flag from
+ * either, the invite link stays hidden rather than guessed open: a link that
+ * then fails is worse than none.
  */
 export function afterNameSave(prev: User | null, saved: User): User {
   return {
     ...saved,
     lastRunAt: saved.lastRunAt ?? prev?.lastRunAt ?? null,
-    inviteCodeOpen: saved.inviteCodeOpen ?? (prev ? prev.inviteCodeOpen : true),
+    inviteCodeOpen: saved.inviteCodeOpen ?? prev?.inviteCodeOpen ?? false,
   };
 }
 

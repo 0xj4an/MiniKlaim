@@ -139,9 +139,8 @@ export function useUser(address: string | null): UseUser {
               : {}),
           };
         }
-        // The name route answers without lastRunAt or inviteCodeOpen: keep
-        // the loaded ones, or Home would treat a player who has run as new
-        // and /me would hide the invite link from a brand-new wallet.
+        // The name route may answer without lastRunAt or inviteCodeOpen: keep
+        // the loaded ones, or Home would treat a player who has run as new.
         setUser((prev) => afterNameSave(prev, data.user));
         setStatus("known");
         setPersonUsername(data.user.username);

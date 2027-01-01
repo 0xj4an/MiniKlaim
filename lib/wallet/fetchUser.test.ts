@@ -96,10 +96,14 @@ describe("inviteCodeOpen", () => {
 
 describe("afterNameSave", () => {
   const saved = { address: "0xa", username: "ana", createdAt: "2026-12-28T00:00:00Z", lastRunAt: null };
-  it("opens the invite link for a brand-new wallet (the name route has no flag)", () => {
-    const next = afterNameSave(null, saved);
-    expect(next.inviteCodeOpen).toBe(true);
+  it("shows the link for a brand-new wallet when the name route says so", () => {
+    const next = afterNameSave(null, { ...saved, inviteCodeOpen: true });
     expect(inviteCodeOpen("known", next)).toBe(true);
+  });
+  it("hides the link when no flag came back and none was loaded", () => {
+    const next = afterNameSave(null, saved);
+    expect(next.inviteCodeOpen).toBe(false);
+    expect(inviteCodeOpen("known", next)).toBe(false);
   });
   it("keeps the loaded flag and last run on a rename", () => {
     const prev = { ...saved, username: null, lastRunAt: "2026-12-30T10:00:00Z", inviteCodeOpen: false };
