@@ -7,6 +7,7 @@ import { createLogger } from "@/lib/logger";
 import { getChain, parseChainKey } from "@/lib/onchain/chains";
 import { requestOwnerKeyState } from "@/lib/ownerKey";
 import { ensurePlayer } from "@/lib/players";
+import { inviteCodeOpen } from "@/lib/referralCode";
 import { shortAddress } from "@/lib/shortAddress";
 
 const log = createLogger("api:users:username");
@@ -107,7 +108,20 @@ export async function POST(
 
     log.info("username set", { address: lower, username });
     await forgetUserRead(lower);
-    return NextResponse.json({ user });
+    // The same flag GET /api/users/[address] carries, so the client does not
+    // take a brand-new wallet's invite code as closed right after its first
+    // name (QA on 901). The name is saved either way: a failed check leaves
+    // the flag out rather than answering 500.
+    const codeOpen = await inviteCodeOpen(db, lower).catch((e: unknown) => {
+      log.warn("invite code check failed", {
+        address: lower,
+        message: e instanceof Error ? e.message : String(e),
+      });
+      return undefined;
+    });
+    return NextResponse.json({
+      user: { ...user, ...(codeOpen === undefined ? {} : { inviteCodeOpen: codeOpen }) },
+    });
   } catch (e) {
     // postgres-js sometimes nests the underlying error in .cause and the
     // pg error code lives on the original. Try every reasonable shape.
