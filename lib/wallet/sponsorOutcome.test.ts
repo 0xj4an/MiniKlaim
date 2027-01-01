@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   sponsorDeferred,
+  sponsorHeld,
   badgeRefusalWhy,
   sponsorRefusalFor,
   sponsorWantsPlayerToPay,
@@ -75,5 +76,25 @@ describe("badgeRefusalWhy", () => {
   it("keeps the status for anything else", () => {
     expect(badgeRefusalWhy(503, undefined)).toBe("sponsor_503");
     expect(badgeRefusalWhy(403, "no_token")).toBe("sponsor_403");
+  });
+});
+
+describe("sponsorHeld", () => {
+  const held = { ok: true, minted: 0, capped: false, deferred: true, held: true, autoMintAt: null };
+
+  it("reads a Trust and Safety hold (B073), which is still a deferred answer", () => {
+    expect(sponsorHeld(held)).toBe(true);
+    expect(sponsorDeferred(held)).toBe(true);
+  });
+
+  it("keeps a day-ceiling deferral apart from a hold", () => {
+    expect(sponsorHeld({ ...held, held: false })).toBe(false);
+    expect(sponsorHeld({ ok: true, minted: 0, capped: false, deferred: true, autoMintAt: null })).toBe(false);
+  });
+
+  it("never reads a hold without a deferred answer or from junk", () => {
+    expect(sponsorHeld({ ok: true, minted: 0, held: true })).toBe(false);
+    expect(sponsorHeld({ ...held, held: "true" })).toBe(false);
+    expect(sponsorHeld(null)).toBe(false);
   });
 });

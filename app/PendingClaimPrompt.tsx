@@ -215,6 +215,14 @@ export function PendingClaimPrompt({
         setState("error");
         return;
       }
+      if (outcome === "held") {
+        // On a Trust and Safety hold (B073): no note and no pause until
+        // tomorrow, since the player's other runs are not held. Skipped for
+        // this visit only, so the card moves on; it stays pending as usual.
+        setDismissed((s) => new Set(s).add(next.id));
+        setState("idle");
+        return;
+      }
       if (outcome === "deferred") {
         // Kept by the server and minted later: not this prompt's job any
         // more, and offering it again would only ask for it again.
