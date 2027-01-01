@@ -50,6 +50,77 @@ describe("getAnalytics (B023)", () => {
   });
 });
 
+describe("the stats_snapshot row (p95 fix 2)", () => {
+  const row = {
+    payload: { totalPlayers: 7, hexesContract: "0xold", badgesContract: "0xold" },
+    builtAt: new Date(Date.now() - 5 * 60_000),
+  };
+
+  it("serves the row the settle loop wrote and runs no aggregate", async () => {
+    execute.mockImplementationOnce(async () => [row]);
+    const { getAnalytics } = await fresh();
+    const a = await getAnalytics();
+    expect(execute.mock.calls.length).toBe(1);
+    expect(a.totalPlayers).toBe(7);
+    expect(a.computedAt).toBe(row.builtAt.toISOString());
+    // The addresses come from this process, not from the row.
+    expect(a.hexesContract).not.toBe("0xold");
+    expect(a.badgesContract).not.toBe("0xold");
+  });
+
+  it("builds live when the row is missing or cannot be read", async () => {
+    execute.mockImplementationOnce(async () => {
+      throw new Error('relation "stats_snapshot" does not exist');
+    });
+    const { getAnalytics } = await fresh();
+    const a = await getAnalytics();
+    expect(execute.mock.calls.length).toBeGreaterThan(20);
+    expect(Number.isNaN(Date.parse(a.computedAt))).toBe(false);
+  });
+
+  it("builds live when the row is older than 45 minutes (settle loop stopped)", async () => {
+    execute.mockImplementationOnce(async () => [
+      { ...row, builtAt: new Date(Date.now() - 46 * 60_000) },
+    ]);
+    const { getAnalytics } = await fresh();
+    const a = await getAnalytics();
+    expect(execute.mock.calls.length).toBeGreaterThan(20);
+    expect(a.totalPlayers).toBe(0);
+    expect(Date.now() - Date.parse(a.computedAt)).toBeLessThan(60_000);
+  });
+
+  it("re-reads the row after a minute, without building live again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { getAnalytics } = await fresh();
+    await getAnalytics(); // no row: one read plus the live build
+    const calls = execute.mock.calls.length;
+    execute.mockImplementationOnce(async () => [row]);
+    vi.setSystemTime(Date.now() + 61_000);
+    await getAnalytics(); // stale copy now, the read runs behind it
+    await vi.waitFor(async () => expect((await getAnalytics()).totalPlayers).toBe(7));
+    // One more query: the row read. The live build did not run again.
+    expect(execute.mock.calls.length).toBe(calls + 1);
+  });
+});
+
+describe("writeAnalyticsSnapshot", () => {
+  it("skips a row younger than 15 minutes", async () => {
+    const { writeAnalyticsSnapshot } = await fresh();
+    const database = { execute: vi.fn(async () => [{ ageMs: 60_000 }]) };
+    expect(await writeAnalyticsSnapshot(database)).toBe(false);
+    expect(database.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("builds on the pool it is given and writes the row", async () => {
+    const { writeAnalyticsSnapshot } = await fresh();
+    const database = { execute: vi.fn(async () => [] as unknown[]) };
+    expect(await writeAnalyticsSnapshot(database)).toBe(true);
+    // Age check, the aggregates, the upsert; none on the app's pool.
+    expect(database.execute.mock.calls.length).toBeGreaterThan(22);
+    expect(execute).not.toHaveBeenCalled();
+  });
+});
+
 describe("limitConcurrency (B023)", () => {
   it("never runs more than the limit and keeps every result", async () => {
     const { limitConcurrency } = await fresh();
