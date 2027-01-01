@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { gridDisk, isValidCell } from "h3-js";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -168,8 +168,11 @@ async function read(request: Request) {
     return NextResponse.json({ error: "invalid h3" }, { status: 400 });
   }
 
+  // One array parameter, not one per cell: k=20 is 1,261 cells, and an
+  // IN list that long is parsed and planned again on every run-map refresh
+  // (prepare is off). Same rows either way (p95 work, 2027-01-01).
   const rows = await withOwnerNames(
-    await scoped.where(inArray(hexes.h3Id, gridDisk(near, k))),
+    await scoped.where(sql`${hexes.h3Id} = ANY(${sql.param(gridDisk(near, k))}::text[])`),
   );
   log.info("hexes fetched", { count: rows.length, scoped: "near", k });
   return jsonBody(request, packJson({ hexes: rows }), SCOPED_CACHE);
