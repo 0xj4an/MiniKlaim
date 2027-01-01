@@ -13,8 +13,20 @@ import { useLocale } from "@/lib/i18n";
  * refusal (unknown, own name, too late, already invited), so this shows one
  * error for all of them.
  */
-export function InviteCodeField({ address }: { address: string }) {
+export function InviteCodeField({
+  address,
+  collapsed = false,
+}: {
+  address: string;
+  /**
+   * Start as a link that opens the field. Right after the name step, two
+   * name fields read as one: players typed their own or a wished-for name
+   * (Design on the 0-of-42 saves, 2027-01-01).
+   */
+  collapsed?: boolean;
+}) {
   const { t } = useLocale();
+  const [opened, setOpened] = useState(!collapsed);
   const [code, setCode] = useState("");
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<ReferralCodeResult | null>(null);
@@ -27,6 +39,18 @@ export function InviteCodeField({ address }: { address: string }) {
   }, []);
 
   if (skipped || (hasLinkRef && result?.kind !== "saved")) return null;
+
+  if (!opened) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpened(true)}
+        className="text-mk-orange-text mx-auto block w-fit py-2 text-[13px] underline"
+      >
+        {t("invite.code.open")}
+      </button>
+    );
+  }
 
   if (result?.kind === "saved") {
     return (
