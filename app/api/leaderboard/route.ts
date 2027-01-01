@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLeaderboardTop, MAX_PAGE } from "@/lib/leaderboardPage";
-import { getRanking } from "@/lib/leaderboardRanking";
+import { getLeaderboardPage, MAX_PAGE } from "@/lib/leaderboardPage";
 
 export const dynamic = "force-dynamic";
 
@@ -11,8 +10,8 @@ export const dynamic = "force-dynamic";
  * address and its username (or any linked wallet's username, primary
  * first). Unlinked users behave exactly as before.
  *
- * Both the page and the pinned row are reads from a shared snapshot that is
- * rebuilt every 30 s in the background, so a request here does no database
+ * Both the page and the pinned row are reads from one shared ranking that is
+ * rebuilt every 5 minutes in the background, so a request here does no database
  * work at all. lib/leaderboardPage.ts has the measurements.
  */
 export async function GET(request: Request) {
@@ -26,7 +25,9 @@ export async function GET(request: Request) {
   const meParam = url.searchParams.get("me")?.toLowerCase() ?? null;
   const me = meParam && /^0x[0-9a-f]{40}$/.test(meParam) ? meParam : null;
 
-  const [top, ranking] = await Promise.all([getLeaderboardTop(), getRanking()]);
+  // The pinned row is placed with the ranking the page was built from, so
+  // the two always agree (QA on 903).
+  const { entries: top, ranking } = await getLeaderboardPage();
 
   let mine: {
     rank: number;
