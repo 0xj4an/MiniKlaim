@@ -69,6 +69,19 @@ export function inviteCodeOpen(status: UserStatus, user: User | null): boolean {
   return user === null || user.inviteCodeOpen === true;
 }
 
+/**
+ * The user kept after a name save. The name route answers without lastRunAt
+ * or inviteCodeOpen, so keep the loaded values. With none loaded the wallet
+ * is brand new, and the server offers a new wallet the invite code.
+ */
+export function afterNameSave(prev: User | null, saved: User): User {
+  return {
+    ...saved,
+    lastRunAt: saved.lastRunAt ?? prev?.lastRunAt ?? null,
+    inviteCodeOpen: saved.inviteCodeOpen ?? (prev ? prev.inviteCodeOpen : true),
+  };
+}
+
 export function needsFirstName(status: UserStatus, user: User | null): boolean {
   return status === "known" && !user?.username;
 }

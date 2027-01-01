@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchUser, inviteCodeOpen, needsFirstName, USER_FETCH_TRIES } from "./fetchUser";
+import {
+  afterNameSave,
+  fetchUser,
+  inviteCodeOpen,
+  needsFirstName,
+  USER_FETCH_TRIES,
+} from "./fetchUser";
 import type { User } from "./useUser";
 
 const named: User = { address: "0xabc", username: "runner", createdAt: "2026-12-01T00:00:00Z", lastRunAt: null };
@@ -85,5 +91,25 @@ describe("inviteCodeOpen", () => {
   it("is closed while the profile is unknown", () => {
     expect(inviteCodeOpen("loading", null)).toBe(false);
     expect(inviteCodeOpen("unknown", null)).toBe(false);
+  });
+});
+
+describe("afterNameSave", () => {
+  const saved = { address: "0xa", username: "ana", createdAt: "2026-12-28T00:00:00Z", lastRunAt: null };
+  it("opens the invite link for a brand-new wallet (the name route has no flag)", () => {
+    const next = afterNameSave(null, saved);
+    expect(next.inviteCodeOpen).toBe(true);
+    expect(inviteCodeOpen("known", next)).toBe(true);
+  });
+  it("keeps the loaded flag and last run on a rename", () => {
+    const prev = { ...saved, username: null, lastRunAt: "2026-12-30T10:00:00Z", inviteCodeOpen: false };
+    expect(afterNameSave(prev, saved)).toMatchObject({
+      inviteCodeOpen: false,
+      lastRunAt: "2026-12-30T10:00:00Z",
+    });
+  });
+  it("takes the server's values when the route sends them", () => {
+    const prev = { ...saved, inviteCodeOpen: true };
+    expect(afterNameSave(prev, { ...saved, inviteCodeOpen: false }).inviteCodeOpen).toBe(false);
   });
 });

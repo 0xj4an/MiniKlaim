@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { setPersonUsername } from "@/lib/analytics";
 import { createLogger } from "@/lib/logger";
-import { fetchUser, type UserStatus } from "@/lib/wallet/fetchUser";
+import { afterNameSave, fetchUser, type UserStatus } from "@/lib/wallet/fetchUser";
 import { useActiveChainKey } from "@/lib/onchain/useActiveChain";
 import { ensureOwnerKey, forgetOwnerKey, ownerKeyHeaders } from "@/lib/wallet/ownerKey";
 import { shouldAskOwnerKeyOnLoad } from "@/lib/wallet/ownerKeyRefusal";
@@ -139,12 +139,10 @@ export function useUser(address: string | null): UseUser {
               : {}),
           };
         }
-        // The name route answers without lastRunAt: keep the one already
-        // loaded, or Home would treat a player who has run as new.
-        setUser((prev) => ({
-          ...data.user,
-          lastRunAt: data.user.lastRunAt ?? prev?.lastRunAt ?? null,
-        }));
+        // The name route answers without lastRunAt or inviteCodeOpen: keep
+        // the loaded ones, or Home would treat a player who has run as new
+        // and /me would hide the invite link from a brand-new wallet.
+        setUser((prev) => afterNameSave(prev, data.user));
         setStatus("known");
         setPersonUsername(data.user.username);
         log.info("username updated", { username: data.user.username });
