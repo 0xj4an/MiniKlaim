@@ -52,6 +52,15 @@ describe.skipIf(!url)("stats_snapshot round trip", () => {
     expect(live.totalBlocks).toBeGreaterThanOrEqual(3);
   });
 
+  it("the app builds live once the row is 45 minutes old", async () => {
+    await client!`update stats_snapshot set built_at = now() - interval '50 minutes'`;
+    delete (globalThis as unknown as Record<symbol, unknown>)[Symbol.for("miniklaim.statsAnalytics")];
+    const { getAnalytics } = await import("./analytics");
+    const a = await getAnalytics();
+    expect(Date.now() - Date.parse(a.computedAt)).toBeLessThan(60_000);
+    expect(a.totalBlocks).toBeGreaterThanOrEqual(3);
+  });
+
   it("rebuilds a row past its age", async () => {
     const { writeAnalyticsSnapshot } = await import("./analytics");
     await client!`update stats_snapshot set built_at = now() - interval '16 minutes'`;

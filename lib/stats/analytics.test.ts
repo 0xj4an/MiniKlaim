@@ -53,7 +53,7 @@ describe("getAnalytics (B023)", () => {
 describe("the stats_snapshot row (p95 fix 2)", () => {
   const row = {
     payload: { totalPlayers: 7, hexesContract: "0xold", badgesContract: "0xold" },
-    builtAt: new Date("2027-01-01T20:00:00Z"),
+    builtAt: new Date(Date.now() - 5 * 60_000),
   };
 
   it("serves the row the settle loop wrote and runs no aggregate", async () => {
@@ -62,7 +62,7 @@ describe("the stats_snapshot row (p95 fix 2)", () => {
     const a = await getAnalytics();
     expect(execute.mock.calls.length).toBe(1);
     expect(a.totalPlayers).toBe(7);
-    expect(a.computedAt).toBe("2027-01-01T20:00:00.000Z");
+    expect(a.computedAt).toBe(row.builtAt.toISOString());
     // The addresses come from this process, not from the row.
     expect(a.hexesContract).not.toBe("0xold");
     expect(a.badgesContract).not.toBe("0xold");
@@ -76,6 +76,17 @@ describe("the stats_snapshot row (p95 fix 2)", () => {
     const a = await getAnalytics();
     expect(execute.mock.calls.length).toBeGreaterThan(20);
     expect(Number.isNaN(Date.parse(a.computedAt))).toBe(false);
+  });
+
+  it("builds live when the row is older than 45 minutes (settle loop stopped)", async () => {
+    execute.mockImplementationOnce(async () => [
+      { ...row, builtAt: new Date(Date.now() - 46 * 60_000) },
+    ]);
+    const { getAnalytics } = await fresh();
+    const a = await getAnalytics();
+    expect(execute.mock.calls.length).toBeGreaterThan(20);
+    expect(a.totalPlayers).toBe(0);
+    expect(Date.now() - Date.parse(a.computedAt)).toBeLessThan(60_000);
   });
 
   it("re-reads the row after a minute, without building live again", async () => {

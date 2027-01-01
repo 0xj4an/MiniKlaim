@@ -489,10 +489,32 @@ export async function writeAnalyticsSnapshot(
   return true;
 }
 
+/**
+ * A row this old means the settle loop stopped writing it (container down,
+ * every pass failing): treat it as missing and build live, as the app did
+ * before, instead of serving a frozen copy (Reviewer on 904). Three missed
+ * rebuilds.
+ */
+export const ANALYTICS_SNAPSHOT_STALE_MS = 3 * ANALYTICS_SNAPSHOT_MAX_AGE_MS;
+
+/** Whether the "row too old" warning went out since the last fresh row. */
+let warnedStale = false;
+
 async function build(): Promise<Analytics> {
   // A failed read (the table not there yet during a deploy) is a missing row.
   const row = await readAnalyticsSnapshot().catch(() => null);
-  return row ?? caches.live.get("all", buildLive);
+  if (row) {
+    const ageMs = Date.now() - Date.parse(row.computedAt);
+    if (ageMs <= ANALYTICS_SNAPSHOT_STALE_MS) {
+      warnedStale = false;
+      return row;
+    }
+    if (!warnedStale) {
+      warnedStale = true;
+      log.warn("analytics snapshot too old, building live", { ageMs: Math.round(ageMs) });
+    }
+  }
+  return caches.live.get("all", buildLive);
 }
 
 export function getAnalytics(): Promise<Analytics> {
