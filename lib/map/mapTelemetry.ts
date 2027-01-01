@@ -85,6 +85,7 @@ export function mapRenderStarted(
   engine: MapEngine,
   path: string,
 ): void {
+  failed.delete(path);
   Sentry.addBreadcrumb({
     category: "map",
     level: "info",
@@ -108,6 +109,16 @@ export function mapRenderStarted(
  * failed render: it gets counted, and it stops paging.
  */
 const drawn = new Set<string>();
+
+/**
+ * Maps already counted as failed since they last started.
+ *
+ * MapLibre raises one error per request, so a phone that lost signal while
+ * the first four tiles and the sprite were loading sent five failures for one
+ * map in 0.4 s (1 Jan 2027: that one map was 5 of the day's 9, and it drew
+ * 60 ms later). One failed render is one event; the rest stay in the log.
+ */
+const failed = new Set<string>();
 
 export function mapRenderReady(
   tier: MapTier,
@@ -193,6 +204,9 @@ export function mapRenderFailed(
   }
 
   log.error("map render failed", { tier, engine, path, stage, cause, message });
+
+  if (failed.has(path)) return;
+  failed.add(path);
 
   track("map_render_failed", {
     tier,
@@ -287,4 +301,6 @@ export function messageOf(error: unknown): string {
 /** Test seam: allow the Sentry tags to be set again. */
 export function resetMapTelemetry(): void {
   tagged = false;
+  failed.clear();
+  drawn.clear();
 }
