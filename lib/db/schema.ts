@@ -787,6 +787,18 @@ export const rankSnapshot = pgTable("rank_snapshot", {
 });
 
 /**
+ * Site-wide figures built by the settle loop, one row per key, so the app
+ * does not run the aggregates itself. Key "analytics" is the /stats payload
+ * (lib/stats/analytics: writeAnalyticsSnapshot, readAnalyticsSnapshot),
+ * rebuilt every 15 minutes. The app builds live only when the row is missing.
+ */
+export const statsSnapshot = pgTable("stats_snapshot", {
+  key: text("key").primaryKey(),
+  payload: jsonb("payload").notNull(),
+  builtAt: timestamp("built_at", { withTimezone: true }).notNull(),
+});
+
+/**
  * Who holds each block NFT on-chain (Celo, the only chain whose Hexes
  * contract records). From Hexes v4 a recapture moves no token: the NFT stays
  * in the old owner's wallet until the new owner converts the block, so the
