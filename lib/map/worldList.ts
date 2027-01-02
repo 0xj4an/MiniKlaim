@@ -338,7 +338,12 @@ function worldScan(): Promise<WorldScan> {
 
 type Packed = WorldScan & { groups: number; by: "main" | "worker"; workerMs: number | null };
 
-/** The view and pack steps on this thread, as before fix 4. */
+/**
+ * The view and pack steps on this thread, as before fix 4. Their logic
+ * (viewOf, ownersJson, createThinner, packView) is mirrored by hand in
+ * worldPackWorker.mjs: change both, and keep worldPackWorker.test.ts
+ * byte-identical.
+ */
 async function packOnMainThread(
   state: WorldState,
   rank: (owner: string) => number,
