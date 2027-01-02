@@ -1,8 +1,6 @@
 import { isValidCell } from "h3-js";
 import {
-  createPublicClient,
   encodeFunctionData,
-  http,
   type Address,
   type Hex,
   type Log,
@@ -16,6 +14,7 @@ import {
   isChainConfigured,
 } from "@/lib/onchain/chains";
 import { createLogger } from "@/lib/logger";
+import { sharedPublicClient } from "@/lib/onchain/publicClient";
 import { getSignerKey } from "@/lib/onchain/signer";
 
 import { describeRpcFailure } from "@/lib/onchain/rpcFailure";
@@ -95,10 +94,7 @@ function isReady(chainKey: ChainKey): boolean {
 }
 
 export function hexesPublicClient(chainKey: ChainKey = DEFAULT_CHAIN_KEY) {
-  return createPublicClient({
-    chain: getChain(chainKey).chain,
-    transport: http(),
-  });
+  return sharedPublicClient(getChain(chainKey).chain);
 }
 
 function signerAccount() {

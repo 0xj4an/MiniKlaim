@@ -4,11 +4,9 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import {
   type Address,
   type Chain,
-  createPublicClient,
   encodeFunctionData,
   erc20Abi,
   type Hex,
-  http,
   parseAbi,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -18,6 +16,7 @@ import { DROP_VOUCHER_TTL_SECONDS, dropsAddress } from "@/lib/drops/config";
 import { dropIdToUint } from "@/lib/drops/ids";
 import { createLogger } from "@/lib/logger";
 import { sendRelayerTx } from "@/lib/onchain/relayerSend";
+import { sharedPublicClient } from "@/lib/onchain/publicClient";
 import { getSignerKey, isSignerConfigured, keyForAddress } from "@/lib/onchain/signer";
 
 const log = createLogger("drops:claim");
@@ -50,8 +49,9 @@ const CLAIM_DROPS_TYPES = {
 /** A claim already sent and not yet confirmed is not sent again for this long. */
 const CLAIM_RETRY_MS = 10 * 60_000;
 
+/** The process's shared Celo read client (lib/onchain/publicClient). */
 export function dropsPublicClient() {
-  return createPublicClient({ chain: celo as Chain, transport: http() });
+  return sharedPublicClient(celo as Chain);
 }
 
 export function isDropsConfigured(): boolean {
