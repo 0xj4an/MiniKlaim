@@ -4,7 +4,6 @@ import { getRanking } from "@/lib/leaderboardRanking";
 import { createLogger } from "@/lib/logger";
 import type { ClaimedHexRow } from "@/lib/map/claimedView";
 import { breathe } from "@/lib/breathe";
-import { groupByOwner, ownersJson } from "@/lib/map/worldHexes";
 import {
   applyFullReadRows,
   applyRows,
@@ -17,12 +16,10 @@ import {
   type Box,
   type WorldState,
 } from "@/lib/map/worldState";
-import {
-  createThinner,
-  WORLD_THIN_RES,
-  type WorldThinRes,
-} from "@/lib/map/worldThin";
+import type { WorldThinRes } from "@/lib/map/worldThin";
 import { ownerNameMap } from "@/lib/ownerNames";
+import { packView, THIN_FINE_TO_COARSE } from "@/lib/map/worldPack";
+import { packInWorker, worldPackWorkerOn } from "@/lib/map/worldPackPool";
 import { fullGc } from "@/lib/server/fullGc";
 import { busySection } from "@/lib/server/stallSource";
 import { processShared } from "@/lib/processShared";
@@ -127,8 +124,6 @@ const shared: WorldShared = (holder[SHARED_KEY] ??= {
 });
 const scanShared = shared.scan;
 
-/** Finest first: each coarser list is thinned from the one before it. */
-const THIN_FINE_TO_COARSE = [...WORLD_THIN_RES].sort((a, b) => b - a);
 
 /**
  * The table is read whole this often; in between only what changed is
@@ -302,32 +297,11 @@ function worldScan(): Promise<WorldScan> {
     }
     const readDone = Date.now();
 
-    const view = await busySection("worldList:view", () => viewOf(state, rank, breathe));
-    const groups = view.groups;
+    const packed =
+      (worldPackWorkerOn() ? await packedByWorker(state, rank) : null) ??
+      (await packOnMainThread(state, rank));
+    const { owners, thin } = packed;
     const count = state.size;
-    const names = await busySection("worldList:names", () => ownerNameMap(groups.keys()));
-    for (const g of groups.values()) {
-      g.ownerUsername = names.get(g.owner) ?? null;
-    }
-    const { owners, thin } = await busySection("worldList:pack", async () => {
-      const owners = packJsonText(await ownersJson([...groups.values()]));
-      const thin = {} as Record<WorldThinRes, PackedJson>;
-      let rows = view.finest;
-      for (const res of THIN_FINE_TO_COARSE) {
-        if (res !== THIN_FINE_TO_COARSE[0]) {
-          const coarser = createThinner(res, rank);
-          coarser.add(rows);
-          rows = coarser.rows();
-        }
-        for (const r of rows) r.ownerUsername = names.get(r.owner) ?? null;
-        // The header counts every captured block, not the dots drawn, so the
-        // real total travels with the thinned list.
-        thin[res] = packJsonText(
-          await ownersJson(groupByOwner(rows), { total: count }),
-        );
-      }
-      return { owners, thin };
-    });
     // Where the seconds went. waitMs is waiting for rows (Postgres, and the
     // driver turning them into objects), workMs is filing them, tailMs is
     // everything after the read, maxHoldMs is the longest the read went
@@ -348,7 +322,9 @@ function worldScan(): Promise<WorldScan> {
       mode,
       count,
       changed,
-      owners: groups.size,
+      owners: packed.groups,
+      packedBy: packed.by,
+      workerMs: packed.workerMs,
       waitMs: Math.round(read.waitMs),
       workMs: Math.round(read.workMs),
       tailMs: Date.now() - readDone,
@@ -358,6 +334,72 @@ function worldScan(): Promise<WorldScan> {
     });
     return scan;
   });
+}
+
+type Packed = WorldScan & { groups: number; by: "main" | "worker"; workerMs: number | null };
+
+/** The view and pack steps on this thread, as before fix 4. */
+async function packOnMainThread(
+  state: WorldState,
+  rank: (owner: string) => number,
+): Promise<Packed> {
+  const view = await busySection("worldList:view", () => viewOf(state, rank, breathe));
+  const groups = view.groups;
+  const names = await busySection("worldList:names", () => ownerNameMap(groups.keys()));
+  const { owners, thin } = await busySection("worldList:pack", () =>
+    packView(view, state.size, rank, names),
+  );
+  return { owners, thin, groups: groups.size, by: "main", workerMs: null };
+}
+
+/**
+ * The same lists from the worker (lib/map/worldPackPool.ts), or null when
+ * it failed: the build then packs on this thread. Here only the owners that
+ * hold a block are found (one pass over a typed column) and named.
+ */
+async function packedByWorker(
+  state: WorldState,
+  rank: (owner: string) => number,
+): Promise<Packed | null> {
+  try {
+    const present = await busySection("worldList:present", () => ownersHolding(state));
+    const names = await busySection("worldList:names", () =>
+      ownerNameMap(present.map((o) => state.owners[o])),
+    );
+    const ownerRank = new Float64Array(state.owners.length);
+    const byIndex: (string | null)[] = new Array(state.owners.length).fill(null);
+    for (const o of present) {
+      const address = state.owners[o];
+      ownerRank[o] = rank(address);
+      byIndex[o] = names.get(address) ?? null;
+    }
+    const out = await packInWorker({
+      state,
+      ownerRank,
+      names: byIndex,
+      thinRes: THIN_FINE_TO_COARSE,
+    });
+    return { owners: out.owners, thin: out.thin, groups: out.groups, by: "worker", workerMs: out.workerMs };
+  } catch {
+    // Logged by packInWorker; this build packs here.
+    return null;
+  }
+}
+
+/** Indexes of the owners holding at least one block, in first-slot order. */
+async function ownersHolding(state: WorldState): Promise<number[]> {
+  const seen = new Uint8Array(state.owners.length);
+  const out: number[] = [];
+  const size = state.size;
+  for (let slot = 0; slot < size; slot++) {
+    const o = state.owner[slot];
+    if (seen[o] === 0) {
+      seen[o] = 1;
+      out.push(o);
+    }
+    if ((slot + 1) % 200_000 === 0) await breathe();
+  }
+  return out;
 }
 
 /** A state from scratch: every block read and filed. */
