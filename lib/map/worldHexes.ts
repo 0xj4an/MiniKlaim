@@ -45,6 +45,9 @@ const BREATHE_EVERY_H3 = 5_000;
  * One `JSON.stringify` over the whole world list is a single 135 ms hold on
  * an idle machine and three times that on a busy one. Owner by owner the
  * longest hold measured was 43 ms, and the text is byte for byte the same.
+ *
+ * Mirrored by hand in lib/map/worldPackWorker.mjs (WORLD_PACK_WORKER):
+ * change both, and keep worldPackWorker.test.ts byte-identical.
  */
 export async function ownersJson(
   groups: readonly WorldOwnerGroup[],

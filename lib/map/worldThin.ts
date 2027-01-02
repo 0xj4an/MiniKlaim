@@ -59,6 +59,9 @@ export function thinToParents(
  * (measured on prod, 498,906 blocks, 16 Nov 2026), and it ran inside the
  * process that answers players. Fed in slices as the rows arrive from the
  * database, the longest hold was 29 ms, and the list is never held whole.
+ *
+ * Mirrored by hand in lib/map/worldPackWorker.mjs (WORLD_PACK_WORKER):
+ * change both, and keep worldPackWorker.test.ts byte-identical.
  */
 export function createThinner(
   res: WorldThinRes,
