@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { challenges, hexActions, hexes, runs, users } from "@/lib/db/schema";
 import { cellToLatLng, isValidCell } from "h3-js";
+import { isBlockCell } from "@/lib/map/blockCell";
 import { planeGroundAllowed } from "@/lib/runs/airportNear";
 import { checkAirborneBatch, snapshotGround, type FlightProof } from "@/lib/runs/flightCheck";
 import { BEARING_MIN_KM, bearingDeg, distanceKm, phoneAltitudeOf } from "@/lib/runs/flightMatch";
@@ -331,9 +332,9 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
       );
     for (const row of done) doneThisRun.add(row.h3Id);
   }
-  const moving = items.filter(
-    (raw) => typeof raw.h3 === "string" && raw.h3.length > 0 && !doneThisRun.has(raw.h3),
-  );
+  // Only real blocks move the run: an id that is not one is refused below
+  // and must not bend the speed and path checks either.
+  const moving = items.filter((raw) => isBlockCell(raw.h3) && !doneThisRun.has(raw.h3));
   const ordered = moving.map((raw) => raw.h3);
   // Timed at when the phone crossed the batch, not at when it could finally
   // upload it. See crossedAt in lib/runs/movementGuard.ts.
@@ -564,8 +565,11 @@ async function claimBatch(request: Request, id: string, timing: PhaseTimer, late
 
   for (const raw of items) {
     const h3 = raw.h3;
-    if (!h3 || typeof h3 !== "string") {
-      results.push({ h3: "", rejected: { reason: "invalid-h3" } });
+    if (!isBlockCell(h3)) {
+      // Not a res-12 cell: never written. The id is echoed (capped) so the
+      // phone can drop it from its queue.
+      const shown: unknown = raw.h3;
+      results.push({ h3: typeof shown === "string" ? shown.slice(0, 32) : "", rejected: { reason: "invalid-h3" } });
       continue;
     }
 
