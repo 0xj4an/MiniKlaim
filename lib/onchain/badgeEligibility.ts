@@ -119,9 +119,11 @@ export type LifetimeBadgeStats = Omit<BadgeStats, keyof OwnedBlockStats>;
  * bits at 3 * (15 - r). Clearing the resolution and the digits for 6 to 15
  * (the low 30 bits) leaves the same value for every cell under one res-5
  * parent, and a different one for different parents. That holds for any
- * cell at res 5 or finer; every block in prod is res 12 (checked
- * 2 Jan 2027), so `offRes` counts the ones that are not, and any such block
- * sends the whole answer down the old path instead of a wrong number.
+ * cell at res 5 or finer. In prod all but 2 of 1,309,105 blocks are res 12
+ * (2 Jan 2027; the 2 are res 9, each the only block of its wallet). `offRes`
+ * counts the blocks that are not res 12, and any such block sends the whole
+ * answer down the old path (exact, and cheap for those 2 one-block wallets)
+ * instead of trusting the mask.
  *
  * OWNED_STATS_SQL=off uses the old path always (env change, no deploy).
  */
