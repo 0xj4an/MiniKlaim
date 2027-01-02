@@ -57,6 +57,7 @@ import { waitForClaimSettled } from "@/lib/wallet/claimSettled";
 import { fetchVoucherPatiently } from "@/lib/wallet/voucherWait";
 import {
   sponsorDeferred,
+  sponsorHeld,
   sponsorRefusalFor,
   sponsorWantsPlayerToPay,
 } from "@/lib/wallet/sponsorOutcome";
@@ -77,6 +78,8 @@ export type ClaimAllOutcome =
   | "claimed"
   | "sponsored"
   | "deferred"
+  /** On a Trust and Safety hold (B073): nothing minted, no copy for it. */
+  | "held"
   | "confirming"
   | "nothing"
   /**
@@ -279,18 +282,19 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
           });
           return "failed";
         }
-        const deferred =
-          settled === "deferred" ||
-          (!settled &&
-            sponsorDeferred(
-              await res
-                .clone()
-                .json()
-                .catch(() => null),
-            ));
+        const body: unknown = settled
+          ? null
+          : await res
+              .clone()
+              .json()
+              .catch(() => null);
+        // A Trust and Safety hold (B073) answers deferred too: the same
+        // calm end, but the summary says nothing about tomorrow.
+        const held = !settled && sponsorHeld(body);
+        const deferred = settled === "deferred" || (!settled && sponsorDeferred(body));
         if (deferred) {
-          log.info("sponsor claim deferred to the backlog", { runId });
-          track("claim_deferred", { path: "router", trigger });
+          log.info(held ? "sponsor claim held" : "sponsor claim deferred to the backlog", { runId });
+          track("claim_deferred", held ? { path: "router", trigger, held: true } : { path: "router", trigger });
         }
         if (hadBadges) {
           const bRes = await fetchWithRetry(
@@ -337,12 +341,12 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
                   surface: "run_claim",
                 });
             }
-            if (deferred) return "deferred";
+            if (deferred) return held ? "held" : "deferred";
             track("run_claim_sponsored", { had_badges: true, trigger });
             return "badges_failed";
           }
         }
-        if (deferred) return "deferred";
+        if (deferred) return held ? "held" : "deferred";
         log.info("sponsored combined claim done", { runId });
         track("run_claim_sponsored", { had_badges: hadBadges, trigger });
         return "sponsored";
@@ -391,8 +395,8 @@ export function useClaimAll(address: `0x${string}` | null, enabled: boolean) {
         const outcome = await legacyClaim(runId);
         if (outcome === "user-claimed") return "claimed";
         if (outcome === "sponsored") return "sponsored";
-        // A held run reads as deferred here: this path shows no copy for it.
-        if (outcome === "deferred" || outcome === "held") return "deferred";
+        if (outcome === "deferred") return "deferred";
+        if (outcome === "held") return "held";
         if (outcome === "confirming") return "confirming";
         if (outcome === "no-hexes") return "nothing";
         return "failed";

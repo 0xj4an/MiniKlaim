@@ -288,7 +288,8 @@ type EventMap = {
    * Over today's sponsor ceiling the claim is kept and minted later by the
    * backlog (B071). Shown as "Minting tomorrow", never as a failure.
    */
-  claim_deferred: { path: "router" | "two_tx"; trigger?: string };
+  /** `held`: a Trust and Safety hold (B073), not today's sponsor ceiling. */
+  claim_deferred: { path: "router" | "two_tx"; trigger?: string; held?: boolean };
   /**
    * The relayer was asked first and handed the claim back, so the player paid
    * after all. `reason` is the server's: `player_can_pay` (the relayer is

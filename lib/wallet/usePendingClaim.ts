@@ -39,6 +39,12 @@ export type UsePendingClaim = {
   dailyCap: number | null;
   /** Set only when the limit is spent and the chain could be read. */
   feeRate: ClaimFeeRate | null;
+  /**
+   * Runs and blocks waiting, as the server counts them: runs on a Trust and
+   * Safety hold are left out (B073). Null from an older server.
+   */
+  pendingRuns: number | null;
+  pendingBlocks: number | null;
   refresh: () => void;
 };
 
@@ -57,6 +63,8 @@ export function usePendingClaim(
   const [freesAt, setFreesAt] = useState<string | null>(null);
   const [dailyCap, setDailyCap] = useState<number | null>(null);
   const [feeRate, setFeeRate] = useState<ClaimFeeRate | null>(null);
+  const [pendingRuns, setPendingRuns] = useState<number | null>(null);
+  const [pendingBlocks, setPendingBlocks] = useState<number | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const refresh = useCallback(() => {
@@ -87,6 +95,8 @@ export function usePendingClaim(
           freesAt?: unknown;
           dailyCap?: unknown;
           feeRate?: { numerator?: unknown; denominator?: unknown } | null;
+          pendingRuns?: unknown;
+          pendingBlocks?: unknown;
         };
         if (!cancelled) {
           setPending(data.runs);
@@ -94,6 +104,8 @@ export function usePendingClaim(
           setFreesAt(typeof data.freesAt === "string" ? data.freesAt : null);
           setDailyCap(typeof data.dailyCap === "number" ? data.dailyCap : null);
           setFeeRate(readRate(data.feeRate));
+          setPendingRuns(typeof data.pendingRuns === "number" ? data.pendingRuns : null);
+          setPendingBlocks(typeof data.pendingBlocks === "number" ? data.pendingBlocks : null);
           log.debug("pending claim runs", { count: data.runs.length });
         }
       } catch (e) {
@@ -119,7 +131,7 @@ export function usePendingClaim(
     };
   }, [enabled, refresh]);
 
-  return { pending, freeLeft, freesAt, dailyCap, feeRate, refresh };
+  return { pending, freeLeft, freesAt, dailyCap, feeRate, pendingRuns, pendingBlocks, refresh };
 }
 
 function readRate(

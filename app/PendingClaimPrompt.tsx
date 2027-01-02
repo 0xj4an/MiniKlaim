@@ -48,7 +48,7 @@ export function PendingClaimPrompt({
   enabled: boolean;
 }) {
   const { t, locale } = useLocale();
-  const { pending, freeLeft, freesAt, dailyCap, feeRate, refresh } = usePendingClaim(
+  const { pending, freeLeft, freesAt, dailyCap, feeRate, pendingRuns, pendingBlocks, refresh } = usePendingClaim(
     address,
     enabled,
   );
@@ -191,7 +191,11 @@ export function PendingClaimPrompt({
     if (state !== "pending") setClosed(true);
   };
 
-  const totalBlocks = pending.reduce((sum, r) => sum + (r.pendingHexes ?? 0), 0);
+  // The server's counts leave out runs on a Trust and Safety hold (B073);
+  // an older server sends none, so count the list as before.
+  const runCount = pendingRuns ?? pending.length;
+  const totalBlocks =
+    pendingBlocks ?? pending.reduce((sum, r) => sum + (r.pendingHexes ?? 0), 0);
 
   const distLabel =
     next.distanceMeters >= 1000
@@ -353,10 +357,10 @@ export function PendingClaimPrompt({
         <p className="mt-2 text-[15px] leading-[22px] text-mk-sub">
           {t("pendingClaim.body")}
         </p>
-        {pending.length > 1 && (
+        {runCount > 1 && (
           <p className="mt-1 text-center text-xs font-medium text-mk-orange-text">
             {[
-              t("pendingClaim.runs").replace("{n}", String(pending.length)),
+              t("pendingClaim.runs").replace("{n}", String(runCount)),
               t(
                 totalBlocks === 1
                   ? "pendingClaim.waiting.one"

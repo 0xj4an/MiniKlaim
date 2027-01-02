@@ -104,6 +104,9 @@ export function RunSummaryModal({
   // Whether the relayer paid this claim, which the finish line says out loud.
   const [sponsored, setSponsored] = useState(false);
   const [deferred, setDeferred] = useState(false);
+  // A run on a Trust and Safety hold (B073) ends as calm as a deferred one,
+  // with no line at all: no "tomorrow", no hint about the hold.
+  const [held, setHeld] = useState(false);
   // The relayer's tx is out but not mined within the wait (B084).
   const [confirming, setConfirming] = useState(false);
   // The NFTs are the player's own to buy, so the offer lives here with its
@@ -236,14 +239,15 @@ export function RunSummaryModal({
       }
       if (outcome !== "failed") {
         setSponsored(outcome === "sponsored");
-        setDeferred(outcome === "deferred");
+        setDeferred(outcome === "deferred" || outcome === "held");
+        setHeld(outcome === "held");
         setConfirming(outcome === "confirming");
         setPhase("done");
         // This run's blocks only became mintable a moment ago.
         reloadTokens();
         // A deferred or still-confirming claim is calm, not a celebration:
         // nothing is on-chain yet.
-        if (outcome !== "deferred" && outcome !== "confirming") {
+        if (outcome !== "deferred" && outcome !== "held" && outcome !== "confirming") {
           setShowConfetti(true);
           setTimeout(() => setShowConfetti(false), 5000);
         }
@@ -293,8 +297,9 @@ export function RunSummaryModal({
       : phase === "done" && !deferred && !confirming
         ? t(hasBadges ? "run.summary.shortBoth" : sponsored ? "run.summary.shortFree" : "run.summary.short")
         : null;
-  const claimNote =
-    summary.hexesClaimed > 0
+  const claimNote = held
+    ? null
+    : summary.hexesClaimed > 0
       ? phase === "capped" || phase === "error" || (phase === "done" && (deferred || confirming))
         ? claimLine
         : null
