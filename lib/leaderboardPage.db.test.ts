@@ -95,4 +95,21 @@ describe.skipIf(!url)("ranking rows count every linked wallet (one player)", () 
     expect(lone.runCount).toBe(1);
     expect(lone.countries).toEqual(["KEN"]);
   });
+  it("lists linked wallets only for the top 10, never from rank 11 on", async () => {
+    const { getLeaderboardTop, clearLeaderboardPageCache } = await import("./leaderboardPage");
+    const filler = Array.from({ length: 10 }, (_, i) => ({
+      groupKey: `f${i}`, rank: i + 1, address: wallet(100 + i), username: null, hexCount: 50 - i,
+    }));
+    getRanking.mockResolvedValueOnce({
+      rows: [...filler, { groupKey: player, rank: 11, address: SHOWN, username: null, hexCount: 3 }],
+      byGroup: new Map(),
+      groupOf: new Map(),
+      builtAt: Date.now() + 1,
+    });
+    clearLeaderboardPageCache();
+    const page = await getLeaderboardTop();
+    expect(page[10].address).toBe(SHOWN);
+    expect(page[10].runCount).toBe(3);
+    expect(page[10].linked).toEqual([]);
+  });
 });

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getLeaderboardPage, MAX_PAGE } from "@/lib/leaderboardPage";
+import { requestHasOwnerKey } from "@/lib/ownerKey";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,16 @@ export async function GET(request: Request) {
   } | null = null;
   const myGroup = me ? ranking.groupOf.get(me) : undefined;
   const pinned = myGroup ? ranking.byGroup.get(myGroup) : undefined;
-  if (pinned && pinned.hexCount > 0) {
+  // When `me` is not the wallet the board shows for its player, the pinned
+  // row would tell anyone which player a wallet belongs to (T&S
+  // 2027-01-02). Then it needs that wallet's owner key: the owner's own
+  // phone still gets the shown wallet, so /community highlights its row.
+  const shownFor =
+    pinned && pinned.hexCount > 0
+      ? pinned.address.toLowerCase() === me ||
+        (me !== null && (await requestHasOwnerKey(request, me)))
+      : false;
+  if (pinned && shownFor) {
     mine = {
       rank: pinned.rank,
       address: pinned.address,
@@ -46,5 +56,8 @@ export async function GET(request: Request) {
     };
   }
 
-  return NextResponse.json({ leaderboard: top.slice(0, limit), me: mine });
+  return NextResponse.json(
+    { leaderboard: top.slice(0, limit), me: mine },
+    me ? { headers: { "Cache-Control": "private, no-store" } } : undefined,
+  );
 }

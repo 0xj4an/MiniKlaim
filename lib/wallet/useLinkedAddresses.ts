@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createLogger } from "@/lib/logger";
+import { heldOwnerKeyHeaders } from "@/lib/wallet/ownerKey";
 
 const log = createLogger("wallet:linkedAddresses");
 
@@ -28,8 +29,12 @@ export function useLinkedAddresses(
     let cancelled = false;
     void (async () => {
       try {
+        // The server shows links only to the wallet's own phone (its owner
+        // key). Without a key held here it answers [address], so the map
+        // shows this wallet alone; no key request is made on page load.
         const res = await fetch(
           `/api/users/${address.toLowerCase()}/linked`,
+          { headers: heldOwnerKeyHeaders(address), cache: "no-store" },
         );
         if (!res.ok) {
           log.warn("linked fetch bad status", { status: res.status });

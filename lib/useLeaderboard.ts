@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createLogger } from "@/lib/logger";
+import { heldOwnerKeyHeaders } from "@/lib/wallet/ownerKey";
 
 const log = createLogger("leaderboard");
 
@@ -14,7 +15,7 @@ export type LeaderboardEntry = {
   badges: string[];
   /** On-chain ids of the badges earned (missing on an older cached page). */
   badgeIds?: number[];
-  /** Other wallets linked to this player (lowercase). */
+  /** Other wallets of a top-10 player (lowercase); empty from rank 11 on. */
   linked?: string[];
 };
 
@@ -46,7 +47,11 @@ export function useLeaderboard(
       try {
         const qs = new URLSearchParams({ limit: String(limit) });
         if (me) qs.set("me", me);
-        const res = await fetch(`/api/leaderboard?${qs}`);
+        // A wallet that is not its player's shown wallet gets its pinned row
+        // only with its owner key (held here, never requested on load).
+        const res = await fetch(`/api/leaderboard?${qs}`, {
+          headers: me ? heldOwnerKeyHeaders(me) : {},
+        });
         // Same as useActivity: an error answer must settle, not crash or
         // leave the list loading for ever.
         if (!res.ok) throw new Error(`status ${res.status}`);

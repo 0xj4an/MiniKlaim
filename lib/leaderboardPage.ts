@@ -13,11 +13,18 @@ export type LeaderboardEntry = {
   badges: string[];
   /** On-chain ids of the badges earned, so the client can group them. */
   badgeIds: number[];
+  /** Other wallets of a top-10 player; empty from rank 11 on. */
   linked: string[];
 };
 
 /** The largest page the route will serve, so one build covers every page. */
 export const MAX_PAGE = 100;
+
+/**
+ * Entries that carry their linked wallets: the top 10, the players the map
+ * paints in their own color (lib/map/topColors TOP_COLOR_COUNT).
+ */
+export const LINKED_FOR_TOP = 10;
 
 /**
  * The top page, enriched and shared.
@@ -238,13 +245,20 @@ async function build(ranking: Ranking): Promise<LeaderboardEntry[]> {
     LEFT JOIN user_stats us ON us.display_address = ps.display_address
   `);
 
-  // Every wallet linked to each listed player, so a map can paint all of a
-  // player's blocks (top-10 colors), not only the display wallet's.
+  // Every wallet linked to each top-10 player, so a map can paint all of
+  // that player's blocks in their top-10 color, not only the display
+  // wallet's. Only the top 10 get it: which wallets belong to one player is
+  // private (T&S 2027-01-02), and a shared top-10 color is the one place the
+  // game shows it on purpose. Ranks 11 and on get an empty list.
+  const colored = sql.join(
+    rows.slice(0, LINKED_FOR_TOP).map((r) => sql`${r.address.toLowerCase()}`),
+    sql`, `,
+  );
   const linkedQ = db.execute(sql`
     SELECT p.address AS display_address, pw2.address AS address
     FROM player_wallets p
     JOIN player_wallets pw2 ON pw2.player_id = p.player_id
-    WHERE p.address IN (${list})
+    WHERE p.address IN (${colored})
       AND pw2.address <> p.address
   `);
 

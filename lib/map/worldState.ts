@@ -420,6 +420,9 @@ const BREATHE_EVERY = 20_000;
  *
  * The winner rule is `createThinner`'s, and a test holds the two to the
  * same answer: highest rank, then lowest id.
+ *
+ * Mirrored by hand in lib/map/worldPackWorker.mjs (WORLD_PACK_WORKER):
+ * change both, and keep worldPackWorker.test.ts byte-identical.
  */
 export async function viewOf(
   state: WorldState,
