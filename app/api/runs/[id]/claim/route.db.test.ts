@@ -1,6 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { latLngToCell } from "h3-js";
+import { cellToParent, latLngToCell } from "h3-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { challenges, hexActions, hexes, runs, users } from "@/lib/db/schema";
@@ -72,6 +72,33 @@ describe.skipIf(!db)("POST /api/runs/:id/claim (database)", () => {
     await db!.delete(hexes).where(inArray(hexes.h3Id, road));
     await db!.delete(runs).where(eq(runs.id, RUN));
     await client!.end();
+  });
+
+  it("refuses a res-9 cell and a junk id, writes neither, and keeps the real blocks", async () => {
+    await db!.insert(runs).values({
+      id: RUN,
+      claimTokenHash: hashRunToken(TOKEN),
+      userAddress: A,
+      startedAt: new Date(Date.now() - 60_000),
+      declaredMode: "foot",
+    });
+    const big = cellToParent(road[0], 9);
+    const results = await claim([
+      { h3: big, ageMs: 2_000 },
+      { h3: "not-a-cell", ageMs: 2_000 },
+      { h3: road[0], ageMs: 1_000 },
+      { h3: road[1], ageMs: 900 },
+    ]);
+    const byId = new Map(results.map((r) => [r.h3, r]));
+    expect(byId.get(big)?.rejected?.reason).toBe("invalid-h3");
+    expect(byId.get("not-a-cell")?.rejected?.reason).toBe("invalid-h3");
+    expect(byId.get(road[0])?.rejected).toBeUndefined();
+    expect(byId.get(road[1])?.rejected).toBeUndefined();
+    const written = await db!.select({ h3: hexes.h3Id }).from(hexes).where(inArray(hexes.h3Id, [big, "not-a-cell"]));
+    expect(written).toEqual([]);
+    const kept = await db!.select({ h3: hexes.h3Id }).from(hexes).where(inArray(hexes.h3Id, road.slice(0, 2)));
+    expect(kept.length).toBe(2);
+    await db!.delete(hexActions).where(inArray(hexActions.h3Id, [big, "not-a-cell"]));
   });
 
   it("keeps every block of a drive uploaded late, 100 at a time", async () => {

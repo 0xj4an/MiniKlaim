@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { getResolution, isValidCell } from "h3-js";
+import { isBlockCell } from "@/lib/map/blockCell";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { runs } from "@/lib/db/schema";
@@ -28,8 +28,7 @@ const recent = new Map<string, { at: number; body: object }>();
 const HEAT_DEADLINE_MS = msFromEnv("DROPS_HEAT_DEADLINE_MS", 2_500);
 
 function phoneCell(raw: string | null): string | null {
-  if (!raw || !isValidCell(raw)) return null;
-  return getResolution(raw) === 12 ? raw : null;
+  return isBlockCell(raw) ? raw : null;
 }
 
 /** The heat body for a run, or null when nothing applies. */
