@@ -1,4 +1,4 @@
-import { createPublicClient, erc20Abi, http, type Address } from "viem";
+import { erc20Abi, type Address } from "viem";
 import {
   type ChainKey,
   DEFAULT_CHAIN_KEY,
@@ -6,6 +6,7 @@ import {
 } from "@/lib/onchain/chains";
 import { REWARDS_ABI } from "@/lib/onchain/rewardsAbi";
 import { createLogger } from "@/lib/logger";
+import { sharedPublicClient } from "@/lib/onchain/publicClient";
 
 const log = createLogger("onchain:rewards");
 
@@ -25,10 +26,7 @@ export function rewardsContractAddress(
 }
 
 function publicClient(chainKey: ChainKey) {
-  return createPublicClient({
-    chain: getChain(chainKey).chain,
-    transport: http(),
-  });
+  return sharedPublicClient(getChain(chainKey).chain);
 }
 
 /**

@@ -1,7 +1,5 @@
 import {
-  createPublicClient,
   encodeFunctionData,
-  http,
   type Address,
   type Hex,
 } from "viem";
@@ -13,6 +11,7 @@ import {
   isChainConfigured,
 } from "@/lib/onchain/chains";
 import { createLogger } from "@/lib/logger";
+import { sharedPublicClient } from "@/lib/onchain/publicClient";
 import { getSignerKey } from "@/lib/onchain/signer";
 
 const log = createLogger("onchain:badges");
@@ -74,10 +73,7 @@ function isReady(chainKey: ChainKey): boolean {
 }
 
 export function badgesPublicClient(chainKey: ChainKey = DEFAULT_CHAIN_KEY) {
-  return createPublicClient({
-    chain: getChain(chainKey).chain,
-    transport: http(),
-  });
+  return sharedPublicClient(getChain(chainKey).chain);
 }
 
 /**
