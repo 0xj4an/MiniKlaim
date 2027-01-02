@@ -1,5 +1,5 @@
-import { cellToLatLng, cellToParent, getResolution, greatCircleDistance, isValidCell } from "h3-js";
-import { HEX_RESOLUTION } from "@/lib/map/config";
+import { cellToLatLng, cellToParent, greatCircleDistance } from "h3-js";
+import { isBlockCell } from "@/lib/map/blockCell";
 import { idleCeilingKmh } from "@/lib/runs/lateClaims";
 
 /**
@@ -81,7 +81,7 @@ export function checkStartCells(
   if (!cells || cells.length === 0) return { ok: false, reason: "no_cells" };
   const longest = run.endedAt.getTime() - run.startedAt.getTime() + FIRST_CAPTURE.clockSlackMs;
   for (const c of cells) {
-    if (!isValidCell(c.h3) || getResolution(c.h3) !== HEX_RESOLUTION) {
+    if (!isBlockCell(c.h3)) {
       return { ok: false, reason: "bad_cells" };
     }
     if (c.ms < 0 || c.ms > longest) return { ok: false, reason: "bad_cells" };
